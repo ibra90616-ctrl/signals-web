@@ -20,7 +20,7 @@ struct FrameDesc {
     View view; BodyId body = EARTH; double time = 0, dt = 0.016; dvec3 sun{0, 0, 1}; double sunDist = 1.495978707e11; dvec3 moonDir; double moonLux = 0; dquat bodyRot; bool cut = false;
     float clouds = 0.35f, wet = 0, haze = 1; dvec3 wind; double shadowR = 12; bool interior = false; vec3 keyColor{1, 1, 1}; dvec3 keyDir{0.3, 0.4, 0.85}; float keyLux = 1.2f, ambient = 1; bool terrain = true, stars = true, bodies = true; dvec3 shadowCenter; bool useShadowCenter = false; float expBias = 0, expMin = 1e-3f, expMax = 3e3f; float damage = 0; bool waitTerrain = false;
 };
-struct RenderCfg { int shadowRes = 2048; float scale = 1; bool taa = true, ao = true, bloom = true; int clouds = 2, detail = 2; double lodK = 1.7; };
+struct RenderCfg { int shadowRes = 2048; float scale = 1; bool taa = true, ao = true, bloom = true; int clouds = 2, detail = 2, aniso = 8; double lodK = 1.7; };
 
 // Juego de superficies de trabajo para una resolucion dada.
 struct Targets {

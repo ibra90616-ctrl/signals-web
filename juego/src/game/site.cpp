@@ -1,0 +1,22 @@
+#include "game/site.h"
+#include "sim/terrain.h"
+namespace ig {
+
+bool SiteDef::load(const std::string& n) {
+    std::string txt, err; if (!fs::readText(fs::data("sitios/" + n + ".json"), txt)) { LOGW("falta el lugar %s", n.c_str()); return false; } Json j; if (!Json::parse(txt, j, &err)) { LOGE("sitios/%s.json: %s", n.c_str(), err.c_str()); return false; }
+    id = j["id"].str(); for (int i = 0; i < 2; i++) name[i] = j["nombre"][i].str(); r1 = j["plano"][(size_t)0].num(100); r2 = j["plano"][1].num(250); stand = toVec3(j["apoyo"]); pit = toVec3(j["foso"]); pitYaw = j["foso"][3].num(-90) * DEG; pieces.clear();
+    for (auto& k : j["piezas"].arr()) { SitePiece p; p.mesh = k[(size_t)0].str(); p.p = dvec3(k[1].num(), k[2].num(), k[3].num()); p.yaw = k[4].num() * DEG; p.role = k[5].str(); const Mesh* m = MeshLib::get().find(p.mesh); if (!m) { LOGW("%s: falta la malla %s", n.c_str(), p.mesh.c_str()); continue; } p.id = m->id; pieces.push_back(std::move(p)); }
+    return true;
+}
+SiteFrame siteFrame(BodyId b, double lat, double lon, double yaw, double flat1, double flat2) {
+    auto& T = Terrain::get(); T.load(b); if (flat1 > 0) T.addFlat(b, lat, lon, flat1, flat2); dvec3 d = geoDir(lat, lon); SiteFrame f; f.o = d * (body(b).radius + T.surfaceAlt(b, d)); dmat3 E = enuBasis(d); f.B = E * toMat3(dquat::axisAngle({0, 0, 1}, yaw)); f.q = fromMat3(f.B); return f;
+}
+void drawSite(Renderer& R, const SiteDef& s, const SiteFrame& f, float lamps, double open, u64 key0) {
+    auto& M = MeshLib::get(); size_t i = 0;
+    for (auto& p : s.pieces) {
+        double yaw = p.yaw; if (open > 0 && p.role == "brazo") yaw += open * 1.35; dquat q = f.q * dquat::axisAngle({0, 0, 1}, yaw); MeshDraw d; d.mesh = p.id; d.pos = f.at(p.p); d.rot = quat(q); d.skin.wear = .5f; d.seed = (float)hash01(hash3((int)(p.p.x * 10), (int)(p.p.y * 10), (int)(p.p.z * 10))); d.key = key0 + i++; R.add(d);
+        if (lamps > 0) for (auto& k : M.at(p.id).sockets) if (k.name.rfind("luz", 0) == 0) { double a = maxv((double)k.size, .15); LightDef l; l.pos = d.pos + q * dvec3(k.pos); l.dir = vec3(q * (dquat(k.rot) * dvec3(0, 0, 1))); l.spot = true; bool faro = p.mesh == "farola"; l.cosAng = a > .65 ? .72f : faro ? .5f : .2f; double kcd = a > 3 ? 900 : a > .65 ? 95 : faro ? 4.5 : 1.1 * a / .5; l.radius = (float)(a > 3 ? 150 : a > .65 ? 85 : faro ? 32 : 14); l.color = vec3(1.f, .93f, .82f) * (float)(kcd * lamps); R.add(l); }
+    }
+}
+
+} // namespace ig

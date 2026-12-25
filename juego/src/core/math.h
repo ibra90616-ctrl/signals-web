@@ -77,6 +77,7 @@ template <class T> inline V3<T> anyPerp(const V3<T>& n) {
     V3<T> a = std::fabs(n.z) < T(0.9) ? V3<T>(0, 0, 1) : V3<T>(1, 0, 0);
     return normalize(cross(a, n));
 }
+inline double sqr(double x) { return x * x; }
 inline double wrapPi(double a) { a = std::fmod(a + PI, TAU); if (a < 0) a += TAU; return a - PI; }
 inline double wrapTau(double a) { a = std::fmod(a, TAU); return a < 0 ? a + TAU : a; }
 
