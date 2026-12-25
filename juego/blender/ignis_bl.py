@@ -443,6 +443,45 @@ def _casco(o, n=26):
     D += [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (.7, .7, -.1), (-.7, .7, -.1), (.7, -.7, -.1), (-.7, -.7, -.1)]
     s = sorted(set((q @ np.array(D, np.float32).T).argmax(0).tolist())); return [[round(float(x), 4) for x in v[i]] for i in s]
 
+def normales_finas(P0, T0, N0, P, T, base):
+    """Normal por esquina de un LOD, copiada de la malla fina en el punto mas cercano que mire para el mismo lado. Decimar borra los bordes vivos
+    (las caras planas quedan infladas) y recalcularlos por angulo facetea los tubos. N0 y base: (triangulos, 3, 3); base se usa donde no hay de donde copiar."""
+    from mathutils.bvhtree import BVHTree
+    B = BVHTree.FromPolygons(P0.tolist(), T0.tolist()); e = P[T].astype(np.float64); g = np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]); a2 = np.linalg.norm(g, axis=1); g /= np.maximum(a2, 1e-20)[:, None]
+    s = e + .04 * (e.mean(1, keepdims=True) - e); lado = np.linalg.norm(e - np.roll(e, 1, axis=1), axis=2).max(1); cerca = np.minimum(.03 * float(np.linalg.norm(np.ptp(P0, axis=0))), .15 * a2 / np.maximum(lado, 1e-12))   # cuanto se puede alejar: poco, en relacion a la pieza y a la cara
+    F = np.full(T.shape, -1, np.int64); Q = np.zeros(e.shape)
+    for i in range(len(T)):
+        h = Vector(g[i])
+        for j in range(3):
+            v = Vector(s[i, j]); q, n, k, d = B.find_nearest(v)
+            if k is None: continue
+            if n.dot(h) < .9995:   # en un canto o en el reverso de una chapa: se prefiere la cara vecina que mira igual que esta
+                r = d * 1.5 + cerca[i] + 1e-6; m = None
+                for q2, n2, k2, d2 in B.find_nearest_range(v, r):
+                    a = n2.dot(h); c = d2 / r + 20 * (1 - a)
+                    if a > .35 and (m is None or c < m[0]): m = (c, q2, k2)
+                if m is None: continue
+                q, k = m[1:]
+            F[i, j] = k; Q[i, j] = q
+    A = P0[T0[F]].astype(np.float64); u, v, w = A[..., 1, :] - A[..., 0, :], A[..., 2, :] - A[..., 0, :], Q - A[..., 0, :]; p = lambda x, y: (x * y).sum(-1)
+    de = p(u, u) * p(v, v) - p(u, v) ** 2; mal = de < 1e-20; de = np.where(mal, 1, de); b = np.where(mal, 1 / 3, (p(v, v) * p(w, u) - p(u, v) * p(w, v)) / de); c = np.where(mal, 1 / 3, (p(u, u) * p(w, v) - p(u, v) * p(w, u)) / de)
+    k = np.clip(np.stack([1 - b - c, b, c], -1), 0, 1); un = lambda x: x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-12); N = np.where((F < 0)[..., None], base, un((N0[F] * k[..., None]).sum(-2)))
+    N = un(N + g[:, None] * np.maximum(0, .15 - (N * g[:, None]).sum(-1, keepdims=True))).reshape(-1, 3)
+    # las esquinas que comparten punto y casi la misma normal se igualan: sombreado continuo y menos vertices
+    _, z = np.unique(np.round(e.reshape(-1, 3), 5), axis=0, return_inverse=True); z = z.reshape(-1); o = np.argsort(z, kind="stable"); n = np.bincount(z); ini = np.cumsum(n) - n; m = n[z[o]]
+    x = np.repeat(np.arange(len(o)), m); y = np.arange(len(x)) - np.repeat(np.cumsum(m) - m, m) + np.repeat(ini[z[o]], m); x, y = o[x], o[y]
+    for _ in range(3): ok = (N[x] * N[y]).sum(-1) > .94; S = np.stack([np.bincount(x[ok], N[y[ok], q], len(N)) for q in range(3)], -1); N = un(S)
+    return N.reshape(-1, 3, 3).astype(np.float32)
+
+def _afinar(c, o):
+    """Pone en el LOD c las normales de la malla fina o."""
+    def datos(me):
+        me.calc_loop_triangles(); n = len(me.loop_triangles); T = np.empty(n * 3, np.int32); me.loop_triangles.foreach_get("vertices", T); L = np.empty(n * 3, np.int32); me.loop_triangles.foreach_get("loops", L)
+        P = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", P); N = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get("vector", N); N = N.reshape(-1, 3); return P.reshape(-1, 3), T.reshape(-1, 3), L.reshape(-1, 3), N
+    bm = bmesh.new(); bm.from_mesh(c.data); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(c.data); bm.free(); c.data.set_sharp_from_angle(angle=math.radians(38))
+    P0, T0, L0, N0 = datos(o.data); P, T, L, N = datos(c.data)
+    if len(T) and len(T0): N[L] = normales_finas(P0, T0, N0[L0], P, T, N[L]); c.data.normals_split_custom_set(N.tolist())
+
 def exportar(archivo, piezas, blend=None, ao_muestras=48):
     """Hornea, crea LOD y escribe datos/modelos/<archivo>.imp"""
     t0 = time.time(); mats = [];
@@ -466,7 +505,7 @@ def exportar(archivo, piezas, blend=None, ao_muestras=48):
         for k, c in enumerate(p.lod_obj or []): w2, i2 = _malla(c, mi, None); L.append((w2, i2, .4 / (k + 1))); quitar(c)
         for r in ([] if p.lod_obj else p.lods):
             if len(I) < 600: break
-            c = copia(o); m = c.modifiers.new("d", "DECIMATE"); m.ratio = r; m.use_collapse_triangulate = True; aplicar(c); c.data.set_sharp_from_angle(angle=math.radians(38)); w2, i2 = _malla(c, mi); quitar(c)  # sin recalcular los bordes vivos las caras planas quedan infladas
+            c = copia(o); m = c.modifiers.new("d", "DECIMATE"); m.ratio = r; m.use_collapse_triangulate = True; aplicar(c); _afinar(c, o); w2, i2 = _malla(c, mi); quitar(c)
             if len(i2) < 36 or len(i2) > len(L[-1][1]) * .8: continue
             L.append((*(con(w2, i2) if len(L) == 1 else (w2, i2)), r))
         J.append(dict(n=p.n, largo=p.largo, lod=[dict(v=len(w), i=len(i), e=e) for w, i, e in L], enganches=[dict(n=e[0], p=[round(c, 5) for c in e[1]], **({"r": [e[2].x, e[2].y, e[2].z, e[2].w]} if len(e) > 2 and e[2] is not None else {}), **({"s": e[3]} if len(e) > 3 else {})) for e in p.e], casco=casco, cajas=[[list(a), list(b)] for a, b in p.cajas], x=p.x))
