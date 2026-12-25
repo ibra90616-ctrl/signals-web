@@ -96,7 +96,7 @@ void drawPart(std::vector<MeshDraw>& out, const PartRef& r, const Pose& s, u64 k
         if (p.sub == 8 && d.type == PT::Bottle) { double h = r.L * (.10 + .86 * std::pow((double)clampv(s.water, 0.f, 1.f), .92)) / p.zk; m.skin.soot = (float)(-1 - h); m.skin.wear = 0; }
         out.push_back(m);
     }
-    if (d.type == PT::Chute && s.infl > .015f && !ps.empty()) { const Socket* k = ps[0].m->socket("copa"); drawChute(out, rr, s, k ? ps[0].at(*k) : rr.pos + rr.rot * dvec3(0, 0, r.L), key); }
+    if (d.type == PT::Chute && s.infl > .015f && !ps.empty()) { const Socket* k = ps[0].m->socket("copa"); drawChute(out, rr, s, (k ? ps[0].at(*k) : rr.pos + rr.rot * dvec3(0, 0, r.L)) + rr.rot * dvec3(0, 0, s.boca), key); }
 }
 
 double partIcon(const PartDef& d, std::vector<MeshDraw>& out) {
@@ -118,7 +118,7 @@ void CraftView::tick(const World& w, double dt) {
 }
 Pose CraftView::pose(const World& w, const Vessel& v, size_t i, const dquat& bodyRot) const {
     const VPart& p = v.parts[i]; Pose s; s.dep = (float)p.dep; s.heat = (float)p.T; s.soot = (float)p.soot; s.half = p.half ? p.halfId : -1; s.popped = p.popped; dquat Q = bodyRot.conj() * v.q; s.sun = sunDirFixed(v.body, w.t); auto it = an_.find(kOf(v, p)); if (it != an_.end()) { const An& a = it->second; s.hot = a.hot; s.spin = a.spin; s.steer = a.steer; s.gim = a.gim; s.defl = a.defl; } else { s.gim = p.gim; s.defl = (float)p.defl; }
-    if (p.is(PT::Chute)) { s.infl = (float)p.dep; s.torn = p.torn; s.dep = 0; s.cdir = length2(p.cdir) > .1 ? Q * p.cdir : normalize(v.r); } else if (p.popped) { dvec3 c(0, 0, 1); for (auto& q : v.parts) if (q.is(PT::Chute) && q.dep > .02 && length2(q.cdir) > .1) { c = q.cdir; break; } s.cdir = Q * c; }
+    if (p.is(PT::Chute)) { s.infl = (float)p.dep; s.boca = (float)p.boca; s.torn = p.torn; s.dep = 0; s.cdir = length2(p.cdir) > .1 ? Q * p.cdir : normalize(v.r); } else if (p.popped) { dvec3 c(0, 0, 1); for (auto& q : v.parts) if (q.is(PT::Chute) && q.dep > .02 && length2(q.cdir) > .1) { c = q.cdir; break; } s.cdir = Q * c; }
     if (p.is(PT::Bottle)) s.water = v.ws.V > 1e-9 ? (float)clampv(v.ws.mw / (v.ws.V * 998), 0., 1.) : 0; if (p.is(PT::Satellite)) s.dep = (float)p.dep;
     for (auto& e : v.eff) if (e.part == (int)i && e.kind == 3) s.roll = (float)(e.u * .2); return s;
 }

@@ -1,11 +1,1 @@
-{
-  "id": "barcaza",
-  "nombre": ["Barcaza de aterrizaje", "Landing barge"],
-  "plano": [0, 0],
-  "apoyo": [0, 0, 5.0],
-  "foso": [0, 0, -50, 0],
-  "gente": [],
-  "piezas": [
-    ["barcaza", 0, 0, 0, 0]
-  ]
-}
+{"id":"barcaza","nombre":["Barcaza de aterrizaje","Landing barge"],"plano":[0,0],"apoyo":[0,0,5.0],"foso":[0,0,-50,0],"gente":[],"piezas":[["barcaza",0,0,0,0]],"losas":[[0,0]]}

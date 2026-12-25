@@ -82,6 +82,9 @@ bool Autopilot::planAire(World& w, Vessel& v, bool motor) {
 
 // ---------- Regreso del acelerador ----------
 // Fases: 10 espera y giro, 11 quema de regreso; despues sigue como cualquier bajada con aire.
+dvec3 Autopilot::dondeCae(World& w, Vessel& v) {
+    modelo(w, v); const dquat Q = bodyRot(v.body, w.t); Caida C(v.body, cdb_, 1, &vto_); Caida::P s; s.r = rotInv(Q, v.r); s.v = rotInv(Q, v.v - cross(bodyOmega(v.body, w.t), v.r)); s.m = v.mass; Caida::P f = C.cae(s, 0); return f.ok ? normalize(f.r) : dvec3(0);
+}
 void Autopilot::returnTo(World& w, Vessel& v, double dt) {
     const Body& B = body(v.body); auto& c = v.ctl; const double t = w.t; if (ph_ == 0) { if (v.fl.ground) { finish(v, "Ya está en el suelo.", "Already on the ground."); return; } ph_ = 10; sub_ = 0; t0_ = t; gol_ = p.hasSite ? normalize(p.site) : dvec3(0); }
     if (ph_ != 10 && ph_ != 11) { land(w, v, dt); return; }

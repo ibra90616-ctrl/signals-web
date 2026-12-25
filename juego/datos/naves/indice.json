@@ -346,5 +346,157 @@
    "lejos": 6175,
    "toque": 6.4000000000000004
   }
+ },
+ {
+  "id": "sonda_chica",
+  "name": ["Tero","Lapwing"],
+  "desc": ["Alcohol, oxígeno líquido y un motor del tamaño de un termo. Sube diez kilómetros y vuelve entero en paracaídas.","Alcohol, liquid oxygen and an engine the size of a thermos. It climbs ten kilometers and comes back in one piece under a parachute."],
+  "cat": "empresa",
+  "lugar": "desierto",
+  "trabajos": ["liquido"],
+  "medido": {
+   "masa": 68.285600000000002,
+   "largo": 3.2999999999999998,
+   "piezas": 12,
+   "costo": 16099,
+   "dv": 1401,
+   "alto": 9398,
+   "vel": 631,
+   "mach": 1.99,
+   "g": 10,
+   "aire": 581,
+   "lejos": 3273,
+   "toque": 5.2999999999999998
+  }
+ },
+ {
+  "id": "sonda_karman",
+  "name": ["Pampero","Pampero"],
+  "desc": ["Cincuenta kilos de instrumentos al borde del espacio. La bomba del motor es eléctrica: sin la batería no hay empuje.","Fifty kilos of instruments to the edge of space. The engine pump is electric: no battery, no thrust."],
+  "cat": "empresa",
+  "lugar": "desierto",
+  "trabajos": ["lluvia","karman"],
+  "medido": {
+   "masa": 397.91329999999999,
+   "largo": 5.5999999999999996,
+   "piezas": 16,
+   "costo": 814663,
+   "dv": 2335,
+   "alto": 117611,
+   "vel": 1369,
+   "mach": 4.5800000000000001,
+   "g": 12,
+   "aire": 996,
+   "lejos": 9932,
+   "toque": 7.0999999999999996
+  }
+ },
+ {
+  "id": "sonda_vuelta",
+  "name": ["Boomerang","Boomerang"],
+  "desc": ["Cuando se apaga el motor se suelta la parte de arriba, que vuelve sola con sus dos paracaídas.","When the engine cuts off the top section lets go and comes home on its own two parachutes."],
+  "cat": "empresa",
+  "lugar": "desierto",
+  "trabajos": ["vuelta"],
+  "vuelo": {
+   "etapas": [60]
+  },
+  "medido": {
+   "masa": 409.8107,
+   "largo": 5.7800000000000002,
+   "piezas": 17,
+   "costo": 818283,
+   "dv": 2565,
+   "alto": 147316,
+   "vel": 1559,
+   "mach": 5.1600000000000001,
+   "g": 8,
+   "aire": 1315,
+   "lejos": 10078,
+   "toque": 4
+  }
+ },
+ {
+  "id": "condor1",
+  "name": ["Cóndor 1","Condor 1"],
+  "desc": ["Un motor abajo, dos arriba y mil doscientos kilos de hormigón pintado para demostrar que llega.","One engine below, two above and twelve hundred kilos of painted concrete to prove it can get there."],
+  "cat": "orbita",
+  "lugar": "complejo",
+  "trabajos": ["leo"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.50090949532237261
+  },
+  "medido": {
+   "masa": 65025.434300000001,
+   "largo": 25.949999999999999,
+   "piezas": 28,
+   "costo": 5166424,
+   "dv": 10194,
+   "orbita": 200,
+   "inc": 28.699999999999999,
+   "sobra": 843,
+   "dvOrbita": 1124,
+   "subida": 566,
+   "g": 4,
+   "q": 30
+  }
+ },
+ {
+  "id": "condor1_cubesats",
+  "name": ["Cóndor 1 Colectivo","Condor 1 Bus Line"],
+  "desc": ["Seis satélites del tamaño de una caja de zapatos larga. En órbita, la última etapa los suelta a todos.","Six satellites the size of a long shoebox. In orbit, the last stage lets them all go."],
+  "cat": "orbita",
+  "lugar": "complejo",
+  "trabajos": ["cubos"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 400000,
+   "inc": 0.50090949532237261,
+   "luego": "soltar"
+  },
+  "medido": {
+   "masa": 63820.938699999999,
+   "largo": 24.550000000000001,
+   "piezas": 33,
+   "costo": 6404521,
+   "dv": 12669,
+   "orbita": 401,
+   "inc": 28.699999999999999,
+   "sobra": 1736,
+   "dvOrbita": 3481,
+   "subida": 3217,
+   "g": 4,
+   "q": 30
+  }
+ },
+ {
+  "id": "condor1_polar",
+  "name": ["Cóndor 1 Polar","Condor 1 Polar"],
+  "desc": ["Sale hacia el sur y pasa por los dos polos, así el satélite ve la Tierra entera cada día.","It heads south and passes over both poles, so the satellite sees the whole Earth every day."],
+  "cat": "orbita",
+  "lugar": "complejo",
+  "trabajos": ["polar"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 520000,
+   "inc": 1.7016960206944713,
+   "luego": "soltar"
+  },
+  "medido": {
+   "masa": 64445.434300000001,
+   "largo": 25.949999999999999,
+   "piezas": 28,
+   "costo": 65164154,
+   "dv": 11187,
+   "orbita": 519,
+   "inc": 97.5,
+   "sobra": 788,
+   "dvOrbita": 1413,
+   "subida": 3314,
+   "g": 4,
+   "q": 31
+  }
  }
 ]

@@ -228,7 +228,11 @@ def cartel_club(M):
 def cerco_malla(M):
     """12 m de malla plastica naranja, vencida, con sus estacas (x de -6 a 6)."""
     H = 1.02; n = 24 if M.q == 0 else 8 if M.q == 1 else 5; R = random.Random(3); xs = [-6 + 12 * i / n for i in range(n + 1)]; k = lambda x: abs(math.sin(math.pi * (x + 6) / 2.4)); top = lambda x: H - .13 * k(x) * (.6 + .5 * math.sin(x * 1.7) ** 2); y = lambda x, t: -.03 - .05 * k(x) * math.sin(3 * t + x)
-    M.loft([[(x, y(x, 0), .03) for x in xs], [(x, y(x, .5), .5 * top(x)) for x in xs], [(x, y(x, 1), top(x)) for x in xs]], "malla_naranja", cerrado=False, liso=80, bd=0)
+    # la malla va como cintas de verdad: con recorte por textura, de lejos se veia agujereada a manchones
+    P = lambda x, t: (x, y(x, t), .03 + t * (top(x) - .03)); nh, w = ((13, .034), (7, .066), (4, .125))[M.q]
+    for j in range(nh): t = (j + .5) / nh * (1 - w) + w / 2; M.loft([[P(x, t - w / 2) for x in xs], [P(x, t + w / 2) for x in xs]], "nylon_naranja", cerrado=False, liso=80, bd=0)
+    if M.q == 0:
+        for x in np.arange(-5.94, 5.96, .12): M.loft([[P(x - .007, t) for t in (0, .5, 1)], [P(x + .007, t) for t in (0, .5, 1)]], "nylon_naranja", cerrado=False, liso=80, bd=0)
     for i in range(6): x = -6 + 2.4 * i; M.viga((x, 0, -.2), (x + R.uniform(-.04, .04), R.uniform(-.04, .04), H + .28), .035, .03, "oxidado" if i % 3 else "pintura_verde", (0, 1, 0), bd=.7); [M.toro((x, -.01, z), .026, .003, "plastico_blanco", 8, 3, eje=(0, 0, 1)) for z in (.25, .85)] if M.q == 0 else None
     M.col((-6, -.08, 0), (6, .04, H))
 def generador_chico(M):

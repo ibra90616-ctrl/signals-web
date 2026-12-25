@@ -32,7 +32,7 @@ struct VPart {
     double m = 0, dry = 0, ox = 0, fu = 0; dvec3 com; int group = -1;                    // com en ejes del vehiculo
     double T = 288, abl = 0, abl0 = 0, hurt = 0, load = 0, soot = 0, burn = 0; bool shield = false, active = false, dead = false, half = false, popped = false; int halfId = 0; int slow = 0;   // popped: punta suelta que cuelga del cordon
     EngineSpec e; SolidSpec s; ES es = ES::Off; double thr = 0, ign = 0, tb = -1, thrust = 0, mdot = 0, tOn = 0; dvec2 gim; bool sep = false;
-    double dep = 0, want = 0, hold = 0; dvec3 cdir; bool armed = false, torn = false;     // despliegue: patas, paneles, paracaidas...
+    double dep = 0, want = 0, hold = 0, boca = 0; dvec3 cdir; bool armed = false, torn = false;     // boca: del paracaidas hasta la punta abierta del tubo que lo guarda; despliegue: patas, paneles, paracaidas...
     double defl = 0; dvec3 hw; dvec2 tgt; PartK k;                                         // aletas moviles; momento de ruedas de reaccion; mando pedido (-1..1)
     dvec3 F, M;                                                                           // fuerza y momento externos de este paso (respecto del com propio), ejes del vehiculo
     bool flip = false, onSide = false, off = false, stby = false;                         // flip: tras un acople el arbol se recorre al reves y 'at' dice como se engancha el PADRE en esta pieza; onSide: cuelga del costado de otra; off: apagada a mano; stby: motor en espera mientras la nave esta acoplada a otra que manda

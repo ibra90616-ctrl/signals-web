@@ -519,7 +519,7 @@ def est_logistica():
     for a, z in ((75, c), (105, c), (255, c + .02), (285, c), (165, zs[2] - .12), (15, zs[0] + .14)): O += baranda(R + .010, a, z, .8, False, 1)
     O += [Q(q, z) for a, z in ((75, c + .62), (255, c - .62)) for q in grampon(mc(R + .004, a, z), .24)]
     for a, z, w, hh, d, m, n in ((195, c + .55, .60, .62, .24, "pintura_blanca", 3), (345, c - .55, .66, .54, .22, "librea", 3), (165, c - .5, .50, .50, .22, "pintura_gris", 2), (14, c + .6, .46, .50, .20, "aluminio_negro", 2)): O += caja_ext(R + .018, a, z, w, hh, d, m, n, sem=int(a))
-    O += [Q(caja_mli((.74, .60, .30), "mli_oro", n=7, amp=.013, sem=4, M=mc(R, 225 + 70, c + .5) @ Tr(0, 0, .13)), c + .5)] + haz(R + .024, 120, h + .15, L - h - .15, f, nc=5) + haz(R + .024, 300, h + .15, L - h - .15, f, ("plastico_blanco", "hollin"), nc=5) + foco(mc(R, 60, L - h - .22), -50) + foco(mc(R, 240, h + .22), 50, "espejo")
+    O += [Q(caja_mli((.74, .60, .30), "mli_oro", n=7, amp=.013, sem=4, M=mc(R, 225 + 70, c + .5) @ Tr(0, 0, .13)), c + .5)] + haz(R + .006, 120, h + .15, L - h - .15, f, nc=5) + haz(R + .024, 300, h + .15, L - h - .15, f, ("plastico_blanco", "hollin"), nc=5) + foco(mc(R, 60, L - h - .22), -50) + foco(mc(R, 240, h + .22), 50, "espejo")
     O += [calc("placa_general", R + .002, 82, c + .1, .15), calc("serie_5", R, 105, c - .7, .26), calc("max_carga", R, 98, c + .55, .12), calc("no_pisar", R, 262, c + .8, .13), calc("polvo_gris", R, 100, c - .1, .8), calc("oxido_chorreado_2", R, 75, c - .8, .4), cinta_cil(R, 250, c - .9, .6, .13, "cinta_plata", 15, sem=2), cinta_cil(R, 112, c + .95, .4, .11, "mli_ambar", 68, sem=7)]
     return [armar("est_logistica", O, pila(L), f, L, kmin=.9, ao=.6)]
 
@@ -554,7 +554,7 @@ def est_esclusa():
 def est_cupula():
     D, L = medidas("est_cupula"); R = D / 2; zb, zt = .42, 1.18; rb, rt = 1.17, .66; q6 = lambda r_, z, e=0: [pol(r_, 60 * i + 30 + e, z) for i in range(6)]; f = rampa(.20, .34)
     O = puerto(marco((0, 0, 0), (0, 0, -1)), 1.03, .22, sem=21, tapa="pintura_crema"); O += [arrugar(torno("b", [(1.10, .10), (1.30, .13), (1.40, .17), (1.41, .28), (1.36, .37), (1.20, zb), (1.05, zb)], "mli_plata", 60, suave=60), .010, .13, 3), torno("a", [(1.12, .015), (1.40, .035), (1.47, .06), (1.47, .10), (1.40, .13), (1.12, .13)], ["aluminio", "aluminio", "aluminio", "librea", "librea"], 72, suave=30), pern_cil(1.468, .08, 24, .012)]
-    for i in range(12): O.append(poner(losa([(1.415, .165), (1.415, .30)], 1, 29, .012, "librea" if i not in (3, 8) else "pintura_crema", 4, .004), Rot(30 * i)))
+    for i in range(12): O.append(poner(losa([(1.400, .165), (1.400, .30)], 1, 29, .027, "librea" if i not in (3, 8) else "pintura_crema", 4, .004), Rot(30 * i)))
     B0, T0 = q6(rb, zb - .01), q6(rt, zt)
     for i in range(6):   # ventanas trapezoidales con las tapas abiertas
         a, b, c, d = B0[i], B0[(i + 1) % 6], T0[(i + 1) % 6], T0[i]; M, q = en_cara([a, b, c, d]); e1, e2 = trap_int(q, .080), trap_int(q, .118); O += [marco2d(q, e1, .07, "librea", .010, -.05, M), marco2d(trap_int(q, .066), e2, .05, "aluminio", .005, -.015, M), marco2d(trap_int(q, .113), trap_int(q, .128), .012, "goma", 0, .016, M), plancha(trap_int(q, .111), .014, "vidrio", 0, -.002, M), marco2d(e1, trap_int(q, .134), .02, "aluminio_negro", 0, -.05, M), pern([M @ Tr(x, y, .035) for x, y in borde(trap_int(q, .092), 14)], .010)]
@@ -704,7 +704,7 @@ def est_deposito():
         a = -100 + 40 * i; O += [lin(losa([(R - .020, za - .72), (R - .020, zb + .72)], a + .5, a + 39.5, .014, "librea" if i != 3 else "librea_mate", 7, .005)), lin(losa([(R - .036, za - .70), (R - .036, zb + .70)], a + .8, a + 39.2, .004, "mli_oro", 7))]
         for z in (za - .55, za + .8, (za + zb) / 2, zb - .8, zb + .55): O.append(Q(pern([mc(R - .006, a + d, z) for d in (3, 20, 37)], .014, mt="aluminio_cepillado"), z))
     for a in range(-100, 101, 40):
-        O += [lin(bl((.05, .05, zb - za + 1.36), "aluminio", M=Rot(a) @ Tr(R - .065, 0, (za + zb) / 2), b=.006))] + [Q(barra("s", tuple(pol(Rt + .02, a, z)), tuple(pol(R - .05, a, z)), .022, "titanio", 8), z) for z in (za + .02, za + (zb - za) * .25, (za + zb) / 2, za + (zb - za) * .75, zb - .02)]
+        O += [lin(bl((.072, .05, zb - za + 1.36), "aluminio", M=Rot(a) @ Tr(R - .054, 0, (za + zb) / 2), b=.006))] + [Q(barra("s", tuple(pol(Rt + .02, a, z)), tuple(pol(R - .05, a, z)), .022, "titanio", 8), z) for z in (za + .02, za + (zb - za) * .25, (za + zb) / 2, za + (zb - za) * .75, zb - .02)]
     O += [lin(losa([(R - .040, za - .74), (R - .040, zb + .74)], a, a + 1.2, .040, "aluminio", 1)) for a in (-101, 99.8)]
     # lado de servicio: tuberias, valvulas, enfriadores y tomas
     lado = [("inox_usado", 172, .060), ("mli_plata", 180, .085), ("inox_usado", 188, .045)]
@@ -734,7 +734,7 @@ def est_remolcador():
         O += [Q(viga("s", tuple(pol(.58, a, z)), tuple(pol(.62, a, z)), .30, .06, "aluminio", .006), z) for z in (.95, L - .95)]
     # cuatro costados: panel de equipos y grupo de motores
     for i, a in enumerate((0, 90, 180, 270)):
-        M = mc(R - .22, a, c); m = ("librea", "pintura_blanca", "librea", "pintura_vieja")[i]; O += [lin(losa([(R - .16, .40), (R - .16, L - .40)], a - 17.5, a + 17.5, .035, m, 5, .008))]; O += [Q(q, z) for z in (.55, L - .55) for q in [pern([mc(R - .158, a + d, z) for d in (-15, -5, 5, 15)], .012, mt="aluminio_cepillado")]] + [Q(viga("s", tuple(pol(.545, a + d, z)), tuple(pol(R - .18, a + d * .8, z)), .05, .05, "aluminio", .006), z) for d in (-15, 15) for z in (.75, L - .75)]
+        M = mc(R - .22, a, c); m = ("librea", "pintura_blanca", "librea", "pintura_vieja")[i]; O += [lin(losa([(R - .195, .40), (R - .195, L - .40)], a - 17.5, a + 17.5, .035, m, 5, .008))]; O += [Q(q, z) for z in (.55, L - .55) for q in [pern([mc(R - .158, a + d, z) for d in (-15, -5, 5, 15)], .012, mt="aluminio_cepillado")]] + [Q(viga("s", tuple(pol(.545, a + d, z)), tuple(pol(R - .18, a + d * .8, z)), .05, .05, "aluminio", .006), z) for d in (-15, 15) for z in (.75, L - .75)]
         P_ = mc(R - .15, a, c); O += [Q(q, c) for q in [bl((.40, .44, .16), "pintura_blanca", M=P_ @ Tr(0, 0, .055), b=.02), bl((.46, .50, .03), "aluminio", M=P_ @ Tr(0, 0, .0), b=.006), pern_rect(.42, .46, 2, 2, .012, z=.016, M=P_)]]
         for d, p in (((0, 1), (0, .20)), ((0, -1), (0, -.20)), ((1, 0), (.18, 0)), ((-1, 0), (-.18, 0))):
             dd = Vector((d[0], d[1], .16)).normalized(); N = P_ @ Tr(p[0], p[1], .065) @ Vector(dd).to_track_quat("Z", "Y").to_matrix().to_4x4(); O += [Q(q, c) for q in _tobera(.014, .050, .125, "niobio", 14, 4, N)]; e = N @ Vector((0, 0, .125)); eng.append((f"tob{len(eng)}", tuple(e), qm(N), .10))

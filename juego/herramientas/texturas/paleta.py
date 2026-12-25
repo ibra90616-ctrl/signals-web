@@ -148,7 +148,6 @@ luz_fria liso e6f1ff 1 1 0 0 emisivo {"emision":60}
 luz_calida liso ffd29a 1 1 0 0 emisivo {"emision":30}
 pantalla liso 5fc6ff 1 1 0 0 emisivo {"emision":2.5}
 rejilla rejilla ffffff 1.2 1 1 1 recorte,doble
-malla_naranja rejilla ff7a34 1.6 1 0 .8 recorte,doble,tela {"brillo":2.6}
 calco liso ffffff 1 1.1 0 0 calco
 chapa_diamante chapa_diamante b8bcc0 1 1.4 1 1
 chapa_blanca chapa_corrugada eceef0 2 1.2 0 1 pintura

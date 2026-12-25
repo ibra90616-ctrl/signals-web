@@ -22,6 +22,7 @@ public:
     std::vector<Maneuver> nodes;                                 // maniobras por ejecutar (las que planea el jugador en el mapa y las que calcula el piloto)
     void start(AP m, const ApParams& q, World& w, Vessel& v); void stop(Vessel& v);
     void update(World& w, Vessel& v, double dt);                 // una vez por cuadro, antes de World::update
+    dvec3 dondeCae(World& w, Vessel& v);                         // direccion fija del cuerpo donde tocaria si no enciende mas los motores (cero si no cae)
     double warpHint(const World& w, const Vessel& v) const;      // cuanto se puede acelerar el tiempo sin perderse la proxima accion
 private:
     int ph_ = 0; double t0_ = 0, tm_ = 0, a_ = 0, b_ = 0, best_ = 1e30; dvec3 x_, y_; std::vector<double> mem_;

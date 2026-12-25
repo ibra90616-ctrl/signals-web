@@ -63,3 +63,5 @@ if(PRUEBAS)
     target_link_options(pruebas PRIVATE -static)
   endif()
 endif()
+
+include(herramientas/plataforma.cmake)

@@ -236,7 +236,7 @@ def mediano():
     return {"id": "mediano", "nombre": ["Plataforma del erector", "Erector pad"], "plano": [220, 450], "apoyo": [0, 0, H + 5.0], "foso": [0, -18, 0, -90], "gente": L.gente([(44.5, -37), (50.5, -38.5), (57, -38), (-22, -27)]), "piezas": L.P}
 def barcaza():
     """La barcaza sola: el agua queda en z = 0 y la cubierta en z = 5. Sin aplanar nada (plano 0)."""
-    return {"id": "barcaza", "nombre": ["Barcaza de aterrizaje", "Landing barge"], "plano": [0, 0], "apoyo": [0, 0, 5.0], "foso": [0, 0, -50, 0], "gente": [], "piezas": [["barcaza", 0, 0, 0, 0]]}
+    return {"id": "barcaza", "nombre": ["Barcaza de aterrizaje", "Landing barge"], "plano": [0, 0], "apoyo": [0, 0, 5.0], "foso": [0, 0, -50, 0], "gente": [], "losas": [[0, 0]], "piezas": [["barcaza", 0, 0, 0, 0]]}
 
 LUGARES = {"barrio": barrio, "campo": campo, "gigante": gigante, "luna": luna, "marte": marte, "mediano": mediano, "barcaza": barcaza}
 

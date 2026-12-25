@@ -11,7 +11,7 @@ struct PartRef { const PartDef* def = nullptr; const PartPhys* ph = nullptr; con
 // Lo que se mueve o cambia. Todo en cero = pieza cerrada, quieta y fria.
 struct Pose {
     float dep = 0, defl = 0, spin = 0, steer = 0, water = -1, heat = 290, hot = 290, soot = 0, roll = 0; dvec2 gim; int half = -1; bool popped = false;   // hot: temperatura de la tobera; half: -1 cofia entera, 0 o 1 una mitad
-    float infl = 0; bool torn = false; dvec3 cdir{0, 0, 1}; dvec3 sun; u8 mark = 0;                                                                        // infl: cuanto se abrio el paracaidas; cdir y sun: ejes de la escena
+    float infl = 0, boca = 0; bool torn = false; dvec3 cdir{0, 0, 1}; dvec3 sun; u8 mark = 0;                                                                        // infl: cuanto se abrio el paracaidas; cdir y sun: ejes de la escena
 };
 // Una malla ya ubicada. Con at() se sacan sus enganches (llamas, luces, camaras).
 struct Piece { const Mesh* m = nullptr; dvec3 p; dquat q; float s = 1, dz = 0, taper = 1, coneK = 0, zk = 1; bool main = false, hide = false, hot = false; int sub = 0; float mirror = 1;

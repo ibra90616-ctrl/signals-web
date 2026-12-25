@@ -85,9 +85,10 @@ for a in (45, 135, 225, 315): pegar(nueva("rcs_cuadruple", .6, .6), srv, 1.95, a
 for a in (90, 270): pegar(nueva("panel_ala", 2.5, 3.0, vejez=.6), srv, 4.15, a)
 
 if __name__ == "__main__":
-    j = {"version": 1, "nombre": "Estación Espacial Internacional", "nombre_en": "International Space Station", "nota": "Ocho alas solares, once módulos y seis puertos libres. La armaron entre muchos durante años y todavía le agregan cosas.", "nota_en": "Eight solar wings, eleven modules and six free ports. Many hands built it over the years, and it keeps growing.", "autor": "", "sig": len(N) + 1, "sim": 1, "piezas": []}
+    j = {"version": 1, "nombre": "Estación Espacial Internacional", "nombre_en": "International Space Station", "nota": "Ocho alas solares, catorce módulos y seis puertos libres. La armaron entre muchos, durante años, y todavía le agregan cosas.", "nota_en": "Eight solar wings, fourteen modules and six free ports. Many hands built it over the years, and it is still growing.", "autor": "", "sig": len(N) + 1, "sim": 1, "piezas": []}
     for p in N: o = p.o; j["piezas"].append({k: o[k] for k in ("id", "u", "p", "a", "d", "g", "m", "c", "t") if k in o})
     f = os.path.join(R_, "datos/naves/iss.json"); os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "w", encoding="utf8").write(json.dumps(j, ensure_ascii=False, separators=(",", ":")))
     m = sum(CAT[p.id]["m"] * (p.D / CAT[p.id]["d"][2]) ** 1.6 * (p.L / CAT[p.id]["l"][2]) for p in N); xs = [p.en((0, 0, z))[0] for p in N for z in (0, p.L)]
     libres = [p.id + "@" + ",".join(f"{v:.1f}" for v in p.en((0, 0, p.L))) for p in N if CAT[p.id]["tipo"] == "acople" and not ({(p.u, 0), (p.u, 1)} <= USADOS)]
+    assert len(libres) == 6 and sum(CAT[p.id]["tipo"] in ("habitat", "esclusa") for p in N) == 14 and len(N) <= 60, "la nota de la nave dice otra cosa"
     print(f"{f}: {len(N)} piezas, {m/1000:.0f} t en seco sin tanques, viga {max(xs)-min(xs):.1f} m, {len(libres)} puertos libres"); print("  " + "\n  ".join(libres))

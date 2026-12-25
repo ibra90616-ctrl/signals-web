@@ -30,6 +30,7 @@ def pista(M, w):
     for i in range(8):   # balizas: patas, luz ambar y un panel del tamano de una bandeja
         with M.en((15.9 * math.cos(TAU * (i + .5) / 8), 15.9 * math.sin(TAU * (i + .5) / 8), .0), rz=360 * (i + .5) / 8 + 90):
             [M.barra((.24 * math.cos(t), .24 * math.sin(t), 0), (.03 * math.cos(t), .03 * math.sin(t), .5), .012, "aluminio", 5) for t in (.5, 2.6, 4.7)]; M.cil((0, 0, .45), (0, 0, .62), .055, "plastico_viejo_naranja", 12, bd=.6); M.cil((0, 0, .62), (0, 0, .72), .05, "led_ambar", 12); M.cil((0, 0, .72), (0, 0, .75), .056, "aluminio", 12); M.cuad((-.16, -.08, .4), (.16, -.08, .4), (.16, -.24, .25), (-.16, -.24, .25), "panel_solar", n=(0, -1, 1), doble=True)
+    [M.col((-x, -y, -.5), (x, y, z)) for x, y in ((15, 6.2), (6.2, 15), (10.6, 10.6))]   # tres cajas cruzadas: el octogono donde apoyan las patas
 def berma(M, w, L=26.0, H=2.0):
     """Terraplen de 26 m que frena el polvo de los motores; el lado empinado mira a -Y."""
     s = SUELO[w][0]; k = (16, 8, 4)[M.q]; pf = [(-4.6, -.25), (-3.6, .15), (-1.3, H * .8), (-.3, H), (.7, H * .92), (3.2, H * .35), (6.2, .06), (7.4, -.25)]; f = lambda i, j: .16 * math.sin(i * 1.9 + j * 2.3) + .1 * math.sin(i * .7 + j)
