@@ -32,6 +32,9 @@ void fatal(const char* fmt, ...) {
     if (gOnFatal) gOnFatal(b);
     std::fflush(nullptr); std::_Exit(3);
 }
+std::string durStr(double s) {
+    if (!std::isfinite(s)) return "--"; const long long t = (long long)std::llround(maxv(0., s)); if (t < 100) return strf("%lld s", t); if (t < 3600) return strf("%lld min %02lld s", t / 60, t % 60); if (t < 86400) return strf("%lld h %02lld min", t / 3600, t / 60 % 60); return strf("%lld d %lld h", t / 86400, t / 3600 % 24);
+}
 std::string strf(const char* fmt, ...) {
     va_list a; va_start(a, fmt); va_list c; va_copy(c, a); int n = vsnprintf(nullptr, 0, fmt, a); va_end(a);
     std::string s((size_t)maxv(n, 0), 0); vsnprintf(s.data(), s.size() + 1, fmt, c); va_end(c); return s;

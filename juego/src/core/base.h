@@ -31,6 +31,7 @@ void logf(LogLevel l, const char* fmt, ...) __attribute__((format(printf, 2, 3))
 #define IG_ASSERT(c, ...) do { if (!(c)) ::ig::fatal("fallo interno: %s (%s:%d)", #c, __FILE__, __LINE__); } while (0)
 
 std::string strf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+std::string durStr(double s);   // "45 s", "12 min 05 s", "3 h 20 min", "12 d 7 h"
 
 // Segundos de reloj real desde el arranque.
 double nowSeconds();

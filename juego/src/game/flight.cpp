@@ -219,6 +219,11 @@ void FlightScene::checks(double dt) {
     if (still && landT > 1.6 && !landed) { landed = true; bool ok = !v->debris && !crashed; std::string s = F.water ? T("Amerizaje", "Splashdown") : v->body == EARTH ? T("Aterrizaje", "Landing") : strf(T("Aterrizaje: %s", "Landing: %s"), bodyName(v->body)); say(s + strf(T(" a %.1f m/s", " at %.1f m/s"), touchV), "flag", ok ? th::ok : th::warn); if (!shown && v->body == startB && best.met < 7200) { shown = resultsOn = true; Audio::get().music(ok ? Audio::Track::Triumph : Audio::Track::Failure); } else if (v->body != startB) { Audio::get().music(Audio::Track::Triumph); A.toast(strf(T("¡Llegaste! Estás en %s", "You made it! You are on %s"), v->body == MOON ? T("la Luna", "the Moon") : bodyName(v->body)), bodyIcon(v->body), th::ok, 8); } } if (!still && F.agl > v->len + 3 && landed) { landed = false; touchV = 0; }
     if (v->debris && launched) { deadT += dt; if (deadT > 4 && !shown && (v->rest || deadT > 12)) { shown = resultsOn = true; crashed = true; Audio::get().music(Audio::Track::Failure); } } else deadT = 0;
 }
+// Se puede saltar de una vez a otra hora si nada cambia en el camino: posada, o en una orbita cerrada que no roza el aire ni pasa cerca de otro cuerpo.
+bool FlightScene::canSkip() {
+    Vessel* v = V(); if (!v || !W.railsOk(*v) || warpCap() < 1e8) return false; if (v->rest || v->held || v->rail) return true; if (v->body == SUN) return false; const Body& B = body(v->body); const Elements o = elements(B.mu, v->r, v->v);
+    return o.e < 1 && o.rp > B.radius + maxv(B.atmTop, 9000.) && o.ra < (v->body == EARTH ? 3.2e8 : B.soi * .9);
+}
 void FlightScene::refreshNav(double dt) {
     Vessel* v = V(); if (!v) return; dvec3 r, u; v->hasTarget = targetState(W, *v, nav, r, u); v->target = r; if (!v->hasTarget && nav.ship) nav.clear(); v->nodeDir = dvec3(0); while (!ap.nodes.empty() && ap.mode == AP::Off && ap.nodes.front().t < W.t - 900 && !nav.burning) ap.nodes.erase(ap.nodes.begin());
     if (!ap.nodes.empty()) {
@@ -226,7 +231,8 @@ void FlightScene::refreshNav(double dt) {
         else { nav.rem = nav.rem - v->q * v->aFelt * (dt * W.warp); if (length(nav.rem) < .25 || dot(nav.rem, orbitAxes(v->r, v->v) * m.dv) < 0) { say(T("Maniobra terminada", "Burn complete"), "circle-check", th::ok); Audio::get().play(Snd::BeepHigh, .5f); ap.nodes.erase(ap.nodes.begin()); nav.burning = false; nav.remT = 0; } } v->nodeDir = length(nav.rem) > 1e-6 ? normalize(nav.rem) : dvec3(0);
     } else { nav.burning = false; nav.remT = 0; }
     // tiempo acelerado hasta una hora elegida o hasta donde el piloto necesita precision
-    if (std::isfinite(nav.warpTo)) { double d = nav.warpTo - W.t, mx = minv(W.maxWarp(*v), warpCap()); if (d <= 0) { nav.warpTo = NAN; W.warp = 1; } else { double w = 1; for (int i = 0; i < NW; i++) if (WARPS[i] <= mx && WARPS[i] * .4 < d) w = WARPS[i]; W.warp = w; } }
+    if (skip_ > 0) { const double a = skip_; skip_ -= dt; W.warp = 1; if (v->powered() || !canSkip()) skip_ = 0; else if (a > 1.1 && skip_ <= 1.1) { W.jump(skipTo); nav.warpTo = NAN; Fx::get().reset(); Renderer::get().resetHistory(); say(strf(T("Pasaron %s", "%s went by"), timeStr(skipTo - skipFrom).c_str()), "clock", th::blue); } }
+    else if (std::isfinite(nav.warpTo)) { double d = nav.warpTo - W.t, mx = minv(W.maxWarp(*v), warpCap()); if (d <= 0) { nav.warpTo = NAN; W.warp = 1; } else if (d > mx * 15 && canSkip()) { skip_ = 2.2; skipTo = nav.warpTo; skipFrom = W.t; W.warp = 1; } else { double w = 1; for (int i = 0; i < NW; i++) if (WARPS[i] <= mx && WARPS[i] * .4 < d) w = WARPS[i]; W.warp = w; } }
     if (ap.mode != AP::Off) W.warp = maxv(1., minv(W.warp, ap.warpHint(W, *v))); if (W.warp > 4) W.warp = minv(W.warp, warpCap()); if (ph == Ph::Count) W.warp = 1;
 }
 

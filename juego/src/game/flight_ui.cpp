@@ -10,14 +10,18 @@ static void row(Ui& u, Rect& r, const std::string& a, const std::string& b, vec4
 static void bar(Ui& u, const Rect& r, double k, vec4 c) { u.rect(r, rgb(0x0b0e11, .9f), r.h / 2); if (k > .001) u.rect({r.x, r.y, maxv(r.h, r.w * (float)clampv(k, 0., 1.)), r.h}, c, r.h / 2); }
 static vec4 level(double k) { return k > .35 ? th::ok : k > .12 ? th::warn : th::bad; }
 
+void FlightScene::skipUi() {
+    if (skip_ <= 0) return; Ui& u = Ui::get(); const float a = (float)(skip_ > 1.4 ? smoothstep(0., 1., (2.2 - skip_) / .8) : smoothstep(0., 1., skip_ / .8)); u.layer(3); u.rect({0, 0, u.W, u.H}, rgb(0x050709, a));
+    if (a > .5f) { const float b = (a - .5f) * 2; u.textIn({0, u.H / 2 - 52, u.W, 30}, T("Pasa el tiempo", "Time goes by"), 19, vec4(.62f, .67f, .72f, b), Fnt::M, Al::C); u.textIn({0, u.H / 2 - 18, u.W, 50}, timeStr(skipTo - skipFrom), 40, vec4(.95f, .96f, .97f, b), Fnt::CB, Al::C); } u.layer(0);
+}
 void FlightScene::ui() {
-    Ui& u = Ui::get(); Vessel* v = V(); if (mapOn) { map.ui(); if (v) topMid(*v); if (paused) pauseMenu(); if (setts) A.settingsUi(setts); if (guide) A.guideUi(guide); return; }
+    Ui& u = Ui::get(); Vessel* v = V(); if (mapOn) { map.ui(); if (v) topMid(*v); if (paused) pauseMenu(); if (setts) A.settingsUi(setts); if (guide) A.guideUi(guide); skipUi(); return; }
     if (v) markers(*v); if (walk.on) { walk.ui(); if (v) topMid(*v); }
     else if (v) { topLeft(*v); topMid(*v); stagePanel(*v); if (!plain(*v)) ballPanel(*v); rightSide(*v); toolbar(*v); padHint(*v); if (selP) partPopup(*v); }
     // ultimos avisos, y la alarma arriba
     float y = 172; int n = 0; if (v || !log.empty()) for (size_t i = log.size(); i-- > 0 && n < 7;) { auto& l = log[i]; if (l.t > 9) break; float a = (float)minv(1., (9 - l.t) * .8) * (n ? .82f : 1.f); u.icon({20, y + 1, 18, 18}, l.ic, fade(l.c, a)); std::string s = l.s + (l.n > 1 ? strf("  ×%d", l.n) : ""); u.text(47, y + 1, s, 16, rgb(0, a * .7f), Fnt::M); u.text(46, y, s, 16, fade(i + 1 == log.size() ? th::txt : th::dim, a), Fnt::M); y += 25; n++; }
     if (alarmT > 0 && !paused) { float w = u.width(alarm, 21, Fnt::CS) + 70, bl = alarmLv > 1 ? .75f + .25f * std::sin(u.time * 9) : 1; Rect r{(u.W - w) / 2, 98, w, 42}; u.rect(r, alarmLv > 1 ? rgb(0x7c1d18, .94f * bl) : rgb(0x4a3607, .94f), 6); u.border(r, alarmLv > 1 ? th::bad : th::warn, 6); u.icon({r.x + 14, r.y + 10, 22, 22}, "triangle-alert", alarmLv > 1 ? rgb(0xffd9d4) : th::warn); u.textIn({r.x + 46, r.y, w - 56, r.h}, alarm, 21, th::txt, Fnt::CS); }
-    if (!v && !resultsOn && deadT > .5) { u.textIn({0, u.H * .4f, u.W, 60}, T("Se perdió la señal", "Signal lost"), 44, th::txt, Fnt::CB, Al::C); } if (resultsOn) results(); if (paused) pauseMenu(); if (setts) A.settingsUi(setts); if (guide) A.guideUi(guide);
+    if (!v && !resultsOn && deadT > .5) { u.textIn({0, u.H * .4f, u.W, 60}, T("Se perdió la señal", "Signal lost"), 44, th::txt, Fnt::CB, Al::C); } skipUi(); if (resultsOn) results(); if (paused) pauseMenu(); if (setts) A.settingsUi(setts); if (guide) A.guideUi(guide);
 }
 void FlightScene::topLeft(Vessel& v) {
     Ui& u = Ui::get(); const Flight& F = v.fl; const Body& B = body(v.body); Rect r{16, 16, 372, 134}; u.panel(r); Rect a{r.x + 16, r.y + 10, 168, 70}, b{r.x + 196, r.y + 10, 168, 70}; if (!spdSet) spd = v.body != SUN && F.alt < maxv(B.atmTop * .45, 9e3) ? 0 : 1; if (spd == 2 && !v.hasTarget) spd = 1;
