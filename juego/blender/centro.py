@@ -154,7 +154,9 @@ class Masa:
             P = P @ s.T[:3, :3].T + s.T[:3, 3]; N = N @ s.Ri
             if not s.rig: N = _uu(N)
             if s.esp: P, N, U = P[:, ::-1], N[:, ::-1], U[:, ::-1]; b = b[:, ::-1] if isinstance(b, np.ndarray) else b
-        c = P.shape[1]; G = np.broadcast_to(np.asarray(s.bd if b is None else b, np.float32), P.shape[:2]); (s.b4 if c == 4 else s.b3).append((P, N, U, np.full(len(P), s.mi(m)), G))
+        # Desgaste: un numero es para la cara entera y se comprime (desde .7 el motor le saca la mitad de la pintura); los chaflanes mandan matrices y van tal cual.
+        b = s.bd if b is None else b; b = min(b, .42 + max(0, b - .42) * .28) if np.ndim(b) == 0 else b
+        c = P.shape[1]; G = np.broadcast_to(np.asarray(b, np.float32), P.shape[:2]); (s.b4 if c == 4 else s.b3).append((P, N, U, np.full(len(P), s.mi(m)), G))
     def tris(s): return sum(len(b[0]) for b in s.b4) * 2 + sum(len(b[0]) for b in s.b3)
     # ---- enganches, luces, colisionadores
     def eng(s, n, p, r=None, tam=None):
@@ -179,7 +181,7 @@ class Masa:
         if not s.on: return
         lo, hi = np.minimum(a, b), np.maximum(a, b); d = hi - lo; w = s.bd if bd is None else bd
         if ch > 0 and s.q == 0 and not sin:
-            ch = min(ch, d.min() * .45); c, h = (lo + hi) / 2, d / 2; e, k, n, e3, k3, n3 = _CH; P = c + e * (h - ch * (1 - k)); V = (lambda P, n: _veta(_uvn(P, n), n, d)) if m in VETA else _uvn; s._add(P, n, V(P, n), m, np.where(np.arange(18)[:, None] < 6, w * .6, min(1, w * 3.2))); P = c + e3 * (h - ch * (1 - k3)); s._add(P, n3, V(P, n3), m, min(1, w * 3.2)); return
+            ch = min(ch, d.min() * .45); c, h = (lo + hi) / 2, d / 2; e, k, n, e3, k3, n3 = _CH; P = c + e * (h - ch * (1 - k)); V = (lambda P, n: _veta(_uvn(P, n), n, d)) if m in VETA else _uvn; s._add(P, n, V(P, n), m, np.where(np.arange(18)[:, None] < 6, w * .6, min(1, w * 3.2))); P = c + e3 * (h - ch * (1 - k3)); s._add(P, n3, V(P, n3), m, np.full((1, 1), min(1, w * 3.2))); return
         cs = [i for i in range(6) if _LET[i] not in sin]
         if paso is None: P = lo + _CP[cs] * d; U = np.stack([_uvcaja(P[j], i) for j, i in enumerate(cs)]); s._add(P, _CN[cs], _veta(U, _CN[cs], d) if m in VETA else U, m, w); return
         pa = (paso,) * 3 if isinstance(paso, (int, float)) else paso; f = (1.0, 2.2, 5.0)[s.q]; X = [np.linspace(lo[j], hi[j], max(1, math.ceil(d[j] / (pa[j] * f) - 1e-6)) + 1) if pa[j] else np.array((lo[j], hi[j])) for j in range(3)]
@@ -288,8 +290,8 @@ class Masa:
         else: s.extru(sR(b * .8, h), p0, p1, m, arriba, False)
     def vigaC(s, p0, p1, h, b, m, arriba=None, t=.012): s.extru(sC(h, b, t) if s.q == 0 else [(0, -h / 2), (b, -h / 2), (b, h / 2), (0, h / 2)], p0, p1, m, arriba, False)
     def vigaL(s, p0, p1, a, m, arriba=None, t=.01): s.extru(sL(a, t) if s.q == 0 else [(0, 0), (a, 0), (0, a)], p0, p1, m, arriba, False)
-    def cil(s, p0, p1, r, m, n=12, r1=None, tapas="01", bd=None):
-        """Cilindro o cono truncado entre dos puntos."""
+    def cil(s, p0, p1, r, m, n=12, r1=None, tapas="01", bd=None, cortes=None):
+        """Cilindro o cono truncado entre dos puntos. cortes: anillos extra para la oclusion (distancia a cada punta, o lista de fracciones)."""
         if not s.on: return
         n = s.nl(n); r1 = r if r1 is None else r1; M, L = _marco(p0, p1)
         if L < 1e-7: return
@@ -297,7 +299,9 @@ class Masa:
         A, D, H = np.stack([c * r, d * r, o], 1), np.stack([c * r1, d * r1, o + L], 1), np.stack([c * q, d * q, o + k * q], 1); W0, W1 = np.stack([u, o], 1), np.stack([u, o + L], 1); b = s.bd * .4 if bd is None else bd
         with s.en(M=M):
             if r1 < 1e-7: s._add(np.stack([A[i], A[j], D[i]], 1), np.stack([H[i], H[j], _uu(H[i] + H[j])], 1), np.stack([W0[i], W0[j], (W1[i] + W1[j]) / 2], 1), m, b)
-            else: s._add(np.stack([A[i], A[j], D[j], D[i]], 1), np.stack([H[i], H[j], H[j], H[i]], 1), np.stack([W0[i], W0[j], W1[j], W1[i]], 1), m, b)
+            else:
+                fr = [0, 1] if not cortes or s.q > 1 else [0, *([cortes / L, 1 - cortes / L] if isinstance(cortes, (int, float)) and cortes < L * .45 else cortes if not isinstance(cortes, (int, float)) else []), 1]
+                for f, g in zip(fr[:-1], fr[1:]): a0, a1, w0, w1 = A + (D - A) * f, A + (D - A) * g, W0 + (W1 - W0) * f, W0 + (W1 - W0) * g; s._add(np.stack([a0[i], a0[j], a1[j], a1[i]], 1), np.stack([H[i], H[j], H[j], H[i]], 1), np.stack([w0[i], w0[j], w1[j], w1[i]], 1), m, b)
             if "0" in tapas and r > 0: s._poli(A[:-1, :2], 0, -1, m)
             if "1" in tapas and r1 > 1e-7: s._poli(D[:-1, :2], L, 1, m)
     def barra(s, p0, p1, r, m, n=6): s.cil(p0, p1, r, m, n, tapas="")
@@ -462,22 +466,30 @@ B._bordes = _bordes_masa
 _CACHE = os.environ.get("IGNIS_CACHE", os.path.join(tempfile.gettempdir(), "ignis_ao"))
 def oclusion(o, dist, muestras=48, suelo=None, retiro=.35):
     """Oclusion por esquina medida un poco adentro de cada cara (no en la arista, que siempre da negro) y promediada entre esquinas
-    coincidentes de igual normal. Los vidrios, rejillas y calcomanias no tapan. Se guarda en cache por contenido."""
+    coincidentes de igual normal. En las caras mucho mas grandes que 'dist', y en las que tienen todas las esquinas metidas dentro de otra
+    pieza, pesa ademas una muestra del centro: si no, una viga con las puntas adentro de las columnas quedaria negra entera. Los vidrios, rejillas y calcomanias no tapan. Cache por contenido."""
     me = o.data; nl, nf = len(me.loops), len(me.polygons); P, N, ls, lt, mi = np.empty(nl * 3, np.float32), np.empty(nl * 3, np.float32), *(np.empty(nf, np.int32) for _ in range(3)); me.vertices.foreach_get("co", P); me.corner_normals.foreach_get("vector", N); P, N = P.reshape(-1, 3), N.reshape(-1, 3)
     for a, v in (("loop_total", lt), ("loop_start", ls), ("material_index", mi)): me.polygons.foreach_get(a, v)
     nom = [m.name.split(".")[0] for m in me.materials]; tapa = np.array([not (n in SIN_AO or n.startswith(("luz_", "led_"))) for n in nom])[mi]
     def escribir(a): (me.color_attributes.get("AO") or me.color_attributes.new("AO", "FLOAT_COLOR", "CORNER")).data.foreach_set("color", np.repeat(a.astype(np.float32)[:, None], 4, 1).ravel())
-    h = hashlib.md5(); [h.update(x) for x in (np.round(P, 3).tobytes(), np.round(N, 2).tobytes(), tapa.tobytes(), repr((dist, muestras, suelo, retiro, 3)).encode())]; f = os.path.join(_CACHE, h.hexdigest() + ".npy")
+    C = np.add.reduceat(P, ls) / lt[:, None]; fn = np.repeat(_uu(np.add.reduceat(N, ls)), lt, 0); al = np.maximum.reduceat(np.abs(((P - np.repeat(C, lt, 0)) * fn).sum(1)), ls); al[al < 4e-4] = 0  # alabeo: cuanto se aparta la cara de su plano medio
+    rc = np.linalg.norm(P - np.repeat(C, lt, 0), axis=1); gr = np.minimum.reduceat(rc, ls) > 1.6 * dist  # caras grandes
+    h = hashlib.md5(); [h.update(x) for x in (np.round(P, 3).tobytes(), np.round(N, 2).tobytes(), tapa.tobytes(), repr((dist, muestras, suelo, retiro, 4)).encode())]; f = os.path.join(_CACHE, h.hexdigest() + ".npy")
     if os.path.exists(f): escribir(np.load(f).astype(np.float32) / 255); return True
-    C = np.add.reduceat(P, ls) / lt[:, None]; d = np.repeat(C, lt, 0) - P; L = np.linalg.norm(d, axis=1); fn = np.repeat(_uu(np.add.reduceat(N, ls)), lt, 0); Pp = P + d * np.minimum(.33, retiro * dist / np.maximum(L, 1e-6))[:, None] + fn * max(2e-4, dist * 3e-4)
+    d = np.repeat(C, lt, 0) - P; L = np.linalg.norm(d, axis=1); Pp = P + d * np.minimum(.33, retiro * dist / np.maximum(L, 1e-6))[:, None] + fn * (max(2e-4, dist * 3e-4) + 1.4 * np.repeat(al, lt))[:, None]; Pc = np.repeat(C, lt, 0) + (P - np.repeat(C, lt, 0)) * .12 + (Pp - P - d * np.minimum(.33, retiro * dist / np.maximum(L, 1e-6))[:, None])
     def malla(n, V, q):
         V = V[np.repeat(q, lt)]; l = lt[q]; m = bpy.data.meshes.new(n); m.vertices.add(len(V)); m.vertices.foreach_set("co", V.astype(np.float32).ravel()); m.loops.add(len(V)); m.loops.foreach_set("vertex_index", np.arange(len(V), dtype=np.int32)); m.polygons.add(len(l)); m.polygons.foreach_set("loop_start", (np.cumsum(l) - l).astype(np.int32)); m.update(calc_edges=True); m.materials.append(bpy.data.materials.get("gris_ao") or bpy.data.materials.new("gris_ao")); x = bpy.data.objects.new(n, m); bpy.context.collection.objects.link(x); return x
     a, b = malla("ao_a", Pp, np.ones(nf, bool)), malla("ao_b", P, tapa); s = bpy.context.scene; otros = [(q, q.hide_render) for q in bpy.data.objects if q not in (a, b)]; ps = None
     for q, _ in otros: q.hide_render = True
     if suelo is not None: g = 4000.0; ps = obj("piso", [(-g, -g, suelo), (g, -g, suelo), (g, g, suelo), (-g, g, suelo)], [(0, 1, 2, 3)], "hormigon")
-    ca = a.data.color_attributes.new("AO", "FLOAT_COLOR", "CORNER"); a.data.color_attributes.active_color = ca; s.cycles.samples = muestras; s.render.bake.target = "VERTEX_COLORS"; s.world.light_settings.distance = dist; bpy.context.view_layer.update()
-    for q in list(s.objects): q.select_set(False)
-    a.select_set(True); bpy.context.view_layer.objects.active = a; bpy.ops.object.bake(type="AO"); v = np.empty(nl * 4, np.float32); a.data.color_attributes["AO"].data.foreach_get("color", v); v = v.reshape(-1, 4)[:, 0]
+    s.cycles.samples = muestras; s.render.bake.target = "VERTEX_COLORS"; s.world.light_settings.distance = dist
+    def hornear(o_):
+        ca = o_.data.color_attributes.new("AO", "FLOAT_COLOR", "CORNER"); o_.data.color_attributes.active_color = ca; bpy.context.view_layer.update()
+        for q in list(s.objects): q.select_set(False)
+        o_.select_set(True); bpy.context.view_layer.objects.active = o_; bpy.ops.object.bake(type="AO"); v = np.empty(len(o_.data.loops) * 4, np.float32); o_.data.color_attributes["AO"].data.foreach_get("color", v); return v.reshape(-1, 4)[:, 0]
+    v = hornear(a); osc = (np.maximum.reduceat(v, ls) < .12) & (np.minimum.reduceat(rc, ls) > .03); q = gr | osc
+    if q.any():
+        c = malla("ao_c", Pc, q); a.hide_render = True; vc = hornear(c); lg = lt[q]; mc = np.repeat(np.add.reduceat(vc, np.cumsum(lg) - lg) / lg, lg); quitar(c); k = np.repeat(q, lt); w = np.maximum(np.clip((rc[k] / dist - 1.6) / 3.5, 0, .8), .85 * np.repeat(osc, lt)[k]); v[k] += (mc - v[k]) * w
     for q, r in otros: q.hide_render = r
     quitar(a, b); quitar(ps) if ps else None
     k = np.concatenate([np.round(P * 500), np.round(N * 12)], 1).astype(np.int64); _, inv, n = np.unique(k, axis=0, return_inverse=True, return_counts=True); inv = inv.reshape(-1); v = np.clip((np.bincount(inv, v) / n)[inv], 0, 1); v[np.repeat(np.array([x == "calco" or x.startswith(("luz_", "led_")) for x in nom])[mi], lt)] = 1
@@ -848,7 +860,7 @@ def banco_trabajo(M, w=2.4, d=.8, h=.9, cosas=True, tope="madera_vieja", rz=0):
         t = R.randint(0, 6); y = -R.uniform(.25, d - .3)
         with M.en((x, y, h), rz=R.uniform(-25, 25)):
             if t == 0: M.caja((-.14, -.1, 0), (.14, .1, .16), R.choice(("plastico_rojo", "plastico_azul", "pintura_gris")), ch=.012); M.tubo([(-.06, 0, .16), (-.06, 0, .2), (.06, 0, .2), (.06, 0, .16)], .008, "plastico_negro", 6)
-            elif t == 1: [M.cil((R.uniform(-.1, .1), R.uniform(-.12, .12), 0), (R.uniform(-.1, .1) * 0 + (i - 1) * .07, 0, .0) if False else ((i - 1) * .07, .0, R.uniform(.08, .2)), .025, R.choice(("aluminio", "acero", "laton")), 10) for i in range(3)]
+            elif t == 1: [M.cil((R.uniform(-.1, .1), R.uniform(-.12, .12), 0), ((i - 1) * .07, .0, R.uniform(.08, .2)), .025, R.choice(("aluminio", "acero", "laton")), 10) for i in range(3)]
             elif t == 2: trapo(M, (0, 0, 0), (.3, .24), .04, 0, R.choice(("tela_gris", "tela_naranja", "tela_azul")), n=7)
             elif t == 3: M.caja((-.15, -.11, 0), (.15, .11, .02), "papel"); M.calco("marcador_%d" % R.randint(0, 4), (0, 0, .02), (0, 0, 1), .05); M.barra((-.05, -.05, .025), (.09, .02, .025), .004, "plastico_azul", 5)
             elif t == 4: rollo(M, (0, 0, 0), .05, .037, .045, R.choice(("cinta_plata", "cinta_aislante"))); M.barra((-.1, .1, .01), (.12, .13, .01), .008, "acero", 6)
@@ -863,7 +875,7 @@ def puente_grua(M, luz_, x=0.0, e=1.0, carro=0.0, gancho=5.0, m="pintura_amarill
         with M.hasta(0): [M.caja((X + sx * B_ / 2, y - .015 * e, .2 * e), (X + sx * (B_ / 2 + .06 * e), y + .015 * e, .1 * e + H), m) for y in np.linspace(-Y + 1.5 * e, Y - 1.5 * e, n)]
         M.caja((X - .05 * e, -Y + .7 * e, .15 * e + H), (X + .05 * e, Y - .7 * e, .24 * e + H), "acero")
         with M.en((X + sx * (B_ / 2 + .35 * e), 0, .15 * e + H * .75)): M.caja((-.35 * e, -Y + .8 * e, -.04), (.35 * e, Y - .8 * e, 0), "chapa_diamante"); baranda(M, [(sx * .33 * e, -Y + .8 * e, 0), (sx * .33 * e, Y - .8 * e, 0)], "pintura_amarilla", 1.05, 2.2 * max(1, e * .8))
-        M.calco("oxido_chorreado_%d" % M.rnd.randint(0, 2), (X + sx * (B_ / 2 + .002), Y * M.rnd.uniform(-.7, .7), .15 * e + H * .7), (sx, 0, 0), H * .7); peligro(M, (X - sx * 0, Y - .6 * e, .15 * e + H / 2 - 0), (X, Y - .6 * e, .15 * e + H / 2 + .01), .01) if False else None
+        M.calco("oxido_chorreado_%d" % M.rnd.randint(0, 2), (X + sx * (B_ / 2 + .002), Y * M.rnd.uniform(-.7, .7), .15 * e + H * .7), (sx, 0, 0), H * .7)
     for sy in (-1, 1):
         y = sy * (Y - .25 * e); M.caja((x - a - 1.1 * e, y - .22 * e, .12 * e), (x + a + 1.1 * e, y + .22 * e, .72 * e), m, ch=.04 * e)
         for sx in (-1, 1): X = x + sx * (a + .7 * e); M.cil((X, y - .09 * e, .2 * e), (X, y + .09 * e, .2 * e), .2 * e, "acero", 16); M.caja((X + sx * .4 * e, y - .1 * e, .3 * e), (X + sx * .52 * e, y + .1 * e, .5 * e), "goma", ch=.02 * e); M.cil((X, y - sy * .22 * e, .5 * e), (X, y - sy * .7 * e, .5 * e), .13 * e, "pintura_gris", 12)
@@ -881,7 +893,7 @@ def puente_grua(M, luz_, x=0.0, e=1.0, carro=0.0, gancho=5.0, m="pintura_amarill
 def cono(M, p, h=.72, caido=False, rz=0):
     """Cono vial con bandas reflectivas, sucio y algo torcido."""
     with M.en(p, rz=rz or M.rnd.uniform(0, 360), rx=0 if not caido else 78):
-        e = h / .72; t = M.rnd.uniform(-.02, .02) * e; f = lambda z: (.135 - .112 * z / (.72 * e)) * e if False else .135 * e - .112 * z / .72
+        e = h / .72; t = M.rnd.uniform(-.02, .02) * e; f = lambda z: .135 * e - .112 * z / .72
         M.losa(sRR(.38 * e, .38 * e, .05 * e, 2), 0, .035 * e, "goma", liso=50); Z = [.03, .2, .32, .42, .52, .7]; S = [[(t * (z / .7) ** 2 + (.135 - .15 * z) * e * math.cos(a), (.135 - .15 * z) * e * math.sin(a), z * e) for a in np.arange(M.nl(16)) * TAU / M.nl(16)] for z in Z]; M.loft(S, "plastico_naranja", liso=60, tapas=(False, True), mats=lambda i, j: "plastico_blanco" if i in (1, 3) else None, bd=.5); M.calco("polvo_gris", (0, -.12 * e, .14 * e), (0, -1, .15), .12) if not caido else None
 def montacargas(M, h_unas=.12):
     """Autoelevador de 3 t, frente -Y (unas), con anos de golpes."""
@@ -916,7 +928,7 @@ def carroceria(M, E, m, pozos=(), liso=30, mp="pintura_negra", bd=.5):
     de los guardabarros, que se cortan de verdad en el nivel cercano."""
     V, F = [], []; k = len(E[0][1])
     for y, h in E: V += [(x, y, z) for x, z in h] + [(-x, y, z) for x, z in h[::-1] if x > 1e-6]
-    n = len(V) // len(E); [F.append((i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)) for i in range(len(E) - 1) for j in range(n)]; F += [tuple(range(n))[::-1] if False else tuple(range(n)), tuple(range((len(E) - 1) * n, len(E) * n))[::-1]]
+    n = len(V) // len(E); [F.append((i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)) for i in range(len(E) - 1) for j in range(n)]; F += [tuple(range(n)), tuple(range((len(E) - 1) * n, len(E) * n))[::-1]]
     o = obj("carr", V, F, m, suave=liso); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); sombreado(o, liso)
     for y, z, r, x, w in pozos if M.q == 0 else ():
         for sx in (-1, 1): c = cilindro("poz", r, 0, w, mp, 24); mover(c, (0, 0, -w / 2)); mover(c, (sx * x, y, z), (0, math.pi / 2, 0)); q = o.modifiers.new("b", "BOOLEAN"); q.operation = "DIFFERENCE"; q.object = c; q.solver = "EXACT"; q.material_mode = "TRANSFER"; aplicar(o); quitar(c)
@@ -931,7 +943,7 @@ def camioneta(M, m="pintura_blanca"):
     P = lambda w, zb, zt, c=.03, zm=.86: [(0, zb), (w - .07, zb), (w, zb + .09), (w + .012, zm), (w, zm + .02), (w - .012, zt - .07), (w - .075, zt), (0, zt + c)]
     carroceria(M, [(-2.62, P(W - .06, .52, .98)), (-2.55, P(W - .01, .47, 1.05)), (-2.2, P(W, .45, 1.08)), (-1.25, P(W, .45, 1.13)), (-1.0, P(W, .45, 1.14, .0)), (.52, P(W, .45, 1.14, .0)), (.58, P(W - .01, .45, 1.13, .0))], m, [(-1.72, .36, .47, .86, .42)])
     carroceria(M, [(.62, P(W, .5, 1.12, .0)), (2.5, P(W, .5, 1.12, .0)), (2.56, P(W - .02, .52, 1.1, .0))], m, [(1.62, .36, .47, .86, .42)])
-    with M.gasto(.6): M.caja((-.8, .7, 1.119), (.8, 2.48, 1.124), "pintura_negra", bd=0); M.caja((-.8, .68, .7), (.8, 2.5, .72), g) if False else None; [M.caja((sx * .8 - .02 * (sx > 0) * 0, .64, 1.1), (sx * (W + .005), 2.54, 1.16), m, ch=.012) for sx in (-1, 1)]; M.caja((-W, .62, 1.1), (W, .72, 1.16), m, ch=.012); M.caja((-W, 2.47, 1.1), (W, 2.56, 1.16), m, ch=.012)
+    with M.gasto(.6): M.caja((-.8, .7, 1.119), (.8, 2.48, 1.124), "pintura_negra", bd=0); [M.caja((sx * .8 - .02 * (sx > 0) * 0, .64, 1.1), (sx * (W + .005), 2.54, 1.16), m, ch=.012) for sx in (-1, 1)]; M.caja((-W, .62, 1.1), (W, .72, 1.16), m, ch=.012); M.caja((-W, 2.47, 1.1), (W, 2.56, 1.16), m, ch=.012)
     # cabina: volumen de vidrio, techo y parantes
     zc, zt = 1.13, 1.74; A = lambda z: (z - zc) / (zt - zc); yf = lambda z: mezcla(-1.02, -.38, A(z)); yb = lambda z: mezcla(.54, .42, A(z)); wx = lambda z: mezcla(W - .06, W - .2, A(z)); an = lambda z, d=0: [(-wx(z) + d, yf(z) + d, z), (wx(z) - d, yf(z) + d, z), (wx(z) - d, yb(z) - d, z), (-wx(z) + d, yb(z) - d, z)]
     M.loft([an(zc - .02, .02), an(zt, .02)], "vidrio_oscuro", liso=0, bd=0); M.loft([an(zt - .03, -.01), an(zt + .02, 0), an(zt + .055, .06), an(zt + .075, .2)], m, tapas=(False, True), liso=50, bd=.4)
@@ -952,7 +964,7 @@ def camioneta(M, m="pintura_blanca"):
     [M.viga((x, -2.4, .42), (x, 2.5, .46), .08, .12, "pintura_negra") for x in (-.42, .42)]; M.barra((.5, .4, .33), (.55, 2.6, .36), .03, "oxidado", 8); M.caja((-.35, -2.3, .3), (.35, -.4, .46), "hollin", ch=.03); M.caja((.45, .55, .32), (.75, 1.0, .52), "pintura_negra", ch=.03)
     # lineas de puertas, manijas, molduras, espejos
     for sx in (-1, 1):
-        x = sx * (W + .011); [M.caja((x - .003, y - .004, .5), (x + .003, y + .004, 1.12), "pintura_negra", bd=0) for y in (-1.02, .3)]; M.caja((x - .003, -1.02, .5), (x + .003, .3, .507), "pintura_negra", bd=0); M.caja((x - .008, .08, .95), (x + .014, .24, .985), "acero", ch=.006); M.caja((x - .01, -2.2, .70), (x + .012, .56, .75), "plastico_negro") if False else M.caja((x - .006, -1.2, .66), (x + .008, .56, .7), "goma"); M.caja((x - .004, .66, .66), (x + .008, 1.1, .7), "goma"); M.caja((x - .004, 2.14, .66), (x + .008, 2.5, .7), "goma"); M.barra((sx * .9, -.88, 1.16), (sx * 1.1, -.92, 1.26), .012, "plastico_negro", 6); M.caja((sx * 1.04, -.97, 1.2), (sx * 1.24, -.9, 1.44), "plastico_negro", ch=.015); M.caja((sx * 1.06, -.899, 1.22), (sx * 1.22, -.896, 1.42), "espejo")
+        x = sx * (W + .011); [M.caja((x - .003, y - .004, .5), (x + .003, y + .004, 1.12), "pintura_negra", bd=0) for y in (-1.02, .3)]; M.caja((x - .003, -1.02, .5), (x + .003, .3, .507), "pintura_negra", bd=0); M.caja((x - .008, .08, .95), (x + .014, .24, .985), "acero", ch=.006); M.caja((x - .006, -1.2, .66), (x + .008, .56, .7), "goma"); M.caja((x - .004, .66, .66), (x + .008, 1.1, .7), "goma"); M.caja((x - .004, 2.14, .66), (x + .008, 2.5, .7), "goma"); M.barra((sx * .9, -.88, 1.16), (sx * 1.1, -.92, 1.26), .012, "plastico_negro", 6); M.caja((sx * 1.04, -.97, 1.2), (sx * 1.24, -.9, 1.44), "plastico_negro", ch=.015); M.caja((sx * 1.06, -.899, 1.22), (sx * 1.22, -.896, 1.42), "espejo")
         M.calco("peg_cohete", (x + sx * .002, -.36, .88), (sx, 0, 0), .28, 0); M.numero(218, (x + sx * .002, 1.62, .98), (sx, 0, 0), .14); M.calco("polvo_rojo", (x + sx * .002, -.6, .58), (sx, 0, 0), .32); M.calco("rasponazo_1", (x + sx * .003, .95, .86), (sx, 0, 0), .14, 4); M.calco("oxido_%d" % (sx > 0), (x + sx * .003, 2.3, .62), (sx, 0, 0), .2); M.calco("oxido_0", (x + sx * .003, .42, .56), (sx, 0, 0), .16); M.calco("polvo_rojo", (x + sx * .002, 2.25, .75), (sx, 0, 0), .3)
     # caja: carga, arco y baliza
     for sx in (-1, 1): M.tubo([(sx * .84, .7, 1.14), (sx * .8, .7, 1.86), (sx * .8, 2.3, 1.86), (sx * .84, 2.42, 1.14)], .022, g, 8, codo=.1)
@@ -987,22 +999,22 @@ def camion_cisterna(M):
     M.caja((-.42, -1.9, zc + R + .02), (.42, 4.2, zc + R + .05), "rejilla"); [M.viga((sx * .42, -1.9, zc + R + .03), (sx * .42, 4.2, zc + R + .03), .04, .06, "pintura_amarilla") for sx in (-1, 1)]; baranda(M, [(.42, -1.9, zc + R + .05), (.42, 4.2, zc + R + .05)], "pintura_amarilla", .9, 1.5, False)
     for y in (-.9, 1.0, 2.9): M.cil((0, y, zc + R), (0, y, zc + R + .16), .26, "acero", 20); M.cil((0, y, zc + R + .16), (0, y, zc + R + .2), .3, "acero", 20); [M.cil((.27 * math.cos(a), y + .27 * math.sin(a), zc + R + .15), (.27 * math.cos(a), y + .27 * math.sin(a), zc + R + .235), .016, "acero_oscuro", 6) for a in np.arange(8) * TAU / 8]; M.tubo([(-.14, y + .4, zc + R), (-.14, y + .4, zc + R + .3), (-.28, y + .4, zc + R + .3)], .03, "acero", 8, codo=.05)
     with M.en((-.5, 4.86, .9), rz=180): gatera(M, 2.5, False, "acero", .4, .1)
-    M.caja((-.75, 4.35, .55), (.75, 4.9, 1.35), "aluminio", ch=.015); M.caja((-.68, 4.9, .62), (.68, 4.905, 1.28), "pintura_gris"); [cano(M, [(x, 4.85, .95), (x, 5.02, .95)], .055, "acero", pernos=8) or valvula(M, (x, 4.6, 1.42), .04, (1, 0, 0), (0, 0, 1), "laton") for x in (-.45, 0, .45)]; [manometro(M, (x, 4.905, 1.2), (0, 1, 0), .055) for x in (-.22, .22)]; M.caja((-1.2, 4.72, .5), (1.2, 4.84, .72), "pintura_gris_osc", ch=.02); [M.caja((sx * .85, 4.84, .54), (sx * 1.15, 4.87, .68), "plastico_rojo", ch=.008) for sx in (-1, 1)]; [M.caja((sx * 1.2 - .04, -.4, .5), (sx * 1.2 + .04, 1.3, .95), "acero") if False else M.caja((sx * .6, -1.9, .5), (sx * 1.18, .9, 1.0), "pintura_gris" if sx < 0 else "aluminio", ch=.03) for sx in (-1, 1)]; M.cil((-.95, -2.2, .72), (-.95, -2.75, .72), .28, "acero_oscuro", 18); M.tubo([(-.6, -2.62, 1.0), (-1.1, -2.62, 1.1), (-1.1, -2.62, 3.1), (-1.1, -2.5, 3.25)], .06, "hollin", 10, codo=.1)
+    M.caja((-.75, 4.35, .55), (.75, 4.9, 1.35), "aluminio", ch=.015); M.caja((-.68, 4.9, .62), (.68, 4.905, 1.28), "pintura_gris"); [cano(M, [(x, 4.85, .95), (x, 5.02, .95)], .055, "acero", pernos=8) or valvula(M, (x, 4.6, 1.42), .04, (1, 0, 0), (0, 0, 1), "laton") for x in (-.45, 0, .45)]; [manometro(M, (x, 4.905, 1.2), (0, 1, 0), .055) for x in (-.22, .22)]; M.caja((-1.2, 4.72, .5), (1.2, 4.84, .72), "pintura_gris_osc", ch=.02); [M.caja((sx * .85, 4.84, .54), (sx * 1.15, 4.87, .68), "plastico_rojo", ch=.008) for sx in (-1, 1)]; [M.caja((sx * .6, -1.9, .5), (sx * 1.18, .9, 1.0), "pintura_gris" if sx < 0 else "aluminio", ch=.03) for sx in (-1, 1)]; M.cil((-.95, -2.2, .72), (-.95, -2.75, .72), .28, "acero_oscuro", 18); M.tubo([(-.6, -2.62, 1.0), (-1.1, -2.62, 1.1), (-1.1, -2.62, 3.1), (-1.1, -2.5, 3.25)], .06, "hollin", 10, codo=.1)
     [manguera(M, (sx * 1.02, 1.2, .78), .22, 4, .035, "goma", (sx, 0, 0)) for sx in (1,)]
     # avisos
     F = _marco((0, 0, zc), (0, 1, zc), (0, 0, 1))[0]
     with M.en(M=F):
         for a, g in ((180, 90), (0, -90)): M.calco_cil("lox", R + .002, a - 8 * (1 if a else -1), 2.1, .5, g); M.calco_cil("inflamable", R + .002, a - 6 * (1 if a else -1), 3.6, .42, g); M.calco_cil("negro_chorreado_0", R + .002, a - 28 * (1 if a else -1), 1.0, .8, g); M.calco_cil("oxido_chorreado_1", R + .002, a - 25 * (1 if a else -1), 2.9, .7, g); M.calco_cil("velocidad_20", R + .002, a - 5 * (1 if a else -1), -1.2, .3, g); M.calco_cil("polvo_rojo", R + .002, a + 25 * (1 if a else -1), 3.4, .6, g); M.calco_cil("rasponazo_2", R + .002, a + 3 * (1 if a else -1), -.2, .3, g)
-    M.calco("gas_comprimido", (.0, 4.79, 2.5), (0, 1, 0), .3) if False else None; M.calco("no_abrir", (-.2, 4.9055, .75), (0, 1, 0), .09); M.numero(4, (.95, 4.0, zc + .0), (0, 1, 0), .01) if False else None
+    M.calco("no_abrir", (-.2, 4.9055, .75), (0, 1, 0), .09)
     M.col((-1.25, -4.85, 0), (1.25, -2.7, 3.0)); M.col((-1.2, -2.7, 0), (1.2, 4.95, 3.5))
 def barrera(M):
     """Defensa de hormigon tipo Jersey de 2,4 m, golpeada, con franja naranja gastada."""
     P = [(-.3, 0), (.3, 0), (.3, .07), (.18, .28), (.1, .82), (-.1, .82), (-.18, .28), (-.3, .07)]; L = 1.2
-    M.extru(P, (-L, 0, 0), (L, 0, 0), "hormigon_claro", (0, 0, 1), True, 0, .12, .25); X = [-L + .02, -.55, -.5, .05, .1, .62, .66, L - .02]
+    M.extru(P, (-L, 0, 0), (L, 0, 0), "hormigon", (0, 0, 1), True, 0, .12, .25); X = [-L + .02, -.55, -.5, .05, .1, .62, .66, L - .02]
     for sg in (-1, 1):
         for i, m in ((0, "pintura_naranja"), (2, "pintura_blanca"), (4, "pintura_naranja"), (6, "pintura_blanca")): a, b = X[i], X[i + 1]; q = lambda x, z: (x, sg * (mezcla(.18, .1, (z - .28) / .54) + .003), z); M.cuad(q(a, .5), q(b, .5), q(b, .7), q(a, .7), m, n=(0, sg, .1), bd=.9)
         [M.caja((x - .11, sg * .3 - .05, -.001), (x + .11, sg * .3 + .001 * sg, .05), "hollin") for x in (-.7, .7)]; M.calco("rasponazo_%d" % (sg + 1), (.3, sg * .165, .36), (0, sg, .15), .22, 3, sep=.004); M.calco("negro_chorreado_0", (-.4, sg * .15, .5), (0, sg, .15), .5, sep=.006); M.calco("oxido_chorreado_1", (.9, sg * .14, .55), (0, sg, .15), .3, sep=.006); M.calco("saltado_1", (-.75, sg * .185, .27), (0, sg, .15), .25, sep=.004)
-    [M.tubo([(x, 0, .8), (x, 0, .87), (x + .16, 0, .87), (x + .16, 0, .8)], .012, "oxidado", 6, codo=.03) for x in (-.65, .5)]; [M.tubo([(sx * L, -.05, z), (sx * (L + .06), -.05, z), (sx * (L + .06), .05, z), (sx * L, .05, z)], .009, "oxidado", 5) for sx in (-1, 1) for z in (.25, .6)]; M.calco("peg_rayo", (-.05, -.146, .57), (0, -1, .15), .001) if False else None; M.col((-L, -.3, 0), (L, .3, .84))
+    [M.tubo([(x, 0, .8), (x, 0, .87), (x + .16, 0, .87), (x + .16, 0, .8)], .012, "oxidado", 6, codo=.03) for x in (-.65, .5)]; [M.tubo([(sx * L, -.05, z), (sx * (L + .06), -.05, z), (sx * (L + .06), .05, z), (sx * L, .05, z)], .009, "oxidado", 5) for sx in (-1, 1) for z in (.25, .6)]; M.col((-L, -.3, 0), (L, .3, .84))
 def generador(M):
     """Grupo electrogeno cabinado sobre trailer, 4,2 m, frente -Y (tablero)."""
     m = "pintura_amarilla"; W, D, z0, z1 = 2.0, .72, .62, 2.25
@@ -1011,7 +1023,7 @@ def generador(M):
     for sy in (-1, 1):
         y = sy * (D + .006); X = (-1.9, -1.0, -.1, .8) if sy > 0 else (-1.0, -.1, .8)
         for x in X: M.caja((x, y - .006, z0 + .16), (x + .82, y + .006, z1 - .12), m, ch=.004, bd=.6); M.caja((x + .68, y - .01, 1.36), (x + .76, y + sy * .02, 1.5), "acero_oscuro", ch=.005); [M.cil((x + .03, y, z), (x + .03, y, z + .12), .012, "acero", 6) for z in (.95, 1.8)]
-        for x in (-1.0, .8): [M.caja((x + .1, y - .002, z0 + .28 + i * .07), (x + .62, y + sy * .022, z0 + .32 + i * .07), "pintura_gris_osc", sin="Z" if False else "") for i in range(8)]
+        for x in (-1.0, .8): [M.caja((x + .1, y - .002, z0 + .28 + i * .07), (x + .62, y + sy * .022, z0 + .32 + i * .07), "pintura_gris_osc", sin="") for i in range(8)]
     M.caja((-1.92, -D - .02, z0 + .2), (-1.1, -D + .0, z1 - .15), "pintura_gris", ch=.008); M.caja((-1.8, -D - .024, 1.62), (-1.45, -D - .018, 1.9), "pantalla"); [manometro(M, (-1.34 + i * .11, -D - .02, 1.8), r=.042) for i in range(2)]; [M.cil((-1.78 + i * .13, -D - .02, 1.48), (-1.78 + i * .13, -D - .05, 1.48), .022, q, 10) for i, q in enumerate(("led_verde", "plastico_rojo", "plastico_negro", "led_ambar", "plastico_negro"))]; [M.cil((-1.75 + i * .16, -D - .02, 1.1), (-1.75 + i * .16, -D - .09, 1.1), .05, q, 12) for i, q in enumerate(("plastico_rojo", "plastico_azul", "plastico_negro", "plastico_verde"))]; [M.tubo([(-1.75 + i * .16, -D - .08, 1.1), (-1.75 + i * .16, -D - .2, .95), (-1.7 + i * .17, -D - .22, .03), (-1.3 + i * .2, -D - .6 - i * .05, .025), (.4 + i * .3, -D - .9 - i * .08, .025)], .022, "goma", 6, codo=.12) for i in range(3)]
     M.tubo([(1.2, .2, z1), (1.2, .2, z1 + .35), (1.35, .2, z1 + .5)], .06, "hollin", 12, codo=.06); M.cil((1.2, .2, z1 + .02), (1.2, .2, z1 + .25), .13, "oxidado", 14); [M.toro((x, 0, z1 + .06), .06, .014, "acero", 12, 5, eje=(0, 1, 0)) for x in (-1.6, 1.6)]; M.caja((W, -.6, z0 + .2), (W + .02, .6, z1 - .15), "pintura_negra"); [M.caja((W + .01, -.6, z0 + .22 + i * .08), (W + .035, .6, z0 + .26 + i * .08), "pintura_gris") for i in range(16)]
     for sy in (-1, 1): [neumatico(M, (x, sy * .86, .34), .34, .2, (0, sy, 0), llanta="pintura_blanca", n=22) for x in (.05, .78)]; M.loft([[(.42 + x, sy * .74, z), (.42 + x, sy * .99, z)][::sy] for x, z in ((-.85, .55), (-.72, .74), (.72, .74), (.85, .55))], "pintura_negra", cerrado=False, liso=20); M.loft([[(.42 + x, sy * .99, z - .004), (.42 + x, sy * .74, z - .004)][::sy] for x, z in ((-.85, .55), (-.72, .74), (.72, .74), (.85, .55))], "pintura_negra", cerrado=False, liso=20)
@@ -1088,19 +1100,18 @@ def tanque_horizontal(M):
     for x in (-7.9, -4.1, 0, 4.1, 7.9): M.torno([(R, x - .05), (R + .012, x - .035), (R + .012, x + .035), (R, x + .05)], "acero_estructura" if abs(x) > 5 else m, 56, c=(0, 0, zc), eje=(1, 0, 0), arista=20)
     M.torno([(R + .005, -6.9), (R + .005, -6.3)], "pintura_azul", 56, c=(0, 0, zc), eje=(1, 0, 0)); M.torno([(R + .005, -6.22), (R + .005, -6.06)], "pintura_naranja", 56, c=(0, 0, zc), eje=(1, 0, 0)); a0 = 20; M.torno([(R + .006, 1.0), (R + .006, 3.0)], "pintura_vieja", 14, ang=(-62, -14), c=(0, 0, zc), eje=(1, 0, 0)); M.torno([(R + .006, -3.2), (R + .006, -1.9)], "pintura_gris", 10, ang=(150, 186), c=(0, 0, zc), eje=(1, 0, 0))
     for x in (-5.6, 5.6):  # cunas: hormigon, chapa y pernos
-        c = [(-1.95, .25), (1.95, .25), (1.85, 1.1)] + [(1.0 * (R + .06) * math.sin(a), zc - (R + .06) * math.cos(a)) for a in np.linspace(1.0, -1.0, 13)] + [(-1.85, 1.1)]; M.extru([(y, z) for y, z in c], (x - .32, 0, 0), (x + .32, 0, 0), "hormigon_claro", (0, 0, 1), bd=.4); M.torno([(R + .055, x - .42), (R + .055, x + .42)], "oxidado", 18, ang=(-90 - 58, -90 + 58), c=(0, 0, zc), eje=(1, 0, 0)); [M.caja((x - .4, y - .2, .25), (x + .4, y + .2, .29), "oxidado") for y in (-1.6, 1.6)]; [M.cil((x + a * .33, y, .29), (x + a * .33, y, .38), .025, "acero_oscuro", 6) for a in (-1, 1) for y in (-1.6, 1.6)]; M.calco("negro_chorreado_0", (x, -1.905, .95), (0, -1, .1), .7, sep=.012); M.col((x - .4, -1.95, 0), (x + .4, 1.95, 2.0))
+        c = [(-1.95, .25), (1.95, .25), (1.85, 1.1)] + [(1.0 * (R + .06) * math.sin(a), zc - (R + .06) * math.cos(a)) for a in np.linspace(1.0, -1.0, 13)] + [(-1.85, 1.1)]; M.extru([(y, z) for y, z in c], (x - .32, 0, 0), (x + .32, 0, 0), "hormigon", (0, 0, 1), bd=.4); M.torno([(R + .055, x - .42), (R + .055, x + .42)], "oxidado", 18, ang=(-90 - 58, -90 + 58), c=(0, 0, zc), eje=(1, 0, 0)); [M.caja((x - .4, y - .2, .25), (x + .4, y + .2, .29), "oxidado") for y in (-1.6, 1.6)]; [M.cil((x + a * .33, y, .29), (x + a * .33, y, .38), .025, "acero_oscuro", 6) for a in (-1, 1) for y in (-1.6, 1.6)]; M.calco("negro_chorreado_0", (x, -1.905, .95), (0, -1, .1), .7, sep=.012); M.col((x - .4, -1.95, 0), (x + .4, 1.95, 2.0))
     M.col((-9.9, -1.5, 1.5), (9.9, 1.5, zc + 1.9)); M.col((-8, -2.0, 2.4), (8, 2.0, 4.4))
     # pasarela, bocas de hombre, venteos
     zt = zc + R; M.caja((-7.2, -.55, zt + .1), (7.4, .55, zt + .14), "rejilla"); [M.viga((-7.2, y, zt + .1), (7.4, y, zt + .1), .05, .1, MOVIL) for y in (-.55, .55)]; [M.caja((x - .04, -.5, zt - .1), (x + .04, .5, zt + .08), "acero_oscuro") for x in (-6.5, -3.2, 0, 3.2, 6.5)]; baranda(M, [(-7.2, -.55, zt + .14), (-7.2, .55, zt + .14), (7.4, .55, zt + .14), (7.4, -.0, zt + .14)]); baranda(M, [(-7.2, -.55, zt + .14), (6.4, -.55, zt + .14)]); M.col((-7.2, -.55, zt), (7.4, .55, zt + .14))
     for x in (-2.0, 3.4): M.cil((x, 0, zt - .1), (x, 0, zt + .38), .33, m, 24); M.cil((x, 0, zt + .38), (x, 0, zt + .46), .42, "acero", 24); M.cil((x, 0, zt + .46), (x, 0, zt + .52), .42, "acero", 24); [M.cil((x + .37 * math.cos(a), .37 * math.sin(a), zt + .34), (x + .37 * math.cos(a), .37 * math.sin(a), zt + .58), .018, "acero_oscuro", 6) for a in np.arange(12) * TAU / 12]
     for x, h, r in ((.4, 2.2, .055), (1.1, 1.7, .04), (1.7, 2.6, .07)): cano(M, [(x, 0, zt - .05), (x, 0, zt + h), (x, .3 if r < .06 else -.4, zt + h + .25)], r, "inox_usado", bridas=[(0, .4)]); valvula(M, (x, 0, zt + .72), r, (0, 0, 1), (1, 0, 0), "inox_usado", volante=r < .06) if r > .045 else None
     with M.en((7.62, 0, .25), rz=90): gatera(M, zt - .1, True)
-    [M.viga((7.62 + .0, y, z), (8.6, y, z), .05, .05, "acero") for y in (-.22, .22) for z in (2.2, 3.6)] if False else None
     # punta de valvulas (-X): multiple, reguladores, indicadores y salida
-    xf = -9.55; M.caja((xf - .55, -1.5, .25), (xf - .47, 1.5, 2.1), "pintura_gris", bd=.4) if False else None; [M.viga((xf - .5, y, .25), (xf - .5, y, 2.6), .08, .08, "galvanizado") for y in (-1.3, 1.3)]; M.viga((xf - .5, -1.3, 2.3), (xf - .5, 1.3, 2.3), .08, .08, "galvanizado"); M.viga((xf - .5, -1.3, 1.1), (xf - .5, 1.3, 1.1), .08, .08, "galvanizado"); M.caja((xf - .56, -.65, 1.35), (xf - .5, .65, 2.2), "pintura_blanca", bd=.5); [manometro(M, (xf - .56, y, 1.95), (-1, 0, 0), .085) for y in (-.4, 0, .4)]; M.calco("placa_tanque", (xf - .561, .3, 1.6), (-1, 0, 0), .2); M.calco("no_abrir", (xf - .561, -.3, 1.6), (-1, 0, 0), .12)
-    for i, (y, r, z) in enumerate(((-1.0, .11, .8), (-.45, .08, .75), (.45, .08, .7), (1.0, .13, .85))): mm = "inox_usado" if i != 1 else "cobre"; cano(M, [(-8.7 + .4 * abs(y) * 0, y, zc - R + .35 - (.2 if abs(y) < .6 else -.1)), (-8.9, y, z), (xf - 1.0, y, z)] if False else [(-8.75, y, 2.0), (-8.75, y, z), (xf - .95, y, z)], r, mm, bridas=[(1, .75)], pernos=8 if r > .1 else 0); valvula(M, (xf - .3, y, z), r, (1, 0, 0), (0, 0, 1), "inox_usado" if i % 2 else "pintura_azul", "pintura_roja" if i != 2 else "pintura_verde"); M.caja((xf - .35 - .06, y - .05, .25), (xf - .35 + .06, y + .05, z - r), "acero_oscuro")
-    cano(M, [(xf - .95, 1.0, .85), (xf - .95, 2.4, .85), (xf - .95, 2.4, .5), (9.9, 2.4, .5)], .13, "inox_usado", bridas=[(2, q) for q in (.2, .4, .6, .8)]); M.eng("salida", (9.95, 2.4, .5), (1, 0, 0), .26); [M.caja((x - .06, 2.3, .25), (x + .06, 2.5, .37), "oxidado") for x in (-7, -3, 1, 5, 9)]; M.torno([(.15, 0), (.17, .02), (.17, .7), (.15, .72)], "mli_plata" if False else "cinta_plata", 14, c=(-4.2, 2.4, .5), eje=(1, 0, 0))
-    M.tubo([(-8.2, -1.72, 2.6), (-8.2, -2.15, 2.6), (-8.2, -2.15, .25)], .03, "galvanizado", 7, codo=.1); M.tubo([(-3.4, -2.03, 2.0), (-3.4, -2.12, 2.0), (-3.4, -2.12, 4.6), (-3.4, -1.75, 4.6)], .025, "vidrio" if False else "inox_usado", 8, codo=.05); M.caja((-3.5, -2.18, 2.1), (-3.3, -2.08, 4.45), "aluminio"); M.caja((-3.46, -2.184, 2.2), (-3.34, -2.18, 4.35), "plastico_blanco"); M.caja((-3.46, -2.186, 2.2), (-3.34, -2.183, 3.5), "plastico_rojo")
+    xf = -9.55; [M.viga((xf - .5, y, .25), (xf - .5, y, 2.6), .08, .08, "galvanizado") for y in (-1.3, 1.3)]; M.viga((xf - .5, -1.3, 2.3), (xf - .5, 1.3, 2.3), .08, .08, "galvanizado"); M.viga((xf - .5, -1.3, 1.1), (xf - .5, 1.3, 1.1), .08, .08, "galvanizado"); M.caja((xf - .56, -.65, 1.35), (xf - .5, .65, 2.2), "pintura_blanca", bd=.5); [manometro(M, (xf - .56, y, 1.95), (-1, 0, 0), .085) for y in (-.4, 0, .4)]; M.calco("placa_tanque", (xf - .561, .3, 1.6), (-1, 0, 0), .2); M.calco("no_abrir", (xf - .561, -.3, 1.6), (-1, 0, 0), .12)
+    for i, (y, r, z) in enumerate(((-1.0, .11, .8), (-.45, .08, .75), (.45, .08, .7), (1.0, .13, .85))): mm = "inox_usado" if i != 1 else "cobre"; cano(M, [(-8.75, y, 2.0), (-8.75, y, z), (xf - .95, y, z)], r, mm, bridas=[(1, .75)], pernos=8 if r > .1 else 0); valvula(M, (xf - .3, y, z), r, (1, 0, 0), (0, 0, 1), "inox_usado" if i % 2 else "pintura_azul", "pintura_roja" if i != 2 else "pintura_verde"); M.caja((xf - .35 - .06, y - .05, .25), (xf - .35 + .06, y + .05, z - r), "acero_oscuro")
+    cano(M, [(xf - .95, 1.0, .85), (xf - .95, 2.4, .85), (xf - .95, 2.4, .5), (9.9, 2.4, .5)], .13, "inox_usado", bridas=[(2, q) for q in (.2, .4, .6, .8)]); M.eng("salida", (9.95, 2.4, .5), (1, 0, 0), .26); [M.caja((x - .06, 2.3, .25), (x + .06, 2.5, .37), "oxidado") for x in (-7, -3, 1, 5, 9)]; M.torno([(.15, 0), (.17, .02), (.17, .7), (.15, .72)], "cinta_plata", 14, c=(-4.2, 2.4, .5), eje=(1, 0, 0))
+    M.tubo([(-8.2, -1.72, 2.6), (-8.2, -2.15, 2.6), (-8.2, -2.15, .25)], .03, "galvanizado", 7, codo=.1); M.tubo([(-3.4, -2.03, 2.0), (-3.4, -2.12, 2.0), (-3.4, -2.12, 4.6), (-3.4, -1.75, 4.6)], .025, "inox_usado", 8, codo=.05); M.caja((-3.5, -2.18, 2.1), (-3.3, -2.08, 4.45), "aluminio"); M.caja((-3.46, -2.184, 2.2), (-3.34, -2.18, 4.35), "plastico_blanco"); M.caja((-3.46, -2.186, 2.2), (-3.34, -2.183, 3.5), "plastico_rojo")
     # vaporizadores de aletas al costado
     for k in range(4):
         x = 2.2 + k * .55; M.cil((x, -2.45, .6), (x, -2.45, 2.7), .05, "aluminio", 8); [M.viga((x, -2.45, .7), (x, -2.45, 2.6), .012, .42, "aluminio", (math.cos(a), math.sin(a), 0), False) for a in np.arange(4) * math.pi / 4]
@@ -1114,15 +1125,15 @@ def tanque_horizontal(M):
 def esfera_propelente(M):
     """Esfera de 20 m de diametro sobre doce patas, con escalera que la rodea, plataforma arriba y tuberias."""
     R, zc, m = 10.0, 13.2, "pintura_blanca"; c = (0, 0, zc); n = 12
-    M.torno([(0, .0), (12.6, .0), (12.6, -.4)][::-1] if False else [(12.6, -.4), (12.6, .12), (0, .12)], "hormigon", 48, arista=20); M.torno([(13.9, -.4), (13.9, .9), (13.6, .9), (13.6, .05), (12.6, .05)], "hormigon_claro", 48, arista=20, bd=.5); M.torno([(13.6, .06), (12.6, .06)][::-1], "hormigon_arido", 48) if False else None
+    M.torno([(12.6, -.4), (12.6, .12), (0, .12)], "hormigon", 48, arista=20); M.torno([(13.9, -.4), (13.9, .9), (13.6, .9), (13.6, .05), (12.6, .05)], "hormigon", 48, arista=20, bd=.5)
     M.esfera(c, R, m, 72); [M.toro(c, R + .0, .022, m, 72, 4, eje=e) for e in ((1, 0, 0), (0, 1, 0), (1, 1, 0), (1, -1, 0))]; [M.toro((0, 0, zc + h), math.sqrt(R * R - h * h), .022, m, 72, 4) for h in (-5.2, 5.2)]; M.toro((0, 0, zc), R + .0, .05, m, 72, 5)
     # chapas repintadas de otro tono
     for a0, a1, t0, t1, mm in ((200, 224, 62, 84, "pintura_vieja"), (292, 316, 96, 118, "pintura_gris"), (20, 38, 78, 98, "pintura_vieja")): M.torno([((R + .014) * math.sin(t * RAD), zc - (R + .014) * math.cos(t * RAD)) for t in np.linspace(t0, t1, 8)], mm, 9, ang=(a0, a1), arista=60)
     # patas, zapatas, riostras
     for i in range(n):
-        a = TAU * (i + .5) / n; x, y = math.cos(a), math.sin(a); q = lambda r, z: (r * x, r * y, z); M.cil(q(9.72, .5), q(9.72, zc + .3), .46, m, 20, tapas="1"); M.cil(q(9.72, zc + .3), q(9.72, zc + .55), .46, m, 20, r1=.25); M.cil(q(9.72, .12), q(9.72, .62), .74, "hormigon_claro", 16); M.cil(q(9.72, .62), q(9.72, .67), .66, "oxidado", 16); M.cil(q(9.72, .67), q(9.72, 1.15 + .3 * M.rnd.random()), .463, "oxidado", 20, tapas=""); [M.cil(np.array(q(9.72, .66)) + (.56 * math.cos(b), .56 * math.sin(b), 0), np.array(q(9.72, .78)) + (.56 * math.cos(b), .56 * math.sin(b), 0), .035, "acero_oscuro", 6) for b in np.arange(6) * TAU / 6] if M.q == 0 else None
+        a = TAU * (i + .5) / n; x, y = math.cos(a), math.sin(a); q = lambda r, z: (r * x, r * y, z); M.cil(q(9.72, .5), q(9.72, zc + .3), .46, m, 20, tapas="1", cortes=[.14, .4, .62, .8]); M.cil(q(9.72, zc + .3), q(9.72, zc + .55), .46, m, 20, r1=.25); M.cil(q(9.72, .12), q(9.72, .62), .74, "hormigon", 16); M.cil(q(9.72, .62), q(9.72, .67), .66, "oxidado", 16); M.cil(q(9.72, .67), q(9.72, 1.15 + .3 * M.rnd.random()), .463, "oxidado", 20, tapas=""); [M.cil(np.array(q(9.72, .66)) + (.56 * math.cos(b), .56 * math.sin(b), 0), np.array(q(9.72, .78)) + (.56 * math.cos(b), .56 * math.sin(b), 0), .035, "acero_oscuro", 6) for b in np.arange(6) * TAU / 6] if M.q == 0 else None
         b = TAU * (i + 1.5) / n; q2 = lambda r, z: (r * math.cos(b), r * math.sin(b), z); M.barra(q(9.72, 1.6), q2(9.72, 10.6), .055, "acero_estructura", 6); M.barra(q2(9.72, 1.6), q(9.72, 10.6), .055, "acero_estructura", 6); mm = (np.array(q(9.72, 6.1)) + q2(9.72, 6.1)) / 2; M.cil(mm - np.array((x, y, 0)) * .05, mm + np.array((x, y, 0)) * .05, .22, "acero_estructura", 12)
-        M.col(np.array(q(9.72, 0)) - (.46, .46, 0), np.array(q(9.72, zc)) + (.46, .46, 0)); M.calco_cil("oxido_chorreado_0", .001, 0, 0, .001) if False else None
+        M.col(np.array(q(9.72, 0)) - (.46, .46, 0), np.array(q(9.72, zc)) + (.46, .46, 0))
         with M.en(q(9.72, 0)): M.calco_cil("oxido_chorreado_%d" % (i % 3), .463, math.degrees(a), 2.4, 1.6); (M.calco_cil("rayas_ancho", .464, math.degrees(a), 1.75, .3, 0, 1.2) if i % 3 == 0 else None)
     M.col((-6, -6, 7.2), (6, 6, zc + 8)); M.col((-8.6, -8.6 * .5, zc - 4), (8.6, 8.6 * .5, zc + 4)); M.col((-4.3, -8.6, zc - 4), (4.3, 8.6, zc + 4))
     # escalera helicoidal
@@ -1135,11 +1146,11 @@ def esfera_propelente(M):
         if rad > .27: d = .27 / (R * math.sin(ph)); t = .08
         k = min(1, ph / (18 * RAD)); r = (R + mezcla(1.25, 1.1, k)) * math.cos(ph); z = zc + (R + mezcla(0, .25, k)) * math.sin(ph); PT.append((a, r, z)); a += t / max(r, .5); ph += d
     P = np.array([(r * math.cos(a), r * math.sin(a), z) for a, r, z in PT]); T = np.gradient(P, axis=0); T[:, 2] = 0; T = _uu(T); Lt = np.stack([T[:, 1], -T[:, 0], 0 * T[:, 0]], 1); w = .5; E0, E1 = P - Lt * w, P + Lt * w; paso = (1, 2, 5)[M.q]
-    for i in range(0, len(P), paso): F = np.eye(4); F[:3, 0], F[:3, 1], F[:3, 2], F[:3, 3] = Lt[i] * -1, -T[i] * 1, (0, 0, 1), P[i]; F[:3, 1] = np.cross(F[:3, 2], F[:3, 0]); [0 for _ in ()]; M.pegar_caja(F, w, .15 * paso) if False else _huella(M, F, w, .155 * min(paso, 2)); (M.col(P[i] - (.42, .42, .2), P[i] + (.42, .42, 0)) if M.q == 0 else None)
+    for i in range(0, len(P), paso): F = np.eye(4); F[:3, 0], F[:3, 1], F[:3, 2], F[:3, 3] = Lt[i] * -1, -T[i] * 1, (0, 0, 1), P[i]; F[:3, 1] = np.cross(F[:3, 2], F[:3, 0]); _huella(M, F, w, .155 * min(paso, 2)); (M.col(P[i] - (.42, .42, .2), P[i] + (.42, .42, 0)) if M.q == 0 else None)
     g = (6, 8, 16)[M.q]; S = lambda E, dz: [E[i] + (0, 0, dz) for i in list(range(0, len(E), g)) + [len(E) - 1]]
     for E in (E0, E1): M.tubo(S(E, -.12), .055, "acero_estructura", 5, bd=.4); [M.tubo(S(E, h), .024, MOVIL, 5, bd=.6) for h in (1.0, .5)]; [M.barra(E[i], E[i] + (0, 0, 1.0), .02, MOVIL, 5) for i in range(0, len(E), 6 if M.q == 0 else 14)]
     for i in range(8, len(P), 14):  # mensulas a la esfera o a las patas
-        p = P[i]; d = np.array((*_u(p[:2]), 0)); (M.barra(E0[i] - (0, 0, .15), np.array(c) + _u(p - c + np.array((0, 0, -.8))) * (R - .05), .04, "acero_estructura", 5) if p[2] > zc - 3 else M.viga((*(d[:2] * 9.72), p[2] - .25), p + d * .4 - (0, 0, .2), .08, .1, "acero_estructura") if False else None)
+        p = P[i]; d = np.array((*_u(p[:2]), 0)); (M.barra(E0[i] - (0, 0, .15), np.array(c) + _u(p - c + np.array((0, 0, -.8))) * (R - .05), .04, "acero_estructura", 5) if p[2] > zc - 3 else None)
     for z in (3.3, 6.6, 9.9): i = int((z - .12) / .2); p = P[i]; b = math.atan2(p[1], p[0]); k = round(b / (TAU / n) - .5); q = np.array((9.72 * math.cos(TAU * (k + .5) / n), 9.72 * math.sin(TAU * (k + .5) / n), z - .3)); M.viga(q, p - (0, 0, .15), .1, .12, "acero_estructura"); j = min(len(P) - 1, i + 8); M.viga(q, P[j] - (0, 0, .15), .1, .12, "acero_estructura")
     # plataforma de arriba y venteos
     zt = zc + R; pe = P[-1]; M.cil((0, 0, zt + .32), (0, 0, zt + .38), 2.6, "chapa_diamante", 24); M.toro((0, 0, zt + .3), 2.6, .06, MOVIL, 24, 5); [M.barra((2.4 * math.cos(q), 2.4 * math.sin(q), zt + .32), (2.3 * math.cos(q), 2.3 * math.sin(q), zt - .3), .05, "acero_estructura", 6) for q in np.arange(8) * TAU / 8]; ae = math.degrees(math.atan2(pe[1], pe[0])); B_ = [(2.55 * math.cos(q * RAD), 2.55 * math.sin(q * RAD), zt + .38) for q in np.linspace(ae + 16, ae + 344, 17)]; baranda(M, B_, MOVIL, 1.1, 1.6); M.col((-2.2, -2.2, zt), (2.2, 2.2, zt + .38))
@@ -1149,7 +1160,7 @@ def esfera_propelente(M):
     # fondo: salida con valvulas y tren de caneria hacia -Y
     zb = zc - R; M.cil((0, 0, zb + .3), (0, 0, zb - .5), .55, m, 20); cano(M, [(0, 0, zb - .4), (0, 0, 1.35), (0, -14.6, 1.35)], .32, "inox_usado", 1.0, 18, bridas=[(1, .3), (1, .62), (1, .86)], pernos=12); valvula(M, (0, -2.6, 1.35), .32, (0, 1, 0), (0, 0, 1), "pintura_azul", volante=False, largo=1.6); valvula(M, (0, -6.4, 1.35), .32, (0, 1, 0), (0, 0, 1), "inox_usado", "pintura_roja", largo=1.5); M.eng("salida", (0, -14.65, 1.35), (0, -1, 0), .64); cano(M, [(.4, .1, zb - .1), (.95, .1, 1.0), (.95, -14.6, 1.0)], .11, "cobre", .3, 12, bridas=[(1, .4), (1, .8)]); valvula(M, (.95, -5.2, 1.0), .11, (0, 1, 0), (0, 0, 1), "laton"); cano(M, [(-.4, 0, zb - .1), (-1.0, 0, 1.0), (-1.0, -14.6, 1.0)], .16, "pintura_gris", .4, 12, bridas=[(1, .5)]); valvula(M, (-1.0, -8.0, 1.0), .16, (0, 1, 0), (0, 0, 1), "pintura_gris", "pintura_amarilla")
     for y in (-4.6, -8.6, -12.2): M.caja((-1.4, y - .1, .1), (1.4, y + .1, .22), "acero_estructura"); [M.caja((x - .07, y - .07, .1), (x + .07, y + .07, 1.0 if abs(x) < .5 else .84), "acero_estructura") for x in (-1.0, 0, .95)]
-    M.col((-1.3, -14.6, 0), (1.2, 1, 1.7)); M.caja((-2.3, -13.95, .0), (2.3, -13.55, .95), "hormigon_claro") if False else None
+    M.col((-1.3, -14.6, 0), (1.2, 1, 1.7))
     with M.en((4.2, -11.5, .12), rz=20): tablero(M, .9, 1.9, .4, cartel="inflamable"); M.col((-.45, -.4, 0), (.45, 0, 1.9))
     with M.en((-4.4, -12.0, .12), rz=0): M.viga((0, 0, 0), (0, 0, 2.3), .07, .07, "galvanizado"); M.caja((-.6, -.05, 1.5), (.6, -.02, 2.4), "pintura_blanca"); M.calco("prohibido_fumar", (0, -.051, 2.15), (0, -1, 0), .28); M.calco("casco_obligatorio", (0, -.051, 1.75), (0, -1, 0), .3)
     # letras y chorreaduras
@@ -1170,7 +1181,7 @@ def torre_agua(M):
     # patas y riostras
     Z = [.6, 10.4, 20.4, zt0 + .3]
     for i in range(n):
-        a, b = TAU * (i + .5) / n, TAU * (i + 1.5) / n; q = lambda z, t: (rp(z) * math.cos(t), rp(z) * math.sin(t), z); M.cil(q(.6, a), q(zt0 + .4, a), .42, m, 16, tapas=""); M.cil((*q(0, a)[:2], .1), (*q(0, a)[:2], .75), .95, "hormigon_claro", 14); M.cil((*q(.3, a)[:2], .75), (*q(.3, a)[:2], .82), .75, "oxidado", 14); M.cil(q(.8, a), q(1.5 + .4 * M.rnd.random(), a), .426, "oxidado", 16, tapas=""); M.cil(q(zt0 + .4, a), q(zt0 + 1.9, a), .42, m, 16, r1=.2)
+        a, b = TAU * (i + .5) / n, TAU * (i + 1.5) / n; q = lambda z, t: (rp(z) * math.cos(t), rp(z) * math.sin(t), z); M.cil(q(.6, a), q(zt0 + .4, a), .42, m, 16, tapas="", cortes=[.06, .3, .75, .93]); M.cil((*q(0, a)[:2], .1), (*q(0, a)[:2], .75), .95, "hormigon", 14); M.cil((*q(.3, a)[:2], .75), (*q(.3, a)[:2], .82), .75, "oxidado", 14); M.cil(q(.8, a), q(1.5 + .4 * M.rnd.random(), a), .426, "oxidado", 16, tapas=""); M.cil(q(zt0 + .4, a), q(zt0 + 1.9, a), .42, m, 16, r1=.2)
         for k in range(3):
             if k: M.vigaI(q(Z[k], a), q(Z[k], b), .4, .3, m); M.cil(np.array(q(Z[k], a)) - (0, 0, .35), np.array(q(Z[k], a)) + (0, 0, .35), .47, m, 14)
             z0, z1 = Z[k] + .4, Z[k + 1] - .4; M.barra(q(z0, a), q(z1, b), .045, "acero", 6); M.barra(q(z0, b), q(z1, a), .045, "acero", 6); c = (np.array(q((z0 + z1) / 2, a)) + q((z0 + z1) / 2, b)) / 2; d = np.array((*_u(c[:2]), 0)); M.cil(c - d * .04, c + d * .04, .2, "acero_oscuro", 10)
@@ -1178,15 +1189,15 @@ def torre_agua(M):
         with M.en((*q(6, a)[:2], 6.0)): M.calco_cil("oxido_chorreado_%d" % (i % 3), .455, math.degrees(a), 2.0, 2.0)
     # bajada central, valvulas y salida hacia -Y
     M.torno([(1.25, .15), (1.25, .5), (.95, .55), (.95, 2.6), (.85, 3.2), (.85, zt0 - 3.3)], m, 28, arista=30); [M.torno([(.85, z - .08), (1.02, z - .08), (1.02, z + .08), (.85, z + .08)], "acero_estructura", 28, arista=20) for z in (5, 12, 19, 25)]; M.torno([(.856, 9), (.856, 11.5)], "oxidado", 14, ang=(200, 330)); M.col((-1, -1, 0), (1, 1, zt0)); [M.barra((.9 * math.cos(a), .9 * math.sin(a), 10.4), (rp(10.4) * math.cos(a), rp(10.4) * math.sin(a), 10.4), .05, "acero", 6) for a in (np.arange(8) + .5) * TAU / 8]
-    cano(M, [(0, -.8, 1.55), (0, -12.4, 1.55)], .62, "pintura_azul", bridas=[(0, .1), (0, .44), (0, .72)], pernos=16, n=22); valvula(M, (0, -3.6, 1.55), .62, (0, 1, 0), (0, 0, 1), "pintura_azul", volante=False, largo=1.1); valvula(M, (0, -7.8, 1.55), .62, (0, 1, 0), (0, 0, 1), "pintura_azul", "pintura_roja", largo=1.1); M.eng("salida", (0, -12.45, 1.55), (0, -1, 0), 1.24); [M.caja((-.75, y - .2, .1), (.75, y + .2, 1.0), "hormigon_claro") for y in (-2.0, -5.8, -9.8, -11.6)]; M.col((-.9, -12.4, 0), (.9, -.8, 2.3)); cano(M, [(1.2, 0, 1.1), (4.5, 0, 1.1), (4.5, -12.4, 1.1)], .2, "pintura_gris", bridas=[(0, .6), (1, .4), (1, .8)], pernos=8); valvula(M, (4.5, -4, 1.1), .2, (0, 1, 0), (0, 0, 1), "pintura_gris"); [M.caja((4.35, y - .1, .1), (4.65, y + .1, .9), "hormigon_claro") for y in (-2, -6.5, -11)]; M.col((4.2, -12.4, 0), (4.8, 0, 1.4))
-    with M.en((-4.5, -7.2, .15), rz=0): M.caja((-1.4, -1.2, 0), (1.4, 1.2, 2.5), "bloque"); M.caja((-1.6, -1.4, 2.5), (1.6, 1.4, 2.66), "hormigon_claro"); puerta(M, (0, -1.2, 0), 0, .9, 2.0, "pintura_azul", antipanico=False); M.col((-1.4, -1.2, 0), (1.4, 1.2, 2.66)); M.calco("h2o", (.95, -1.201, 1.7), (0, -1, 0), .3); M.calco("oxido_chorreado_1", (-1.0, -1.202, 2.0), (0, -1, 0), .9); M.calco("alto_voltaje", (1.4 + .001, 0, 1.7), (1, 0, 0), .35)
+    cano(M, [(0, -.8, 1.55), (0, -12.4, 1.55)], .62, "pintura_azul", bridas=[(0, .1), (0, .44), (0, .72)], pernos=16, n=22); valvula(M, (0, -3.6, 1.55), .62, (0, 1, 0), (0, 0, 1), "pintura_azul", volante=False, largo=1.1); valvula(M, (0, -7.8, 1.55), .62, (0, 1, 0), (0, 0, 1), "pintura_azul", "pintura_roja", largo=1.1); M.eng("salida", (0, -12.45, 1.55), (0, -1, 0), 1.24); [M.caja((-.75, y - .2, .1), (.75, y + .2, 1.0), "hormigon") for y in (-2.0, -5.8, -9.8, -11.6)]; M.col((-.9, -12.4, 0), (.9, -.8, 2.3)); cano(M, [(1.2, 0, 1.1), (4.5, 0, 1.1), (4.5, -12.4, 1.1)], .2, "pintura_gris", bridas=[(0, .6), (1, .4), (1, .8)], pernos=8); valvula(M, (4.5, -4, 1.1), .2, (0, 1, 0), (0, 0, 1), "pintura_gris"); [M.caja((4.35, y - .1, .1), (4.65, y + .1, .9), "hormigon") for y in (-2, -6.5, -11)]; M.col((4.2, -12.4, 0), (4.8, 0, 1.4))
+    with M.en((-4.5, -7.2, .15), rz=0): M.caja((-1.4, -1.2, 0), (1.4, 1.2, 2.5), "bloque"); M.caja((-1.6, -1.4, 2.5), (1.6, 1.4, 2.66), "hormigon"); puerta(M, (0, -1.2, 0), 0, .9, 2.0, "pintura_azul", antipanico=False); M.col((-1.4, -1.2, 0), (1.4, 1.2, 2.66)); M.calco("h2o", (.95, -1.201, 1.7), (0, -1, 0), .3); M.calco("oxido_chorreado_1", (-1.0, -1.202, 2.0), (0, -1, 0), .9); M.calco("alto_voltaje", (1.4 + .001, 0, 1.7), (1, 0, 0), .35)
     # balcon, escalera marinera y techo
     zb = zt0 + .2; M.torno([(Rt, zb - .06), (Rt + 1.2, zb - .06), (Rt + 1.2, zb), (Rt, zb)], ["pintura_gris", MOVIL, "chapa_diamante"], 56, arista=20); [M.barra(((Rt + 1.1) * math.cos(a), (Rt + 1.1) * math.sin(a), zb - .06), (Rt * .99 * math.cos(a), Rt * .99 * math.sin(a), zb - 1.0), .045, "acero_estructura", 5) for a in np.arange(24) * TAU / 24]; baranda(M, [((Rt + 1.15) * math.cos(a), (Rt + 1.15) * math.sin(a), zb) for a in np.linspace(0, TAU, 33 if M.q == 0 else 17)], MOVIL, 1.1, 2.0, viejo=.06)
     a = TAU * 1.5 / n; x0, y0 = rp(.6) * math.cos(a), rp(.6) * math.sin(a); d = np.array((math.cos(a), math.sin(a), 0)); L = zb; F = np.eye(4); u = _u(np.array(((rp(zt0) - rp(.6)) * d[0], (rp(zt0) - rp(.6)) * d[1], zt0 - .6))); F[:3, 2] = u; F[:3, 1] = _u(np.cross(u, np.cross(-d, u)) * 1.0); F[:3, 1] = _u(-d - u * (-d @ u)); F[:3, 0] = np.cross(F[:3, 1], F[:3, 2]); F[:3, 3] = np.array((x0, y0, .5)) + d * .62
     with M.en(M=F): gatera(M, 29.6, True, "pintura_amarilla", .45, .22, 2.6)
     with M.en(((Rt + .1) * math.cos(a), (Rt + .1) * math.sin(a), zb), rz=math.degrees(a) + 90): 
         with M.en((0, -.2, 0)): gatera(M, ztop - zb - .6, True, "pintura_amarilla", .45, .2, 2.4)
-    M.torno([(1.6, ztop + 1.02), (1.6, ztop + 1.06)], "acero", 12) if False else None; baranda(M, [(1.9 * math.cos(q), 1.9 * math.sin(q), ztop + 1.0) for q in np.linspace(0, TAU, 11)], MOVIL, 1.0, 1.4, False); pararrayo_chico(M, (0, 0, ztop + 2.0), 2.0); M.barra((.3, 0, ztop + 1.8), (.3, 0, ztop + 2.8), .03, "acero", 6); M.esfera((.3, 0, ztop + 2.9), .14, "led_rojo", 10); [reflector(M, ((Rt + 1.1) * math.cos(q), (Rt + 1.1) * math.sin(q), zb + 1.35), (math.cos(q), math.sin(q), -2.4), .5) for q in (-1.9, -1.2)]
+    baranda(M, [(1.9 * math.cos(q), 1.9 * math.sin(q), ztop + 1.0) for q in np.linspace(0, TAU, 11)], MOVIL, 1.0, 1.4, False); pararrayo_chico(M, (0, 0, ztop + 2.0), 2.0); M.barra((.3, 0, ztop + 1.8), (.3, 0, ztop + 2.8), .03, "acero", 6); M.esfera((.3, 0, ztop + 2.9), .14, "led_rojo", 10); [reflector(M, ((Rt + 1.1) * math.cos(q), (Rt + 1.1) * math.sin(q), zb + 1.35), (math.cos(q), math.sin(q), -2.4), .5) for q in (-1.9, -1.2)]
     # letras y chorreaduras
     for q in (-90, 35, 150): M.calco_cil("h2o", Rt + .012, q, zt0 + 3.9, 2.4)
     for i in range(12): M.calco_cil(("negro_chorreado_%d" % (i % 2)) if i % 3 else ("oxido_chorreado_%d" % (i // 3 % 3)), Rt + .02, i * 30 + 13 * (i % 2), zt0 + 8.2 - 1.6 * (i % 2), 3.2 + .8 * (i % 3))
@@ -1195,10 +1206,10 @@ def torre_agua(M):
 
 def farola(M):
     """Farola de 12 m con dos brazos: columna octogonal galvanizada, base oxidada, una pegatina."""
-    M.losa(sRR(.9, .9, .06), -.4, .12, "hormigon_claro", liso=0, bd=.5); M.caja((-.24, -.24, .12), (.24, .24, .15), "oxidado"); [M.cil((x, y, .15), (x, y, .23), .02, "acero_oscuro", 6) for x in (-.18, .18) for y in (-.18, .18)]; Z = [(.13, .15), (.125, .6), (.075, 11.6), (.07, 11.75)]
+    M.losa(sRR(.9, .9, .06), -.4, .12, "hormigon", liso=0, bd=.5); M.caja((-.24, -.24, .12), (.24, .24, .15), "oxidado"); [M.cil((x, y, .15), (x, y, .23), .02, "acero_oscuro", 6) for x in (-.18, .18) for y in (-.18, .18)]; Z = [(.13, .15), (.125, .6), (.075, 11.6), (.07, 11.75)]
     M.torno([(r, z) for r, z in Z] + [(0, 11.78)], ["oxidado", "galvanizado", "galvanizado", "galvanizado"], 8 if M.q else 8, arista=20); M.torno([(.16, .15), (.14, .3), (.129, .32)], "oxidado", 8, arista=20); M.caja((-.07, -.137, .75), (.07, -.10, 1.15), "galvanizado", ch=.008); M.cil((.05, -.135, .95), (.05, -.142, .95), .01, "acero_oscuro", 6)
     for sx in (-1, 1):
-        M.tubo([(0, 0, 11.35), (sx * .5, 0, 11.75), (sx * 1.5, 0, 11.9)], .032, "galvanizado", 8, codo=.4); M.barra((sx * .06, 0, 11.0), (sx * .75, 0, 11.78), .014, "galvanizado", 5) if False else None
+        M.tubo([(0, 0, 11.35), (sx * .5, 0, 11.75), (sx * 1.5, 0, 11.9)], .032, "galvanizado", 8, codo=.4)
         with M.en((sx * 1.85, 0, 11.93), ry=sx * -4): S = lambda x, w, z0, z1: [(x, -w, z0), (x, w, z0), (x, w * .8, z1), (x, -w * .8, z1)]; M.loft([S(-.42, .09, -.05, .04), S(-.3, .15, -.06, .07), S(.2, .16, -.06, .08), S(.42, .1, -.055, .03)], "pintura_gris", tapas=(True, True), liso=30, bd=.4); M.cuad((-.26, -.115, -.063), (.36, -.115, -.063), (.36, .115, -.063), (-.26, .115, -.063), "luz_calida", n=(0, 0, -1)); M.caja((-.3, -.14, -.07), (-.27, .14, -.055), "aluminio"); M.luz((.05, 0, -.09), (0, 0, -1), .6); M.calco("negro_chorreado_0", (-.1, -.158, .0), (0, -1, .2), .1)
     with M.en((0, 0, 0)): M.calco("peg_rayo", (0, -.122, 1.9), (0, -1, 0), .16, 4); M.calco("oxido_chorreado_1", (0, -.124, 1.35), (0, -1, 0), .4); M.calco("alto_voltaje", (0, -.1385, .97), (0, -1, 0), .09); M.calco("peg_planeta", (.0, .12, 1.6), (0, 1, 0), .1, -10)
     M.col((-.2, -.2, 0), (.2, .2, 11.7)); M.col((-.45, -.45, -.4), (.45, .45, .12))
@@ -1207,7 +1218,7 @@ def valla(M):
     """Tramo de 3 m (x de -1,5 a 1,5) de malla olimpica con puas; se encadena por los postes."""
     g = "galvanizado"; H = 2.35
     with M.gasto(.5):
-        for x in (-1.5, 1.5): M.cil((x, 0, -.3), (x, 0, H), .035, g, 9, tapas=""); M.cil((x, 0, -.3), (x, 0, .06), .13, "hormigon_claro", 10, r1=.11); M.barra((x, 0, H), (x, -.32, H + .36), .02, g, 6); M.cil((x, 0, H - .03), (x, 0, H + .03), .044, g, 9); M.cil((x, 0, .06), (x, 0, .2), .0365, "oxidado", 9, tapas="")
+        for x in (-1.5, 1.5): M.cil((x, 0, -.3), (x, 0, H), .035, g, 9, tapas=""); M.cil((x, 0, -.3), (x, 0, .06), .13, "hormigon", 10, r1=.11); M.barra((x, 0, H), (x, -.32, H + .36), .02, g, 6); M.cil((x, 0, H - .03), (x, 0, H + .03), .044, g, 9); M.cil((x, 0, .06), (x, 0, .2), .0365, "oxidado", 9, tapas="")
         M.tubo([(-1.5, 0, H - .06), (0, 0, H - .066), (1.5, 0, H - .06)], .02, g, 6, tapas=False); M.barra((-1.5, 0, .1), (1.5, 0, .1), .006, "oxidado", 4)
     # malla en rombos: la rejilla girada 45 grados, con una panza suave
     k = math.sqrt(.5) * 1.0; X = np.linspace(-1.5, 1.5, 7 if M.q == 0 else 2); Zs = (.06, .7, 1.4, H - .06) if M.q == 0 else (.06, H - .06); f = lambda x, z: -.022 * math.cos(x * math.pi / 3) * math.sin(z * 1.2) * (1 if M.q == 0 else 0) - .012
@@ -1218,11 +1229,581 @@ def valla(M):
         with M.hasta(0): [M.barra((x - .02, y - .02 * s_, z - .02 - .018), (x + .02, y + .02 * s_, z - .02 + .018), .0018, g, 3) for x in np.arange(-1.4, 1.45, .14) for s_ in (-1, 1)]
     [M.barra((x, -.0, z), (x, -.045, z), .004, g, 4) for x in (-1.5, 1.5) for z in (.4, .9, 1.4, 1.9)]; M.tubo([(.35, -.03, 1.2), (.5, -.05, 1.32), (.62, -.03, 1.18), (.48, -.05, 1.1), (.36, -.03, 1.24)], .003, "oxidado", 4, tapas=False); M.col((-1.5, -.06, 0), (1.5, .06, H + .3))
 
+# ================================================================= utileria de edificios
+def marco_pared(p, normal):
+    """Matriz con X hacia la derecha, Y hacia arriba y Z saliendo de la pared."""
+    k = _u(normal); up = np.array((0, 0, 1.)) if abs(k[2]) < .95 else np.array((0, 1., 0)); x = _u(np.cross(up, k)); F = np.eye(4); F[:3, 0], F[:3, 1], F[:3, 2], F[:3, 3] = x, np.cross(k, x), k, p; return F
+_letras = {}
+def letras(M, texto, p, normal, alto, m, esp=.08, sep=0.0, ancho=None, estirar=1.0, bd=.5):
+    """Letras corporeas centradas en p (la cara de atras queda a 'sep' de la pared). ancho: ajusta el tamano para que el texto ocupe eso."""
+    if not M.on: return
+    k = (texto, 4 if M.q == 0 else 1)
+    if k not in _letras:
+        c = bpy.data.curves.new("letras", "FONT"); c.body = texto; c.size = 1.0; c.extrude = .5; c.resolution_u = k[1]; c.space_character = 1.06; c.offset = .012; o = bpy.data.objects.new("letras", c); bpy.context.collection.objects.link(o); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); me.calc_loop_triangles()
+        V = np.array([v.co[:] for v in me.vertices]); I = np.array([t.vertices[:] for t in me.loop_triangles]); bpy.data.objects.remove(o); bpy.data.curves.remove(c); bpy.data.meshes.remove(me); P = V[I]; lo, hi = V.min(0), V.max(0); P[..., 0] -= (lo[0] + hi[0]) / 2; h = max(q for q in (.69,)); P[..., 1] -= h / 2; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); ok = np.linalg.norm(N, axis=1) > 1e-9; P, N = P[ok], _uu(N[ok]); fondo = N[:, 2] < -.9; _letras[k] = (P[~fondo] / h, N[~fondo], (hi[0] - lo[0]) / h)
+    P, N, w = _letras[k]; e = alto if ancho is None else min(alto, ancho / w / estirar)
+    with M.en(M=marco_pared(p, normal)): Q = P * np.array((e * estirar, e, esp * .69)) + np.array((0, 0, sep + esp / 2)); n = np.repeat(N[:, None], 3, 1); M._add(Q, n, _uvn(Q, n), m, bd)
+    return e * w * estirar
+def ventanal(M, p, normal, ancho, alto, nx, nz, m="vidrio_edificio", marco="aluminio", mw=.07, md=.09, otros=(), fondo=.0, chueco=.006):
+    """Pano vidriado con parantes; p = esquina inferior izquierda vista de frente. Cada vidrio refleja apenas distinto. otros: {(i, j): material}."""
+    if not M.on: return
+    otros = dict(otros); dx, dz = ancho / nx, alto / nz
+    with M.en(M=marco_pared(p, normal)):
+        if M.q == 2 and not otros: M._add(np.array([[(0, 0, fondo), (ancho, 0, fondo), (ancho, alto, fondo), (0, alto, fondo)]], float), np.array([[(0, 0, 1.)] * 4]), np.array([[(0, 0), (ancho, 0), (ancho, alto), (0, alto)]], float), m, 0)
+        else:
+            G = {}
+            for i in range(nx):
+                for j in range(nz): G.setdefault(otros.get((i, j), m), []).append((i, j, M.rnd.gauss(0, chueco), M.rnd.gauss(0, chueco)))
+            for mm, L in G.items(): P = np.array([[(i * dx, j * dz, fondo), ((i + 1) * dx, j * dz, fondo), ((i + 1) * dx, (j + 1) * dz, fondo), (i * dx, (j + 1) * dz, fondo)] for i, j, _, _ in L]); N = _uu(np.array([[(a, b, 1.)] * 4 for _, _, a, b in L])); M._add(P, N, P[..., :2], mm, 0)
+        with M.hasta(1):
+            for i in range(nx + 1): M.caja((i * dx - mw / 2, 0, fondo - .02), (i * dx + mw / 2, alto, fondo + md), marco, sin="zyY")
+            for j in range(nz + 1): M.caja((0, j * dz - mw / 2, fondo - .02), (ancho, j * dz + mw / 2, fondo + md * .8), marco, sin="zxX")
+def vano(M, p, normal, w, h, prof, m, bd=.4):
+    """Las cuatro caras del hueco de una ventana hundida 'prof'; p = esquina inferior izquierda en la cara de afuera."""
+    with M.en(M=marco_pared(p, normal)): e = -prof; M.cuad((0, 0, e), (w, 0, e), (w, 0, 0), (0, 0, 0), m, n=(0, 1, 0), bd=bd); M.cuad((0, h, e), (w, h, e), (w, h, 0), (0, h, 0), m, n=(0, -1, 0), bd=bd); M.cuad((0, 0, e), (0, 0, 0), (0, h, 0), (0, h, e), m, n=(1, 0, 0), bd=bd); M.cuad((w, 0, e), (w, 0, 0), (w, h, 0), (w, h, e), m, n=(-1, 0, 0), bd=bd)
+def celosia_aire(M, p, normal, ancho, alto, m="pintura_gris", paso=.28, prof=.22):
+    """Rejilla de ventilacion de lamas inclinadas; p = centro."""
+    if not M.on: return
+    n = max(3, int(alto / (paso * (1 if M.q == 0 else 2.2))))
+    with M.en(M=marco_pared(p, normal)):
+        a, h = ancho / 2, alto / 2; M.cuad((-a, -h, .012), (a, -h, .012), (a, h, .012), (-a, h, .012), "hollin", n=(0, 0, 1)); t = max(.05, paso * .3); M.caja((-a - t, -h - t, 0), (-a, h + t, prof), m, sin="z"); M.caja((a, -h - t, 0), (a + t, h + t, prof), m, sin="z"); M.caja((-a, h, 0), (a, h + t, prof), m, sin="zxX"); M.caja((-a, -h - t, 0), (a, -h, prof), m, sin="zxX")
+        with M.hasta(1):
+            for i in range(n): y = -h + alto * (i + .5) / n; d = alto / n; M.cuad((-a, y - d * .5, prof * .95), (a, y - d * .5, prof * .95), (a, y + d * .42, .03), (-a, y + d * .42, .03), m, n=(0, 1, 1), bd=.3)
+def cortina_metalica(M, p, normal, w, h, m="galvanizado", abierta=0.0, marco="pintura_gris", fondo="hollin", raya=True):
+    """Porton de enrollar visto de afuera; p = centro del umbral. abierta: fraccion levantada."""
+    with M.en(M=marco_pared(p, normal)):
+        a = w / 2; z0 = h * abierta; M.caja((-a - .18, 0, 0), (-a, h + .5, .16), marco, sin="zy", bd=.6); M.caja((a, 0, 0), (a + .18, h + .5, .16), marco, sin="zy", bd=.6); M.caja((-a, h, 0), (a, h + .5, .34), marco, sin="zxX", bd=.5)
+        n = max(4, int((h - z0) / (.22 if M.q == 0 else .7))) if M.q < 2 else 1; Z = np.linspace(z0, h, n + 1); S = [[(-a, z, .04 + (.035 if i % 2 else 0)), (a, z, .04 + (.035 if i % 2 else 0))] for i, z in enumerate(Z)]; M.loft(S, m, cerrado=False, liso=0, bd=.3)
+        if z0 > 0: M.cuad((-a, 0, .02), (a, 0, .02), (a, z0, .02), (-a, z0, .02), fondo, n=(0, 0, 1)); M.caja((-a, z0 - .08, .02), (a, z0, .1), "goma")
+        if raya: [peligro(M, (s_ * (a + .09), 0, .16), (s_ * (a + .09), min(2.2, h * .5), .16), .18, (0, 0, 1), paso=.3, sep=.005) for s_ in (-1, 1)]
+def bajada(M, p, z0, z1, normal, r=.09, m="pintura_blanca", cada=5.0):
+    """Cano de desague pluvial con embudo, abrazaderas y codo abajo."""
+    k = _u(normal); q = np.asarray((p[0], p[1], 0), float) + k * (r + .05); M.tubo([q + (0, 0, z1), q + (0, 0, z0 + .35), q + k * .3 + (0, 0, z0 + .12)], r, m, 8, codo=r * 1.6); M.caja(q + (-r * 1.8, -r * 1.8, z1 - .1), q + (r * 1.8, r * 1.8, z1 + .35), m); [M.cil(q + (0, 0, z), q + (0, 0, z + .06), r * 1.25, "oxidado", 8) for z in np.arange(z0 + 2, z1 - 1, cada)]
+def farolito(M, p, normal, luz=True, tam=.28):
+    """Aplique de pared con visera."""
+    with M.en(M=marco_pared(p, normal)): t = tam; M.caja((-t / 2, -t * .4, 0), (t / 2, t * .4, t * .22), "pintura_gris_osc"); M.poli3([(-t * .5, t * .4, t * .2), (-t * .5, -t * .3, t * .75), (t * .5, -t * .3, t * .75), (t * .5, t * .4, t * .2)], "pintura_gris_osc"); M.cuad((-t * .42, -t * .32, t * .24), (t * .42, -t * .32, t * .24), (t * .42, -t * .3, t * .72), (-t * .42, -t * .3, t * .72), "luz_calida", n=(0, -1, .1)); M.luz((0, -t * .4, t * .6), (0, -1, .45), t) if luz else None
+def mural(M, p, normal, R):
+    """Mural propio del juego: un planeta naranja con un cohete que lo cruza y su orbita."""
+    with M.en(M=marco_pared(p, normal)):
+        c = lambda x, y, r, n=40, a=1.0, g=0.0: [(x + r * math.cos(t) * math.cos(g) - r * a * math.sin(t) * math.sin(g), y + r * math.cos(t) * math.sin(g) + r * a * math.sin(t) * math.cos(g)) for t in np.arange(M.nl(n)) * TAU / M.nl(n)]; pol = lambda q, z, m: M._poli(q, z, 1, m, (), .0); pol(c(0, 0, R, 56), .06, "pintura_naranja")
+        for x, y, r, a, g in ((-.38, .42, .24, .6, .5), (.45, -.38, .3, .5, -.3), (-.55, -.3, .16, .7, .2), (.1, -.72, .18, .45, 0), (.62, .3, .12, .8, 0)): pol(c(x * R, y * R, r * R, 20, a, g), .07, "pintura_roja")
+        n = M.nl(64); g = .42; E = lambda t, k: ((k * 1.42 * R * math.cos(t)) * math.cos(g) - (k * .36 * R * math.sin(t)) * math.sin(g), (k * 1.42 * R * math.cos(t)) * math.sin(g) + (k * .36 * R * math.sin(t)) * math.cos(g))
+        for i in range(n):
+            t0, t1 = TAU * i / n, TAU * (i + 1) / n
+            if math.sin((t0 + t1) / 2) > 0 and abs(math.cos((t0 + t1) / 2)) < .66: continue  # pasa por detras
+            a, b, d, e = E(t0, 1), E(t1, 1), E(t1, .94), E(t0, .94); M.cuad((*a, .085), (*b, .085), (*d, .085), (*e, .085), "pintura_azul", n=(0, 0, 1))
+        with M.en((.02 * R, .1 * R, 0), rz=-28, esc=(R, R, 1)):
+            pol([(-.15, -.62), (.15, -.62), (.17, .1), (.15, .42), (.08, .68), (0, .86), (-.08, .68), (-.15, .42), (-.17, .1)], .1, "pintura_blanca"); [pol([(s_ * .14, -.62), (s_ * .16, -.2), (s_ * .42, -.62), (s_ * .42, -.86)][::s_], .1, "pintura_azul") for s_ in (-1, 1)]; pol(c(0, .36, .085, 18), .11, "pintura_azul"); pol([(-.16, -.3), (.16, -.3), (.165, -.2), (-.165, -.2)], .11, "pintura_naranja"); pol([(-.11, -.66), (0, -1.25), (.11, -.66)], .1, "pintura_amarilla"); pol([(-.06, -.66), (0, -.98), (.06, -.66)], .11, "pintura_blanca")
+def fachada(M, eje, c, sg, cols, filas, paso=8.0, huecos=()):
+    """Pared de chapa por franjas: cols [(a0, a1, material)], filas [(z0, z1, material o None)] (None = el de la columna)."""
+    for z0, z1, mf in filas:
+        for a0, a1, mc in cols:
+            h = [(max(q[0], a0), max(q[1], z0), min(q[2], a1), min(q[3], z1)) for q in huecos if q[0] < a1 - 1e-6 and q[2] > a0 + 1e-6 and q[1] < z1 - 1e-6 and q[3] > z0 + 1e-6]
+            if any(q[0] <= a0 + 1e-6 and q[2] >= a1 - 1e-6 and q[1] <= z0 + 1e-6 and q[3] >= z1 - 1e-6 for q in h): continue
+            M.plano(eje, sg, c, a0, z0, a1, z1, mf or mc, paso, h)
+
+def edificio_ensamblaje(M):
+    """El gigante: 130 x 110 x 175 m, porton de 40 x 150 abierto. El hueco interior (+-57,5 x +-47,5 x 168) deja lugar para 'ensamblaje_interior' con el mismo origen."""
+    R = M.rnd; X, YF, YB, H = 60.0, -53.0, 52.0, 170.0; W_, G_, Z_, N_ = "chapa_blanca", "chapa_gris", "chapa_azul", "pintura_naranja"
+    F = [(0, 6, "hormigon"), (6, 150, None), (150, 151.4, N_), (151.4, 162, Z_), (162, H, W_)]; nf = (0, -1, 0)
+    fachada(M, "y", YF, -1, [(-X, -50, Z_), (-50, -48.8, N_), (-48.8, 0, W_), (0, 48.8, W_), (48.8, 50, N_), (50, X, Z_)], F, 8, [(-20, 0, 20, 150)])
+    CL = [(YF, -43, Z_), (-43, -41.8, N_), (-41.8, 40.8, W_), (40.8, 42, N_), (42, YB, Z_)]; [fachada(M, "x", s_ * X, s_, CL, F, 8) for s_ in (-1, 1)]; fachada(M, "y", YB, 1, [(-X, -50, Z_), (-50, -48.8, N_), (-48.8, 48.8, W_), (48.8, 50, N_), (50, X, Z_)], F, 8)
+    # juntas horizontales cada 7,5 m y pilastras
+    for z in np.arange(13.5, 168, 7.5):
+        if abs(z - 151) < 2: continue
+        for a, b in ((-X, -25), (25, X)): M.caja((a, YF - .05, z - .16), (b, YF, z + .16), "pintura_gris", sin="YxX")
+        M.caja((-X, YB, z - .16), (X, YB + .05, z + .16), "pintura_gris", sin="yxX"); [M.caja((min(s_ * X, s_ * (X + .05)), YF, z - .16), (max(s_ * X, s_ * (X + .05)), YB, z + .16), "pintura_gris", sin="yY" + ("x" if s_ > 0 else "X")) for s_ in (-1, 1)]
+    pz = (None, None, 16)
+    for x in (-59.3, -49.4, 49.4, 59.3): M.caja((x - .7, YF - 1.0, 0), (x + .7, YF, H + .4), "pintura_azul", sin="Yz", paso=pz, bd=.5)
+    for y in (YF + .7, -42.4, -28, -14, 14, 28, 41.4, YB - .7):
+        for s_ in (-1, 1): m = "pintura_azul" if abs(y) > 40 else "pintura_blanca"; a, b = sorted((s_ * X, s_ * (X + 1.0))); M.caja((a, y - .7, 0), (b, y + .7, H + .4), m, sin="z" + ("x" if s_ > 0 else "X"), paso=pz, bd=.5)
+    for x in (-59.3, -49.4, -36, -18, 0, 18, 36, 49.4, 59.3): M.caja((x - .7, YB, 0), (x + .7, YB + 1.0, H + .4), "pintura_azul" if abs(x) > 40 else "pintura_blanca", sin="yz", paso=pz, bd=.5)
+    # portal: pilones, dintel, tunel
+    for s_ in (-1, 1):
+        a, b = sorted((s_ * 20, s_ * 25)); M.caja((a, -55, 0), (b, -47.5, 156), "hormigon", sin="zY", paso=(None, None, 10), bd=.5); M.caja((a + .6, -55.12, 7), (b - .6, -55, 148), Z_, sin="Yz", paso=(None, None, 10)); peligro(M, ((a + b) / 2, -55, 0), ((a + b) / 2, -55, 6), 5.0, nf, paso=1.3, sep=.02); peligro(M, (s_ * 20, -52, 0), (s_ * 20, -52, 5), 4.0, (-s_, 0, 0), paso=1.3, sep=.02)
+        with M.hasta(1): [M.caja((s_ * 22.5 - 1.6, -55.16, z), (s_ * 22.5 + 1.6, -55.1, z + .5), N_) for z in np.arange(22, 148, 15)]
+        reflector(M, (s_ * 22.5, -56.2, 17), (-s_ * .5, -1, -1.3), 1.6); M.viga((s_ * 22.5, -55, 17.6), (s_ * 22.5, -56.3, 17.6), .15, .15, "acero_estructura"); [bolardo(M, (s_ * x, -57.2, 0), 1.3, .16) for x in (19.4, 21.6, 24.6)]
+    M.caja((-25, -55, 150), (25, -47.5, 157), "hormigon", sin="Y", paso=(8, None, None), bd=.5); M.caja((-24.2, -55.12, 151), (24.2, -55, 156.2), Z_, sin="Y", paso=(8, None, None)); letras(M, "ENSAMBLAJE", (0, -55.12, 153.6), nf, 4.0, "pintura_blanca", .35, ancho=42); peligro(M, (-20, -55, 150.5), (20, -55, 150.5), 1.0, nf, paso=2.0, sep=.03)
+    [M.plano("x", -s_, s_ * 20, -47.6, 0, -47.4, 150, "hormigon") for s_ in (-1, 1)]
+    # adentro: caja oscura con plataformas y luces (queda contenida en el modelo del interior)
+    Q = "pintura_gris_osc"; [M.plano("x", -s_, s_ * 57.5, -47.5, -.05, 47.5, 168, Q, 24) for s_ in (-1, 1)]; M.plano("y", -1, 47.5, -57.5, -.05, 57.5, 168, Q, 24); M.plano("y", 1, -47.5, -57.5, -.05, 57.5, 168, Q, 24, [(-20, -.05, 20, 150)]); M.plano("z", 1, -.05, -57.5, -47.5, 57.5, 47.5, "hormigon", 12); M.plano("z", -1, 168, -57.5, -47.5, 57.5, 47.5, "pintura_negra", 24)
+    for i in range(1, 10):
+        for s_ in (-1, 1): a, b = sorted((s_ * 30.5, s_ * 49.5)); z = 15 * i; M.caja((a, -16.5, z - .3), (b, 16.5, z - .05), "pintura_gris"); M.caja((s_ * 30.5 - .06, -16.5, z - .3), (s_ * 30.5 + .06, 16.5, z - .02), "pintura_amarilla"); M.cuad((s_ * 38 - .5, -8, z - .31), (s_ * 38 + .5, -8, z - .31), (s_ * 38 + .5, 8, z - .31), (s_ * 38 - .5, 8, z - .31), "luz_fria", n=(0, 0, -1))
+    [M.cuad((x - 1, y - 1, 152.7), (x + 1, y - 1, 152.7), (x + 1, y + 1, 152.7), (x - 1, y + 1, 152.7), "luz_fria", n=(0, 0, -1)) for x in (-36, -12, 12, 36) for y in (-30, 0, 30)]; [M.caja((-50, y - 1.5, 146), (50, y + 1.5, 149.4), "pintura_amarilla", bd=.5) for y in (-31.2, 31.2)]
+    # umbral con rieles
+    M.caja((-26, -57.2, -1.2), (26, -47.5, -.02), "hormigon", sin="z", paso=(6, None, None)); [M.caja((s_ * 8.5 + q - .3, -57.2, -.03), (s_ * 8.5 + q + .3, -47.5, -.015), "hollin") or M.caja((s_ * 8.5 + q - .07, -57.2, -.03), (s_ * 8.5 + q + .07, -47.5, -.01), "acero") for s_ in (-1, 1) for q in (-.75, .75)]
+    # franjas vidriadas y celosias
+    for s_ in (-1, 1):
+        for y in (-23, -2, 19): ot = {(R.randint(0, 1), R.randint(0, 13)): R.choice(("chapa_gris", "vidrio_oscuro", "pintura_vieja")) for _ in range(3)}; ventanal(M, (s_ * (X + .06), y + (0 if s_ > 0 else 4), 40), (s_, 0, 0), 4, 105, 2, 14, marco="pintura_gris", mw=.22, md=.2, otros=ot)
+        for y in (-35, -21, -7, 7, 21, 35): celosia_aire(M, (s_ * X, y, 166), (s_, 0, 0), 7, 3.6, "pintura_gris", .5, .4)
+    for x in (31, -23): ot = {(R.randint(0, 3), R.randint(0, 15)): R.choice(("chapa_gris", "vidrio_oscuro", "chapa_blanca")) for _ in range(4)}; ventanal(M, (x, YB + .06, 24), (0, 1, 0), 8, 120, 3, 16, marco="pintura_gris", mw=.25, md=.2, otros=ot)
+    [celosia_aire(M, (x, YB, 166), (0, 1, 0), 8, 3.6, "pintura_gris", .5, .4) for x in (-27, -9, 9, 27)]; [celosia_aire(M, (x, YF, 166), nf, 8, 3.6, "pintura_gris", .5, .4) for x in (-37, 37)]
+    # chapas cambiadas, mural, numero
+    def pa(a, z, m, cara, w=5.0, h=7.18):
+        P = {"f": lambda u, v: (u, YF - .035, v), "b": lambda u, v: (u, YB + .035, v), "d": lambda u, v: (X + .035, u, v), "i": lambda u, v: (-X - .035, u, v)}[cara]
+        with M.uv(.3 if m == "pintura_vieja" else 1.0, (R.random() * 2, 0)): M.cuad(P(a, z + .16), P(a + w, z + .16), P(a + w, z + .16 + h), P(a, z + .16 + h), m, n={"f": nf, "b": (0, 1, 0), "d": (1, 0, 0), "i": (-1, 0, 0)}[cara])
+    ya = set()
+    for i in range(46):
+        c = "fbdi"[i % 4]; a = {"f": lambda: R.choice((-45.0, -40.0, -35.0, -30.0, 25.6, 30.6, 35.6, 40.6)), "b": lambda: R.choice((-48, -43, -41, -17, -12, -7, 1, 6, 11, 37, 42)), "d": lambda: R.choice((-41, -35, -27, -13, -8, 5, 10, 29, 35)), "i": lambda: R.choice((-41, -35, -27, -13, -8, 5, 10, 29, 35))}[c](); z = 13.5 + 7.5 * R.randint(0, 17)
+        if (c, a, z) in ya or (c == "f" and 88 < z < 135): continue
+        ya.add((c, a, z)); pa(a, z, R.choice((G_, G_, "pintura_vieja", "pintura_blanca", Z_)), c)
+    mural(M, (37.4, YF - .05, 113), nf, 9.2); [M.caja((37.4 - q, YF - .19, z - .05), (37.4 + q, YF - .165, z + .05), "hollin", sin="Y", bd=0) for z in np.arange(13.5, 168, 7.5) if abs(z - 113) < 8.8 for q in (math.sqrt(9.2 ** 2 - (z - 113) ** 2),)]; letras(M, "01", (-37, YF - .05, 113), nf, 13, "pintura_azul", .2, estirar=1.15)
+    # chorreaduras y manchas grandes
+    def ch(n, a, z, al, c): P, k = {"f": ((a, YF - .05, z), nf), "b": ((a, YB + .05, z), (0, 1, 0)), "d": ((X + .05, a, z), (1, 0, 0)), "i": ((-X - .05, a, z), (-1, 0, 0))}[c]; M.calco(n, P, k, al, sep=.03)
+    for c in "fbdi":
+        for k in range(9): a = R.choice((-1, 1)) * R.uniform(27, 47) if c == "f" else R.uniform(-46, 46) if c == "b" else R.uniform(-40, 40); al = R.uniform(9, 17); ch(R.choice(("negro_chorreado_0", "negro_chorreado_1", "oxido_chorreado_0", "oxido_chorreado_2")), a, (149 if k < 5 else R.uniform(40, 130)) - al / 2, al, c)
+        for k in range(4): a = R.choice((-1, 1)) * R.uniform(28, 57) if c == "f" else R.uniform(-45, 45); ch("humedad_%d" % (k % 2), a, 3.0, 5.5, c) if c in "fb" else None
+    for s_ in (-1, 1): [M.calco("negro_chorreado_%d" % (i % 2), (s_ * 22.5, -55.14, 140 - 31 * i), nf, 12, sep=.03) for i in range(4)]; M.calco("rasponazo_0", (s_ * 22.6, -55.02, 2.2), nf, 2.4, 6 * s_, sep=.04); M.calco("saltado_1", (s_ * 23.4, -55.02, 4.4), nf, 2.2, sep=.04)
+    # puertas de personal en el frente
+    for x, n_ in ((-31, "puerta_3"), (31, "sector_a"), (43, None), (-45, None)):
+        puerta(M, (x, YF, .15), 0, 1.0, 2.2, "pintura_azul", cartel="salida" if n_ else None, dos=n_ is not None); M.caja((x - 1.6, YF - 1.5, 0), (x + 1.6, YF, .15), "hormigon", sin="zY"); M.col((x - 1.6, YF - 1.5, 0), (x + 1.6, YF, .15)); M.caja((x - 1.5, YF - 1.3, 2.9), (x + 1.5, YF, 3.0), "pintura_gris", sin="Y"); farolito(M, (x, YF, 3.5), nf, n_ is not None, .45); M.calco(n_, (x, YF - .01, 4.75), nf, 1.0, sep=.02) if n_ else None
+    [M.calco(n_, (x, YF - .01, z), nf, h, sep=.02) for n_, x, z, h in (("casco_obligatorio", -27.4, 2.2, 1.3), ("prohibido_fumar", 27.6, 2.2, .8), ("velocidad_20", -27.4, 4.2, 1.3), ("personal", 34, 1.9, .5))]
+    for x in (-41, -56, 40, 56): bajada(M, (x, YF), 0, 149, nf, .14, "pintura_gris", 15)
+    for s_ in (-1, 1): [bajada(M, (s_ * X, y), 24, 149, (s_, 0, 0), .14, "pintura_gris", 15) for y in (-33, 33)]
+    # techo
+    M.plano("z", 1, H, -X, YF, X, YB, "hormigon_arido", 12)
+    for a, b in (((-X - .1, YF - .1, H), (X + .1, YF + .5, H + 1.3)), ((-X - .1, YB - .5, H), (X + .1, YB + .1, H + 1.3)), ((-X - .1, YF + .5, H), (-X + .5, YB - .5, H + 1.3)), ((X - .5, YF + .5, H), (X + .1, YB - .5, H + 1.3))): M.caja(a, b, "pintura_blanca", sin="z", bd=.5)
+    M.caja((-34, -18, H), (34, 24, 174.4), G_, sin="z", paso=(8, 8, None)); M.caja((-34.4, -18.4, 174.4), (34.4, 24.4, 174.8), "pintura_azul", bd=.5); [celosia_aire(M, (x, -18, 172.2), nf, 6, 2.6, "pintura_gris", .4, .3) for x in (-26, -13, 13, 26)]; puerta(M, (0, -18, H), 0, 1.2, 2.2, "pintura_gris")
+    for x, y, s_ in ((-48, -30, 1), (-48, -16, 1.2), (47, -34, 1.1), (48, 6, 1), (-47, 34, 1), (46, 36, 1.2)):
+        with M.en((x, y, H), rz=R.choice((0, 90)), esc=1.9 * s_): liviano(M, aire, um=.1, p=(0, 0, 0))
+    for x, y in ((-X + .8, YF + .8), (X - .8, YF + .8), (-X + .8, YB - .8), (X - .8, YB - .8)): reticulado(M, (x, y, H), (x, y, H + 4.4), .9, .5, 3, .05, .03, "pintura_roja", sec=4, lados=4); M.esfera((x, y, H + 4.8), .4, "led_rojo", 12); M.barra((x, y, H + 4.8), (x, y, H + 7.5), .04, "cobre", 5)
+    for x, y, r in ((-42, 12, 1.0), (-42, 16, 1.0), (42, -14, .8)): M.torno([(r, 0), (r, 2.6), (r * 1.25, 2.8), (r * 1.25, 3.2), (0, 3.7)], "galvanizado", 18, c=(x, y, H))
+    M.caja((-16, 30, H), (16, 40, H + .9), "pintura_gris"); [M.cil((x, 35, H + .9), (x, 35, H + 1.9), .9, "galvanizado", 14) for x in (-12, -4, 4, 12)]; M.caja((-1, YF + 2, H), (1, -18, H + .12), "rejilla", sin="zxXyY"); [M.caja((s_ * 1.0 - .05, YF + 2, H), (s_ * 1.0 + .05, -18, H + .14), "acero_estructura") for s_ in (-1, 1)]; M.tubo([(-34, 10, H + .5), (-41, 10, H + .5), (-41, -32, H + .5)], .3, "galvanizado", 10, codo=.8); [mancha(M, (x, y, H), t, e, sep=.03) for t, x, y, e in (("humedad", -30, -36, 14), ("humedad", 28, -30, 16), ("humedad", 46, 24, 12), ("aceite", -46, 4, 6), ("oxido", 40, -14, 5), ("humedad", -20, 44, 12), ("humedad", 10, 44, 10))]; plato_chico(M, (20, 12, 174.8), 1.6, (.5, -1, .9), 1.4)
+    # anexos laterales con oficinas y portones
+    for s_ in (-1, 1):
+        a, b = sorted((s_ * X, s_ * 65)); k = (s_, 0, 0); xs = s_ * 65; T = 24.5; HV = [(-30, 0, -24.6, 5.6), (-8, 0, -2.6, 5.6), (14, 0, 19.4, 5.6)] if s_ > 0 else [(-14, 0, -8.6, 5.6), (24, 0, 29.4, 5.6)]; fv = [6.4 + 4.4 * i for i in range(4)]
+        fachada(M, "x", xs, s_, [(-36, 40, W_)], [(0, 6.0, "bloque"), (6.0, 6.35, N_), (6.35, T, None)], 6, HV + [(-34, z, 38, z + 2.1) for z in fv]); [M.plano("y", q, y, a, 0, b, T, "chapa_gris", 6) for q, y in ((-1, -36), (1, 40))]; M.plano("z", 1, T, a, -36, b, 40, "hormigon", 8)
+        for z in fv:
+            ot = {(R.randint(0, 35), 0): R.choice(("contrachapado", "vidrio_oscuro", "tela_gris", "vidrio_oscuro")) for _ in range(5)}; ventanal(M, (xs - s_ * .3, -34 if s_ > 0 else 38, z), k, 72, 2.1, 36, 1, marco="aluminio", mw=.09, md=.1, otros=ot); vano(M, (xs, -34 if s_ > 0 else 38, z), k, 72, 2.1, .3, "pintura_gris"); [M.calco("negro_chorreado_%d" % R.randint(0, 1), (xs, R.uniform(-32, 36), z - .75), k, 1.5, sep=.02) for _ in range(6)]
+        for i, (y0, _, y1, h) in enumerate(HV): cortina_metalica(M, (xs - s_ * .35, (y0 + y1) / 2, 0), k, y1 - y0, h, ("pintura_gris", "pintura_vieja", "pintura_azul")[i % 3], (.0, .45, .0)[i % 3]); M.numero(i + 1, (xs, y1 + 1.6, 4.2), k, 1.6, sep=.02); farolito(M, (xs, (y0 + y1) / 2, 6.9), k, i == 0, .5); [bolardo(M, (xs + s_ * .7, y, 0), 1.0, .1) for y in (y0 - .35, y1 + .35)]
+        for y in (-20, 6, 34): puerta(M, (xs, y, .15), 90 if s_ > 0 else -90, 1.0, 2.15, "pintura_naranja" if y == 6 else "pintura_gris", cartel="personal"); M.caja((min(xs, xs + s_ * 1.4), y - 1.0, 0), (max(xs, xs + s_ * 1.4), y + 1.0, .15), "hormigon"); farolito(M, (xs, y, 2.9), k, False, .36)
+        q0 = a + (.15 if s_ < 0 else 4.85); baranda(M, [(q0, -35.8, T), (q0, 39.8, T)], MOVIL, 1.1, 4, False)
+        for y in (-30, -12, 8, 30): aire(M, (s_ * 62.6, y, T), (2.2, 3.0, 1.6), 0)
+        for y, r in ((-26, .55), (20, .7)): M.tubo([(s_ * 62.6, y, T), (s_ * 62.6, y, T + 3.2), (s_ * 61.2, y, T + 3.2), (s_ * 61.2, y, 38)], r, "galvanizado", 14, codo=.8); [M.cil((s_ * 61.2, y, z), (s_ * 61.2, y, z + .12), r * 1.08, "galvanizado", 14) for z in (30, 34)]; M.cil((s_ * 61.2, y, 38), (s_ * 61.2, y, 38.3), r * 1.4, "galvanizado", 14)
+        [M.calco("humedad_%d" % (i % 2), (xs, y, 1.6), k, 3.0, sep=.02) for i, y in enumerate((-33, -17.6, 2.4, 30.6))]; M.col((a, -36, 0), (b, 40, T)); [bajada(M, (xs, y), 0, T, k, .1, "pintura_blanca", 6) for y in (-35.4, 11, 39.4)]
+    # escalera de escape atras, canerias y cartel
+    with M.en((41.5, 53.6, 0), rz=90):
+        torre_escalera(M, 2.6, 9.0, 0, 52.5, 3.75, 1.15); [M.viga((sx * 1.4, y, 0), (sx * 1.4, y, 55), .25, .25, "pintura_gris", (0, 1, 0), False) for sx in (-1, 1) for y in (-4.6, 4.6)]; [M.viga((sx * 1.4, -4.6, z - .15), (sx * 1.4, 4.6, z - .15), .14, .2, "pintura_gris", None, False) for sx in (-1, 1) for z in np.arange(3.75, 55, 3.75)]
+    [cano(M, [(-41 - i * 1.1, YB + .7, 0), (-41 - i * 1.1, YB + .7, 120 - 12 * i)], r, m, bridas=[(0, q) for q in (.1, .3, .5, .7, .9)]) for i, (r, m) in enumerate(((.32, "pintura_roja"), (.2, "pintura_azul"), (.24, "galvanizado")))]; cortina_metalica(M, (9, YB, 0), (0, 1, 0), 6, 6, "pintura_gris"); puerta(M, (-9, YB, .1), 180, 1.0, 2.2, "pintura_azul", cartel="salida")
+    for x in (-33, -28.5, -24): tacho(M, (x, YB + 1.4, 0), R.choice(("pintura_azul", "oxidado")), n=12)
+    for s_ in (-1, 1): a, b = sorted((s_ * 20, s_ * X)); M.col((a, -55 if s_ else 0, 0), (b, -47.5, H)); M.col((min(s_ * 57.5, s_ * 60), YF, 0), (max(s_ * 57.5, s_ * 60), YB, H))
+    M.col((-X, 47.5, 0), (X, YB, H)); M.col((-20, -55, 150), (20, -47.5, H)); M.col((-X, YF, 168), (X, YB, H)); M.eng("porton", (0, -55, 0), nf, 40.0)
+
+def aire_pared(M, p, normal, m="plastico_blanco"):
+    """Equipo de aire tipo split colgado de una pared, con su mancha de goteo."""
+    with M.en(M=marco_pared(p, normal)): M.caja((-.42, -.3, .06), (.42, .3, .38), m, ch=.02, bd=.3); M.cuad((-.3, -.24, .384), (.2, -.24, .384), (.2, .24, .384), (-.3, .24, .384), "pintura_negra", n=(0, 0, 1)); M.torno([(.03, .386), (.21, .392), (.22, .386)], "plastico_gris", 12, c=(-.05, 0, 0)); [M.caja((x - .02, -.36, 0), (x + .02, -.3, .36), "oxidado") for x in (-.3, .3)]; M.tubo([(.42, -.2, .2), (.5, -.2, .1), (.5, -1.1, .05)], .02, "plastico_negro", 5, codo=.04)
+    M.calco("negro_chorreado_%d" % M.rnd.randint(0, 1), np.asarray(p, float) - (0, 0, .85), normal, 1.1, sep=.006)
+def mastil(M, p, h, w=.5, m="pintura_roja", n=None, platos=0, latigos=3):
+    """Mastil de celosia triangular con antenas, balizas y riendas opcionales."""
+    x, y, z = p; n = n or max(3, int(h / 1.1)); reticulado(M, p, (x, y, z + h), w, w * .6, n, .025, .014, m, sec=3, lados=5); M.esfera((x, y, z + h + .16), .12, "led_rojo", 10); M.barra((x, y, z + h), (x, y, z + h + 1.6), .016, "acero", 5)
+    for i in range(platos): a = M.rnd.uniform(0, TAU); d = np.array((math.cos(a), math.sin(a), .05)); q = np.array((x, y, z + h * (.45 + .2 * i))) + d * w * .7; M.torno([(.0, 0), (.22, .05), (.42, .16), (.5, .3)], "pintura_blanca", 18, c=q, eje=d); M.torno([(.5, .3), (.42, .17), (.0, .01)], "pintura_gris", 18, c=q + d * .004, eje=d); M.barra(q, q + d * .42, .018, "acero", 5)
+    for i in range(latigos): a = i * 2.2 + 1; q = np.array((x + w * .6 * math.cos(a), y + w * .6 * math.sin(a), z + h * (.62 + .1 * i))); M.barra((x, y, q[2]), q, .015, "acero", 5); M.barra(q, q + (0, 0, 1.8 + .5 * i), .02, "plastico_blanco", 6)
+def yagi(M, p, d, L=1.6, m="aluminio"):
+    """Antena de varillas."""
+    p, d = np.asarray(p, float), _u(d); l = _u(np.cross((0, 0, 1), d)); M.barra(p, p + d * L, .014, m, 5); [M.barra(p + d * L * t - l * (.32 - .16 * t), p + d * L * t + l * (.32 - .16 * t), .007, m, 4) for t in np.linspace(.04, .97, 9)]
+def cantero(M, a, b, m="hormigon"):
+    """Cantero bajo con tierra y pasto seco."""
+    x0, y0 = a; x1, y1 = b; M.caja((x0, y0, 0), (x1, y1, .42), m, sin="z", ch=.0, bd=.5); M.plano("z", 1, .425, x0 + .12, y0 + .12, x1 - .12, y1 - .12, "tierra"); M.col((x0, y0, 0), (x1, y1, .42))
+    with M.hasta(1): [mata(M, (M.rnd.uniform(x0 + .3, x1 - .3), M.rnd.uniform(y0 + .3, y1 - .3), .42), M.rnd.uniform(.2, .6)) for _ in range(int((x1 - x0) * (y1 - y0) * 3.2))]
+def mata(M, p, h=.4, n=9, m="hojas_seco"):
+    """Mata de pasto seco: hojas finas que se abren y se doblan."""
+    if not M.on: return
+    n = n if M.q == 0 else n // 2; P = []
+    for _ in range(n): a = M.rnd.uniform(0, TAU); d = np.array((math.cos(a), math.sin(a), 0)); l = np.array((-d[1], d[0], 0)) * h * .035 * (1 if M.q == 0 else 2); o = np.asarray(p, float) + d * M.rnd.uniform(0, .06); k = M.rnd.uniform(.1, .55); t = M.rnd.uniform(.6, 1.0) * h; c = o + d * k * t * .4 + (0, 0, t * .6); e = o + d * k * t * 1.3 + (0, 0, t); P += [(o - l, o + l, c + l * .8), (o - l, c + l * .8, c - l * .8), (c - l * .8, c + l * .8, e)]
+    P = np.array(P); N = _uu(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]))[:, None] * .4 + np.array((0, 0, .8)); N = np.broadcast_to(_uu(N), P.shape); u, M.um2 = M.um2, 0; M._add(P, N, P[..., :2], m, 0); M.um2 = u
+
+def centro_control(M):
+    """Centro de control de 50 x 28 x 14 m: planta baja retirada, sala de control vidriada e inclinada arriba, antenas en el techo."""
+    R = M.rnd; X, YF, YB = 25.0, -14.0, 14.0; Z1, Z2, Z3 = 4.4, 8.4, 13.2; nf = (0, -1, 0); W_, H_, A_ = "estuco", "hormigon", "pintura_azul"
+    M.caja((-X - 2.2, YF - 3.4, -.4), (X + 2.2, YB + 2.0, .15), "hormigon", sin="z", paso=(6, 6, None)); M.col((-X - 2.2, YF - 3.4, -.4), (X + 2.2, YB + 2.0, .15)); g = .15
+    # planta baja: retirada 3 m, revestida en ladrillo, con hall vidriado
+    y0 = YF + 3.2; HB = [(-22.5, 1.2, -9.5, 3.4), (-5.2, g, 5.2, 3.9), (9.5, 1.2, 22.5, 3.4)]; M.plano("y", -1, y0, -X + 1.2, g, X - 1.2, Z1, "ladrillo", 2.4, HB); [M.plano("x", s_, s_ * (X - 1.2), y0, g, YB, Z1, "ladrillo", 2.4) for s_ in (-1, 1)]; M.plano("y", 1, YB, -X + 1.2, g, X - 1.2, Z1 - .35, "ladrillo", 2.4)
+    for a, z, b, zz in (HB[0], HB[2]): ventanal(M, (a, y0 + .18, z), nf, b - a, zz - z, 9, 1, otros={(R.randint(0, 8), 0): "vidrio_oscuro", (4, 0): "tela_gris"}); M.caja((a - .1, y0 - .12, z - .12), (b + .1, y0 + .2, z), H_, bd=.5); M.plano("z", -1, zz, a, y0, b, y0 + .2, H_)
+    ventanal(M, (-5.2, y0 + .5, g), nf, 10.4, 3.75, 7, 2, mw=.09, md=.12, otros={(3, 0): "vidrio_oscuro"}); [M.plano("x", -s_, s_ * 5.2, y0, g, y0 + .5, 3.9, H_) for s_ in (-1, 1)]; M.plano("z", -1, 3.9, -5.2, y0, 5.2, y0 + .5, H_)
+    for s_ in (-1, 1): M.caja((s_ * .72 - .66, y0 + .36, g + .02), (s_ * .72 + .66, y0 + .42, 2.35), "vidrio_edificio", bd=0); [M.caja((s_ * .72 + q - .04, y0 + .33, g), (s_ * .72 + q + .04, y0 + .45, 2.4), "aluminio") for q in (-.66, .66)]; M.caja((s_ * .72 - .66, y0 + .33, 2.33), (s_ * .72 + .66, y0 + .45, 2.42), "aluminio"); M.barra((s_ * .2, y0 + .27, .7), (s_ * .2, y0 + .27, 1.7), .02, "inox_usado", 8)
+    M.calco("personal", (1.5, y0 + .3, 1.5), nf, .2); M.calco("empujar", (-.42, y0 + .355, 1.25), nf, .07); M.calco("peg_marte", (.95, y0 + .355, 1.0), nf, .16, 8)
+    for x in (-23, -15.4, -7.6, 7.6, 15.4, 23): M.caja((x - .35, YF + .1, g), (x + .35, YF + .8, Z1), H_, sin="zZ", paso=(None, None, 1.2), bd=.6); M.caja((x - .42, YF + .03, g), (x + .42, YF + .87, g + .3), "hormigon", bd=.6); M.col((x - .35, YF + .1, 0), (x + .35, YF + .8, Z1)); M.calco("humedad_%d" % R.randint(0, 1), (x, YF + .1, .8), nf, 1.2, sep=.006)
+    # primer piso: faja de ventanas corrida; losa volada
+    M.caja((-X - .04, YF - .04, Z1 - .35), (X + .04, YB + .04, Z1), H_, paso=(3, 3, None), bd=.4); fv = (Z1 + 1.1, Z1 + 3.1)
+    fachada(M, "y", YF, -1, [(-X, X, W_)], [(Z1, Z2, None)], 3, [(-X + 1.2, fv[0], X - 1.2, fv[1])]); [fachada(M, "x", s_ * X, s_, [(YF, YB, W_)], [(Z1, Z2, None)], 3, [(YF + 1.2, fv[0], 4.0, fv[1])]) for s_ in (-1, 1)]; fachada(M, "y", YB, 1, [(-X, X, W_)], [(Z1, Z2, None)], 3, [(-20, fv[0], 20, fv[1])])
+    ot = {(i, 0): m for i, m in ((3, "tela_gris"), (4, "tela_gris"), (11, "contrachapado"), (17, "vidrio_oscuro"), (24, "tela_gris"), (30, "vidrio_oscuro"))}; ventanal(M, (-X + 1.2, YF + .22, fv[0]), nf, 2 * X - 2.4, 2.0, 34, 1, otros=ot); ventanal(M, (20, YB - .22, fv[0]), (0, 1, 0), 40, 2.0, 28, 1, otros={(5, 0): "tela_gris", (13, 0): "vidrio_oscuro", (14, 0): "tela_gris"}); [ventanal(M, (s_ * (X - .22), YF + 1.2 if s_ > 0 else 4.0, fv[0]), (s_, 0, 0), 2.8 - YF, 2.0, 12, 1, otros={(R.randint(0, 11), 0): "tela_gris"}) for s_ in (-1, 1)]
+    vano(M, (-X + 1.2, YF, fv[0]), nf, 2 * X - 2.4, 2.0, .24, "pintura_gris"); vano(M, (20, YB, fv[0]), (0, 1, 0), 40, 2.0, .24, "pintura_gris"); [vano(M, (s_ * X, YF + 1.2 if s_ > 0 else 4.0, fv[0]), (s_, 0, 0), 2.8 - YF, 2.0, .24, "pintura_gris") for s_ in (-1, 1)]
+    M.caja((-X - .06, YF - .1, fv[0] - .12), (X + .06, YF + .06, fv[0]), "aluminio", bd=.4); M.caja((-X, YF - .02, Z2 - .55), (X, YF + .1, Z2 - .3), "pintura_naranja", sin="Y"); [M.caja((min(s_ * X, s_ * (X + .02)), YF, Z2 - .55), (max(s_ * X, s_ * (X + .02)), YB, Z2 - .3), "pintura_naranja") for s_ in (-1, 1)]
+    # segundo piso: sala de control, frente vidriado que se inclina hacia afuera, puntas azules
+    M.caja((-X - .5, YF - 1.0, Z2 - .3), (X + .5, YB + .04, Z2), H_, paso=(3, 3, None), bd=.4); xs = 18.0; yv, yz = YF - .6, YF - 2.0; zz0, zz1 = Z2 + .5, Z3 - .7
+    nv = 18; dx = 2 * xs / nv; ot = {5: "vidrio_oscuro", 12: "vidrio_oscuro"}; n0 = _u((0, -(zz1 - zz0), -(yv - yz)))
+    for j in range(2):
+        f0, f1 = j / 2, (j + 1) / 2
+        for i in range(nv if M.q < 2 else 1):
+            a, b = (-xs + i * dx, -xs + (i + 1) * dx) if M.q < 2 else (-xs, xs); P = np.array([[(a, mezcla(yv, yz, f0), mezcla(zz0, zz1, f0)), (b, mezcla(yv, yz, f0), mezcla(zz0, zz1, f0)), (b, mezcla(yv, yz, f1), mezcla(zz0, zz1, f1)), (a, mezcla(yv, yz, f1), mezcla(zz0, zz1, f1))]]); n_ = _u(n0 + np.array((R.gauss(0, .006), 0, R.gauss(0, .006)))); M._add(P, np.broadcast_to(n_, P.shape), np.array([[(a, 0), (b, 0), (b, 2), (a, 2)]], float), ot.get(i, "vidrio_edificio") if j == 0 or i != 8 else "contrachapado", 0)
+    with M.hasta(1): [M.viga((-xs + i * dx, yv - .03, zz0), (-xs + i * dx, yz - .03, zz1), .08 if i % 3 else .16, .14, "aluminio", (0, -1, 0), False) for i in range(nv + 1)]; [M.viga((-xs, mezcla(yv, yz, f) - .05, mezcla(zz0, zz1, f)), (xs, mezcla(yv, yz, f) - .05, mezcla(zz0, zz1, f)), .12, .1, "aluminio") for f in (.0, .5, 1.0)]
+    M.caja((-xs, yv, Z2), (xs, yv + .3, zz0), A_, sin="zY", paso=(3, None, None)); M.cuad((-xs, yz, zz1), (xs, yz, zz1), (xs, yz - .3, zz1), (-xs, yz - .3, zz1), H_, n=(0, 0, -1)); M.caja((-X - .5, yz - .5, zz1), (X + .5, YB + .04, Z3), "pintura_blanca", paso=(3, 3, None), bd=.4); M.caja((-X - .55, yz - .56, zz1 + .2), (X + .55, yz - .5, zz1 + .42), "pintura_naranja", sin="Y")
+    for s_ in (-1, 1):
+        a, b = sorted((s_ * xs, s_ * X)); S = [[(x, yv, Z2), (x, yz, zz1), (x, YB, zz1), (x, YB, Z2)] for x in (s_ * xs, s_ * X)]; M.cuad((a, yv, Z2), (b, yv, Z2), (b, yz, zz1), (a, yz, zz1), "chapa_azul", n=n0); M.poli3(S[1] if s_ < 0 else S[1][::-1], "chapa_azul"); M.poli3(S[0] if s_ > 0 else S[0][::-1], "chapa_azul"); ventanal(M, (s_ * (X + .04), -9.5 if s_ > 0 else 6, Z2 + 1.3), (s_, 0, 0), 12, 1.8, 8, 1, otros={(R.randint(0, 7), 0): "tela_gris"})
+    fachada(M, "y", YB, 1, [(-X, X, W_)], [(Z2, zz1, None)], 3); [ventanal(M, (x + 4, YB + .04, Z2 + 1.3), (0, 1, 0), 8, 1.6, 6, 1, otros={(2, 0): "tela_gris"}) for x in (-14, 14)]
+    [M.barra((x, YF - .85, Z2 + 1.05), (x, YF - .85, Z2), .02, "galvanizado", 5) for x in np.arange(-X, X + .1, 2.5)]; [M.barra((-X, YF - .85, Z2 + q), (X, YF - .85, Z2 + q), .02, "galvanizado", 5) for q in (.55, 1.05)]
+    letras(M, "CENTRO DE CONTROL", (0, YF - .06, Z1 + .56), nf, .72, "pintura_azul", .1, .02); zm = mezcla(Z2, zz1, .54); ym = mezcla(yv, yz, (zm - Z2) / (zz1 - Z2)); nl = _u((0, -(zz1 - Z2), yz - yv)); letras(M, "01", (21.5, ym, zm), nl, 1.8, "pintura_blanca", .12, .02); mural(M, (-21.5, ym, zm), nl, 1.5)
+    # marquesina de entrada, escalones, macetas, farolitos
+    M.caja((-4.2, YF - 3.0, 3.3), (4.2, YF + 1.0, 3.55), "pintura_azul", bd=.6); M.caja((-4.24, YF - 3.04, 3.36), (4.24, YF - 3.0, 3.48), "pintura_naranja"); [M.cil((s_ * 3.8, YF - 2.6, g), (s_ * 3.8, YF - 2.6, 3.3), .07, "acero", 10) or M.col((s_ * 3.8 - .1, YF - 2.7, 0), (s_ * 3.8 + .1, YF - 2.5, 3.3)) for s_ in (-1, 1)]; [M.cuad((x - .5, YF - 1.4, 3.296), (x + .5, YF - 1.4, 3.296), (x + .5, YF - .9, 3.296), (x - .5, YF - .9, 3.296), "luz_calida", n=(0, 0, -1)) for x in (-2, 2)]; M.luz((0, YF - 1.2, 3.25), (0, 0, -1), 1.0); [M.caja((x - .6, YF + 1.3, Z1 - .42), (x + .6, YF + 1.6, Z1 - .35), "luz_fria" if i != 2 else "plastico_gris") for i, x in enumerate((-19.2, -11.4, 11.4, 19.2))]; M.luz((-15, YF + 1.5, Z1 - .5), (0, 0, -1), 1.0); M.luz((15, YF + 1.5, Z1 - .5), (0, 0, -1), 1.0)
+    cantero(M, (-22, YF - 3.0), (-9, YF - 1.6)); cantero(M, (9, YF - 3.0), (22, YF - 1.6)); M.caja((-7.5, YF - 2.4, .55), (-5.2, YF - 1.9, .62), "madera_vieja"); [M.caja((x - .06, YF - 2.35, .15), (x + .06, YF - 1.95, .55), "hormigon") for x in (-7.2, -5.5)]; M.col((-7.5, YF - 2.4, 0), (-5.2, YF - 1.9, .62)); M.cil((5.6, YF - 2.2, .15), (5.6, YF - 2.2, .95), .24, "pintura_gris", 14); M.cil((5.6, YF - 2.2, .95), (5.6, YF - 2.2, 1.0), .26, "acero", 14)
+    # escalera metalica lateral (+X) hasta los tres niveles y puerta en cada uno
+    with M.en((X + 2.0, 8.3, 0)):
+        torre_escalera(M, 2.6, 6.2, .15, Z2, (Z2 - .15) / 4, 1.1, "acero_estructura", n=12); torre_escalera(M, 2.6, 6.2, Z2, Z3 + .0, (Z3 - Z2) / 2, 1.1, "acero_estructura", n=13); [M.viga((sx * 1.32, y, 0), (sx * 1.32, y, 13.4), .14, .14, "acero_estructura", (0, 1, 0), False) for sx in (-1, 1) for y in (-3.2, 3.2)]
+    for z in (Z1, Z2, Z3): M.caja((X, 5.3, z - .1), (X + .9, 6.3, z - .02), "chapa_diamante"); M.col((X, 5.3, z - .2), (X + .9, 6.3, z - .02)); [M.viga((X, y, z - .16), (X + 2.0, y, z - .16), .08, .12, "acero_estructura") for y in (5.35, 6.25)]
+    for z in (Z1, Z2): puerta(M, (X, 5.8, z), 90, .95, 2.05, "pintura_gris", cartel="salida"); farolito(M, (X, 5.8, z + 2.6), (1, 0, 0), False)
+    puerta(M, (-9, YB, g), 180, 1.0, 2.1, "pintura_azul", cartel="salida"); puerta(M, (12, YB, g), 180, 1.0, 2.1, "pintura_gris", cartel="alto_voltaje", dos=True); farolito(M, (-9, YB, 2.8), (0, 1, 0)); cortina_metalica(M, (3, YB, g), (0, 1, 0), 3.2, 3.0, "pintura_vieja", .12); celosia_aire(M, (17.6, YB, 2.2), (0, 1, 0), 3.2, 2.0)
+    for x, z in ((-17, Z1 + .55), (-6, Z1 + .55), (9, Z1 + .55), (19, Z1 + .55), (-19.4, Z2 + .7), (5, Z2 + .7)): aire_pared(M, (x, YB, z), (0, 1, 0))
+    for x in (-24.4, -1.5, 24.4): bajada(M, (x, YB), g, zz1, (0, 1, 0), .06, "pintura_blanca", 3)
+    for s_ in (-1, 1): bajada(M, (s_ * X, -11.5), Z1, zz1, (s_, 0, 0), .06, "pintura_blanca", 3)
+    [tacho(M, (x, YB + 1.1, g), m, n=16) for x, m in ((-13.2, "pintura_azul"), (-12.5, "pintura_verde"), (-11.8, "oxidado"))]; M.tubo([(20.6, YB + .12, .15), (20.6, YB + .12, Z3)], .05, "galvanizado", 7); 
+    with M.en((22.6, YB, g), rz=180): tablero(M, 1.0, 1.9, .4, "pintura_gris", 2)
+    # desgaste
+    for i in range(16): x = R.uniform(-X + 1.5, X - 1.5); M.calco(R.choice(("negro_chorreado_0", "negro_chorreado_1", "oxido_chorreado_1")), (x, YF, fv[0] - .52), nf, .8, sep=.008) if abs(x) > 6.4 else None
+    for s_ in (-1, 1): [M.calco("negro_chorreado_%d" % (i % 2), (s_ * X, R.uniform(-12, 12), Z2 - 1.0), (s_, 0, 0), 1.6, sep=.008) for i in range(4)]; M.calco("humedad_0", (s_ * (X - 1.2), 2, 1.0), (s_, 0, 0), 1.9, sep=.008); M.calco("humedad_1", (s_ * X, -9, Z1 + .6), (s_, 0, 0), 1.0, sep=.008)
+    [M.calco("humedad_%d" % (i % 2), (x, YB, 1.0), (0, 1, 0), 1.7, sep=.008) for i, x in enumerate((-20, -4, 8, 22.8))]; [M.calco("negro_chorreado_%d" % (i % 2), (x, YB, Z2 - .9), (0, 1, 0), 1.7, sep=.008) for i, x in enumerate((-22, -12, 0, 13, 22))]; M.cuad((-16.5, YB + .006, Z2 + .2), (-10.4, YB + .006, Z2 + .2), (-10.4, YB + .006, Z2 + 1.1), (-16.5, YB + .006, Z2 + 1.1), "pintura_gris", n=(0, 1, 0)); M.calco("prohibido_fumar", (6.6, y0 - .001, 1.9), nf, .32); M.calco("acceso", (-6.7, y0 - .001, 2.0), nf, .3); [mancha(M, (x, y, .15), t, e, sep=.006) for t, x, y, e in (("humedad", -4, YF - 1, 2.4), ("aceite", 4, YB + 1.1, 1), ("humedad", 14, YF + 1.6, 3), ("rasponazo", 1, YF - 2, 2))]
+    # techo
+    M.plano("z", 1, Z3 + .002, -X - .2, yz - .2, X + .2, YB - .2, "hormigon_arido", 4)
+    for a, b in (((-X - .5, yz - .5, Z3), (X + .5, yz - .25, Z3 + .55)), ((-X - .5, YB - .25, Z3), (X + .5, YB, Z3 + .55)), ((-X - .5, yz - .25, Z3), (-X - .25, YB - .25, Z3 + .55)), ((X + .25, yz - .25, Z3), (X + .5, YB - .25, Z3 + .55))): M.caja(a, b, "pintura_blanca", sin="z", bd=.6)
+    M.caja((-4, 5, Z3), (3, 11, Z3 + 2.7), W_, sin="z", paso=(2, 2, 1.4)); M.caja((-4.2, 4.8, Z3 + 2.7), (3.2, 11.2, Z3 + 2.86), H_); puerta(M, (-1, 5, Z3), 0, .9, 2.05, "pintura_gris"); M.calco("oxido_chorreado_2", (1.8, 5, Z3 + 1.9), nf, 1.4, sep=.006)
+    M.esfera((-13, 3, Z3 + 2.6), 2.1, "pintura_blanca", 28); M.torno([(1.5, 0), (1.5, 1.0), (1.35, 1.1)], "pintura_gris", 24, c=(-13, 3, Z3)); M.torno([(2.11, -.05), (2.13, 0), (2.11, .05)], "pintura_gris", 28, c=(-13, 3, Z3 + 2.6)); calco_esf(M, "negro_chorreado_0", (-13, 3, Z3 + 2.6), 2.1, -70, 20, 1.6); calco_esf(M, "negro_chorreado_1", (-13, 3, Z3 + 2.6), 2.1, 40, 24, 1.6)
+    plato_chico(M, (9.5, -6, Z3), 1.7, (.35, -1, .8), 1.5); plato_chico(M, (-6, -9.5, Z3), 1.1, (-.7, -.6, .9), 1.0); plato_chico(M, (19.6, 8.6, Z3), 1.25, (.9, .2, .8), 1.1, "pintura_gris"); mastil(M, (15.5, 7, Z3), 9.0, .7, "pintura_roja", 9, 2, 3); yagi(M, (15.5, 7, Z3 + 7.2), (-1, -.4, .05)); yagi(M, (15.5, 7, Z3 + 6.4), (.3, -1, 0)); [cable(M, (15.5, 7, Z3 + 8.2), q, .25, .012, "acero", 5, 3) for q in ((22, 12, Z3), (9.6, 12.4, Z3), (16.5, -1, Z3))]
+    for x, y, r_ in ((-20.6, -8, 0), (-20.6, 9, 90), (4.6, -1.5, 0), (21, -4, 90)): aire(M, (x, y, Z3), (2.4, 1.7, 1.4), r_)
+    M.caja((5.9, -.9, Z3 + .35), (12.6, -.2, Z3 + .95), "galvanizado"); M.tubo([(-3.4, 8, Z3 + 2), (-7, 8, Z3 + 2), (-7, 8, Z3 + .1)], .12, "galvanizado", 8, codo=.3); [M.cil((x, y, Z3), (x, y, Z3 + .8), .12, "galvanizado", 10) or M.cil((x, y, Z3 + .8), (x, y, Z3 + .95), .2, "galvanizado", 10) for x, y in ((-9, -2), (13, -10), (-16, -5), (2, -11))]; [mancha(M, (x, y, Z3 + .002), t, e, sep=.01) for t, x, y, e in (("humedad", -8, 6, 5), ("humedad", 8, 4, 6), ("oxido", 21, -2, 2), ("humedad", -18, 0, 5), ("aceite", 4.6, -3, 1.4))]
+    M.col((-X + 1.2, y0, 0), (X - 1.2, YB, Z1)); M.col((-X - .5, YF - 1.6, Z1 - .35), (X + .5, YB, Z3 + .5))
+
+def etapa_acostada(M, r=1.85, L=36.0, m="pintura_blanca"):
+    """Etapa de cohete sobre cunas con ruedas, a lo largo de X (motores hacia -X), centrada en el origen."""
+    zc = r + 1.15; c = (0, 0, zc); X = (1, 0, 0); t = lambda P, mm, n=40, **k: M.torno(P, mm, n, c=c, eje=X, **k); a, b = -L / 2, L / 2
+    t([(0, a - .1), (r * .9, a - .1), (r, a)], "acero_oscuro"); t([(r, a), (r, a + 1.6)], "pintura_negra"); t([(r, a + 1.6), (r, -2.0)], m); t([(r, -2.0), (r, -1.3)], "pintura_naranja"); t([(r, -1.3), (r, b - 5.2)], m); t([(r, b - 5.2), (r, b)], "carbono"); t([(r, b), (r - .12, b), (r - .12, b - 2.4), (0, b - 2.4)], "aluminio"); t([(r + .004, 4), (r + .004, 7.5)], "pintura_gris", 10, ang=(200, 262)); t([(r + .004, -12), (r + .004, -9)], "pintura_vieja", 10, ang=(-80, -14))
+    for i in range(9): q = TAU * i / 8; y, z = (0, 0) if i == 8 else (r * .64 * math.cos(q), r * .64 * math.sin(q)); M.torno([(.2, 0), (.24, -.25), (.36, -.7), (.45, -1.15)], "tobera_canales", 18, c=(a - .1, y, zc + z), eje=X); M.torno([(.43, -1.15), (.34, -.7), (.18, -.2), (0, -.18)], "hollin", 18, c=(a - .1, y, zc + z), eje=X)
+    M.viga((a + 1.0, 0, zc + r + .06), (b - 5.4, 0, zc + r + .06), .34, .16, "pintura_gris"); [M.torno([(r, x - .03), (r + .015, x), (r, x + .03)], m, 40, c=c, eje=X) for x in np.arange(a + 4, b - 6, 4.2)]; F = _marco(c, np.array(c) + X, (0, 0, 1))[0]
+    with M.en(M=F):
+        for g, s_ in ((180, 1), (0, -1)): M.calco_cil("peg_cohete", r + .004, g, 9.5, 1.5, 90 * s_); M.calco_cil("hollin_%d" % (g // 180), r + .004, g + 18, a + 4.6, 3.4, 90 * s_); M.calco_cil("negro_chorreado_0", r + .004, g + 35 * s_, -5, 1.4, 90 * s_); M.calco_cil("rasponazo_1", r + .004, g - 20 * s_, 2, .6, 90 * s_); M.calco_cil("inspeccion", r + .004, g + 8 * s_, -3.4, .5, 90 * s_)
+    for x in (a + 5, a + 14, b - 14, b - 7):  # cunas
+        M.torno([(r + .02, x - .3), (r + .16, x - .3), (r + .16, x + .3), (r + .02, x + .3)], ["pintura_amarilla", "pintura_amarilla", "pintura_amarilla"], 20, ang=(-160, -20), c=c, eje=X, arista=20, bd=.7); M.caja((x - .3, -r * .92, .5), (x + .3, r * .92, .78), "pintura_amarilla", bd=.7); [M.viga((x, y, .7), (x, y * 1.02, zc - math.sqrt(max(0, (r + .1) ** 2 - (y * 1.02) ** 2))), .3, .22, "pintura_amarilla", (1, 0, 0)) for y in (-r * .8, -r * .35, r * .35, r * .8)]; [neumatico(M, (x + q, y, .27), .27, .16, (0, 1, 0), "goma", "pintura_gris", 14) for y in (-r * .86, r * .86) for q in (-.34, .34)]
+    M.col((a - 1.3, -r, .4), (b, r, zc + r))
+def tubo_led(M, p, L=1.4, eje="x", emis="luz_fria"): x, y, z = p; w, h = (L / 2, .1) if eje == "x" else (.1, L / 2); M.caja((x - w, y - h, z), (x + w, y + h, z + .1), "pintura_blanca", sin="z"); M.cuad((x - w, y - h, z), (x + w, y - h, z), (x + w, y + h, z), (x - w, y + h, z), emis, n=(0, 0, -1))
+
+def hangar_horizontal(M):
+    """Hangar de integracion horizontal de 100 x 42 x 26 m: porton corredizo de siete hojas a medio abrir hacia -Y y una etapa adentro."""
+    R = M.rnd; X, Y, ZE, ZC = 50.0, 21.0, 18.6, 26.0; nf = (0, -1, 0); W_, A_ = "chapa_blanca", "acero_estructura"; zp, xp = 16.2, 35.0; pend = lambda y: ZC - (ZC - ZE) * abs(y) / Y
+    # piso, vereda y rieles del porton
+    M.plano("z", 1, .02, -X, -Y, X, Y, "epoxi_gris", 5); M.caja((-X - 1.2, -Y - 3.4, -.4), (X + 1.2, Y + 1.2, .012), "hormigon", sin="z", paso=(9, 9, None)); [M.caja((-xp - 12, -Y + .25 + .55 * k, .0), (xp + 12, -Y + .33 + .55 * k, .035), "acero") for k in range(3)]; M.caja((-xp - 12, -Y - .1, .0), (xp + 12, -Y + 1.7, .024), "hollin", sin="z", bd=0); M.col((-X - 1.2, -Y - 3.4, -.4), (X + 1.2, Y + 1.2, .02))
+    # paredes
+    fr = [(0, 2.6, "bloque"), (2.6, 17.0, None), (17.0, 17.3, "pintura_naranja"), (17.3, ZE, "chapa_azul")]; fachada(M, "y", -Y, -1, [(-X, -xp, W_), (-xp, xp, W_), (xp, X, W_)], fr, 5, [(-xp, 0, xp, zp)]); fachada(M, "y", Y, 1, [(-X, X, W_)], fr, 5); [M.plano("y", -s_, s_ * (Y - .25), -X, 0, X, ZE, "chapa_gris", 6, [(-xp, 0, xp, zp)] if s_ < 0 else ()) for s_ in (-1, 1)]
+    for s_ in (-1, 1):
+        k = (s_, 0, 0); fachada(M, "x", s_ * X, s_, [(-Y, Y, W_)], fr, 5); M.poli3([(s_ * X, -Y, ZE), (s_ * X, Y, ZE), (s_ * X, 0, ZC)][::s_], "chapa_azul"); M.poli3([(s_ * (X - .25), -Y, 0), (s_ * (X - .25), Y, 0), (s_ * (X - .25), Y, ZE), (s_ * (X - .25), 0, ZC - .1), (s_ * (X - .25), -Y, ZE)][::-s_], "chapa_gris")
+        [celosia_aire(M, (s_ * X, y, 20.4), k, 4.5, 2.4, "pintura_gris", .3) for y in (-6, 6)]; [M.cil((s_ * (X - .1), y, 13.8), (s_ * (X + .3), y, 13.8), 1.35, "galvanizado", 24, tapas="") or M.cil((s_ * (X + .02), y, 13.8), (s_ * (X + .03), y, 13.8), 1.33, "hollin", 24) or [M.viga((s_ * (X + .16), y, 13.8), (s_ * (X + .16), y + 1.3 * math.cos(a), 13.8 + 1.3 * math.sin(a)), .05, .34, "aluminio", (.6, -math.sin(a), math.cos(a)), False) for a in np.arange(6) * TAU / 6] or M.cil((s_ * (X + .1), y, 13.8), (s_ * (X + .34), y, 13.8), .2, "pintura_gris", 12) for y in (-11, 11)]; ventanal(M, (s_ * (X + .04), -16 * s_, 8.0), k, 32, 2.0, 16, 1, "vidrio_edificio", "aluminio", otros={(R.randint(0, 15), 0): R.choice(("chapa_gris", "vidrio_oscuro", "contrachapado")) for _ in range(3)})
+        puerta(M, (s_ * X, 12 * s_, .02), 90 * s_, 1.0, 2.15, "pintura_azul", cartel="salida"); farolito(M, (s_ * X, 12 * s_, 2.75), k); cortina_metalica(M, (s_ * X, -6 * s_, .02), k, 4.6, 5.0, "pintura_gris" if s_ > 0 else "pintura_vieja", 0 if s_ > 0 else .18); farolito(M, (s_ * X, -6 * s_, 6.0), k, False, .4); M.numero(2, (s_ * X, 2, 13), k, 4.4, sep=.02); [M.calco("humedad_%d" % (i % 2), (s_ * X, y, 1.4), k, 2.6, sep=.012) for i, y in enumerate((-18, -11, 5.6, 17))]; [M.calco(R.choice(("negro_chorreado_0", "oxido_chorreado_0", "negro_chorreado_1")), (s_ * X, y, 15), k, 4, sep=.012) for y in (-17, -8.5, 3, 15)]; bajada(M, (s_ * X, -20.4), 0, ZE, k, .09, "pintura_blanca", 4)
+        with M.en((s_ * X, 8.4 * s_, .02), rz=90 * s_): tablero(M, 1.0, 1.9, .4, "pintura_gris", 2)
+    # techo a dos aguas con faja translucida, chapas cambiadas, cumbrera ventilada y canaletas
+    XC = [-X - .6, -45, -41.5, -30, -26.5, -15, -11.5, 0, 3.5, 15, 18.5, 30, 33.5, 45, X + .6]
+    for s_ in (-1, 1):
+        n = (0, s_ * (ZC - ZE), Y); ye = s_ * (Y + .5); ze = pend(Y + .5)
+        for i in range(len(XC) - 1):
+            a, b = XC[i], XC[i + 1]; tr = b - a < 4 and 0 < i < len(XC) - 2 and i % 2 == 1; M.parche((a, ye, ze), (b, ye, ze), (b, s_ * .5, pend(.5)), (a, s_ * .5, pend(.5)), "plastico_blanco" if tr else "chapa_gris", 7, n=n)
+        for k in range(9): x, t = R.uniform(-46, 42), R.randint(0, 2); y0, y1 = mezcla(1.0, Y, t / 3), mezcla(1.0, Y, (t + 1) / 3); M.cuad((x, s_ * y0, pend(y0) + .05), (x + 3.0, s_ * y0, pend(y0) + .05), (x + 3.0, s_ * y1, pend(y1) + .05), (x, s_ * y1, pend(y1) + .05), R.choice(("chapa_blanca", "chapa_azul", "pintura_vieja", "oxidado")), n=n)
+        M.plano("y", s_, ye, -X - .6, ze - .3, X + .6, ze, "pintura_blanca", 10); M.caja((-X - .6, min(ye, ye + s_ * .22), ze - .2), (X + .6, max(ye, ye + s_ * .22), ze - .02), "galvanizado", bd=.6); [bajada(M, (x, s_ * Y), 0, ZE - .3, (0, s_, 0), .1, "pintura_blanca", 4) for x in ((-49, -36.4, 36.4, 49) if s_ < 0 else (-49, -25, 0, 25, 49))]
+        M.parche((-X - .6, ye, ze - .3), (X + .6, ye, ze - .3), (X + .6, 0, ZC - .3), (-X - .6, 0, ZC - .3), "chapa_blanca", 9, n=(0, -s_ * (ZC - ZE), -Y)); [M.viga((sx * (X + .6), ye, ze - .12), (sx * (X + .6), 0, ZC - .12), .08, .36, "pintura_blanca", (0, 0, 1)) for sx in (-1, 1)]
+    M.caja((-X + 4, -.9, ZC - .35), (X - 4, .9, ZC + .5), "galvanizado", sin="z"); M.losa([(-X + 3.6, -1.3), (X - 3.6, -1.3), (X - 3.6, 1.3), (-X + 3.6, 1.3)], ZC + .5, ZC + .58, "pintura_azul"); [M.cil((x, y, pend(y) - .2), (x, y, pend(y) + .5), .32, "galvanizado", 14) or M.esfera((x, y, pend(y) + .85), .5, "aluminio", 12, esc=(1, 1, .8)) for x in (-37, -20, 24, 40) for y in (-9, 9)]
+    # estructura: porticos, correas, luces
+    for x in (-49, -39, -29.4, -19.6, -9.8, 0, 9.8, 19.6, 29.4, 39, 49):
+        for s_ in (-1, 1):
+            if not (s_ < 0 and abs(x) < xp): M.vigaI((x, s_ * (Y - .75), .02), (x, s_ * (Y - .75), ZE - .9), .8, .35, A_, (0, 1, 0)); M.caja((x - .3, s_ * (Y - .75) - .55, .02), (x + .3, s_ * (Y - .75) + .55, .07), "oxidado"); M.col((x - .25, s_ * (Y - .75) - .45, 0), (x + .25, s_ * (Y - .75) + .45, 8))
+            M.vigaI((x, s_ * (Y - .6), ZE - .75), (x, 0, ZC - 1.0), .9, .32, A_, (0, 0, 1))
+        for y in (-13, 0, 13): M.caja((x - .35 + 4.9, y - .35, pend(y) - 2.7), (x + .35 + 4.9, y + .35, pend(y) - 2.45), "pintura_gris_osc") if x < 45 else None; (M.cuad((x + 4.6, y - .3, pend(y) - 2.71), (x + 5.2, y - .3, pend(y) - 2.71), (x + 5.2, y + .3, pend(y) - 2.71), (x + 4.6, y + .3, pend(y) - 2.71), "luz_fria" if (x, y) not in ((-19.6, 13), (29.4, 0)) else "plastico_gris", n=(0, 0, -1)), M.barra((x + 4.9, y, pend(y) - 2.45), (x + 4.9, y, pend(y) - .4), .02, "acero", 4)) if x < 45 else None
+    [M.viga((-X + .3, s_ * y, pend(y) - .5), (X - .3, s_ * y, pend(y) - .5), .1, .22, A_, None, False) for s_ in (-1, 1) for y in (4, 8.5, 13, 17.5)]; [M.luz((x, 0, 22.6), (0, 0, -1), 1.2) for x in (-24.7, 4.9, 24.7)]; M.viga((-xp - 13, -Y + .8, zp + .35), (xp + 13, -Y + .8, zp + .35), 1.7, .7, A_)
+    # hojas del porton: tres por lado, corridas y superpuestas
+    for s_ in (-1, 1):
+        for k, x0 in enumerate((25.2, 22.0, 15.0)):
+            a, b = sorted((s_ * x0, s_ * (x0 + 10))); y = -Y + .29 + .55 * k; m = ("chapa_gris", W_, "chapa_azul")[(k + (s_ > 0)) % 3]
+            M.plano("y", -1, y - .16, a, .12, b, zp - .1, m, 5, [(a + 1.2, 11.4, b - 1.2, 13.2)]); M.plano("y", 1, y + .16, a, .12, b, zp - .1, "chapa_gris", 6); [M.plano("x", q, x, y - .16, .12, y + .16, zp - .1, "pintura_gris") for q, x in ((-1, a), (1, b))]; ventanal(M, (a + 1.2, y - .1, 11.4), nf, 7.6, 1.8, 5, 1, otros={(2, 0): "contrachapado"} if (s_, k) == (1, 1) else {(4, 0): "vidrio_oscuro"} if k == 0 else {}); vano(M, (a + 1.2, y - .16, 11.4), nf, 7.6, 1.8, .06, "pintura_gris"); M.caja((a, y - .19, 3.0), (b, y - .16, 3.35), "pintura_naranja"); [M.caja((x - .09, y - .2, .12), (x + .09, y - .16, zp - .1), "pintura_gris", bd=.6) for x in (a + .09, (a + b) / 2, b - .09)]; M.caja((a, y - .2, .1), (b, y + .2, .32), "pintura_gris_osc", bd=.7); peligro(M, (a, y - .16, .34), (b, y - .16, .34), .5, nf, paso=.6, sep=.012) if k == 2 else None
+            M.calco("negro_chorreado_%d" % (k % 2), (a + 3, y - .165, 13.2), nf, 4.5, sep=.012); M.calco("oxido_chorreado_%d" % k, (a + 7.4, y - .165, 9.8), nf, 3.2, sep=.012); M.calco("rasponazo_%d" % k, (a + 5, y - .165, 1.7), nf, 1.0, 3, sep=.012); M.col((a, y - .2, 0), (b, y + .2, zp))
+    letras(M, "HANGAR 2", (-42.5, -Y, 12.2), nf, 2.0, "pintura_azul", .15, .02, ancho=13); mural(M, (42.6, -Y - .01, 10.2), nf, 3.7); [M.calco("zona_carga", (x, -Y - 2.0, .012), (0, 0, 1), .9, sep=.006) for x in (-10, 10)]; peligro(M, (-xp, -Y - .7, .012), (xp, -Y - .7, .012), .7, sep=.006, paso=.9)
+    for x in (-40.4, 39): puerta(M, (x, -Y, .02), 0, 1.0, 2.15, "pintura_gris" if x < 0 else "pintura_naranja", cartel="salida"); farolito(M, (x, -Y, 2.8), nf)
+    M.calco("casco_obligatorio", (-38.2, -Y, 1.9), nf, .9, sep=.012); M.calco("velocidad_20", (37.0, -Y, 2.2), nf, .9, sep=.012); [bolardo(M, (x, -Y - 1.4, 0), 1.0, .1) for x in (-36.4, -35.4, 35.4, 36.4)]; [M.calco("humedad_%d" % (i % 2), (x, -Y, 1.4), nf, 2.8, sep=.012) for i, x in enumerate((-47, 47.4))]; [M.calco("negro_chorreado_%d" % (i % 2), (x, -Y, 15.0), nf, 4.4, sep=.012) for i, x in enumerate((-46.5, -37.6, 37.4, 48))]
+    # fondo (+Y): ventanas altas, puertas, tableros
+    ventanal(M, (40, Y + .04, 11.6), (0, 1, 0), 80, 2.2, 36, 1, otros={(R.randint(0, 35), 0): R.choice(("chapa_gris", "vidrio_oscuro", "vidrio_oscuro", "contrachapado")) for _ in range(6)}); cortina_metalica(M, (-12.5, Y, .02), (0, 1, 0), 5, 5.4, "pintura_azul"); [puerta(M, (x, Y, .02), 180, 1.0, 2.15, "pintura_gris", cartel="salida") for x in (-34, 18)]; [farolito(M, (x, Y, 2.8), (0, 1, 0), x > 0) for x in (-34, 18)]; [aire_pared(M, (x, Y, 5.6), (0, 1, 0)) for x in (24, 26, 36)]; aire(M, (32, Y + 2.0, 0), (3.2, 2.2, 2.0)); M.tubo([(32, Y + 1.6, 2.0), (32, Y + 1.6, 8.6), (32, Y - .3, 8.6)], .5, "galvanizado", 14, codo=.7); [M.calco(R.choice(("humedad_0", "humedad_1")), (x, Y, 1.4), (0, 1, 0), 2.8, sep=.012) for x in (-44, -28, -4, 10, 40)]; [M.calco(R.choice(("negro_chorreado_0", "oxido_chorreado_2", "negro_chorreado_1")), (x, Y, 9.4), (0, 1, 0), 4, sep=.012) for x in (-38, -22, -6, 8, 30)]
+    # adentro
+    with M.en((4, 5.5, .02)): etapa_acostada(M)
+    with M.en((-31, 6.5, .02), rz=0):
+        P = [(1.9, 0), (2.6, 1.6), (2.6, 7.2), (2.2, 9.2), (1.3, 11.2), (.5, 12.1), (0, 12.3)]; M.torno(P, "pintura_blanca", 36, c=(-6, 0, 3.4), eje=(1, 0, 0), arista=30); M.cil((-6.01, 0, 3.4), (-6, 0, 3.4), 1.9, "aluminio", 36); [M.torno([(2.64, x - .2), (2.76, x - .2), (2.76, x + .2), (2.64, x + .2)], "pintura_amarilla", 16, ang=(-155, -25), c=(-6, 0, 3.4), eje=(1, 0, 0), arista=20) or M.caja((-6 + x - .2, -2.2, 0), (-6 + x + .2, 2.2, .5), "pintura_amarilla", bd=.7) or [M.caja((-6 + x - .15, y - .15, .5), (-6 + x + .15, y + .15, 1.7 - .5 * (abs(y) < 1.5)), "pintura_amarilla") for y in (-1.7, -1.0, 1.0, 1.7)] for x in (2.6, 6.6)]; M.col((-6, -2.6, 0), (6.3, 2.6, 6)); M.calco("fragil", (0, -2.61, 3.4), nf, .8)
+    [linea(M, a, b, .15, "linea_amarilla", .026) for a, b in (((-46, -14), (46, -14)), ((-46, -14), (-46, 14)), ((-46, 14), (46, 14)), ((46, 14), (46, -14)))]; [mancha(M, (x, y, .02), t, e, sep=.008) for t, x, y, e in (("aceite", -12, -8, 2.4), ("aceite", 18, -10, 1.8), ("rasponazo", 4, -16, 4), ("humedad", -30, -6, 4), ("aceite", 34, 4, 2), ("hollin", 0, -Y - 1.6, 3), ("rasponazo", -8, -Y - 1.8, 3), ("aceite", 9, -Y - 1.4, 1.6))]
+    for x, y, rz in ((36, 14.5, 0), (-44, 16.5, 0)): liviano(M, estanteria, (x, y + 2, .02), rz, um=.12, n=3)
+    [liviano(M, banco_trabajo, (x, 18.4, .02), 0, um=.08, w=2.6, sem=int(x + 60)) for x in (-24, -20, 10)]; [cajon(M, (x, y, .02), t, g, col=True) for x, y, t, g in ((40, -8, (2.6, 1.8, 1.8), 8), (43.4, -7, (1.8, 1.5, 1.4), -12), (-42, -9, (2.4, 1.6, 1.5), 82))]; [tacho(M, (x, y, .02), m, n=16) for x, y, m in ((-39, -16, "pintura_azul"), (-38.3, -16.3, "oxidado"), (38, 17.6, "pintura_roja"))]; liviano(M, tijera, (22, -2.6, .02), 20, um=.08, alto=5.5)
+    with M.en((0, 0, 13.0), rz=0):
+        M.vigaI((-X + .5, 18.6, -.5), (X - .5, 18.6, -.5), .9, .4, "pintura_amarilla"); liviano(M, puente_grua, (-17, 0, 0), 0, um=.12, luz_=37.2, carro=5.5, gancho=4.4, m="pintura_amarilla", tn="20")
+    M.vigaI((-X + .5, -18.6, 12.5), (X - .5, -18.6, 12.5), .9, .4, "pintura_amarilla")
+    for a, b in (((-X, -Y - .05, 0), (-xp, -Y + .3, ZE)), ((xp, -Y - .05, 0), (X, -Y + .3, ZE)), ((-xp, -Y - .05, zp), (xp, -Y + 1.6, ZE)), ((-X, Y - .3, 0), (X, Y, ZE)), ((-X, -Y, 0), (-X + .3, Y, ZE)), ((X - .3, -Y, 0), (X, Y, ZE))): M.col(a, b)
+    for i in range(6): y0, y1 = Y * i / 6, Y * (i + 1) / 6; [M.col((-X, min(s_ * y0, s_ * y1), pend(y1) - .3), (X, max(s_ * y0, s_ * y1), pend(y0))) for s_ in (-1, 1)]
+    M.eng("porton", (0, -Y, 0), nf, 30.0)
+
+def revoque(M, p, normal, r, m="ladrillo", n=13):
+    """Revoque caido: mancha irregular que deja ver el ladrillo, con el borde del revoque marcado."""
+    with M.en(M=marco_pared(p, normal)):
+        n = M.nl(n); q = [(r * M.rnd.uniform(.62, 1.0) * math.cos(a) * 1.25, r * M.rnd.uniform(.6, 1.0) * math.sin(a)) for a in np.arange(n) * TAU / n]; M._poli([(x * 1.09, y * 1.12) for x, y in q], .004, 1, "yeso"); M._poli(q, .008, 1, m)
+def oficinas(M):
+    """Edificio de oficinas de cuatro pisos, 48 x 18 x 17 m: esqueleto de hormigon a la vista, antepechos de color gastados, aires colgados y tanque de agua."""
+    R = M.rnd; X, Y, hp, NP = 24.0, 9.0, 3.9, 4; H = hp * NP; C_, E_ = "hormigon", "estuco"; g = .15; nf = (0, -1, 0)
+    M.caja((-X - 1.6, -Y - 2.6, -.4), (X + 1.6, Y + 1.6, g), "hormigon", sin="z", paso=(5, 5, None)); M.col((-X - 1.6, -Y - 2.6, -.4), (X + 1.6, Y + 1.6, g))
+    # esqueleto
+    for s_ in (-1, 1):
+        for i in range(9): x = -X + .3 + i * (2 * X - .6) / 8; M.caja((x - .3, s_ * Y - .3, g), (x + .3, s_ * Y + .3, H + .1), C_, sin="zZ", paso=(None, None, 1.95), bd=.55); M.caja((x - .33, s_ * Y - .33, g), (x + .33, s_ * Y + .33, g + .5), "pintura_gris", bd=.7)
+        for k in range(1, NP + 1): M.caja((-X, s_ * Y - .22, k * hp - .32), (X, s_ * Y + .22, k * hp), C_, sin="xX", paso=(3, None, None), bd=.5)
+    # panos entre columnas
+    paneles = ("pintura_azul", "pintura_azul", "pintura_azul", "chapa_azul", "pintura_vieja", "pintura_azul", "pintura_naranja", "pintura_gris")
+    for s_ in (-1, 1):
+        k_ = (0, s_, 0); yf = s_ * (Y - .06); yv = s_ * (Y - .2); P = lambda x, z, e=0: (x, yf + s_ * e, z)
+        for i in range(8):
+            a = -X + .6 + i * (2 * X - .6) / 8; b = a + (2 * X - .6) / 8 - .6
+            for k in range(NP):
+                z0 = k * hp + (g if k == 0 else 0); z1 = (k + 1) * hp - .32
+                if k == 0 and i == 3 and s_ < 0:
+                    ventanal(M, (a, yv, z0), k_, b - a, z1 - z0, 4, 2, mw=.09, md=.12); [M.caja((x - .035, yv - .16, z0), (x + .035, yv - .06, 2.4), "aluminio") for x in ((a + b) / 2 - .9, (a + b) / 2, (a + b) / 2 + .9)]; [M.barra(((a + b) / 2 + q, yv - .22, .8), ((a + b) / 2 + q, yv - .22, 1.8), .02, "inox_usado", 8) for q in (-.14, .14)]; M.calco("empujar", ((a + b) / 2 + .45, yv - .12, 1.3), k_, .07); M.calco("peg_huella", ((a + b) / 2 - .5, yv - .12, 1.25), k_, .18); vano(M, (a, yf, z0), k_, b - a, z1 - z0, .14, C_); continue
+                za = z0 + (1.05 if k else .95); m = R.choice(paneles) if (i + k * 3) % 4 else "pintura_azul"; ot = {}
+                with M.uv(.36 if m == "pintura_vieja" and k else 1.0, (R.random() * 2, R.random() * 2) if k else (0, 0)): M.plano("y", s_, yf, a, z0, b, za, m if k else "ladrillo", 2.0, bd=.35)
+                for j in range(4):
+                    if R.random() < .16: ot[(j, 0)] = R.choice(("vidrio_oscuro", "vidrio_oscuro", "contrachapado"))
+                x0 = a if s_ < 0 else b; ventanal(M, (x0, yv, za + .06), k_, b - a, z1 - za - .06, 4, 1, otros=ot, chueco=.012); vano(M, (x0, yf, za + .06), k_, b - a, z1 - za - .06, .14, C_); M.caja((a - .04, min(yf, yf + s_ * .1), za), (b + .04, max(yf, yf + s_ * .1), za + .06), C_, bd=.6)
+                if R.random() < .55:  # persiana americana a distinta altura
+                    h = R.uniform(.35, 1.3); j = R.randint(0, 3); w = (b - a) / 4; c = a + j * w; n = R.choice((1, 2)); d = min(b, c + n * w); M.cuad((c + .05, yv + s_ * .012, z1 - h), (d - .05, yv + s_ * .012, z1 - h * R.uniform(.86, 1)), (d - .05, yv + s_ * .012, z1 - .04), (c + .05, yv + s_ * .012, z1 - .04), R.choice(("tela_gris", "plastico_blanco", "pintura_crema")), n=k_)
+                if k and R.random() < (.34 if s_ < 0 else .55): aire_pared(M, (R.uniform(a + .7, b - .7), yf, z0 + .55), k_, R.choice(("plastico_blanco", "pintura_vieja", "pintura_crema")))
+                elif R.random() < .45: M.calco(R.choice(("negro_chorreado_0", "negro_chorreado_1", "oxido_chorreado_1")), (R.uniform(a + .6, b - .6), yf, za - .42), k_, .85, sep=.006)
+        [M.calco("humedad_%d" % (i % 2), (-X + 3.2 + i * 6, yf, .75), k_, 1.3, sep=.006) for i in range(8) if not (i == 3 and s_ < 0)]; [M.calco("negro_chorreado_%d" % (i % 2), (-X + .3 + i * (2 * X - .6) / 8, s_ * (Y + .3), H - 1.6), k_, 3.0, .0, .55, sep=.006) for i in range(9)]
+    # testeros ciegos con mural, cartel, revoque caido y ventanas de pasillo
+    for s_ in (-1, 1):
+        k_ = (s_, 0, 0); xs = s_ * (X - .02); H4 = [(-1.0, z * hp + 1.0, 1.0, z * hp + 3.0) for z in range(1, NP)]; M.plano("x", s_, xs, -Y, g, Y, H, E_, 2.6, H4); [ventanal(M, (xs - s_ * .16, -1.0 * s_, h[1]), k_, 2.0, 2.0, 2, 2, otros={(R.randint(0, 1), 0): "vidrio_oscuro"}) or vano(M, (xs, -1.0 * s_, h[1]), k_, 2.0, 2.0, .16, C_) for h in H4]; [M.caja((min(xs, xs + s_ * .06), -Y, k * hp - .32), (max(xs, xs + s_ * .06), Y, k * hp), C_, bd=.5) for k in range(1, NP + 1)]; puerta(M, (xs, 0, g), 90 * s_, 1.0, 2.1, "pintura_gris", cartel="salida"); farolito(M, (xs, 0, 2.9), k_); [revoque(M, (xs, y, z), k_, r) for y, z, r in ((-6.4 * s_, 1.3, .9), (5.6 * s_, 5.6, .7), (7.4 * s_, 9.8, .55), (-3.6, 13.0, .5))]; [M.calco(n_, (xs, y, z), k_, h, sep=.012) for n_, y, z, h in (("negro_chorreado_0", 3.4, 13.0, 3.6), ("negro_chorreado_1", -7.6, 12.6, 4.2), ("humedad_0", 6, 1.2, 2.2), ("humedad_1", -4, .9, 1.6), ("oxido_chorreado_0", -2.2, 7.4, 1.8))]
+    mural(M, (X, -5.0, 10.0), (1, 0, 0), 2.6); letras(M, "03", (-X, 5.2, 10.4), (-1, 0, 0), 3.0, "pintura_azul", .15, .02)
+    # entrada: marquesina, cartel, banco, bicicletero, canteros, buzon
+    xe = -X + .3 + 3.5 * (2 * X - .6) / 8; M.caja((xe - 3.4, -Y - 2.4, 3.2), (xe + 3.4, -Y + .1, 3.42), C_, bd=.6); M.caja((xe - 3.44, -Y - 2.44, 3.25), (xe + 3.44, -Y - 2.4, 3.38), "pintura_naranja"); [M.cil((xe + q, -Y - 2.0, g), (xe + q, -Y - 2.0, 3.2), .06, "acero", 10) for q in (-3, 3)]; letras(M, "OFICINAS", (xe, -Y - 2.3, 3.42 + .34), nf, .62, "pintura_azul", .08, ancho=6); M.cuad((xe - .5, -Y - 1.4, 3.196), (xe + .5, -Y - 1.4, 3.196), (xe + .5, -Y - 1.0, 3.196), (xe - .5, -Y - 1.0, 3.196), "luz_calida", n=(0, 0, -1)); M.luz((xe, -Y - 1.2, 3.15), (0, 0, -1), .9); mancha(M, (xe, -Y - 1.0, g), "humedad", 2.0, sep=.006)
+    cantero(M, (-X, -Y - 2.4), (xe - 4.4, -Y - 1.2)); cantero(M, (xe + 5.2, -Y - 2.4), (12.5, -Y - 1.2)); [M.tubo([(14.5 + i * .8, -Y - 2.0, g), (14.5 + i * .8, -Y - 2.0, .95), (14.5 + i * .8, -Y - 1.3, .95), (14.5 + i * .8, -Y - 1.3, g)], .024, "galvanizado", 8, codo=.2) for i in range(6)]; M.caja((20.2, -Y - 1.9, .6), (22.6, -Y - 1.4, .67), "madera_vieja"); [M.caja((x - .06, -Y - 1.86, g), (x + .06, -Y - 1.44, .6), C_) for x in (20.5, 22.3)]; M.col((20.2, -Y - 1.9, 0), (22.6, -Y - 1.4, .67)); tacho(M, (19.4, -Y - 1.6, g), "pintura_verde", n=16, h=.8, r=.24)
+    # techo: pretil, tanque de agua, casilla, aires, antenas
+    M.plano("z", 1, H + .02, -X, -Y, X, Y, "hormigon", 3)
+    for a, b in (((-X, -Y - .22, H), (X, -Y + .05, H + .95)), ((-X, Y - .05, H), (X, Y + .22, H + .95)), ((-X - .04, -Y + .05, H), (-X + .22, Y - .05, H + .95)), ((X - .22, -Y + .05, H), (X + .04, Y - .05, H + .95))): M.caja(a, b, E_, sin="z", paso=(6, 6, None), bd=.6)
+    M.caja((-3.4, -2.6, H), (2.4, 3.2, H + 2.6), E_, sin="z", paso=(2, 2, 1.3)); M.caja((-3.6, -2.8, H + 2.6), (2.6, 3.4, H + 2.75), C_); puerta(M, (-1.8, -2.6, H + .02), 0, .85, 2.0, "pintura_vieja", antipanico=False); revoque(M, (1.2, -2.6, H + 1.6), nf, .45); [M.viga((x, y, H), (x, y, H + 1.6), .2, .2, C_) for x in (6.4, 9.6) for y in (-1.6, 1.6)]; M.caja((6.0, -2.0, H + 1.6), (10.0, 2.0, H + 1.8), C_); M.torno([(1.6, 0), (1.72, .1), (1.72, 1.9), (1.55, 2.25), (.35, 2.6), (.35, 2.75), (0, 2.8)], "pintura_blanca", 28, c=(8, 0, H + 1.8)); [M.torno([(1.72, z - .03), (1.75, z), (1.72, z + .03)], "pintura_gris", 28, c=(8, 0, H + 1.8)) for z in (.6, 1.3)]
+    with M.en((8, 0, H + 1.8)): M.calco_cil("h2o", 1.724, -90, 1.0, .5); M.calco_cil("oxido_chorreado_1", 1.724, -40, 1.2, 1.2); M.calco_cil("negro_chorreado_0", 1.724, -130, 1.1, 1.4)
+    with M.en((9.85, -.6, H), rz=90): gatera(M, 3.6, False, "galvanizado")
+    M.tubo([(6.6, 0, H + 1.8), (5.2, 0, H + 1.8), (5.2, 0, H + .15), (2.4, 0, H + .15)], .05, "galvanizado", 8, codo=.12); [aire(M, (x, y, H), (2.4, 1.7, 1.4), r_) for x, y, r_ in ((-13, 1, 0), (-17.5, -2, 90), (16, 3, 0))]; M.tubo([(-11.6, 1, H + .7), (-6, 1, H + .7), (-6, 1, H + .02)], .28, "galvanizado", 12, codo=.5); mastil(M, (20, -4, H), 6.0, .5, "galvanizado", 6, 0, 2); yagi(M, (20, -4, H + 5.2), (-1, -.3, .1)); plato_chico(M, (-21, 5.5, H), .8, (.4, -1, .8), .9); plato_chico(M, (13, -5.6, H), .6, (.4, -1, .8), .8, "pintura_gris"); cable(M, (20, -4, H + 5), (2.4, 3, H + 2.7), .8, .012, "goma", 8, 3); [M.cil((x, y, H), (x, y, H + .9), .08, "galvanizado", 10) or M.cil((x, y, H + .9), (x, y, H + 1.0), .14, "galvanizado", 10) for x, y in ((-9, 6), (4.4, -6), (18, 6.4), (-20, -6))]; [mancha(M, (x, y, H + .02), t, e, sep=.008) for t, x, y, e in (("humedad", -8, -4, 5), ("humedad", 14, 0, 6), ("oxido", -13, -1, 1.6), ("humedad", 21, 5, 4))]
+    # fondo: salida de emergencia, medidores, tachos; bajadas
+    [tacho(M, (x, Y + 1.0, g), m, n=16) for x, m in ((9.2, "pintura_verde"), (9.9, "pintura_azul"), (10.6, "pintura_verde"))]; [bajada(M, (-X + .3 + i * (2 * X - .6) / 8, s_ * (Y + .3)), g, H - .1, (0, s_, 0), .055, "pintura_blanca", 3.9) for i, s_ in ((0, 1), (4, 1), (8, 1), (1, -1), (7, -1))]
+    with M.en((-X + 13.4, Y + .3, g), rz=180): tablero(M, .9, 1.7, .35)
+    M.col((-X, -Y - .3, 0), (X, Y + .3, H)); M.col((-3.6, -2.8, H), (2.6, 3.4, H + 2.7)); M.col((6, -2, H), (10, 2, H + 4.6))
+
+def caseta(M):
+    """Garita de guardia: panel sandwich gastado, ventanas corridas, escritorio con el termo y el mate, y barrera levantada."""
+    g = .16; W, D, H = 1.7, 1.35, 2.72; nf = (0, -1, 0); P_, K_ = "pintura_blanca", "pintura_azul"; e = .06
+    M.caja((-W - .5, -D - .55, -.3), (W + 2.0, D + .4, g), "hormigon", sin="z", paso=.8, bd=.6); M.col((-W - .5, -D - .55, -.3), (W + 2.0, D + .4, g)); M.plano("z", 1, g + .012, -W, -D, W, D, "goma", 1.0)
+    zv0, zv1 = 1.12, 2.22
+    for s_ in (-1, 1):  # paredes con vano (frente y fondo) y parantes
+        h = [(-W + .16, zv0, W - .16, zv1)] if s_ < 0 else [(-W + .16, zv0, .2, zv1)]; M.pared("y", s_ * (D - e / 2), e, -W, W, g, H, "pintura_crema", P_, h, .7, col=False); a, z, b, zz = h[0]; M.cuad((a, s_ * (D - e / 2), z), (b, s_ * (D - e / 2), z), (b, s_ * (D - e / 2), zz), (a, s_ * (D - e / 2), zz), "vidrio", n=(0, s_, 0), doble=True); [M.caja((x - .025, s_ * D - .05 * (s_ > 0) - .03, z), (x + .025, s_ * D + .03 * (s_ > 0) + .03, zz), "aluminio") for x in np.linspace(a, b, 4)]
+    M.pared("x", -W + e / 2, e, -D + e, D - e, g, H, "pintura_crema", P_, [(-D + .16, zv0, D - .16, zv1)], .7, col=False); M.cuad((-W + e / 2, -D + .16, zv0), (-W + e / 2, D - .16, zv0), (-W + e / 2, D - .16, zv1), (-W + e / 2, -D + .16, zv1), "vidrio", n=(-1, 0, 0), doble=True); M.caja((-W - .02, -.025, zv0), (-W + .08, .025, zv1), "aluminio"); M.pared("x", W - e / 2, e, -D + e, D - e, g, H, "pintura_crema", P_, [(.1, g, 1.0, 2.2), (-D + .16, zv0, -.1, zv1)], .7, col=False); M.cuad((W - e / 2, -D + .16, zv0), (W - e / 2, -.1, zv0), (W - e / 2, -.1, zv1), (W - e / 2, -D + .16, zv1), "vidrio", n=(1, 0, 0), doble=True)
+    with M.en((W, .1, g), rz=90 - 68): M.caja((0, -.04, .01), (.88, .0, 2.03), K_, ch=.006, bd=.7); M.caja((.2, -.046, 1.15), (.7, .006, 1.8), "vidrio_oscuro"); M.barra((.78, -.09, .95), (.78, -.09, 1.1), .012, "acero", 8); M.calco("personal", (.45, -.042, .85), nf, .14); M.calco("peg_ojo", (.42, -.0475, 1.42), nf, .14, 7)
+    for a, b in (((-W - .003, -D - .004, .5), (W + .003, D + .004, .62)),): [M.caja((a[0], y - .004, a[2]), (b[0], y + .004, b[2]), "pintura_naranja") for y in (-D, D)]; [M.caja((x - .004, a[1], a[2]), (x + .004, .1 if x > 0 else b[1], b[2]), "pintura_naranja") for x in (-W, W)]
+    M.caja((-W - .35, -D - .5, H), (W + .35, D + .3, H + .1), K_, ch=.015, bd=.6); M.caja((-W - .3, -D - .45, H - .03), (W + .3, D + .25, H), "pintura_blanca"); M.caja((-W - .36, -D - .51, H + .02), (W + .36, -D - .495, H + .075), "pintura_naranja"); farolito(M, (0, -D, H - .22), nf, True, .2); tubo_led(M, (0, .1, H - .14), 1.1); M.luz((0, .1, H - .2), (0, 0, -1), .8); aire(M, (-.6, .3, H + .1), (1.0, .7, .5), 0, 1); M.barra((1.3, .9, H + .1), (1.3, .9, H + 1.7), .014, "acero", 6); yagi(M, (1.3, .9, H + 1.5), (.3, -1, .05), .8)
+    # adentro: mostrador, silla, monitor, termo y mate, cuaderno, radio
+    M.caja((-W + .06, -D + .07, .92), (W - .1, -D + .62, .96), "madera", ch=.006); [M.viga((x, -D + .55, g), (x, -D + .55, .92), .04, .04, "acero_oscuro") for x in (-W + .2, W - .25)]; M.caja((-.95, -D + .18, .96), (-.55, -D + .42, .975), "plastico_negro"); M.caja((-1.0, -D + .28, 1.0), (-.5, -D + .32, 1.32), "plastico_negro", ch=.006); M.cuad((-.98, -D + .321, 1.02), (-.52, -D + .321, 1.02), (-.52, -D + .321, 1.3), (-.98, -D + .321, 1.3), "pantalla", n=(0, 1, 0)); M.torno([(.05, 0), (.055, .02), (.055, .24), (.04, .28), (.042, .33), (0, .335)], "acero", 16, c=(.35, -D + .33, .96)); M.torno([(.0, 0), (.035, .005), (.045, .04), (.04, .085), (.036, .085), (.03, .06), (0, .06)], "madera_vieja", 14, c=(.56, -D + .4, .96)); M.barra((.565, -D + .4, 1.0), (.6, -D + .37, 1.13), .004, "acero", 5); M.caja((.75, -D + .2, .96), (1.05, -D + .5, .978), "papel"); M.caja((.05, -D + .16, .96), (.2, -D + .26, 1.02), "plastico_negro"); M.barra((.18, -D + .2, 1.02), (.18, -D + .2, 1.22), .004, "plastico_negro", 5)
+    M.cil((-.2, .05, .62), (-.2, .05, .68), .22, "goma", 16); M.barra((-.2, .05, .28), (-.2, .05, .62), .025, "acero", 8); [M.barra((-.2, .05, .3), (-.2 + .26 * math.cos(a), .05 + .26 * math.sin(a), g + .03), .015, "plastico_negro", 6) for a in np.arange(5) * TAU / 5]; M.caja((-.4, .24, .85), (.0, .29, 1.25), "goma", ch=.02); M.caja((-W + .1, .75, g), (-W + .55, D - .1, 1.0), "pintura_gris", ch=.008, bd=.6); M.calco("cinta_2", (-W + .32, .749, .8), nf, .05); M.caja((.5, D - .072, 1.3), (1.0, D - .062, 1.75), "contrachapado"); [M.caja((.54 + i * .15, D - .076, 1.36 + .06 * (i % 2)), (.66 + i * .15, D - .072, 1.6), "papel") for i in range(3)]
+    # desgaste y carteles
+    M.calco("velocidad_20", (-1.25, -D, .86), nf, .42); M.calco("peg_cohete", (1.2, -D, .86), nf, .22, -6); M.calco("oxido_chorreado_0", (.5, -D, .85), nf, .5); M.calco("negro_chorreado_0", (-.4, -D, .9), nf, .42); M.calco("rasponazo_1", (.1, -D, .4), nf, .16); M.calco("humedad_0", (-W, .4, .5), (-1, 0, 0), .6); M.calco("oxido_chorreado_2", (-W, -.6, .8), (-1, 0, 0), .5); M.calco("saltado_0", (W, -.7, .6), (1, 0, 0), .4); M.calco("personal", (-.7, D, .8), (0, 1, 0), .14); M.calco("oxido_1", (1.0, D, .5), (0, 1, 0), .5); M.calco("peg_corazon", (-W, 1.0, .85), (-1, 0, 0), .12, 10); [M.caja((s_ * W - .03 + (0 if s_ < 0 else -.0), y - .03, g), (s_ * W + .03, y + .03, g + .25 + .1 * (s_ > 0)), "oxidado") for s_ in (-1, 1) for y in (-D + .02, D - .02)]
+    with M.en((W + .9, -D + .15, g)):  # barrera
+        M.caja((-.17, -.2, 0), (.17, .2, 1.02), "pintura_naranja", ch=.02, bd=.7); M.caja((-.19, -.22, 1.02), (.19, .22, 1.06), "pintura_gris_osc"); M.calco("alto_voltaje", (0, -.2, .7), nf, .14); M.calco("serie_4", (0, -.2, .42), nf, .06); M.cil((0, -.32, .86), (0, -.2, .86), .1, "acero_oscuro", 14)
+        with M.en((0, -.28, .86), ry=-76):
+            M.caja((-.55, -.02, -.06), (-.1, .02, .06), "acero_oscuro"); M.caja((-.75, -.07, -.14), (-.5, .07, .14), "pintura_vieja", ch=.01)
+            for i in range(9): a = .1 + i * .5; M.caja((a, -.022, -.05 + .002 * i), (a + .5, .022, .05 - .002 * i), "pintura_roja" if i % 2 else "pintura_blanca", sin="xX", bd=.5)
+            M.cil((4.6, -.03, 0), (4.6, .03, 0), .07, "led_rojo", 12)
+        M.col((-.2, -.35, 0), (.2, .22, 1.06))
+    for a, b in (((-W, -D, 0), (W, -D + .08, H)), ((-W, D - .08, 0), (W, D, H)), ((-W, -D, 0), (-W + .08, D, H)), ((W - .08, -D, 0), (W, .1, H)), ((W - .08, 1.0, 0), (W, D, H)), ((-W - .35, -D - .5, H), (W + .35, D + .3, H + .1)), ((-W, -D, .5), (W, -D + .62, .96))): M.col(a, b)
+
+def bomba(M, m="pintura_azul", viejo=False):
+    """Bomba centrifuga con motor electrico sobre bancada (a lo largo de Y, aspiracion hacia +Y a z=1,05, impulsion hacia arriba)."""
+    M.caja((-.75, -2.5, 0), (.75, 1.5, .32), "hormigon", ch=.03, bd=.6); [M.viga((x, -2.3, .4), (x, 1.2, .4), .12, .16, "acero_estructura") for x in (-.42, .42)]; [M.viga((-.42, y, .4), (.42, y, .4), .1, .12, "acero_estructura") for y in (-2.2, -.9, .2, 1.1)]; z = 1.05; [M.torno([(q, -2.403), (q + .034, -2.403)][::-1], "hollin", 24, c=(0, 0, z), eje=(0, 1, 0)) for q in (.1, .16, .22)]
+    mm = "pintura_gris" if viejo else m; M.cil((0, -2.15, z), (0, -.75, z), .46, mm, 28); M.torno([(.46, -2.15), (.42, -2.34), (.3, -2.4), (0, -2.4)][::-1], "pintura_gris_osc", 24, c=(0, 0, z), eje=(0, 1, 0)); M.torno([(.46, -.75), (.36, -.6), (.12, -.56), (.12, -.4)], mm, 24, c=(0, 0, z), eje=(0, 1, 0))
+    with M.hasta(1): [M.viga((.48 * math.cos(a), -2.05, z + .48 * math.sin(a)), (.48 * math.cos(a), -.85, z + .48 * math.sin(a)), .02, .07, mm, (math.cos(a), 0, math.sin(a)), False) for a in np.arange(20) * TAU / 20 if not .9 < a < 1.3]
+    M.caja((.3, -1.7, z + .28), (.66, -1.2, z + .62), mm, ch=.02); M.tubo([(.5, -1.45, z + .3), (.72, -1.45, z - .1), (.72, -1.45, .04), (.72, -3.4, .04)], .035, "goma", 8, codo=.12); [M.caja((x - .09, y - .12, .48), (x + .09, y + .12, z - .36), mm) for x in (-.32, .32) for y in (-1.9, -1.0)]
+    M.torno([(.26, -.52), (.26, .02)], "pintura_naranja", 16, ang=(-20, 200), c=(0, 0, z), eje=(0, 1, 0)); [M.cuad((s_ * .26, -.52, z - .08), (s_ * .26, .02, z - .08), (s_ * .26, .02, .5), (s_ * .26, -.52, .5), "pintura_naranja", n=(s_, 0, 0), doble=True) for s_ in (-1, 1)]; M.cil((0, -.56, z), (0, .1, z), .06, "acero", 10)
+    M.torno([(.14, .0), (.2, .1), (.2, .3), (.5, .36), (.56, .46), (.56, .8), (.5, .9), (.3, .94), (.26, 1.1), (.26, 1.36)], mm, 28, c=(0, 0, z), eje=(0, 1, 0), arista=25); brida(M, (0, 1.36, z), (0, 1, 0), .26, pernos=8 if M.q == 0 else 0); M.cil((-.32, .63, z + .1), (-.32, .63, z + .95), .2, mm, 18); brida(M, (-.32, .63, z + .95), (0, 0, 1), .2, pernos=8 if M.q == 0 else 0); [M.caja((x - .1, .5, .48), (x + .1, .78, z - .38), mm) for x in (-.3, .3)]; manometro(M, (.2, .92, z + .3), (0, 1, 0), .07); M.calco("placa_motor", (-.468, -1.4, z), (-1, 0, 0), .16); M.calco("flecha_roja", (0, -1.0, z + .465), (0, 0, 1), .2, 90) if M.q == 0 else None; mancha(M, (.2, .5, .32), "aceite", .8, sep=.004); M.calco("oxido_chorreado_%d" % M.rnd.randint(0, 2), (-.5, -1.9, z - .1), (-1, 0, 0), .4, sep=.03); M.col((-.75, -2.5, 0), (.75, 1.5, 1.7))
+def planta_bombas(M):
+    """Planta de bombeo de 20 x 14 m bajo un tinglado: cuatro bombas, colectores de aspiracion e impulsion, tanque pulmon y tableros."""
+    R = M.rnd; X, Y, g = 10.0, 7.0, .3; M.caja((-X, -Y, -.4), (X, Y, g), "hormigon", sin="z", paso=(2, 2, None), bd=.5); M.col((-X, -Y, -.4), (X, Y, g)); peligro(M, (-X, -Y + .15, g), (X, -Y + .15, g), .3, paso=.5, sep=.005); [mancha(M, (x, y, g), t, e, sep=.006) for t, x, y, e in (("humedad", -3, 2.5, 3.5), ("oxido", -6.6, 4.4, 1.6), ("humedad", 4, -5.0, 3), ("aceite", 1.2, -4.4, 1.6), ("aceite", -2.2, -4.0, 1.2), ("oxido", 5.2, 4.2, 1.4), ("humedad", -7.4, -1.8, 2.8))]; M.caja((-5.4, -5.0, g - .03), (6.4, -4.7, g + .004), "rejilla", sin="zxXyY"); M.caja((-5.4, -5.02, g - .02), (6.4, -4.68, g + .002), "hollin", sin="zxXyY", bd=0)
+    XB = [-3.9, -1.1, 1.7, 4.5]; ya, yi, za, zi = 5.0, 2.6, .3 + 1.05, 3.05
+    cano(M, [(-8.6, ya, za), (6.4, ya, za)], .48, "pintura_verde", bridas=[(0, q) for q in (.13, .36, .55, .74)], pernos=12, n=22); brida(M, (6.42, ya, za), (1, 0, 0), .48, pernos=12); M.eng("entrada", (-X + .2, ya, za), (-1, 0, 0), .96); cano(M, [(-X + .2, ya, za), (-8.6, ya, za)], .48, "pintura_verde", n=22); valvula(M, (-8.7, ya, za), .48, (1, 0, 0), (0, 0, 1), "pintura_verde", "pintura_roja", largo=1.3)
+    cano(M, [(-5.2, yi, zi), (X - 1.2, yi, zi), (X - 1.2, yi, 1.0), (X - 1.2, -Y - .0, 1.0)], .36, "pintura_azul", .55, 20, bridas=[(0, .3), (0, .56), (2, .5)], pernos=12); brida(M, (-5.2, yi, zi), (-1, 0, 0), .36, pernos=10); valvula(M, (X - 1.2, -2.4, 1.0), .36, (0, 1, 0), (0, 0, 1), "pintura_azul", "pintura_roja", largo=1.4); M.eng("salida", (X - 1.2, -Y - .05, 1.0), (0, -1, 0), .72); [M.caja((X - 1.45, y - .12, g), (X - .95, y + .12, .7), "hormigon") for y in (-5.6, -.6)]; [M.viga((x, yi, g), (x, yi, zi - .36), .16, .16, "acero_estructura") or M.caja((x - .2, yi - .2, g), (x + .2, yi + .2, g + .03), "oxidado") for x in (-4.9, .3, 6.0)]; [M.caja((x - .3, ya - .3, g), (x + .3, ya + .3, za - .44), "hormigon") for x in (-7.4, -2.5, .3, 5.8)]; M.col((-X, ya - .5, 0), (6.5, ya + .5, za + .5)); M.col((X - 1.6, -Y, 0), (X - .8, yi, 1.4))
+    for i, x in enumerate(XB):
+        with M.en((x, -1.6, g)): bomba(M, "pintura_azul", i == 2)
+        z = g + 1.05; cano(M, [(x, -.24, z), (x, ya - .4, z)], .24, "pintura_verde", bridas=[(0, .82)], pernos=8, n=16); valvula(M, (x, 1.55, z), .24, (0, 1, 0), (0, 0, 1), "pintura_verde", "pintura_amarilla" if i % 2 else "pintura_roja"); cano(M, [(x - .32, -.97, z + 1.0), (x - .32, -.97, zi), (x - .32, yi, zi)], .19, "pintura_azul", .3, 14, bridas=[(1, .75)], pernos=8); valvula(M, (x - .32, .3, zi), .19, (0, 1, 0), (0, 0, 1), "pintura_azul"); M.numero(i + 1, (x, -4.105, .16 + g), (0, -1, 0), .26, sep=.004)
+    # tanque pulmon
+    M.cil((-7.7, -2.2, g), (-7.7, -2.2, g + .25), 1.65, "hormigon", 28); M.torno([(1.5, 0), (1.5, 4.0), (1.32, 4.5), (.75, 4.85), (0, 4.95)], "pintura_blanca", 32, c=(-7.7, -2.2, g + .25), arista=40, bd=.4); [M.torno([(1.5, z - .03), (1.53, z), (1.5, z + .03)], "pintura_blanca", 32, c=(-7.7, -2.2, g + .25)) for z in (1.35, 2.7)]; M.torno([(1.505, .0), (1.505, .22)], "oxidado", 32, c=(-7.7, -2.2, g + .25)); M.torno([(1.504, 3.0), (1.504, 3.3)], "pintura_naranja", 32, c=(-7.7, -2.2, g + .25)); cano(M, [(-7.7, -.75, 1.0), (-7.7, ya - .4, 1.0)], .2, "pintura_verde", bridas=[(0, .3)]); valvula(M, (-7.7, 1.6, 1.0), .2, (0, 1, 0), (0, 0, 1), "pintura_verde"); cano(M, [(-7.7, -2.2, g + 5.1), (-7.7, -2.2, g + 5.7), (-7.2, -2.2, g + 5.9)], .08, "galvanizado"); M.col((-9.2, -3.7, 0), (-6.2, -.7, 5.2))
+    with M.en((-7.7, -2.2, g + .25)): M.calco_cil("h2o", 1.502, -95, 2.3, .7); M.calco_cil("oxido_chorreado_0", 1.505, -40, 2.5, 1.5); M.calco_cil("negro_chorreado_1", 1.505, -140, 3.4, 1.5); M.calco_cil("placa_tanque", 1.504, -62, 1.3, .22)
+    with M.en((-9.15, -2.2, g + .25), rz=-90): gatera(M, 4.2, False, "galvanizado")
+    # tinglado
+    for x in (-5.6, .3, 6.9):
+        for y in (-4.6, 4.2 if x != .3 else 4.2): M.vigaI((x, y, g), (x, y, 4.6 + (.5 if y > 0 else 0)), .22, .16, "pintura_gris", (0, 1, 0)); M.caja((x - .2, y - .2, g), (x + .2, y + .2, g + .04), "oxidado"); M.col((x - .12, y - .12, 0), (x + .12, y + .12, 4.6))
+        M.vigaI((x, -5.6, 4.62), (x, 5.2, 5.3), .28, .14, "pintura_gris")
+    [M.viga((-6.6, y, 4.62 + (y + 5.6) * .063 + .2), (7.9, y, 4.62 + (y + 5.6) * .063 + .2), .07, .12, "galvanizado", None, False) for y in (-5.4, -2.7, 0, 2.7, 5.0)]; XT = [-6.8, -2.0, 1.0, 5.2, 8.1]
+    for i, m_ in enumerate(("chapa_gris", "oxidado", "chapa_gris", "chapa_azul")): a, b = XT[i], XT[i + 1]; q = lambda x, y, e=0: (x, y, 4.62 + (y + 5.6) * .063 + .29 + e); M.parche(q(a, -5.9), q(b, -5.9), q(b, 5.5), q(a, 5.5), m_, 2.4, n=(0, 0, 1)); M.parche(q(a, -5.9, -.03), q(b, -5.9, -.03), q(b, 5.5, -.03), q(a, 5.5, -.03), "chapa_gris", 2.4, n=(0, 0, -1))
+    M.caja((-6.8, -6.0, 4.55), (8.1, -5.85, 4.8), "galvanizado", bd=.6); bajada(M, (-5.6, -4.72), g, 4.5, (0, -1, 0), .05, "galvanizado", 2); [tubo_luz(M, (x, -1.6, 4.55), 1.3, 0, .25, luz=x < 0) for x in (-2.6, 3.1)]
+    # tableros, baranda, manguera, matafuego, cables
+    for i, (y, m_) in enumerate(((-3.6, "pintura_gris"), (-2.4, "pintura_gris"), (-1.2, "pintura_vieja"))):
+        with M.en((7.55, y, g), rz=-90): tablero(M, 1.05, 2.0, .5, m_, 2, 2.0 if i == 1 else 0)
+    bandeja(M, (7.4, -4.2, 3.4), (-5.4, -4.2, 3.4), .35, cables=4, paso=1.5); [cable(M, (x, -4.2, 3.4), (x + .5, -3.05, g + 1.62), .28, .02, "goma", 7, 5) for x in XB]; baranda(M, [(-X + .15, -Y + .5, g), (-X + .15, Y - .15, g), (X - .15, Y - .15, g), (X - .15, -Y + 3.6, g)], MOVIL, 1.05, 2.0, False); matafuego(M, (-5.72, -4.6, 1.2), -90); manguera(M, (6.0, -5.9, g + .02), .34, 4, .025, "plastico_naranja", cola=[(5.4, -5.5, g + .02), (4.7, -5.9, g + .02), (3.6, -5.4, g + .02), (2.7, -5.7, g + .02)]); tacho(M, (-9.2, -5.9, g), "pintura_azul", n=20); tacho(M, (-8.5, -6.2, g), "oxidado", n=20); trapo(M, (-8.5, -6.2, g + .87), (.4, .3), .03, 20, "tela_naranja")
+    with M.en((-6.2, -Y + .25, g)): M.viga((0, 0, 0), (0, 0, 2.2), .06, .06, "galvanizado"); M.caja((-.55, -.05, 1.35), (.55, -.02, 2.2), "pintura_blanca"); M.calco("casco_obligatorio", (0, -.051, 1.98), (0, -1, 0), .28); M.calco("personal", (0, -.051, 1.56), (0, -1, 0), .22)
+
+RANT = 6.0
+def antena_rastreo(M):
+    """Pedestal de la antena de 12 m; el plato es una malla aparte que se cuelga del enganche 'plato' (+Z local = hacia donde apunta)."""
+    H = 9.4; C_ = "hormigon"; M.losa(sP(5.4, 8, .5), -.5, .35, C_, "hormigon", bd=.5); M.col((-5, -5, -.5), (5, 5, .35)); m = "pintura_blanca"
+    M.torno([(2.35, .35), (2.35, .6), (2.1, .62), (1.95, 1.2), (1.45, 5.9), (1.45, 6.3)], ["hormigon", "hormigon", "oxidado", m, m], 32, arista=20, bd=.5); [M.cil((2.22 * math.cos(a), 2.22 * math.sin(a), .6), (2.22 * math.cos(a), 2.22 * math.sin(a), .74), .035, "acero_oscuro", 6) for a in np.arange(24) * TAU / 24]; [M.torno([(r, z - .04), (r + .035, z), (r, z + .04)], m, 32) for z, r in ((2.6, 1.805), (4.2, 1.635))]
+    M.torno([(1.45, 6.3), (1.62, 6.34), (1.62, 6.75), (1.2, 6.8), (1.05, 7.0), (.95, 8.2), (.95, 8.6), (.78, 9.2), (.4, 9.36), (0, 9.4)], ["acero", "acero", "acero", "pintura_gris", "pintura_gris", "pintura_naranja", "pintura_gris", "pintura_gris", "pintura_gris"], 32, arista=25, bd=.6); [M.cil((1.52 * math.cos(a), 1.52 * math.sin(a), 6.75), (1.52 * math.cos(a), 1.52 * math.sin(a), 6.83), .04, "acero_oscuro", 6) for a in np.arange(20) * TAU / 20]
+    # balcon, gatera y puerta
+    zb = 5.55; M.losa(sP(2.55, 16), zb - .05, zb, "chapa_diamante", MOVIL, [sP(1.52, 16)]); [M.barra((2.4 * math.cos(a), 2.4 * math.sin(a), zb - .05), (1.56 * math.cos(a), 1.56 * math.sin(a), zb - .9), .04, "acero_estructura", 5) for a in np.arange(8) * TAU / 8]; baranda(M, [(2.5 * math.cos(a), 2.5 * math.sin(a), zb) for a in np.linspace(-62 * RAD, 242 * RAD, 14)], MOVIL, 1.05, 1.4); M.col((-1.9, -1.9, zb - .1), (1.9, 1.9, zb)); M.col((-1.4, -1.4, 0), (1.4, 1.4, 8.6)); M.col((-2.1, -1, 0), (2.1, 1, 3)); M.col((-1, -2.1, 0), (1, 2.1, 3))
+    with M.en((0, -2.62, .35)): gatera(M, zb - .35, False)
+    [M.viga((x, -2.62, z), (x * .9, -1.62 - (5.4 - z) * .09, z), .05, .05, "acero") for x in (-.21, .21) for z in (1.6, 3.4, 5.0)]
+    with M.en((1.98, 0, .35), rx=0, rz=90):
+        with M.en((0, 0, 0), rx=-6): puerta(M, (0, .02, .1), 0, .8, 1.8, "pintura_azul", antipanico=False, cartel="alto_voltaje")
+    # equipos en la base
+    with M.en((-3.4, 1.4, .35), rz=90): M.caja((-1.2, -.7, .1), (1.2, .7, 2.1), "pintura_crema", ch=.02, bd=.5); M.caja((-1.24, -.74, 2.1), (1.24, .74, 2.18), "pintura_azul"); [M.caja((x - .5, -.712, .3), (x + .5, -.7, 1.95), "pintura_crema", ch=.004) or M.barra((x + .4, -.75, 1.0), (x + .4, -.75, 1.25), .014, "acero", 6) for x in (-.58, .58)]; celosia_aire(M, (0, .7, 1.4), (0, 1, 0), 1.2, .8, "pintura_gris", .12, .06); M.calco("alto_voltaje", (-.7, -.713, 1.55), (0, -1, 0), .2); M.calco("oxido_chorreado_0", (.5, -.714, .7), (0, -1, 0), .7); M.calco("peg_planeta", (.7, -.714, 1.5), (0, -1, 0), .2, 12); M.col((-1.2, -.7, 0), (1.2, .7, 2.2))
+    M.tubo([(-3.4, .2, .5), (-2.6, .2, .5), (-1.9, .15, .5), (-1.72, .1, 3.0), (-1.45, .1, 5.4)], .07, "goma", 8, codo=.15); M.tubo([(-3.4, .5, .47), (-2.6, .45, .47), (-1.95, .4, .47), (-1.74, .35, 3.0), (-1.47, .3, 5.4)], .045, "plastico_azul", 8, codo=.15); [M.caja((-1.95 + z * .087, -.02, z), (-1.75 + z * .087, .55, z + .05), "galvanizado") for z in (1.6, 2.8, 4.0, 5.0)]; reflector(M, (2.3, 1.2, zb + 1.2), (.7, .4, -1.2), .34); farolito(M, (0, 2.0, 2.6), (0, 1, .1), False)
+    F = lambda z: 1.95 - (z - 1.2) * .1064
+    for i, a in enumerate((-55, -20, 40, 80, 130, 160, 215)): q, z = a * RAD, 4.6 - .7 * (i % 3); M.calco(("oxido_chorreado_%d" % (i % 3)) if i % 2 else "negro_chorreado_%d" % (i % 4 // 2), ((F(z) + .045) * math.cos(q), (F(z) + .045) * math.sin(q), z), (math.cos(q), math.sin(q), .106), 1.3, ancho=.5, sep=.0)
+    M.calco("radiacion", (F(2.2) * math.cos(-1.1), F(2.2) * math.sin(-1.1), 2.2), (math.cos(-1.1), math.sin(-1.1), .106), .4, sep=.04); [mancha(M, (x, y, .35), t, e, sep=.005) for t, x, y, e in (("humedad", 1, -3.4, 2), ("oxido", -1.6, -2.2, 1.0), ("aceite", 3.2, 1.2, .9))]; M.eng("plato", (0, 0, H), (0, 0, 1), RANT * 2)
+def antena_plato(M):
+    """Reflector de 12 m: +Z es el eje de apuntado; el origen es el cruce de los ejes de giro."""
+    R, z0, f, m = RANT, 2.5, 4.6, "pintura_blanca"; par = lambda r: z0 + r * r / (4 * f); n = 48; rr = [0, .5, 1.2, 2.2, 3.4, 4.7, R]
+    M.torno([(r, par(r)) for r in rr[::-1]], m, n, arista=80, bd=.1); M.torno([(R, par(R)), (R + .05, par(R) - .02), (R + .02, par(R) - .1), (R, par(R) - .1)], m, n, bd=.5); M.torno([(r, par(r) - .05) for r in rr[1:]], "pintura_gris", n, arista=80)
+    with M.hasta(0): [M.cuad(*[(r * math.cos(a) - e * math.sin(a), r * math.sin(a) + e * math.cos(a), par(r) + .006) for r, e in ((r0, -.012), (r1, -.012), (r1, .012), (r0, .012))], "pintura_gris", n=(0, 0, 1)) for a in np.arange(24) * TAU / 24 for r0, r1 in zip(rr[1:-1], rr[2:])]
+    q = lambda r, a, z: (r * math.cos(a), r * math.sin(a), z)
+    for i in range(16):  # costillas de celosia por detras
+        a = TAU * (i + .5) / 16; P = [(r, par(r) - .07) for r in (1.0, 2.2, 3.4, 4.7, 5.9)]; Q = [(1.0, 1.7), (2.2, 1.95), (3.4, 2.4), (4.7, 3.2)]
+        for (r0, a0), (r1, a1) in zip(Q[:-1], Q[1:]): M.barra(q(r0, a, a0), q(r1, a, a1), .035, m, 5)
+        M.barra(q(*Q[-1][:1], a, Q[-1][1]), q(5.9, a, P[-1][1]), .035, m, 5); [M.barra(q(Q[k][0], a, Q[k][1]), q(P[k + 1][0], a, P[k + 1][1]), .022, m, 4) or M.barra(q(Q[k][0], a, Q[k][1]), q(P[k][0], a, P[k][1]), .022, m, 4) for k in range(4)]
+        b = TAU * (i + 1.5) / 16; [M.barra(q(r, a, z), q(r, b, z), .025, m, 4) for r, z in Q[1:]]
+    M.torno([(0, 1.3), (1.0, 1.3), (1.15, 1.45), (1.15, 2.2), (.9, 2.5)], "pintura_gris", 28, arista=30, bd=.6)
+    for s_ in (-1, 1):  # horquilla y contrapesos
+        with M.en(M=marco_pared((s_ * 1.12, 0, 0), (s_, 0, 0))): M.losa([(-.5, -2.1), (.5, -2.1), (.62, -.5), (.75, .2), (.62, 1.6), (-.62, 1.6), (-.75, .2), (-.62, -.5)], 0, .24, "pintura_blanca", bd=.6); M.cil((0, 0, .24), (0, 0, .42), .42, "pintura_naranja", 20); M.cil((0, 0, .42), (0, 0, .47), .3, "acero", 16); [M.cil((.36 * math.cos(b), .36 * math.sin(b), .42), (.36 * math.cos(b), .36 * math.sin(b), .46), .03, "acero_oscuro", 6) for b in np.arange(8) * TAU / 8]
+        a, b = sorted((s_ * 1.02, s_ * 1.92)); M.caja((a, -.62, -2.9), (b, .62, -1.9), "pintura_gris_osc", ch=.04, bd=.7); M.calco("max_carga", (s_ * 1.921, 0, -2.4), (s_, 0, 0), .3); M.calco("oxido_chorreado_1", (s_ * 1.92, .4, -2.2), (s_, 0, 0), .5, sep=.004); M.barra((s_ * 1.12, .55, -.4), (s_ * .85, 1.9, 1.75), .05, "pintura_gris", 6); M.barra((s_ * 1.12, -.55, -.4), (s_ * .85, -1.9, 1.75), .05, "pintura_gris", 6)
+    M.caja((-1.12, -.5, 1.3), (1.12, .5, 1.6), "pintura_gris")
+    # cuadripode y alimentador
+    zf = z0 + f - .5; [M.tubo([q(3.6, a, par(3.6)), q(.42, a, zf + .1)], .05, m, 7) for a in np.arange(4) * TAU / 4 + TAU / 8]; M.torno([(0, zf - .35), (.22, zf - .3), (.34, zf - .02), (.34, zf + .5), (.2, zf + .75), (0, zf + .78)], "pintura_blanca", 20, arista=30); M.torno([(0, zf - .36), (.2, zf - .31)], "pintura_negra", 20); M.torno([(.55, z0 + .06), (.4, z0 + 1.0), (.16, z0 + 1.35), (.12, z0 + 1.75), (.2, z0 + 1.95), (0, z0 + 1.95)], ["pintura_gris", "pintura_gris", "cobre", "aluminio", "pintura_negra"], 20); M.esfera(q(0, 0, zf + .86), .07, "led_rojo", 8); M.tubo([q(3.6, TAU / 8, par(3.6) + .05), q(.44, TAU / 8, zf + .16)], .02, "goma", 5)
+    [M.calco("negro_chorreado_%d" % (i % 2), q(3.9, a, par(3.9)), (-math.cos(a) * .42, -math.sin(a) * .42, 1), 1.7, math.degrees(a) + 90, ancho=.7, sep=.04) for i, a in enumerate((.5, 1.7, 2.9, 4.1, 5.4))]; [M.calco("humedad_%d" % (i % 2), q(2.2, a, par(2.2)), (-math.cos(a) * .24, -math.sin(a) * .24, 1), 1.2, sep=.05) for i, a in enumerate((1.1, 3.6))]
+
+def camara_seguimiento(M):
+    """Montura de seguimiento optico: teleobjetivo grande, buscador e infrarrojo sobre un pedestal motorizado; mira hacia -Y a 25 grados."""
+    g = .12; M.losa(sRR(4.4, 3.8, .2), -.3, g, "hormigon", "hormigon", bd=.5); M.col((-2.2, -1.9, -.3), (2.2, 1.9, g)); m = "pintura_blanca"; gr = "pintura_gris"
+    M.torno([(.62, g), (.62, g + .05), (.5, g + .07), (.42, g + .14), (.34, 1.35), (.46, 1.42), (.46, 1.56), (.4, 1.6)], ["oxidado", "oxidado", "oxidado", m, "acero", "acero", "acero"], 28, arista=25, bd=.5); [M.cil((.55 * math.cos(a), .55 * math.sin(a), g + .05), (.55 * math.cos(a), .55 * math.sin(a), g + .11), .025, "acero_oscuro", 6) for a in np.arange(10) * TAU / 10]; M.col((-.45, -.45, 0), (.45, .45, 2.4))
+    M.caja((-.3, -.05, .55), (.3, .42, 1.1), gr, ch=.02, bd=.6); M.calco("alto_voltaje", (.301, .2, .85), (1, 0, 0), .16)
+    # horquilla en acimut
+    M.caja((-.72, -.34, 1.6), (.72, .34, 1.86), gr, ch=.03, bd=.6)
+    for s_ in (-1, 1):
+        with M.en(M=marco_pared((s_ * .6, 0, 1.86), (s_, 0, 0))): M.losa([(-.3, 0), (.3, 0), (.24, .6), (.13, .84), (-.13, .84), (-.24, .6)], 0, .13, gr, bd=.6); M.cil((0, .62, .13), (0, .62, .24), .17, "pintura_naranja", 20); M.cil((0, .62, .24), (0, .62, .27), .1, "acero", 12)
+    ze = 2.48
+    with M.en((0, 0, ze), rx=-25):  # todo lo que apunta (hacia -Y local)
+        M.caja((-.6, -.2, -.14), (.6, .2, .14), gr, ch=.02); M.caja((-.5, -.75, .14), (.5, .75, .2), gr, ch=.01)
+        M.torno([(.0, .95), (.2, .95), (.24, .9), (.24, .35), (.29, .3), (.29, -.95), (.33, -1.0), (.33, -1.75), (.3, -1.75), (.3, -1.2), (0, -1.15)][::-1], ["vidrio_edificio", "pintura_negra", m, m, m, m, "pintura_naranja", m, "plastico_negro", "plastico_negro"][::-1][:10], 32, c=(-.1, 0, .52), eje=(0, 1, 0), arista=30, bd=.4)
+        M.caja((-.24, .95, .38), (.04, 1.35, .66), "plastico_negro", ch=.015); M.tubo([(-.1, 1.35, .5), (-.1, 1.5, .42), (.1, 1.2, .0), (.2, .3, -.3)], .014, "goma", 6, codo=.08); M.torno([(.11, .5), (.11, -.8), (.13, -.82), (.13, -1.1), (.12, -1.1), (.12, -.9), (0, -.88)][::-1], ["vidrio_edificio", "plastico_negro", m, m, m, m][:6], 20, c=(.36, 0, .36), eje=(0, 1, 0)); M.cil((.36, .5, .36), (.36, .72, .36), .07, "plastico_negro", 14); M.caja((.24, -.6, .56), (.48, .2, .8), "pintura_gris_osc", ch=.02); M.cil((.36, -.6, .68), (.36, -.66, .68), .085, "vidrio_oscuro", 16); [M.torno([(.29, y - .03), (.315, y - .03), (.315, y + .03), (.29, y + .03)], gr, 28, c=(-.1, 0, .52), eje=(0, 1, 0)) for y in (-.5, .1)]
+        M.caja((-.3, .75, -.4), (.3, 1.05, .1), "pintura_gris_osc", ch=.03, bd=.7); M.eng("camara", (-.1, -1.8, .52), (0, -1, 0), .5); M.calco("peg_ojo", (-.391, -.35, .55), (-1, 0, .1), .2); M.calco("peg_estrella", (-.40, .0, .5), (-1, 0, .1), .12, 14); M.calco("oxido_chorreado_1", (-.12, -.7, .812), (0, 0, 1), .3, 90, sep=.006); M.calco("rasponazo_0", (.0, -1.4, .84), (.2, 0, 1), .12, sep=.006)
+    # asiento del operador, consola, cables, cajon, bolsas de arena
+    M.tubo([(.4, .3, 1.45), (.75, .95, 1.3), (.75, .95, .95)], .035, gr, 8, codo=.2); M.caja((.53, .75, .92), (.97, 1.15, .99), "goma", ch=.02); M.caja((.55, 1.13, 1.0), (.95, 1.18, 1.4), "goma", ch=.02); M.tubo([(.3, .5, 1.7), (.62, .7, 1.62), (.62, .7, 1.5)], .02, gr, 6, codo=.1); M.caja((.42, .55, 1.5), (.82, .72, 1.78), "plastico_negro", ch=.01); M.cuad((.45, .722, 1.53), (.79, .722, 1.53), (.79, .722, 1.75), (.45, .722, 1.75), "pantalla", n=(0, 1, 0)); cajon(M, (-1.6, 1.0, g), (.9, .6, .55), 8, "contrachapado", col=True); M.caja((-1.95, -.9, g), (-1.35, -.35, g + .75), gr, ch=.02, bd=.6); M.calco("peg_rayo", (-1.65, -.901, .5), (0, -1, 0), .16); M.col((-1.95, -.9, 0), (-1.35, -.35, .9))
+    [cable(M, (-1.5, -.5 + q, g + .5), (-.35, .1 + q * .4, .3), .22, .016, c, 8, 5) for q, c in ((0, "goma"), (.08, "plastico_azul"), (.16, "plastico_naranja"))]; manguera(M, (1.5, -1.0, g), .3, 4, .018, "goma", cola=[(1.95, -.7, g + .02), (1.75, .1, g + .02), (1.95, .8, g + .02), (1.2, 1.1, g + .02), (.45, .5, g + .03)]); [M.esfera((x, y, g + .08), .24, "tela_naranja", 12, esc=(1, .62, .36), eje=(math.sin(a), 0, 1)) for x, y, a in ((.3, -.85, .0), (-.35, -.8, .1), (.85, -.2, 0), (-.82, .25, .1))]
+    M.barra((1.6, 1.3, g), (1.6, 1.3, 3.1), .025, "aluminio", 8); n = 8; P = [(1.6 + 1.15 * math.cos(a), 1.3 + 1.15 * math.sin(a), 2.75) for a in np.arange(n) * TAU / n]; [M.tri(P[i], P[(i + 1) % n], (1.6, 1.3, 3.15), "tela_azul" if i % 2 else "plastico_blanco", n=(0, 0, 1)) or M.tri(P[i], P[(i + 1) % n], (1.6, 1.3, 3.14), "tela_azul", n=(0, 0, -1)) for i in range(n)]; M.cil((1.6, 1.3, g), (1.6, 1.3, g + .1), .28, "hormigon", 14)
+    [mancha(M, (x, y, g), t, e, sep=.004) for t, x, y, e in (("oxido", .5, -.3, .8), ("aceite", -.5, .6, .5), ("humedad", 1.2, .4, 1.2))]
+
+def transportador(M):
+    """Transportador modular de 40 x 20 m: 28 lineas de ejes por 8 filas de bogies, grupos motrices en las puntas y cubierta reforzada. 'base' = centro de la cubierta."""
+    R = M.rnd; X, Y, zd = 20.0, 10.0, 2.6; nl, nf = 28, 8; Az, Am = "pintura_azul", "pintura_amarilla"; dx = 2 * (X - 1.6) / nl; dy = 2 * Y / nf
+    # bogies: detalle solo en el contorno
+    for i in range(nl):
+        x = -X + 1.6 + (i + .5) * dx
+        for j in range(nf):
+            y = -Y + (j + .5) * dy; borde = j in (0, nf - 1) or i in (0, nl - 1); giro = R.uniform(-3, 3) if borde else 0
+            if M.q == 2 and not borde: continue
+            with M.en((x, y, 0), rz=giro):
+                for s_ in (-1, 1):
+                    c = (0, s_ * .52, .42)
+                    if borde and M.q == 0: M.torno([(.16, -.17), (.32, -.165), (.42, -.12), (.42, .12), (.32, .165), (.16, .17)], ["pintura_gris", "goma", "goma", "goma", "pintura_gris"], 13, c=c, eje=(0, 1, 0), arista=40); M.cil((0, s_ * .52 + s_ * .1, .42), (0, s_ * .52 + s_ * .19, .42), .17, "pintura_gris", 10)
+                    else: M.torno([(.0, -.17), (.42, -.17), (.42, .17), (0, .17)], ["goma"] * 3, 9 if M.q < 2 else 7, c=c, eje=(0, 1, 0), arista=20)
+                if borde or M.q < 1: M.caja((-.1, -.3, .3), (.1, .3, .54), Am, bd=.7); M.viga((0, 0, .45), (.42, 0, .98), .34, .16, Am); M.viga((.42, 0, .98), (0, 0, 1.36), .36, .18, Am) if borde else None
+                if borde: M.barra((-.05, 0, .55), (.1, 0, 1.3), .06, "acero", 8); M.cil((-.02, 0, 1.0), (.1, 0, 1.4), .09, Az, 10); M.cil((0, 0, 1.36), (0, 0, 1.5), .4, "pintura_gris_osc", 16 if M.q == 0 else 8)
+    # largueros de los modulos y cubierta
+    for j in range(nf): y = -Y + (j + .5) * dy; M.caja((-X + 1.6, y - .5, 1.5), (X - 1.6, y + .5, 1.98), Az, sin="zZ", paso=(4, None, None), bd=.6)
+    [M.caja((x - .18, -Y + .15, 1.62), (x + .18, Y - .15, 1.96), "pintura_gris_osc", sin="Z") for x in np.linspace(-X + 2.2, X - 2.2, 8)]; M.plano("z", -1, 1.98, -X, -Y, X, Y, "pintura_gris_osc", 4); XJ = [-X, -13.4, -6.7, 0, 6.7, 13.4, X]
+    M.plano("z", 1, zd, -X, -Y, X, Y, "chapa_diamante", 2.5)
+    for s_ in (-1, 1): M.plano("y", s_, s_ * Y, -X, 1.98, X, zd, Az, 2.5, bd=.8); M.plano("x", s_, s_ * X, -Y, 1.98, Y, zd, Az, 2.5, bd=.8); M.caja((-X - .05, min(s_ * Y, s_ * (Y + .08)), 2.44), (X + .05, max(s_ * Y, s_ * (Y + .08)), 2.62), Am, bd=.8); M.caja((min(s_ * X, s_ * (X + .08)), -Y - .08, 2.44), (max(s_ * X, s_ * (X + .08)), Y + .08, 2.62), Am, bd=.8)
+    with M.hasta(1):
+        for x in XJ[1:-1]: M.caja((x - .035, -Y, zd - .01), (x + .035, Y, zd + .004), "hollin", sin="zxXyY", bd=0); [M.caja((x - .5, y - .16, zd), (x + .5, y + .16, zd + .035), "pintura_gris_osc", bd=.8) for y in (-8, -4, 0, 4, 8)]
+        [M.caja((-X, y - .03, zd - .01), (X, y + .03, zd + .004), "hollin", sin="zxXyY", bd=0) for y in (-5, 0, 5)]
+    for s_ in (-1, 1): peligro(M, (-X + .3, s_ * (Y - .28), zd), (X - .3, s_ * (Y - .28), zd), .4, paso=.6, sep=.006); [M.caja((-X + 1 + i * 4.75, min(s_ * Y, s_ * (Y + .012)), 2.05), (-X + 1.02 + i * 4.75, max(s_ * Y, s_ * (Y + .012)), 2.4), "hollin") for i in range(9)]; letras(M, "TRANSPORTADOR 01" if s_ < 0 else "TRANSPORTADOR 01", (0, s_ * Y, 2.21), (0, s_, 0), .36, "pintura_blanca", .02, .004)
+    # refuerzos y apoyos en el centro, circulo de posicion
+    for a in np.arange(8) * TAU / 8 + TAU / 16: x, y = 5.6 * math.cos(a), 5.6 * math.sin(a); M.caja((x - .6, y - .6, zd), (x + .6, y + .6, zd + .06), "acero", bd=.8); [M.cil((x + p * .48, y + q * .48, zd + .06), (x + p * .48, y + q * .48, zd + .11), .04, "acero_oscuro", 6) for p in (-1, 1) for q in (-1, 1)]
+    circulo(M, (0, 0), 6.8, .16, "linea_blanca", zd + .005, 64, roto=.25); circulo(M, (0, 0), 1.0, .08, "linea_roja", zd + .005, 28, roto=.1); M.calco("mira", (0, 0, zd), (0, 0, 1), 1.2, sep=.007); M.eng("base", (0, 0, zd), None, 12.0); [linea(M, (x * .5, 0), (x, 0), .14, "linea_blanca", zd + .005, .3) for x in (-15.5, 15.5)]; [linea(M, (0, y * .75), (0, y), .14, "linea_blanca", zd + .005, .3) for y in (-9.2, 9.2)]
+    # grupos motrices y cabinas en las puntas
+    for s_ in (-1, 1):
+        for y in (-4.6, 4.6):
+            a, b = sorted((s_ * (X + .1), s_ * (X + 1.75))); M.caja((a, y - 2.2, .75), (b, y + 2.2, 2.35), Am if y * s_ > 0 else "pintura_naranja", ch=.05, bd=.6); [celosia_aire(M, (s_ * (X + 1.75), y + q, 1.6), (s_, 0, 0), 1.3, .9, "pintura_gris_osc", .12, .06) for q in (-1.15, .75)]; M.caja((a + .1, y - 1.9, .5), (b - .1, y + 1.9, .75), "pintura_gris_osc"); M.tubo([(s_ * (X + .9), y - 1.7, 2.35), (s_ * (X + .9), y - 1.7, 3.0), (s_ * (X + 1.1), y - 1.7, 3.15)], .07, "oxidado", 10, codo=.12); M.calco("hollin_0", (s_ * (X + .9), y - 1.2, 2.352), (0, 0, 1), .9, 90, sep=.005); M.calco("caliente", (s_ * (X + 1.752), y + 1.75, 2.05), (s_, 0, 0), .22); M.calco("oxido_chorreado_1", (s_ * (X + 1.752), y - .2, 1.3), (s_, 0, 0), .8); M.calco("inflamable", (s_ * (X + 1.752), y + 1.75, 1.7), (s_, 0, 0), .24); M.col((a, y - 2.2, .4), (b, y + 2.2, 2.4)); [M.tubo([(s_ * (X + .3), y + q, 2.2), (s_ * (X - .2), y + q, 1.75), (s_ * (X - 3.0), y + q * 1.2, 1.7)], .035, "goma", 6, codo=.2) for q in (-.3, 0, .3)]
+        # cabina
+        y = s_ * -8.6; a, b = sorted((s_ * (X + .1), s_ * (X + 1.7))); M.caja((a, y - .9, .8), (b, y + .9, 1.35), "pintura_blanca", ch=.04, bd=.6); [M.caja((x - .05, yy - .05, 1.35), (x + .05, yy + .05, 2.75), "pintura_blanca", bd=.6) for x in (a + .08, b - .08) for yy in (y - .82, y + .82)]; M.caja((a - .03, y - .95, 2.75), (b + .03, y + .95, 2.87), "pintura_blanca", ch=.03); M.caja((a + .06, y - .8, 1.35), (b - .06, y + .8, 2.75), "vidrio_oscuro", bd=0); M.cil((s_ * (X + .9), y, 2.87), (s_ * (X + .9), y, 3.05), .09, "led_ambar", 12); [reflector(M, (s_ * (X + 1.85), y + q, 1.1), (s_, 0, -.25), .24, luz=q > 0) for q in (-.6, .6)]; M.calco("peg_llama", (s_ * (X + 1.701), y, 1.08), (s_, 0, 0), .3); M.col((a, y - .9, .5), (b, y + .9, 2.9))
+    # barandas removibles, escaleras, faros, cajas, desgaste
+    for s_ in (-1, 1):
+        for x0, x1 in ((-19.6, -8.4), (8.4, 19.6)): baranda(M, [(x0, s_ * (Y - .1), zd), (x1, s_ * (Y - .1), zd)], MOVIL, 1.05, 2.8, False)
+        with M.en((s_ * 7.2, s_ * (Y + .16), .45), rz=180 if s_ > 0 else 0): gatera(M, zd - .45, False, w=.5, sep=.05)
+        for x in (-12.5, 12.5): M.caja((x - .9, s_ * (Y + .06) - .06, 1.0), (x + .9, s_ * (Y + .06) + .06, 1.5), "pintura_gris", ch=.01); M.calco("num_%d" % (1 + (x > 0) + 2 * (s_ > 0)), (x, s_ * (Y + .121), 1.25), (0, s_, 0), .32)
+        for x in (-X + .4, X - .4): M.cil((x, s_ * (Y - .4), zd), (x, s_ * (Y - .4), zd + .8), .035, "acero", 8); M.cil((x, s_ * (Y - .4), zd + .8), (x, s_ * (Y - .4), zd + 1.0), .09, "led_ambar", 12)
+    M.caja((-17.6, 5.4, zd), (-15.4, 7.0, zd + 1.0), "pintura_gris", ch=.03, bd=.6); M.calco("retirar", (-16.5, 5.399, zd + .55), (0, -1, 0), .24); rollo(M, (-14.4, 6.6, zd), .45, .22, .3, "cuerda", mi="madera"); M.caja((15.0, -7.4, zd), (17.4, -6.2, zd + .16), "madera_vieja"); M.caja((15.3, -7.3, zd + .16), (17.1, -6.4, zd + .32), "madera_vieja"); cable(M, (-15.4, 5.6, zd + .3), (-6.8, 3.5, zd + .05), .0, .03, "goma", 6)
+    for _ in range(22): x, y = R.uniform(-X + 1, X - 1), R.uniform(-Y + 1, Y - 1); t = R.choice(("aceite", "rasponazo", "oxido", "saltado", "humedad", "rasponazo")); mancha(M, (x, y, zd), t, R.uniform(.8, 2.4), sep=.009) if math.hypot(x, y) > 2 else None
+    for s_ in (-1, 1): [M.calco("negro_chorreado_%d" % (i % 2), (R.uniform(-18, 18), s_ * (Y + .001), 2.2), (0, s_, 0), .42, sep=.004) for i in range(8)]
+    M.caja((6.72, -9.3, zd), (13.38, -5.02, zd + .012), "pintura_gris", sin="z", bd=.8); M.calco("no_pisar", (10, -7.4, zd + .012), (0, 0, 1), .7, 4, sep=.004); mancha(M, (8.2, -6.4, zd + .012), "oxido", 1.6, sep=.004)
+    M.col((-X, -Y, 1.4), (X, Y, zd)); M.col((-X + 1.5, -Y + .1, 0), (X - 1.5, Y - .1, 1.5))
+
+def grua_movil(M):
+    """Grua todo terreno de cinco ejes: estabilizadores afuera, contrapeso, y pluma telescopica levantada a 58 grados (gancho a la vista)."""
+    N, B_, G_ = "pintura_naranja", "pintura_blanca", "pintura_gris_osc"; W = 1.42; yf, yb = -6.6, 6.2; ej = [-5.0, -3.3, .6, 2.6, 4.3]
+    # chasis y ruedas (levantadas apenas: apoya en los gatos)
+    M.caja((-.75, yf + 1.5, .95), (.75, yb, 1.5), G_, ch=.03, bd=.6); up = .1
+    for y in ej:
+        M.barra((-1.1, y, .72 + up), (1.1, y, .72 + up), .13, "acero_oscuro", 10); [neumatico(M, (s_ * 1.12, y, .72 + up), .7, .46, (s_, 0, 0), "goma", "pintura_blanca", 20) for s_ in (-1, 1)]
+    for s_ in (-1, 1):
+        a, b = sorted((s_ * .75, s_ * W))
+        for y0, y1 in ((-2.45, -.35), (1.42, 1.78), (3.42, 3.5), (5.12, yb)): M.caja((a, y0, .8), (b, y1, 1.6), N if y0 != 1.42 else G_, ch=.03, bd=.6)
+        M.caja((a, -4.58, 1.62), (b, yb, 1.7), "chapa_diamante", bd=.8)
+        M.caja((min(s_ * W, s_ * (W + .012)), -2.4, 1.05), (max(s_ * W, s_ * (W + .012)), -.4, 1.25), B_); M.calco("max_carga", (s_ * (W + .001), -1.4, 1.42), (s_, 0, 0), .2, sep=.003); M.calco("oxido_chorreado_0", (s_ * (W + .001), 5.6, 1.3), (s_, 0, 0), .5, sep=.003); [M.caja((s_ * W - .03, y - .1, 1.36), (s_ * W + .03, y + .1, 1.44), "led_ambar") for y in (-2.2, 5.4)]
+    # cabina de manejo
+    with M.en((0, 0, 0)):
+        S = lambda z, y0, y1, w: [(-w, y0, z), (w, y0, z), (w, y1, z), (-w, y1, z)]; M.loft([S(.75, yf + .1, -5.75, 1.36), S(.9, yf, -5.75, 1.42), S(1.62, yf - .04, -5.0, 1.42), S(1.75, yf - .03, -4.6, 1.42), S(2.55, yf + .5, -4.62, 1.32), S(2.7, yf + .75, -4.75, 1.22)], N, liso=20, tapas=(True, True), bd=.5)
+        M.cuad((-1.24, yf - .0, 1.82), (1.24, yf - .0, 1.82), (1.18, yf + .46, 2.5), (-1.18, yf + .46, 2.5), "vidrio_edificio", n=(0, -1, .5)); [M.cuad((s_ * 1.424, -6.35, 1.82), (s_ * 1.424, -5.0, 1.82), (s_ * 1.336, -5.0, 2.5), (s_ * 1.336, -5.98, 2.5), "vidrio_edificio", n=(s_, 0, .1)) for s_ in (-1, 1)]; M.caja((-1.3, yf - .12, .72), (1.3, yf + .12, 1.02), G_, ch=.03); M.caja((-.8, yf - .06, 1.2), (.8, yf - .02, 1.5), G_); [M.caja((s_ * 1.0 - .2, yf - .09, 1.2), (s_ * 1.0 + .2, yf - .03, 1.42), "vidrio") or M.caja((s_ * 1.0 - .19, yf - .05, 1.21), (s_ * 1.0 + .19, yf - .02, 1.41), "aluminio") for s_ in (-1, 1)]; [M.tubo([(s_ * 1.36, yf + .3, 2.2), (s_ * 1.72, yf + .1, 2.2), (s_ * 1.72, yf + .1, 1.85)], .02, G_, 6, codo=.06) or M.caja((s_ * 1.72 - .1, yf + .06, 1.7), (s_ * 1.72 + .1, yf + .12, 2.1), "plastico_negro", ch=.01) for s_ in (-1, 1)]; [M.barra((x, yf - .015, 1.86), (x + .5, yf + .16, 2.12), .012, "plastico_negro", 4) for x in (-.8, .2)]; M.cil((-.7, -5.3, 2.72), (-.7, -5.3, 2.92), .08, "led_ambar", 12); M.calco("peg_turbo", (0, yf - .043, 1.6), (0, -1, 0), .17); M.col((-1.42, yf - .1, .4), (1.42, -4.6, 2.75))
+    M.caja((-1.2, -4.45, 1.7), (1.2, -3.0, 2.15), G_, ch=.03, bd=.6); celosia_aire(M, (0, -3.0, 1.95), (0, 1, 0), 1.6, .3, G_, .08, .03); M.tubo([(1.1, -3.6, 2.1), (1.1, -3.6, 2.9), (1.1, -3.45, 3.05)], .08, "oxidado", 10, codo=.1)
+    # estabilizadores
+    for y in (-2.75, 5.0):
+        for s_ in (-1, 1): M.caja((min(0, s_ * 2.3), y - .2 + .24 * s_, 1.02), (max(0, s_ * 2.3), y + .0 + .24 * s_, 1.42), G_, bd=.7); M.caja((min(s_ * 2.2, s_ * 3.5), y - .16 + .24 * s_, 1.07), (max(s_ * 2.2, s_ * 3.5), y - .04 + .24 * s_, 1.37), "pintura_amarilla", bd=.8); c = (s_ * 3.5, y - .1 + .24 * s_); M.cil((*c, .62), (*c, 1.7), .13, "pintura_amarilla", 14); M.cil((*c, .2), (*c, .65), .085, "acero", 12); M.cil((*c, .1), (*c, .2), .3, "acero_oscuro", 16); [M.caja((c[0] - .55, c[1] - .55 + k * .37, 0), (c[0] + .55, c[1] - .2 + k * .37, .1), "madera_vieja") for k in range(3)]; peligro(M, (s_ * 2.35, y - .164 + .24 * s_, 1.08), (s_ * 3.3, y - .164 + .24 * s_, 1.08), .26, (0, -1, 0), paso=.2, sep=.003) if M.q == 0 else None; M.col((c[0] - .5, c[1] - .5, 0), (c[0] + .5, c[1] + .5, 1.7)); M.col((min(0, s_ * 3.5), y - .2 + .24 * s_, 1.0), (max(0, s_ * 3.5), y + .24 * s_, 1.42))
+    # superestructura giratoria (girada 0: pluma hacia -Y pasando sobre la cabina)
+    yc = 1.6; M.cil((0, yc, 1.7), (0, yc, 1.95), .95, "acero_oscuro", 32); M.torno([(.95, 1.78), (1.02, 1.8), (1.02, 1.86), (.95, 1.88)], "acero", 32, c=(0, yc, 0))
+    with M.en((0, yc, 1.95), rz=0):
+        M.caja((-1.0, -1.3, 0), (1.0, 2.6, .35), G_, ch=.03, bd=.6)
+        for s_ in (-1, 1):
+            with M.en(M=marco_pared((s_ * .5, 0, 0), (s_, 0, 0))): P = [(-.9, .35), (2.5, .35), (2.5, 1.05), (1.75, 1.62), (1.2, 1.62), (.4, .95), (-.9, .62)]; M.losa(P if s_ > 0 else [(-x, z) for x, z in P][::-1], 0, .13, N, bd=.6)
+        M.caja((-1.38, 2.45, .3), (1.38, 3.5, 1.5), "pintura_gris", ch=.06, bd=.7); [M.caja((-1.39, 2.44, z), (1.39, 3.51, z + .03), "hollin") for z in (.68, 1.08)]; letras(M, "20 T", (0, 3.5, .5), (0, 1, 0), .24, B_, .02); peligro(M, (-1.3, 3.5, 1.12), (1.3, 3.5, 1.12), .32, (0, 1, 0), paso=.3, sep=.004); M.cil((-.42, 2.0, .85), (.42, 2.0, .85), .3, "acero", 20); M.cil((-.4, 2.0, .85), (.4, 2.0, .85), .36, "cuerda", 20, tapas=""); M.caja((.62, 1.0, .35), (1.35, 2.4, 1.3), N, ch=.03, bd=.6); celosia_aire(M, (1.35, 1.7, .85), (1, 0, 0), 1.0, .6, G_, .1, .03)
+        # cabina de operador
+        S = lambda z, y0, y1: [(-1.42, y0, z), (-.62, y0, z), (-.62, y1, z), (-1.42, y1, z)]; M.loft([S(.0, -1.75, .2), S(.55, -2.05, .2), S(1.75, -1.7, .2), S(1.85, -1.5, .1)], N, liso=20, tapas=(True, True), bd=.5); M.cuad((-1.38, -2.052, .62), (-.66, -2.052, .62), (-.66, -1.73, 1.7), (-1.38, -1.73, 1.7), "vidrio_edificio", n=(0, -1, .3)); M.cuad((-1.424, -1.9, .65), (-1.424, .05, .65), (-1.424, .05, 1.68), (-1.424, -1.6, 1.68), "vidrio_edificio", n=(-1, 0, 0)); M.cuad((-1.36, -1.55, 1.853), (-.68, -1.55, 1.853), (-.68, -.4, 1.853), (-1.36, -.4, 1.853), "vidrio_edificio", n=(0, 0, 1))
+        # pluma: pivote arriba-atras, levantada 58 grados hacia -Y
+        an = 58.0; piv = np.array((0, 1.45, 1.3)); d = np.array((0, -math.cos(an * RAD), math.sin(an * RAD))); u = np.array((0, math.sin(an * RAD), math.cos(an * RAD))); M.cil(piv - (.55, 0, 0), piv + (.55, 0, 0), .14, "acero", 16); sec = lambda h: [(-h * .4, -h * .32), (-h * .2, -h * .5), (h * .2, -h * .5), (h * .4, -h * .32), (h * .4, h * .5), (-h * .4, h * .5)]; T = [(0, 10.2, .92), (9.6, 16.6, .78), (16.0, 22.4, .65), (21.8, 27.6, .53)]
+        for i, (a, b, h) in enumerate(T): p0, p1 = piv + d * (a - (.6 if i == 0 else 0)), piv + d * b; M.extru(sec(h), p0, p1, N if i == 0 else B_ if i % 2 == 0 else "pintura_vieja" if i == 1 else B_, u, cortes=1.2, bd=.5); M.extru(sec(h * 1.1), piv + d * (b - .35), piv + d * b, G_, u, bd=.7)
+        cb = piv + d * 27.6
+        for s_ in (-1, 1): M.poli3([cb - d * .1 - u * .26 + (s_ * .2, 0, 0), cb + d * .75 - u * .42 + (s_ * .2, 0, 0), cb + d * .85 + u * .1 + (s_ * .2, 0, 0), cb + d * .1 + u * .5 + (s_ * .2, 0, 0)][::s_], N); M.poli3([cb - d * .1 - u * .26 + (s_ * .18, 0, 0), cb + d * .75 - u * .42 + (s_ * .18, 0, 0), cb + d * .85 + u * .1 + (s_ * .18, 0, 0), cb + d * .1 + u * .5 + (s_ * .18, 0, 0)][::-s_], N)
+        pq = cb + d * .55 - u * .15; M.cil(pq - (.16, 0, 0), pq + (.16, 0, 0), .27, "acero_oscuro", 18); pr = cb + d * .2 + u * .3; M.cil(pr - (.16, 0, 0), pr + (.16, 0, 0), .2, "acero_oscuro", 16)
+        # cilindro de elevacion, cable, gancho
+        q0 = np.array((0, -.75, .5)); q1 = piv + d * 6.4 - u * .5; w = _u(q1 - q0); L = np.linalg.norm(q1 - q0); M.cil(q0, q0 + w * L * .58, .21, N, 20); M.cil(q0 + w * L * .58, q1, .13, "acero", 16); M.caja(q0 - (.4, .25, .25), q0 + (.4, .25, .2), G_, ch=.02); M.caja(q1 - (.36, .2, .15), q1 + (.36, .2, .15), G_)
+        for x in (-.08, .08): M.barra(np.array((x, 2.0, 1.2)), piv + d * 9.8 + u * .55 + (x, 0, 0), .012, "acero_oscuro", 4); M.barra(piv + d * 9.8 + u * .55 + (x, 0, 0), pr + u * .2 + (x, 0, 0), .012, "acero_oscuro", 4)
+        zg = 9.0; hx = pq - np.array((0, .27, 0)); [M.barra((x, hx[1], hx[2]), (x, hx[1], zg + .6), .012, "acero_oscuro", 4) for x in (-.1, .1)]; M.caja((-.2, hx[1] - .22, zg), (.2, hx[1] + .22, zg + .8), "pintura_amarilla", ch=.05, bd=.7); peligro(M, (-.19, hx[1] - .22, zg + .15), (.19, hx[1] - .22, zg + .15), .5, (0, -1, 0), paso=.14, sep=.004) if M.q == 0 else None; M.tubo([(0, hx[1], zg), (0, hx[1], zg - .22), (.0, hx[1] + .2, zg - .4), (0, hx[1] + .12, zg - .66), (0, hx[1] - .14, zg - .66), (0, hx[1] - .2, zg - .46)], .055, "acero", 10, codo=.12); M.eng("gancho", (0, hx[1], zg - .62), (0, 0, -1), .3)
+        s2 = piv + d * 5.2
+        for s_ in (-1, 1): F = marco_pared(piv + d * 5.0 + np.array((s_ * .37, 0, 0)), (s_, 0, 0)); g_ = -an if s_ < 0 else an; M.calco("max_carga", piv + d * 3.2 + (s_ * .369, 0, 0), (s_, 0, 0), .45, -g_ if s_ > 0 else -g_, sep=.004); M.calco("oxido_chorreado_2", piv + d * 8 + (s_ * .369, 0, 0), (s_, 0, 0), .7, sep=.004); M.calco("peg_cuadros", piv + d * 6.2 + (s_ * .369, 0, 0), (s_, 0, 0), .4, -g_, sep=.004)
+        M.col((-1.42, -2.0, 0), (1.42, 3.5, 1.9))
+    M.col((-W, yf, .5), (W, yb, 1.7)); [mancha(M, (x, y, 1.7), t, e, sep=.004) for t, x, y, e in (("aceite", -1.05, 0, .5), ("oxido", 1.05, 3.6, .5))]
+
 # ================================================================= lista de mallas del paquete
 MODELOS = [
-    Modelo("tanque_horizontal", tanque_horizontal, 1.2, (.2, .7)), Modelo("esfera_propelente", esfera_propelente, 3.0, (.3, 1.0)), Modelo("torre_agua", torre_agua, 3.0, (.4, 1.4)),
-    Modelo("farola", farola, .5, (.08, .3)), Modelo("valla", valla, .4, (.04, .3)),
-    Modelo("generador", generador, .6, (.08, .3)), Modelo("camioneta", camioneta, .5, (.06, .22)), Modelo("camion_cisterna", camion_cisterna, .8, (.09, .32)), Modelo("montacargas", montacargas, .5, (.05, .2)),
+    Modelo("edificio_ensamblaje", edificio_ensamblaje, 6.0, (1.1, 4.2), muestras=40), Modelo("centro_control", centro_control, 3.0, (.16, .7), muestras=40), Modelo("hangar_horizontal", hangar_horizontal, 4.0, (.3, 1.3), muestras=40), Modelo("oficinas", oficinas, 2.5, (.16, .7), muestras=40),
+    Modelo("torre_agua", torre_agua, 3.0, (.4, 1.4)), Modelo("esfera_propelente", esfera_propelente, 3.0, (.3, 1.0)), Modelo("tanque_horizontal", tanque_horizontal, 1.2, (.2, .7)), Modelo("planta_bombas", planta_bombas, 1.2, (.14, .6)),
+    Modelo("antena_rastreo", antena_rastreo, 1.5, (.1, .4)), Modelo("antena_rastreo__plato", antena_plato, 1.2, (.1, .4), None), Modelo("camara_seguimiento", camara_seguimiento, .6, (.05, .2)),
+    Modelo("farola", farola, .5, (.08, .3)), Modelo("valla", valla, .4, (.04, .3)), Modelo("caseta", caseta, .8, (.05, .22)), Modelo("generador", generador, .6, (.08, .3)),
+    Modelo("camioneta", camioneta, .5, (.06, .22)), Modelo("camion_cisterna", camion_cisterna, .8, (.09, .32)), Modelo("montacargas", montacargas, .5, (.05, .2)), Modelo("transportador", transportador, 1.2, (.2, .8)), Modelo("grua_movil", grua_movil, 1.0, (.12, .5)),
     Modelo("cono", lambda M: cono(M, (0, 0, 0), rz=.01), .25, (.02, .1)), Modelo("barrera", barrera, .4, (.05, .2)),
 ]
 if __name__ == "__main__": principal("centro", MODELOS)
