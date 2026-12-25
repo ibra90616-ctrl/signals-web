@@ -9,7 +9,7 @@ from centro import *
 import centro as C
 B, _u = C.B, C._u
 UP = np.array((0, 0, 1.)); NF, NA, NI, ND = (0, -1, 0), (0, 1, 0), (-1, 0, 0), (1, 0, 0); V3 = lambda *a: np.array(a, float); C.ALZA = .015
-SUELO = {"luna": ("regolito", "regolito_huella", "regolito_sinter", "tela_gris", "polvo_gris"), "marte": ("marte_suelo", "marte_huella", "marte_hormigon", "gabardina", "polvo_rojo")}
+SUELO = {"luna": ("regolito", "regolito_sinter", "regolito_sinter", "tela_gris", "polvo_gris"), "marte": ("marte_suelo", "marte_huella", "marte_hormigon", "gabardina", "polvo_rojo")}
 def letras(M, *a, **k): C.letras(M, *a, **k) if M.q < 2 else None
 
 # ================================================================= pista y suelo

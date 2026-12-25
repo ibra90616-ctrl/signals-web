@@ -380,7 +380,7 @@ def _marco_sup(C, c, n, arriba):
     n = _u(n); p = C.rayo([np.asarray(c, float) + n * .12], [-n])[0]; y = np.asarray(arriba, float); y = _u(y - n * (y @ n)); return p, np.cross(y, n), y, n
 def parche(C, c, n, arriba, ancho, alto, m, grosor=.002, nu=6, nv=6, deforma=None, hunde=.002, suave=35, uvo=0.0):
     """Pano apoyado sobre el campo, centrado en c y mirando a n. deforma(u, v) -> (x, y) en metros cambia el contorno."""
-    p, x, y, n = _marco_sup(C, c, n, arriba); U = np.linspace(0, 1, nu + 1); W = np.linspace(0, 1, nv + 1); G = np.array([[deforma(u, v) if deforma else ((u - .5) * ancho, (v - .5) * alto) for u in U] for v in W]); Q = p + G[..., :1] * x + G[..., 1:] * y; S = C.rayo(Q.reshape(-1, 3) + n * .08, -n); Ns = C.normal(S, .003); S = (S + Ns * grosor).reshape(nv + 1, nu + 1, 3); Ns = Ns.reshape(nv + 1, nu + 1, 3)
+    p, x, y, n = _marco_sup(C, c, n, arriba); U = np.linspace(0, 1, nu + 1); W = np.linspace(0, 1, nv + 1); G = np.array([[deforma(u, v) if deforma else ((u - .5) * ancho, (v - .5) * alto) for u in U] for v in W]); Q = p + G[..., :1] * x + G[..., 1:] * y; S = C.rayo(Q.reshape(-1, 3) + n * .08, -n); lejos = (Q.reshape(-1, 3) + n * .08 - S) @ n > .08 + .55 * max(ancho, alto); S[lejos] = C.pegar(Q.reshape(-1, 3)[lejos] - n * .3 * ancho, 10) if lejos.any() else S[lejos]; Ns = C.normal(S, .003); S = (S + Ns * grosor).reshape(nv + 1, nu + 1, 3); Ns = Ns.reshape(nv + 1, nu + 1, 3)
     A = np.concatenate([S[:1], S, S[-1:]]); B_ = np.concatenate([Ns[:1], Ns, Ns[-1:]]); A = np.concatenate([A[:, :1], A, A[:, -1:]], 1); B_ = np.concatenate([B_[:, :1], B_, B_[:, -1:]], 1); H = np.zeros(A.shape[:2]); H[0] = H[-1] = 1; H[:, 0] = H[:, -1] = 1; A = A - B_ * (H * (grosor + hunde))[..., None]; b, a = A.shape[:2]; I, J = np.meshgrid(np.arange(b - 1), np.arange(a - 1), indexing="ij"); g = lambda i, j: i * a + j; F = np.stack([g(I, J), g(I, J + 1), g(I + 1, J + 1), g(I + 1, J)], -1).reshape(-1, 4); E = (A - p); UV = np.stack([E @ x, E @ y], -1).reshape(-1, 2) + uvo; return rapido("parche", A.reshape(-1, 3), F, m, None, UV[F], None, suave)
 def calco_en(C, nombre, c, n, arriba, alto, giro=0.0, sep=.0012, nu=None, nv=None):
     """Calcomania apoyada sobre el campo."""
@@ -495,8 +495,9 @@ def cabeza_campo(R, orejas=True, cuello=True):
     m = _Mm(R); p, r = m.p, m.r; C = Campo(); A, J, N, NA = R["ancho"], R["mand"], R["nariz"], R["nariz_a"]; both = (-1, 1)
     C.elip(p(0, -8, 38), r(74, 96, 76)); C.elip(p(0, 36, 37), r(61, 51, 47), k=r(24)); C.elip(p(0, -42, 8), r(60, 57, 52), k=r(22))
     if cuello:
-        g = R["cuello"]; C.loft([(z * m.e, a * g * m.e, f * g * m.e, b * g * m.e, 0, y * m.e) for z, a, f, b, y in ((-215, 40, 38, 40, -44), (-198, 60, 54, 56, -42), (-165, 57, 52, 55, -35), (-130, 54, 50, 55, -26), (-95, 54, 47, 57, -18), (-60, 54, 42, 62, -14), (-20, 52, 40, 64, -14), (10, 46, 36, 56, -14))], c=m.o, k=r(16))
-        for s in both: C.cono(p(54 * s, -20, -46), p(13 * s, 14 * g - 6, -186), *r(10, 8), k=r(14)); C.cono(p(18 * s, -66, -56), p(44 * s, -60, -185), *r(14 * g, 20 * g), k=r(30))
+        g = R["cuello"]; C.loft([(z * m.e, a * g * m.e, f * g * m.e, b * g * m.e, 0, y * m.e) for z, a, f, b, y in ((-215, 40, 38, 40, -44), (-198, 57, 52, 50, -41), (-165, 57, 52, 55, -35), (-130, 54, 50, 55, -26), (-95, 54, 47, 57, -18), (-60, 54, 42, 62, -14), (-20, 52, 40, 64, -14), (10, 46, 36, 56, -14))], c=m.o, k=r(16))
+        gg = min(1, g); mu = max(.35, min(1, 1.6 * g - .6))   # el musculo del cuello se nota menos en cuellos finos
+        for s in both: C.cono(p((29.7 + 24.3 * g) * s, -20, -46), p(13 * s, 14 * g - 6, -186), *r(10 * mu, 8 * mu), k=r(14 + 10 * (1 - mu))); C.cono(p(18 * gg * s, -66 + 42 * (1 - gg), -56), p(44 * gg * s, -60 + 42 * (1 - gg), -185), *r(14 * g, 20 * g), k=r(30))
         if R["nuez"]: C.elip(p(0, 19 * g, -128), r(8, 9 * R["nuez"], 13), k=r(9))
     # cara
     C.elip(p(0, 35, -28), r(55 * A, 50, 60), k=r(20))
@@ -521,9 +522,10 @@ def cabeza_campo(R, orejas=True, cuello=True):
     C.cadena([p(x * b, y, z) for x, y, z in ((-24.5, 84.5, -67.6 + q), (-12, 93.5, -68.0), (0, 97.0, -68.2), (12, 93.5, -68.0), (24.5, 84.5, -67.6 + q))], r(.9, .8, .7, .8, .9), "-", r(1.6), r(.5))
     for s in both: C.esfera(p(26 * b * s, 82, -67.5 + q), r(1.8), "-", r(6))
     C.cono(p(0, 99.5, -51), p(0, 98.5, -59), *r(2.2, 2.6), "-", r(4.5)); C.cadena([p(-14, 88, -82), p(0, 93, -83.5), p(14, 88, -82)], r(3.0), "-", r(10), r(3))
-    if R["edad"]:
-        for s in both: C.cadena([p(17 * s, 93, -40), p(25 * s, 85.5, -53), p(30 * s, 76, -68)], r(1.5), "-", r(4.5) * R["edad"], r(1)); C.cadena([p(20 * s, 84.5, -13), p(31 * s, 83, -16), p(41 * s, 75, -13)], r(1.2), "-", r(3.5) * R["edad"], r(1)); C.cadena([p(26 * s, 80, -76), p(27 * s, 76, -90)], r(1.3), "-", r(5) * R["edad"], r(1))
-        for z in (32, 41, 50): C.cadena([p(-34, 80 - (z - 32) * .3, z - 1), p(0, 91 - (z - 32) * .32, z + 1.5), p(34, 80 - (z - 32) * .3, z - 1)], r(.8), "-", r(3) * R["edad"], r(.5))
+    if R["edad"]:   # pliegues suaves: linea de la risa, bolsas de los ojos, comisuras y frente
+        def pliegue(P, prof, g=2.4, k_=4.5): Q = C.pegar(remuestrear(np.array(P), r(7)), 6); C.cadena(Q + C.normal(Q, r(2)) * r(g + k_ * .25 - prof * R["edad"]), [r(g)] * len(Q), "-", r(k_), r(1))
+        for s in both: pliegue([p(17 * s, 93, -40), p(25 * s, 85.5, -53), p(30 * s, 77, -66)], 2.0); pliegue([p(20 * s, 84.5, -14), p(31 * s, 83, -17), p(41 * s, 75, -14)], 1.2); pliegue([p(27 * s, 80, -76), p(28 * s, 76, -88)], 1.3)
+        for z in (33, 43, 53): pliegue([p(-34, 80 - (z - 32) * .3, z - 1), p(0, 91 - (z - 32) * .32, z + 1.5), p(34, 80 - (z - 32) * .3, z - 1)], .8, 1.8, 3.5)
     # parpados sobre el globo del ojo
     for s in both:
         o = ojo_centro(R, s); C.esfera(o, r(13.3 * k), k=r(6.5)); C.cadena([p((31 - 11.5 * k) * s, 80.5, 4 * k), p((31 - 5 * k) * s, 83.4, 8.6 * k), p((31 + 3 * k) * s, 83.3, 9.8 * k), p((31 + 10 * k) * s, 79.4, 7.6 * k), p((31 + 14 * k) * s, 74.5, 3.0 * k)], r(.9), "-", r(2.6), r(.5))
@@ -583,19 +585,24 @@ def craneo(R, e=0.0):
     """Solo el craneo (sin cara), engordado e milimetros: base de pelo, gorras y cascos."""
     m = _Mm(R); p, r = m.p, m.r; K = Campo(); K.elip(p(*C_CRA), r(74 + e, 96 + e, 76 + e)); K.elip(p(0, 36, 37), r(61 + e, 51 + e, 47 + e), k=r(24)); K.elip(p(0, -42, 8), r(60 + e, 57 + e, 52 + e), k=r(22)); return K
 def mechas(R, filas, vol=9, k=4.0, sem=1, base=None):
-    """Campo de pelo hecho de mechas que bajan pegadas a la cabeza. filas: (azimut inicial, azimut final, desde, hasta, cantidad, grosor, cae, pega[, corre])
+    """Campo de pelo hecho de mechas que bajan pegadas a la cabeza. filas: (azimut inicial, azimut final, desde, hasta, cantidad, grosor, cae, pega[, corre[, volumen[, desorden[, volumen en la punta]]]])
     con azimut 0 = frente, 90 = derecha, 180 = nuca y desde/hasta = angulo desde la coronilla (grados); cae: milimetros que cuelga despues; pega: cuanto se acerca
     la punta al cuello (negativo: se abre); corre: grados que se corre la punta alrededor de la cabeza."""
     m = _Mm(R); p, r = m.p, m.r; H = Campo(); H.mas(base) if base is not None else None; S = craneo(R, 0); rg = random.Random(sem); co = p(*C_CRA)
     for a0, a1, d0, d1, n, gr, cae, pega, *co_ in filas:
         for i in range(n):
-            u = (i + .5) / n if n > 1 else .5; az = a0 + (a1 - a0) * u + rg.uniform(-.25, .25) * (a1 - a0) / n; g = gr * rg.uniform(.85, 1.15); tr = (co_[0] if co_ else 0) + rg.uniform(-6, 6); L = cae * rg.uniform(.82, 1.12); T = np.linspace(d0, d1, 5); P, G = [], []; f = lambda w: .55 + .9 * math.sin(math.pi * min(1, .25 + w * .55))
-            for j, t in enumerate(T): w = j / 4 * (d1 - d0) / max(1, d1 - d0 + L); a = math.radians(az + tr * w * w); b = math.radians(t); d = np.array((math.sin(b) * math.sin(a), math.sin(b) * math.cos(a), math.cos(b))); q = S.salir([co], [d], .2)[0]; nn = S.normal([q])[0]; P.append(q + nn * m.e * (vol - g * .75)); G.append(g * f(w))
+            u = (i + .5) / n if n > 1 else .5; az = a0 + (a1 - a0) * u + rg.uniform(-.25, .25) * (a1 - a0) / n; g = gr * rg.uniform(.85, 1.15); de = co_[2] if len(co_) > 2 else 0; tr = (co_[0] if co_ else 0) + rg.uniform(-6, 6) * (2.5 if de else 1); L = cae * (rg.uniform(.45, 1.5) if de else rg.uniform(.82, 1.12)); vo = (co_[1] if len(co_) > 1 else vol) + (rg.uniform(-de, de) if de else 0); af = co_[3] if len(co_) > 3 else 1; T = np.linspace(d0, d1 + (rg.uniform(-2.2, 2.2) * de if de else 0), 5); P, G = [], []; f = lambda w: .55 + .9 * math.sin(math.pi * min(1, .25 + w * .55))
+            for j, t in enumerate(T): w = j / 4 * (d1 - d0) / max(1, d1 - d0 + L); a = math.radians(az + tr * w * w); b = math.radians(t); d = np.array((math.sin(b) * math.sin(a), math.sin(b) * math.cos(a), math.cos(b))); q = S.salir([co], [d], .2)[0]; nn = S.normal([q])[0]; P.append(q + nn * m.e * (vo * (1 - (1 - af) * max(0, (w - .35) / .65) ** 1.3) - g * .75)); G.append(g * f(w))
             if L > 0:
                 a = math.radians(az + tr); o = np.array((math.sin(a), math.cos(a), 0)); w0 = (d1 - d0) / max(1, d1 - d0 + L); B0 = P[-1]
                 for w in (.34, .67, 1.0): P.append(B0 + m.e * (np.array((0, 0, -L * w)) - o * pega * w ** 1.4)); G.append(g * f(w0 + (1 - w0) * w))
             G[-1] = max(1.6, G[-1] * .32); H.cadena(P, [x * m.e for x in G], "+", m.e * k, m.e * 6)
     return H
+def pelo_corto(R, v=1.0, fl=1.0, sem=11, nuca=1.0, lado=1):
+    """Pelo corto con mechones peinados hacia un costado. v: volumen; fl: largo del flequillo."""
+    m = _Mm(R); H = craneo(R, 3.0); H.elip(m.p(0, 116, -21), m.r(86, 71, 93), "-", m.r(4)); H.plano(m.p(0, -60, -30), (0, .35, -1), "-", m.r(4)); F = [(0, 360, 4, 50, 11, 12, 0, 0, 30 * lado, 11 * v, 3), (-54, 54, 12, 66 + 5.5 * fl, 15, 8, 1, 0, 26 * lado, 10.5 * v, 3, .85)]
+    for s in (0, 1): g = (lambda a, b: (360 - b, 360 - a)) if s else (lambda a, b: (a, b)); F += [(*g(48, 70), 30, 84, 3, 8, 3 * fl, 1, -8 if s else 8, 8.5 * v, 1.6, .7), (*g(70, 112), 36, 99, 6, 8, 0, 0, 6 if s else -6, 8 * v, 1.4, .4), (*g(60, 74), 76, 98, 2, 5, 11, 2, 0, 4.5, .4)]
+    F += [(110, 250, 34, 121, 15, 9, 3 * nuca, 1, 0, 9 * v, 1.8, .35), (125, 235, 95, 127, 9, 6, 3 * nuca, 1, 0, 4.4, .6, .5)]; return H.mas(mechas(R, F, 12, 1.8, sem), "+", m.r(1.5))
 
 # ================================================================ ASTRONAUTA ================================================================
 def aro(p, z, perfil, m, lados=32, x=None, suave=35):
@@ -794,8 +801,9 @@ def medidas(H=1.75, hombro=.178, cadera=.090, cab=1.0, torso=1.0):
     alto_cab = (.163 + .114) * cab; k = (H - .022 * cab - alto_cab) / (.902 + .115 + .425 * torso); E = dict(torso=(0, 0, .115 * k), cabeza=(0, -.025 * k, .425 * k * torso))
     for q, s in LADOS: E["brazo_" + q] = (hombro * k * s, -.012 * k, .352 * k * torso); E["antebrazo_" + q] = (0, 0, -.285 * k); E["mano_" + q] = (0, 0, -.25 * k); E["muslo_" + q] = (cadera * k * s, 0, -.005 * k); E["pierna_" + q] = (0, 0, -.415 * k); E["pie_" + q] = (0, 0, -.40 * k)
     return k, E
-def nueva(nombre, H=1.75, hombro=.178, cadera=.090, cab=1.0, torso=1.0, rasgo=None):
-    k, E = medidas(H, hombro, cadera, cab, torso); R = rasgos(e=cab, o=O_CAB * cab, **(rasgo or {})); X = Persona(nombre, E, dict(cabeza=dict(ojos=tuple(O_CAB * cab + (0, .080 * cab, 0))), mano_i=dict(agarre=(.030 * k, .004, -.082 * k)), mano_d=dict(agarre=(-.030 * k, .004, -.082 * k)), ao=.09)); X.k = k; X.R = R; X.mm = hombro; return X
+def nueva(nombre, H=1.75, hombro=.178, cadera=.090, cab=1.0, torso=1.0, rasgo=None, baja=0.0):
+    """baja: metros que se hunde la cabeza en los hombros (cuello mas corto)."""
+    k, E = medidas(H + baja, hombro, cadera, cab, torso); o = O_CAB * cab - (0, 0, baja); R = rasgos(e=cab, o=o, **(rasgo or {})); X = Persona(nombre, E, dict(cabeza=dict(ojos=tuple(o + (0, .080 * cab, 0))), mano_i=dict(agarre=(.030 * k, .004, -.082 * k)), mano_d=dict(agarre=(-.030 * k, .004, -.082 * k)), ao=.09)); X.k = k; X.R = R; X.mm = hombro; return X
 def esc(k, filas): return [tuple(x * k if i < 6 else x for i, x in enumerate(f)) for f in filas]
 def tramo(L, R0, R1, medio=(), ext=0.0, C=None, kk=.012, off=0.0):
     """Tramo de brazo o pierna: eje de z = 0 a -L con esferas de radio R0 y R1 en las puntas y secciones (t, medio ancho, frente, fondo) en el medio. ext: alarga abajo."""
@@ -814,46 +822,125 @@ def zapatilla(X, q, s, k, m1="cuero_blanco", suela="plastico_blanco", piso="goma
     for i in range(5):   # cordones
         y = (.036 + .0135 * i) * e; z = -.012 * e - .0095 * i * e; w = (.017 + .0012 * i) * e; X.poner("pie_" + q, cinta(C, [(-w, y - .003, z), (0, y + .002, z + .01), (w, y - .003, z)], .0065 * e, .0022, cordon, paso=.009, puntas=False))
     return C
+def bota(X, q, s, k, m="cuero_marron", suela="goma", cordon="algodon_mostaza", ojal="laton", tris=640, cana=.030, taco=.012, puntera=None):
+    """Bota de trabajo con cana corta, taco, puntera y cordones cruzados."""
+    z0 = -.082 * k; e = k; C = Campo(); K = contorno_suela(.070 * e, .200 * e, .105 * e, .78, .92, -.010 * s * e, 26); sg = z0 + .020 * e
+    C.elip((0, -.024 * e, -.034 * e), (.039 * e, .046 * e, .054 * e)); C.elip((-.002 * s * e, .055 * e, -.042 * e), (.042 * e, .088 * e, .044 * e), k=.02); C.elip((-.007 * s * e, .134 * e, -.052 * e), (.0475 * e, .064 * e, .034 * e), k=.022); C.loft([(-.06 * e, .040 * e, .048 * e, .050 * e), (-.02 * e, .040 * e, .046 * e, .049 * e), (cana * e, .041 * e, .044 * e, .049 * e)], k=.02); C.elip((0, .046 * e, -.002 * e), (.022 * e, .013 * e, .036 * e), k=.008, rot=(34, 0, 0))
+    C.arruga((0, .092 * e, -.02 * e), (.05 * e, .035 * e, .035 * e), (8, 55, 20), .0026, 1, 4 + s); C.arruga((0, .02 * e, .0), (.07 * e, .07 * e, .03 * e), (12, 12, 50), .0022, 1, 6 + s); C.plano((0, 0, sg - .003), (0, 0, -1), "-", .003); P = [([lambda P: P[:, 1] - .125 * e], puntera)] if puntera else []
+    X.poner("pie_" + q, forma(C, .0024, tris, m, uv_caja(), pinta=P), capas(K, (0, .06 * e), [(.93, z0 + taco), (.985, z0 + taco + .001), (1.0, sg), (1.0, sg + .010 * e), (.965, sg + .013 * e), (.90, sg + .013 * e)], [suela] * 5))
+    for y0, y1, w in ((-.068, .004, .060), (.050, .188, .088)):   # taco y media suela
+        t = np.linspace(0, TAU, 18, endpoint=False); c = (y0 + y1) / 2 * e; h = (y1 - y0) / 2 * e; W = np.stack([np.sign(np.sin(t)) * np.abs(np.sin(t)) ** .6 * w / 2 * e - .010 * s * e * (y0 > 0), c + np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .7 * h], 1); X.poner("pie_" + q, capas(W, (0, c), [(.96, z0), (1.0, z0 + .002), (1.0, z0 + taco + .002)], [suela] * 2))
+    for i in range(5):   # cordones
+        y = (.034 + .0145 * i) * e; z = .012 * e - .0115 * i * e; w = (.016 + .0012 * i) * e; X.poner("pie_" + q, cinta(C, [(-w, y - .003, z), (0, y + .002, z + .01), (w, y - .003, z)], .0055 * e, .0024, cordon, paso=.010, puntas=False))
+        if ojal: X.poner("pie_" + q, [aro(p, C.normal([p])[0], [(.0032, 0), (.0032, .0024), (0, .0024)], ojal, 6) for p in C.pegar([(-w * 1.12, y - .004, z), (w * 1.12, y - .004, z)])])
+    return C
 
-# ================================================================ VECINO A: el protagonista en el patio ================================================================
-def vecino_a():
-    X = nueva("vecino_a", 1.68, .160, .079, .995, rasgo=dict(mand=.93, menton=.88, ceja=.85, nariz=.92, mejilla=1.06, ojo=1.10, cuello=.80)); k = X.k; BZ, J = "algodon_rojo", "jean"
-    # ------------------------------------------------------------ jean: cadera
-    C = Campo(); C.loft(esc(k, [(-.115, .050, .040, .050), (-.085, .110, .078, .098), (-.045, .160, .094, .112), (0, .166, .098, .114), (.05, .156, .096, .106), (.10, .140, .092, .096), (.15, .134, .088, .090)]))
-    for q, s in LADOS: C.elip((.086 * k * s, 0, -.008 * k), (.0800 * k, .0845 * k, .0845 * k), k=.03); C.elip((.068 * k * s, -.050 * k, -.034 * k), (.072 * k, .074 * k, .076 * k), k=.03)
-    C.arruga((0, .08, -.055), (.12, .06, .06), (9, 9, 30), .0085, 1, 3); C.arruga((0, -.10, -.075), (.13, .07, .05), (8, 8, 34), .0075, 1, 5); C.surco((0, -.1, -.05), (1, 0, 0), .006, .003); C.arruga((0, 0, 0), (.3, .3, .3), (13, 13, 13), .0025, 0, 5)
-    X.poner("", forma(C, .0036, 1100, J, uv_cil(.13)))
-    X.poner("", [parche(C, (.072 * k * s, -.13, -.012), (.35 * s, -1, .05), (0, 0, 1), .115 * k, .125 * k, J, .0025, 4, 4, lambda u, v: ((u - .5) * .112 * k * (1 - .10 * (1 - v)), (v - .5) * .125 * k - (.016 * k * (1 - abs(2 * u - 1)) if v < .01 else 0)), uvo=.3) for s in (-1, 1)])
-    # piernas
+def pantalon(X, m="jean", costura="jean_osc", sem=0, an=1.0, plg=1.0, bolsillos=True, tris=(1100, 1000, 1000), cinto=None, alto=.15, ruedo=1.0, raya=False, bk=True):
+    """Pantalon: cadera, muslos y piernas. an: holgura; plg: profundidad de los pliegues; ruedo: ancho abajo. Devuelve los campos."""
+    k = X.k; dx = X.E["muslo_d"][0] - .079 * k; g = lambda *v: [x * an * k for x in v]; r = {}
+    C = Campo(); C.loft([(z * k, a * an * k + dx * min(1, max(0, (.12 - z) / .12)), f * an * k, b * an * k) for z, a, f, b in ((-.115, .050, .040, .050), (-.085, .110, .078, .098), (-.045, .160, .094, .112), (0, .166, .098, .114), (.05, .156, .096, .106), (.10, .140, .092, .096), (alto, .134, .088, .090))])
+    for q, s in LADOS: C.elip(((.086 * k + dx) * s, 0, -.008 * k), g(.0800, .0845, .0845), k=.03); C.elip(((.068 * k + dx) * s, -.050 * k, -.034 * k), g(.072, .074, .076), k=.03)
+    C.arruga((0, .08, -.055), (.12, .06, .06), (9, 9, 30), .0085 * plg, 1, 3 + sem); C.arruga((0, -.10, -.075), (.13, .07, .05), (8, 8, 34), .0075 * plg, 1, 5 + sem); C.surco((0, -.1, -.05), (1, 0, 0), .006, .003); C.arruga((0, 0, 0), (.3, .3, .3), (13, 13, 13), .0025, 0, 5 + sem); r["cadera"] = C
+    X.poner("", forma(C, .0036, tris[0], m, uv_cil(.13)))
+    if bk: X.poner("", [parche(C, (.072 * k * s, -.13, -.012), (.35 * s, -1, .05), (0, 0, 1), .115 * k, .125 * k, m, .0025, 4, 4, lambda u, v: ((u - .5) * .112 * k * (1 - .10 * (1 - v)), (v - .5) * .125 * k - (.016 * k * (1 - abs(2 * u - 1)) if v < .01 else 0)), uvo=.3) for s in (-1, 1)])
+    if cinto:   # cinto con hebilla y presillas
+        z = .098 * k; X.poner("", cinta(C, [(.2 * math.cos(a), .15 * math.sin(a), z) for a in np.linspace(0, TAU, 34, endpoint=False)], .034 * k, .0035, cinto, True, .03), [cinta(C, [(x * k, y, z - .024 * k), (x * k, y, z), (x * k, y, z + .024 * k)], .010, .0062, m, paso=.024) for x, y in ((-.085, .2), (.085, .2), (-.10, -.2), (0, -.2), (.10, -.2))]); p = C.pegar([(0, .12, z)])[0]; X.poner("", caja_en(p + (0, .001, 0), (0, 1, 0), (1, 0, 0), (.046 * k, .040 * k, .0065), "laton", .002), caja_en(p + (0, .002, 0), (0, 1, 0), (1, 0, 0), (.030 * k, .025 * k, .0062), cinto, 0))
+        if costura: X.poner("", cinta(C, [(.006, .2, .076 * k), (.006, .2, .03 * k), (.004, .2, -.02 * k), (0, .2, -.045 * k)], .005, .0015, costura, paso=.03), [cinta(C, [(x * s * k, .15, z_ * k) for x, z_ in ((.085, .078), (.100, .050), (.128, .028), (.150, .022))], .005, .0015, costura, paso=.03) for s in (-1, 1)])
     for q, s in LADOS:
-        C = tramo(.415 * k, .0820 * k, .0610 * k, [(.10, .0835 * k, .0870 * k, .0880 * k, .007 * k * s), (.30, .0800 * k, .0850 * k, .0850 * k, .006 * k * s, .002 * k), (.62, .0690 * k, .0735 * k, .0710 * k, .003 * k * s, .003 * k), (.86, .0620 * k, .0640 * k, .0610 * k, 0, .002 * k)]); C.arruga((0, -.05, -.375 * k), (.10, .07, .085), (7, 7, 30), .0095, 1, 11 + s); C.arruga((0, .05, -.03), (.12, .08, .09), (6, 6, 24), .0085, 1, 12 + s, (0, 28 * s, 0)); C.arruga((0, .05, -.40 * k), (.09, .06, .06), (12, 12, 24), .005, 2, 17 + s); C.arruga((0, 0, -.2), (.2, .2, .3), (9, 9, 6), .0060, 0, 13 + s)
-        X.poner("muslo_" + q, forma(C, .0034, 1000, J, uv_cil(.075, costura=(-s, 0, 0)))); X.poner("muslo_" + q, cinta(C, [(.1 * s, 0, z) for z in np.linspace(-.05, -.40 * k, 6)], .007, .0012, "jean_osc", paso=.05, puntas=False))
-        C = tramo(.40 * k, .0597 * k, .0545 * k, [(.12, .0585 * k, .0590 * k, .0615 * k), (.30, .0585 * k, .0545 * k, .0690 * k), (.60, .0560 * k, .0530 * k, .0610 * k), (.85, .0550 * k, .0570 * k, .0570 * k)], ext=-.022 * k); C.cono((0, .006, -.36 * k), (0, .012, -.40 * k), .049 * k, .052 * k, k=.012); C.arruga((0, .01, -.345 * k), (.12, .12, .085), (6, 6, 34), .0115, 1, 21 + s); C.arruga((0, -.05, -.06), (.10, .07, .08), (7, 7, 28), .0085, 1, 24 + s); C.arruga((0, 0, -.2), (.2, .2, .3), (9, 9, 7), .0060, 0, 23 + s); C.plano((0, .004, -.392 * k), (0, -.06, -1), "-", .004); C.elip((0, .004, -.402 * k), (.047 * k, .050 * k, .03 * k), "-", .004)
-        X.poner("pierna_" + q, forma(C, .0034, 1000, J, uv_cil(.06, costura=(-s, 0, 0)))); X.poner("pierna_" + q, cinta(C, [(.08 * s, 0, z) for z in np.linspace(-.03, -.37 * k, 6)], .007, .0012, "jean_osc", paso=.05, puntas=False))
-        zapatilla(X, q, s, k, tris=560)
-    # ------------------------------------------------------------ buzo
-    T = Campo(); T.loft(esc(k, [(-.200, .176, .118, .140), (-.160, .189, .130, .153), (-.10, .187, .131, .150), (0, .168, .123, .124), (.12, .162, .124, .121), (.22, .164, .124, .126), (.30, .160, .112, .124), (.355, .142, .086, .108), (.395, .104, .068, .088, 0, -.012), (.435, .064, .056, .066, 0, -.022)]))
-    for q, s in LADOS: T.cono((.048 * k * s, -.020 * k, .406 * k), (.138 * k * s, -.012 * k, .358 * k), .048 * k, .052 * k, k=.04)
-    T.arruga((0, .05, -.11 * k), (.22, .16, .045), (6, 6, 40), .008, 1, 2); T.arruga((0, -.08, -.08 * k), (.20, .12, .07), (6, 6, 32), .009, 1, 9); T.arruga((0, 0, .02), (.20, .2, .10), (9, 9, 22), .006, 1, 31)
-    for q, s in LADOS: T.arruga((.145 * k * s, .03, .27 * k), (.06, .10, .09), (18, 12, 26), .007, 1, 33 + s)
-    T.arruga((0, 0, .15), (.3, .3, .3), (11, 11, 9), .005, 0, 6); T.surco((0, 0, -.158 * k), (0, 0, 1), .008, .007)
-    # capucha caida
-    T.cadena([(-.040 * k, .070 * k, .372 * k), (-.066 * k, .040 * k, .400 * k), (-.080 * k, -.020 * k, .424 * k), (-.062 * k, -.082 * k, .432 * k), (0, -.110 * k, .428 * k), (.062 * k, -.082 * k, .432 * k), (.080 * k, -.020 * k, .424 * k), (.066 * k, .040 * k, .400 * k), (.040 * k, .070 * k, .372 * k)], [x * k for x in (.013, .019, .025, .030, .031, .030, .025, .019, .013)], "+", .014, .03)
-    T.elip((0, -.122 * k, .345 * k), (.112 * k, .046 * k, .088 * k), k=.03, rot=(-12, 0, 0)); T.elip((0, -.145 * k, .290 * k), (.060 * k, .034 * k, .050 * k), k=.03, rot=(-14, 0, 0))
-    T.arruga((0, -.14, .33 * k), (.13, .06, .08), (9, 7, 24), .008, 1, 41); T.elip((0, -.060 * k, .458 * k), (.058 * k, .055 * k, .038 * k), "-", .010)
-    X.poner("torso", forma(T, .0040, 2700, BZ, uv_cil(.15), en=.0012))
-    bol = lambda u, v: ((u - .5) * k * (.250 - .085 * max(0, (v - .35) / .65)), (v - .5) * .150 * k); X.poner("torso", parche(T, (0, .12, -.062 * k), (0, 1, 0), (0, 0, 1), .25 * k, .15 * k, BZ, .0065, 8, 5, bol, uvo=.2)); T2 = T.copia(); T2.engordar(.0055); X.poner("torso", [cinta(T2, [(s * k * (.118 - .040 * w), .2, (-.062 - .075 + .055 + .092 * w) * k) for w in (.02, .5, .98)], .0075, .0022, "algodon_bordo", paso=.03) for s in (-1, 1)])
-    X.poner("torso", calco_en(T, "peg_cohete", (0, .12, .215 * k), (0, 1, .1), (0, 0, 1), .085, sep=.0014), calco_en(T, "peg_club", (0, -.13, .120 * k), (0, -1, 0), (0, 0, 1), .235 / B._calco_uv("peg_club")[4], sep=.0016, nu=10))
-    for s in (-1, 1): P = T.pegar([(.030 * s * k, .11, .368 * k), (.036 * s * k, .13, .33 * k), (.040 * s * k, .13, .28 * k), (.041 * s * k, .13, .235 * k)], 6); X.poner("torso", tubo("cordon", (P + T.normal(P, .002) * .003).tolist(), .0026, "algodon_blanco", 6, .02, seg=2), aro(P[0] + T.normal(P[:1])[0] * .001, T.normal(P[:1])[0], [(.0055, 0), (.0055, .0015), (.003, .0018)], "aluminio", 10))
-    # mangas y manos
+        dz = dx * s * .5; C = tramo(.415 * k, .0820 * an * k, .0610 * an * k, [(.10, *g(.0835, .0870, .0880), .007 * k * s + dz), (.30, *g(.0800, .0850, .0850), .006 * k * s + dz, .002 * k), (.62, *g(.0690, .0735, .0710), .003 * k * s, .003 * k), (.86, *g(.0620, .0640, .0610), 0, .002 * k)]); C.arruga((0, -.05, -.375 * k), (.10, .07, .085), (7, 7, 30), .0095 * plg, 1, 11 + s + sem); C.arruga((0, .05, -.03), (.12, .08, .09), (6, 6, 24), .0085 * plg, 1, 12 + s + sem, (0, 28 * s, 0)); C.arruga((0, .05, -.40 * k), (.09, .06, .06), (12, 12, 24), .005 * plg, 2, 17 + s + sem); C.arruga((0, 0, -.2), (.2, .2, .3), (9, 9, 6), .0060 * plg, 0, 13 + s + sem)
+        X.poner("muslo_" + q, forma(C, .0034, tris[1], m, uv_cil(.075, costura=(-s, 0, 0)))); r["muslo_" + q] = C
+        if costura: X.poner("muslo_" + q, cinta(C, [(.1 * s, 0, z) for z in np.linspace(-.05, -.40 * k, 6)], .007, .0012, costura, paso=.05, puntas=False))
+        b = an * ruedo; C = tramo(.40 * k, .0597 * an * k, .0545 * b * k, [(.12, *g(.0585, .0590, .0615)), (.30, *g(.0585, .0545, .0690)), (.60, .0560 * b * k, .0530 * b * k, .0610 * b * k), (.85, .0550 * b * k, .0570 * b * k, .0570 * b * k)], ext=-.022 * k); C.cono((0, .006, -.36 * k), (0, .012, -.40 * k), .049 * b * k, .052 * b * k, k=.012); C.arruga((0, .01, -.345 * k), (.12, .12, .085), (6, 6, 34), .0115 * plg, 1, 21 + s + sem); C.arruga((0, -.05, -.06), (.10, .07, .08), (7, 7, 28), .0085 * plg, 1, 24 + s + sem); C.arruga((0, 0, -.2), (.2, .2, .3), (9, 9, 7), .0060 * plg, 0, 23 + s + sem); C.plano((0, .004, -.392 * k), (0, -.06, -1), "-", .004); C.elip((0, .004, -.402 * k), (.047 * b * k, .050 * b * k, .03 * k), "-", .004)
+        if raya: C.surco((0, .1, 0), (1, 0, 0), .004, -.003)
+        X.poner("pierna_" + q, forma(C, .0034, tris[2], m, uv_cil(.06, costura=(-s, 0, 0)))); r["pierna_" + q] = C
+        if costura: X.poner("pierna_" + q, cinta(C, [(.08 * s, 0, z) for z in np.linspace(-.03, -.37 * k, 6)], .007, .0012, costura, paso=.05, puntas=False))
+    return r
+
+def manos(X, piel="piel", e=1.0, g=1.0, tris=860, anillo=None):
+    k = X.k * e
     for q, s in LADOS:
-        C = tramo(.285 * k, .0510 * k, .0510 * k, [(.12, .0540 * k, .0585 * k, .0585 * k), (.5, .0525 * k, .0560 * k, .0560 * k), (.85, .0510 * k, .0530 * k, .0530 * k)]); C.arruga((0, .04, -.255 * k), (.08, .06, .08), (9, 9, 34), .0095, 1, 51 + s); C.arruga((0, 0, -.13), (.10, .10, .12), (9, 9, 20), .0075, 1, 53 + s); C.arruga((0, 0, -.04), (.08, .08, .05), (12, 12, 22), .005, 1, 54 + s)
-        X.poner("brazo_" + q, forma(C, .0032, 800, BZ, uv_cil(.055, costura=(-s, 0, 0)), en=.001))
-        C = tramo(.25 * k, .0505 * k, .034 * k, [(.12, .050 * k, .051 * k, .050 * k), (.45, .046 * k, .048 * k, .047 * k), (.74, .0415 * k, .043 * k, .043 * k), (.80, .035 * k, .037 * k, .037 * k), (.92, .0320 * k, .0345 * k, .0345 * k)], ext=.006 * k); C.arruga((0, .03, -.04), (.08, .06, .06), (9, 9, 34), .0085, 1, 61 + s); C.arruga((0, 0, -.160 * k), (.08, .08, .050), (8, 8, 42), .0095, 1, 63 + s); C.surco((0, 0, -.80 * .25 * k), (0, 0, 1), .006, .003); C.elip((0, 0, -.268 * k), (.029 * k, .033 * k, .02 * k), "-", .003)
-        X.poner("antebrazo_" + q, forma(C, .0030, 760, BZ, uv_cil(.045, costura=(-s, 0, 0)), en=.001)); C = mano_campo(s, .955 * k); C.loft([(-.012, .021 * k, .0285 * k, .0285 * k), (.045, .0225 * k, .0285 * k, .0285 * k)], k=.008); X.poner("mano_" + q, forma(C, .0016, 860, "piel", uv_caja(), en=.0008))
-    # ------------------------------------------------------------ cabeza con gorra
-    R = X.R; m = _Mm(R); G = gorra(X, R, "algodon_azul", "peg_estrella"); H = mechas(R, [(118, 242, 50, 100, 15, 8.5, 56, 18), (74, 118, 50, 100, 6, 7.5, 24, 3), (242, 286, 50, 100, 6, 7.5, 24, 3), (40, 74, 50, 96, 4, 6.5, 26, 9, 8), (286, 320, 50, 96, 4, 6.5, 26, 9, -8)], 8.0, 3.5, 3); bajo_gorra(H, G, R); po = forma(H, .0024, 1300, "pelo_castano", uv_mechas(m.p(*C_CRA)), en=.0009); podar(po, lambda P: -G(P) - .012)
-    ta = Campo(); ta.mas(G); ta.mas(H); X.poner("cabeza", po, piel_cabeza(R, "piel", tris=3500, fuera=ta), ojos(R), cejas(cabeza_campo(R, False)[0], R)); return X
+        C = mano_campo(s, .985 * k, g); C.loft([(-.012, .021 * k, .0285 * k, .0285 * k), (.045, .0225 * k, .0285 * k, .0285 * k)], k=.008); X.poner("mano_" + q, forma(C, .0016, tris, piel, uv_caja(), en=.0008))
+        if anillo == q: L = dedos(s, .985 * k)[2]; d = _u(L[0][1] - L[0][0]); X.poner("mano_" + q, girar(toro("an", L[1][0] * 1.02, .0011, "laton", 0, 12, 5), en_marco(L[0][0] * .45 + L[0][1] * .55, d)))
+def mangas(X, m, sem=0, an=1.0, plg=1.0, tris=(800, 760), puno="elastico", largo=1.0, boton_m="plastico_blanco", hombro=1.0):
+    """Mangas largas: brazo y antebrazo. puno: elastico (buzo, campera) o camisa (con boton). Devuelve los campos."""
+    k = X.k; g = lambda *v: [x * an * k for x in v]; r = {}
+    for q, s in LADOS:
+        C = tramo(.285 * k, .0510 * an * hombro * k, .0510 * an * k, [(.12, *g(.0540, .0585, .0585)), (.5, *g(.0525, .0560, .0560)), (.85, *g(.0510, .0530, .0530))]); C.arruga((0, .04, -.255 * k), (.08, .06, .08), (9, 9, 34), .0095 * plg, 1, 51 + s + sem); C.arruga((0, 0, -.13), (.10, .10, .12), (9, 9, 20), .0075 * plg, 1, 53 + s + sem); C.arruga((0, 0, -.04), (.08, .08, .05), (12, 12, 22), .005 * plg, 1, 54 + s + sem)
+        X.poner("brazo_" + q, forma(C, .0032, tris[0], m, uv_cil(.055, costura=(-s, 0, 0)), en=.001)); r["brazo_" + q] = C
+        if puno == "elastico": C = tramo(.25 * k, .0505 * an * k, .034 * k, [(.12, *g(.050, .051, .050)), (.45, *g(.046, .048, .047)), (.74, *g(.0415, .043, .043)), (.80, .035 * k, .037 * k, .037 * k), (.92, .0320 * k, .0345 * k, .0345 * k)], ext=.006 * k)
+        else: C = tramo(.25 * k, .0505 * an * k, .037 * k, [(.12, *g(.050, .051, .050)), (.45, *g(.045, .047, .046)), (.72, *g(.040, .042, .042)), (.79, .0365 * k, .0390 * k, .0390 * k), (.92, .0355 * k, .0380 * k, .0380 * k)], ext=.012 * k)
+        C.arruga((0, .03, -.04), (.08, .06, .06), (9, 9, 34), .0085 * plg, 1, 61 + s + sem); C.arruga((0, 0, -.160 * k), (.08, .08, .050), (8, 8, 42), .0095 * plg, 1, 63 + s + sem); C.surco((0, 0, -.80 * .25 * k), (0, 0, 1), .006, .003); C.elip((0, 0, -.272 * k), (.030 * k, .034 * k, .022 * k), "-", .003)
+        X.poner("antebrazo_" + q, forma(C, .0030, tris[1], m, uv_cil(.045, costura=(-s, 0, 0)), en=.001)); r["antebrazo_" + q] = C
+        if puno == "camisa": X.poner("antebrazo_" + q, boton(C, (.03 * s, -.04, -.232 * k), boton_m, .0052))
+    return r
+def antebrazo_piel(k, s, an=1.0):
+    C = Campo(); C.loft(esc(k, [(z, x * an, f * an, b * an) for z, x, f, b in ((-.262, .0205, .0280, .0280), (-.235, .0225, .0285, .0285), (-.19, .0290, .0325, .0320), (-.12, .0385, .0400, .0385), (-.06, .0430, .0430, .0420), (0, .0420, .0420, .0430))])); C.esfera((0, 0, 0), .0425 * an * k, k=.01); C.elip((.012 * k * s, .010 * k, -.075 * k), (.032 * an * k, .034 * an * k, .070 * k), k=.015); return C
+def brazo_piel(k, s, an=1.0):
+    C = Campo(); C.loft(esc(k, [(z, x * an, f * an, b * an) for z, x, f, b in ((-.285, .0395, .0400, .0415), (-.23, .0400, .0425, .0420), (-.14, .0430, .0480, .0450), (-.05, .0460, .0490, .0470), (0, .0460, .0470, .0470))])); C.esfera((0, 0, -.285 * k), .0410 * an * k, k=.01); return C
+def al_frente(C, P): P = np.asarray(P, float); return C.rayo(np.column_stack([P[:, 0], np.full(len(P), .4), P[:, 1]]), (0, -1, 0))   # puntos (x, z) apoyados adelante
+def entre(w, *mas):
+    """Zona |x| < w(P): una funcion por lado, para que el corte sea limpio aunque los triangulos sean grandes."""
+    return [lambda P: w(P) - P[:, 0], lambda P: w(P) + P[:, 0], *mas]
+def boton(C, p, m="plastico_blanco", r=.0055): p = C.pegar([p], 6)[0]; n = C.normal([p], .002)[0]; return aro(p - n * .0008, n, [(r, 0), (r, .0020), (r * .6, .0026), (0, .0022)], m, 8)
+def tapada(S): S = np.asarray(S, float); c0, c1 = S[0].mean(0), S[-1].mean(0); return np.concatenate([np.broadcast_to(c0, (1,) + S.shape[1:]), S, np.broadcast_to(c1, (1,) + S.shape[1:])])
+def cuello_camisa(T, k, m, a=.058, b=.058, c=(0, -.024), alto=.032, ala=.030, punta=.030, abre=10, n=26, tris=0):
+    """Cuello de camisa apoyado en la tela: banda que sube alrededor del cuello y se dobla hacia afuera, con puntas adelante."""
+    A = np.radians(abre + (360 - 2 * abre) * np.arange(n + 1) / n); d = np.stack([np.sin(A), np.cos(A), np.zeros(n + 1)], 1); w = np.minimum(np.arange(n + 1), n - np.arange(n + 1)) / n; p = np.maximum(0, 1 - w / .12); f = np.cos(A); Z = lambda P: T.rayo(np.column_stack([P[:, :2], np.full(len(P), .75)]), (0, 0, -1))[:, 2]
+    P0 = np.column_stack([c[0] * k + a * k * d[:, 0], c[1] * k + b * k * d[:, 1], np.zeros(n + 1)]); z0 = np.convolve(np.pad(Z(P0), 2, mode="edge"), np.ones(5) / 5, "valid"); h = alto * k * (1.05 - .22 * f); R1 = (ala + punta * p)[:, None] * k; P1 = P0 + d * R1 * (1, .9, 0) + np.column_stack([np.zeros(n + 1), .010 * k * p, np.zeros(n + 1)]); z1 = np.maximum(Z(P1), z0 + h - (.036 + .040 * p) * k); q = lambda P, z: np.column_stack([P[:, :2], z])
+    S = np.stack([q(P0, z0 - .012), q(P0 - d * .001, z0 + h * .5), q(P0 + d * .002, z0 + h), q(P0 + d * .0075, z0 + h - .001), q((P0 * .45 + P1 * .55), (z0 + h) * .45 + z1 * .55 + .006), q(P1, z1 + .0055), q(P1 - d * .002, z1 + .0015), q(P0 + d * .010, z0 + h * .45), q(P0 + d * .008, z0 - .012), q(P0, z0 - .012)], 1); return _tira(tapada(S)[:, ::-1], m, False, "cuello", 50)
+def chaleco(X, T, m, camisa, borde=None, bandas=(), mb="reflectante", eng=.0125, bajo=-.108, abre=(.012, .068, .20, .40), tris=1700, sem=12, sisa=.078):
+    """Chaleco: la tela T engordada, con sisas y abertura adelante (medio ancho abre[0] que crece abre[1] entre las alturas abre[2] y abre[3])."""
+    k = X.k; V = T.copia(); V.engordar(eng); V.plano((0, 0, bajo * k), (0, 0, -1), "-", .004)
+    for q, s in LADOS: V.cil((.172 * k * s, -.008 * k, .318 * k), sisa * k, .06 * k, .01, "-", .006, rot=(0, 90, 0), esc=(1.12, .86, 1))
+    V.arruga((0, -.05, .05), (.3, .25, .15), (6, 6, 18), .007, 1, sem); w = lambda P: (abre[0] + abre[1] * np.clip((P[:, 2] / k - abre[2]) / (abre[3] - abre[2]), 0, 1)) * k; y = lambda P: P[:, 1] - .015 * k; pinta = [(b, mb) for b in bandas]
+    if borde: pinta.append((entre(lambda P: w(P) + .011, y), borde))
+    X.poner("torso", podar(forma(V, .0040, tris, m, uv_cil(.16), en=.0012, pinta=pinta + [(entre(w, y), camisa)]), lambda P: np.minimum(w(P) - np.abs(P[:, 0]), y(P)) + .0008)); return V
+def placa(p, n, arriba, ancho, alto, m="papel", cal=None, foto=None, grosor=.0022):
+    """Tarjeta plana (credencial, etiqueta) con calcomania abajo y foto arriba."""
+    n = _u(n); y = np.asarray(arriba, float); y = _u(y - n * (y @ n)); x = np.cross(y, n); p = np.asarray(p, float); O = [caja_en(p, n, x, (ancho, alto, grosor), m, .0006)]
+    if foto: O += [caja_en(p + y * alto * .16, n, x, (ancho * .52, alto * .44, grosor + .0005), foto[0], 0), girar(torno("ca", [(ancho * .13, 0), (ancho * .13, grosor + .0009), (0, grosor + .0010)], foto[1], 12), en_marco(p + y * alto * .20, n)), caja_en(p + y * alto * .02, n, x, (ancho * .34, alto * .13, grosor + .0009), foto[2], 0)]
+    if cal: h = min(alto * .24, ancho * .86 / B._calco_uv(cal)[4]); w = h * B._calco_uv(cal)[4]; c = p - y * alto * .28 + n * (grosor + .0006); O.append(B._calco_malla(cal, 1, 1, lambda a, b: Vector(c + x * (a - .5) * w + y * (b - .5) * h)))
+    return O
+def casco_obra(X, R, mt="plastico_blanco", cal=None):
+    """Casco de obra: copa con nervios, ala corrida con visera corta y arnes. Devuelve su campo."""
+    m = _Mm(R); p, r = m.p, m.r; G = craneo(R, 17); G.elip(p(0, 2, 60), r(86, 104, 76), k=r(24)); o = p(0, 0, 30); n = np.array((0, math.sin(INC), -math.cos(INC))); G.plano(o, n, "-", r(3)); G.copa = G.copia(); G.cadena([p(0, 76, 82), p(0, 40, 121), p(0, -10, 130), p(0, -60, 117), p(0, -94, 78)], r(12, 14, 14, 14, 12), "+", r(8), r(4))
+    for s in (-1, 1): G.cadena([p(26 * s, 66, 90), p(28 * s, 30, 124), p(28 * s, -20, 130), p(26 * s, -66, 108)], r(5, 6, 6, 5), "+", r(5), r(4))
+    X.poner("cabeza", forma(G, .0030, 1100, mt, uv_caja(), en=.0010)); A = np.arange(40) * TAU / 40; d = _u(np.stack([np.sin(A), np.cos(A), np.tan(INC) * np.cos(A)], 1)); b = G.copa.salir(np.broadcast_to(o + (0, 0, m.r(5)), d.shape), d) - d * m.r(2); L = m.r(1) * (11 + 40 * np.maximum(0, np.cos(A)) ** 1.6); h = d * (1, 1, 0)
+    q = lambda w, dz: b + h * (L * w)[:, None] + np.array((0, 0, 1.)) * (dz * m.e - m.e * 9 * w ** 2 * np.maximum(0, np.cos(A)) + np.tan(INC) * np.cos(A) * L * w)[:, None] * (1, 1, 1); S = np.stack([q(0, 2.5), q(.5, 1.8), q(1, 1.0), q(1.03, -1.2), q(.98, -2.4), q(.5, -1.6), q(0, -1.2)], 1); X.poner("cabeza", _tira(np.concatenate([S, S[:, :1]], 1)[::-1], mt, True, "ala", 45))
+    if cal: X.poner("cabeza", calco_en(G.copa, cal, p(0, 100, 74), (0, 1, .15), (0, 0, 1), .036 * R["e"], sep=.0016))
+    return G
+def abanico(C, filas, nc, mats, patron, rad=.1, centro=(0, 0), dv=None, en=.0012, nombre="abanico"):
+    """Malla regular en abanico alrededor del eje Z (para telas a cuadros): filas = [(z, elevacion en grados)...] de abajo hacia arriba; patron(i, j) -> material."""
+    A = np.arange(nc) * TAU / nc; E = np.radians([e for _, e in filas]); D = np.stack([np.cos(E)[:, None] * np.cos(A), np.cos(E)[:, None] * np.sin(A), np.broadcast_to(np.sin(E)[:, None], (len(E), nc))], -1); O = np.zeros(D.shape); O[..., 0], O[..., 1] = centro; O[..., 2] = np.array([z for z, _ in filas])[:, None]; V = C.salir(O.reshape(-1, 3), D.reshape(-1, 3), .5); I, J = np.meshgrid(np.arange(len(E) - 1), np.arange(nc), indexing="ij"); I, J = I.reshape(-1), J.reshape(-1); K = (J + 1) % nc; F = np.stack([I * nc + J, I * nc + K, (I + 1) * nc + K, (I + 1) * nc + J], 1); du = rad * TAU / nc; dv = dv or du; uv = np.stack([np.stack([x * du, y * dv], -1) for x, y in ((J, I), (J + 1, I), (J + 1, I + 1), (J, I + 1))], 1); return rapido(nombre, V, F, mats, [patron(i, j) for i, j in zip(I, J)], uv, C.normal(V, en))
+def visera(X, C, o, inc, largo, r0, caida, m, abre=66, grosor=3.2, nu=18, nv=5, hueso="cabeza", e=.001, sub=0.0, afina=.55):
+    """Visera curva que sale del borde del campo C. largo(t) con t de -1 a 1, en mm."""
+    S = np.zeros((nu + 1, nv + 1, 3))
+    for i in range(nu + 1):
+        t = -1 + 2 * i / nu; a = math.radians(abre) * t; d = _u(np.array((math.sin(a), math.cos(a), math.sin(inc) * math.cos(a) + sub))); b = C.salir([o], [d])[0] - d * e * r0; L = e * largo * max(0, math.cos(t * math.pi / 2)) ** afina
+        for j in range(nv + 1): w = j / nv; S[i, j] = b + np.array((math.sin(a) * .20 * (1 - t * t * .4), .98, .0)) * L * w + np.array((0, 0, 1.)) * (-e * 15 * (t * t) * (.35 + .65 * w) - e * caida * w * w * (1 - t * t) + math.tan(inc) * L * w * .35)
+    th = np.array((0, 0, e * grosor / 2)); X.poner(hueso, _tira(np.concatenate([S + th, S[:, ::-1] - th], 1)[::-1], m, False, "visera", 50))
+def lentes(X, mt="plastico_negro", forma_="redondo", ancho=48, alto=40, r=1.5, vid="vidrio", y=101, dz=-3):
+    """Anteojos: aros, puente, patillas y cristales."""
+    R = X.R; m = _Mm(R); O = []
+    for s in (-1, 1):
+        c = np.array((33.5 * s, y, dz)); t = np.linspace(0, TAU, 20, endpoint=False); n = 2.0 if forma_ == "redondo" else 3.4; cu = lambda f, x: np.sign(f) * np.abs(f) ** (2 / n) * x; x, z = cu(np.cos(t), ancho / 2), cu(np.sin(t), alto / 2); P = np.stack([c[0] + x, c[1] - .0042 * (x * s + 8) ** 2 * (x * s > -8) - .10 * (z < 0) * -z, c[2] + z], 1); Q = np.array([m.p(*p) for p in P]); O.append(tubo("aro", Q.tolist(), m.r(r), mt, 6, cerrado=True)); V = np.concatenate([Q, [Q.mean(0) + (0, m.r(1.2), 0)]]); O.append(rapido("cristal", V, [(20, (i + 1) % 20, i) for i in range(20)], vid, None, None, None, 80))
+        e = P[np.argmax(P[:, 0] * s + P[:, 2] * .25)]; O += [tubo("pat", [m.p(*(e + (0, 1, 1))).tolist(), m.p(e[0] + 7 * s, e[1] - 6, e[2] + 1).tolist(), m.p(75 * s, 30, 6).tolist(), m.p(73.5 * s, -6, 6).tolist(), m.p(71 * s, -22, -12).tolist()], m.r(1.5), mt, 5, .012, seg=2)]
+    O.append(tubo("pu", [m.p(-33.5 + ancho / 2 - 1, y - 1, dz + 6).tolist(), m.p(0, y + 3.5, dz + 9).tolist(), m.p(33.5 - ancho / 2 + 1, y - 1, dz + 6).tolist()], m.r(1.5), mt, 6, .010, seg=2)); X.poner("cabeza", O)
+def dir_pelo(az, t): a, b = math.radians(az), math.radians(t); return np.array((math.sin(b) * math.sin(a), math.sin(b) * math.cos(a), math.cos(b)))
+LINEA_PELO = ([0, 30, 50, 70, 90, 120, 150, 180], [66, 68, 80, 92, 101, 113, 128, 134])   # donde nace el pelo: azimut -> angulo desde la coronilla
+def peinado_a(H, R, destino, azs, vol=9, gr=8, k=3.5, sem=1, n=6, linea=LINEA_PELO, orejas=True):
+    """Mechas que van desde el nacimiento del pelo hasta un punto (rodete, cola)."""
+    m = _Mm(R); S = craneo(R, 0); co = m.p(*C_CRA); rg = random.Random(sem); d1 = dir_pelo(*destino)
+    for az in azs:
+        az = az + rg.uniform(-3, 3); a = abs((az + 180) % 360 - 180); d0 = dir_pelo(az, np.interp(a, *linea)); w = math.acos(max(-1, min(1, d0 @ d1))); g = gr * rg.uniform(.85, 1.15); D = np.array([(d0 * math.sin((1 - t) * w) + d1 * math.sin(t * w)) / math.sin(w) for t in np.linspace(0, 1, n)]); Q = S.salir([co] * n, D, .2); N = S.normal(Q); f = np.array([.45, .9, 1.05, 1.0, .95, .85])[:n]; v = np.interp(np.linspace(0, 1, n), [0, .25, 1], [.35, 1, 1]); H.cadena([Q[i] + N[i] * m.e * (vol * v[i] - g * f[i] * .75) for i in range(n)], [m.e * g * x for x in f], "+", m.e * k, m.e * 6)
+    return H
+def barba(R, C, alto=5, bigote=True, k=4, quijada=True):
+    """Campo de barba corta: la piel engordada, limitada a mandibula, menton y bigote."""
+    m = _Mm(R); p, r = m.p, m.r; B_ = C.copia(); B_.engordar(r(alto)); Z = Campo(); J = R["mand"]
+    for s in (-1, 1) if quijada else (): Z.cadena([p(66 * s, 4, 6), p(62 * J * s, 8, -28), p(52 * J * s, 20, -66), p(34 * J * s, 58, -88), p(0, 84, -98)], r(13, 17, 22, 24, 26), k=r(6), kk=r(8)); Z.cadena([p(27 * s, 82, -84), p(29 * s, 82, -66), p(22 * s, 92, -56)], r(9, 7.5, 6), k=r(6), kk=r(4))
+    if bigote: a = 1 if quijada else 1.35; Z.cadena([p(-23 * a, 92 - 24 * (a - 1), -58 - 20 * (a - 1)), p(-10 * a, 100, -53.5), p(10 * a, 100, -53.5), p(23 * a, 92 - 24 * (a - 1), -58 - 20 * (a - 1))], r(6.5, 7.5, 7.5, 6.5), k=r(4), kk=r(4))
+    Z.elip(p(0, 100, -68.5), r(24 * R["boca"], 22, 7.5), "-", r(3)); B_.mas(Z, "&", r(k)); B_.arruga(p(0, 50, -70), r(90, 80, 70), (170, 170, 70), r(2.2), 0, 7); return B_
+
 INC = math.radians(10.5)   # inclinacion del borde de las gorras
 def bajo_gorra(H, G, R, holgura=1.6):
     """Aplasta el pelo para que quede dentro de la gorra por encima del borde."""
@@ -873,8 +960,182 @@ def gorra(X, R, mt, cal=None, vis=None, alto=1.0):
     if cal: X.poner("cabeza", calco_en(G, cal, p(0, 90, 74), (0, 1, .25), (0, 0, 1), .044 * R["e"], sep=.0014))
     return G
 
+# ================================================================ VECINO A: el protagonista en el patio ================================================================
+def vecino_a():
+    X = nueva("vecino_a", 1.68, .160, .079, .995, rasgo=dict(mand=.93, menton=.88, ceja=.85, nariz=.92, mejilla=1.06, ojo=1.10, cuello=.80)); k = X.k; BZ = "algodon_rojo"
+    pantalon(X, "jean", "jean_osc")
+    for q, s in LADOS: zapatilla(X, q, s, k, tris=560)
+    # ------------------------------------------------------------ buzo
+    T = Campo(); T.loft(esc(k, [(-.200, .176, .118, .140), (-.160, .189, .130, .153), (-.10, .187, .131, .150), (0, .168, .123, .124), (.12, .162, .124, .121), (.22, .164, .124, .126), (.30, .160, .112, .124), (.355, .142, .086, .108), (.395, .104, .068, .088, 0, -.012), (.435, .064, .056, .066, 0, -.022)]))
+    for q, s in LADOS: T.cono((.048 * k * s, -.020 * k, .406 * k), (.138 * k * s, -.012 * k, .358 * k), .048 * k, .052 * k, k=.04)
+    T.arruga((0, .05, -.11 * k), (.22, .16, .045), (6, 6, 40), .008, 1, 2); T.arruga((0, -.08, -.08 * k), (.20, .12, .07), (6, 6, 32), .009, 1, 9); T.arruga((0, 0, .02), (.20, .2, .10), (9, 9, 22), .006, 1, 31)
+    for q, s in LADOS: T.arruga((.145 * k * s, .03, .27 * k), (.06, .10, .09), (18, 12, 26), .007, 1, 33 + s)
+    T.arruga((0, 0, .15), (.3, .3, .3), (11, 11, 9), .005, 0, 6); T.surco((0, 0, -.158 * k), (0, 0, 1), .008, .007)
+    # capucha caida
+    T.cadena([(-.040 * k, .070 * k, .372 * k), (-.066 * k, .040 * k, .400 * k), (-.080 * k, -.020 * k, .424 * k), (-.062 * k, -.082 * k, .432 * k), (0, -.110 * k, .428 * k), (.062 * k, -.082 * k, .432 * k), (.080 * k, -.020 * k, .424 * k), (.066 * k, .040 * k, .400 * k), (.040 * k, .070 * k, .372 * k)], [x * k for x in (.013, .019, .025, .030, .031, .030, .025, .019, .013)], "+", .014, .03)
+    T.elip((0, -.122 * k, .345 * k), (.112 * k, .046 * k, .088 * k), k=.03, rot=(-12, 0, 0)); T.elip((0, -.145 * k, .290 * k), (.060 * k, .034 * k, .050 * k), k=.03, rot=(-14, 0, 0))
+    T.arruga((0, -.14, .33 * k), (.13, .06, .08), (9, 7, 24), .008, 1, 41); T.elip((0, -.060 * k, .458 * k), (.058 * k, .055 * k, .038 * k), "-", .010)
+    X.poner("torso", forma(T, .0040, 2700, BZ, uv_cil(.15), en=.0012))
+    bol = lambda u, v: ((u - .5) * k * (.250 - .085 * max(0, (v - .35) / .65)), (v - .5) * .150 * k); X.poner("torso", parche(T, (0, .12, -.062 * k), (0, 1, 0), (0, 0, 1), .25 * k, .15 * k, BZ, .0065, 8, 5, bol, uvo=.2)); T2 = T.copia(); T2.engordar(.0055); X.poner("torso", [cinta(T2, [(s * k * (.118 - .040 * w), .2, (-.062 - .075 + .055 + .092 * w) * k) for w in (.02, .5, .98)], .0075, .0022, "algodon_bordo", paso=.03) for s in (-1, 1)])
+    X.poner("torso", calco_en(T, "peg_cohete", (0, .12, .215 * k), (0, 1, .1), (0, 0, 1), .085, sep=.0014), calco_en(T, "peg_club", (0, -.13, .120 * k), (0, -1, 0), (0, 0, 1), .235 / B._calco_uv("peg_club")[4], sep=.0016, nu=10))
+    for s in (-1, 1): P = T.pegar([(.030 * s * k, .11, .368 * k), (.036 * s * k, .13, .33 * k), (.040 * s * k, .13, .28 * k), (.041 * s * k, .13, .235 * k)], 6); X.poner("torso", tubo("cordon", (P + T.normal(P, .002) * .003).tolist(), .0026, "algodon_blanco", 6, .02, seg=2), aro(P[0] + T.normal(P[:1])[0] * .001, T.normal(P[:1])[0], [(.0055, 0), (.0055, .0015), (.003, .0018)], "aluminio", 10))
+    mangas(X, BZ); manos(X, e=.97)
+    # ------------------------------------------------------------ cabeza con gorra
+    R = X.R; m = _Mm(R); G = gorra(X, R, "algodon_azul", "peg_estrella"); H = mechas(R, [(118, 242, 50, 100, 15, 8.5, 56, 18), (74, 118, 50, 100, 6, 7.5, 24, 3), (242, 286, 50, 100, 6, 7.5, 24, 3), (40, 74, 50, 96, 4, 6.5, 26, 9, 8), (286, 320, 50, 96, 4, 6.5, 26, 9, -8)], 8.0, 3.5, 3); bajo_gorra(H, G, R); po = forma(H, .0024, 1300, "pelo_castano", uv_mechas(m.p(*C_CRA)), en=.0009); podar(po, lambda P: -G(P) - .012)
+    ta = Campo(); ta.mas(G); ta.mas(H); X.poner("cabeza", po, piel_cabeza(R, "piel", tris=3500, fuera=ta), ojos(R), cejas(cabeza_campo(R, False)[0], R)); return X
+
+# ================================================================ VECINO B: senora mayor con delantal de jardin ================================================================
+def vecino_b():
+    X = nueva("vecino_b", 1.61, .157, .085, .985, rasgo=dict(ancho=1.02, mand=.97, menton=.92, ceja=.8, nariz=1.04, nariz_a=1.06, labio=.66, mejilla=1.08, ojo=1.02, edad=1.15, cuello=.86, sonrisa=1.7, tilt=2)); k = X.k; X.E["cabeza"] = (0, -.008 * k, .418 * k); BL, CO, DE = "algodon_blanco", "algodon_bordo", "algodon_verde"
+    P = pantalon(X, "gabardina", None, 100, 1.04, .8, bk=False, tris=(900, 800, 800), raya=True)
+    for q, s in LADOS: bota(X, q, s, k * .98, "cuero_marron", "goma", "cuero_marron", None, 480, .004, .008)
+    # blusa y saco de punto
+    T = Campo(); T.loft(esc(k, [(-.135, .180, .122, .142), (-.10, .186, .130, .150), (-.02, .176, .130, .138), (.06, .164, .128, .128), (.14, .160, .126, .128), (.22, .162, .124, .136), (.30, .156, .108, .136), (.355, .136, .084, .118, 0, -.004), (.392, .100, .066, .094, 0, -.010), (.428, .062, .054, .064, 0, -.012)]))
+    for q, s in LADOS: T.cono((.046 * k * s, -.016 * k, .402 * k), (.134 * k * s, -.010 * k, .358 * k), .046 * k, .050 * k, k=.04); T.elip((.064 * k * s, .088 * k, .190 * k), (.066 * k, .056 * k, .066 * k), k=.04)
+    T.arruga((0, .02, -.08 * k), (.22, .20, .05), (6, 6, 34), .006, 1, 2); T.arruga((0, 0, .15), (.3, .3, .3), (11, 11, 9), .004, 0, 6); T.arruga((0, .06, .09 * k), (.20, .12, .06), (7, 7, 26), .006, 1, 3)
+    for q, s in LADOS: T.arruga((.142 * k * s, .03, .27 * k), (.05, .10, .08), (18, 12, 26), .005, 1, 33 + s)
+    esc_v = entre(lambda P: .060 * k * np.clip((P[:, 2] - .185 * k) / (.24 * k), 0, 1) ** .8 + .001, lambda P: P[:, 1] - .01 * k); X.poner("torso", forma(T, .0040, 2000, CO, uv_cil(.15), en=.0012, pinta=[(esc_v, BL)]), cuello_camisa(T, k, BL, .058, .056, (0, -.014), .026, .028, .022))
+    X.poner("torso", cinta(T, [(0, .2, z * k) for z in (.18, .08, -.02, -.12)], .022, .0025, CO, paso=.03), [boton(T, (0, .2, z * k), "laton", .0062) for z in (.165, .10, .035, -.03, -.095)])
+    # delantal: pechera, tiras, bolsillo y falda partida que acompana a las piernas
+    T2 = T.copia(); T2.engordar(.003); X.poner("torso", parche(T2, (0, .14, .125 * k), (0, 1, 0), (0, 0, 1), .205 * k, .230 * k, DE, .0040, 8, 7, lambda u, v: ((u - .5) * .205 * k * (1.12 - .24 * v), (v - .5) * .230 * k)), cinta(T2, [(.18 * math.cos(a), .16 * math.sin(a), .012 * k) for a in np.linspace(0, TAU, 36, endpoint=False)], .026, .0052, DE, True, .035), parche(T2, (0, .15, -.062 * k), (0, 1, 0), (0, 0, 1), .29 * k, .150 * k, DE, .0040, 10, 5)); X.poner("torso", [cinta(T2, [(.082 * s * k, .15, .235 * k), (.080 * s * k, .10, .32 * k), (.070 * s * k, .02, .40 * k), (.052 * s * k, -.08, .41 * k), (0, -.12, .395 * k)], .018, .0036, DE, paso=.025, puntas=False) for s in (-1, 1)], parche(T2, (0, .14, .17 * k), (0, 1, 0), (0, 0, 1), .100 * k, .070 * k, DE, .0075, 4, 3), calco_en(T2, "peg_corazon", (0, .15, .170 * k), (0, 1, .05), (0, 0, 1), .038, sep=.0092))
+    p = T2.pegar([(0, -.15, .012 * k)])[0]; X.poner("torso", [tubo("mo", [(p + (0, -.004, 0)).tolist(), (p + (.030 * s, -.022, .018)).tolist(), (p + (.058 * s, -.012, .004)).tolist(), (p + (.034 * s, -.014, -.014)).tolist(), (p + (0, -.006, 0)).tolist()], .0055, DE, 6, .012, seg=2) for s in (-1, 1)], [tubo("mo", [(p + (0, -.006, 0)).tolist(), (p + (.016 * s, -.016, -.05)).tolist(), (p + (.026 * s, -.010, -.115 - .02 * s)).tolist()], .0050, DE, 6, .02, seg=2) for s in (-1, 1)], girar(esfera("n", .011, DE, (0, 0, 0), 8), en_marco(p + (0, -.008, 0))))
+    C = P["cadera"].copia(); C.engordar(.004); X.poner("", parche(C, (0, .15, .015 * k), (0, 1, 0), (0, 0, 1), .32 * k, .200 * k, DE, .0060, 10, 5))
+    for q, s in LADOS:
+        C = P["muslo_" + q].copia(); C.engordar(.005); X.poner("muslo_" + q, parche(C, (-.004 * s, .12, -.135 * k), (.06 * s, 1, 0), (0, 0, 1), .176 * k, .275 * k, DE, .0060, 8, 7))
+        if s > 0: X.poner("muslo_" + q, parche(C, (.02, .12, -.140 * k), (.22, 1, 0), (0, 0, 1), .115 * k, .120 * k, DE, .0150, 5, 4), girar(torno("pa", [(0, 0), (.0085, .002), (.0105, .03), (.0085, .07), (.0105, .095), (.007, .103), (0, .104)], "plastico_rojo", 10, suave=50), en_marco(C.pegar([(.028, .12, -.105 * k)])[0] + (0, .010, 0), (.12, .16, 1))))
+    mangas(X, CO, 100, .97, .85, (700, 620)); manos(X, "piel_clara", .95, tris=800, anillo="i")
+    # rodete canoso, anteojos y aros
+    R = X.R; m = _Mm(R); H = craneo(R, 3.0); H.elip(m.p(0, 118, -30), m.r(88, 70, 92), "-", m.r(4)); H.plano(m.p(0, -60, -28), (0, .35, -1), "-", m.r(4)); peinado_a(H, R, (180, 50), list(np.linspace(-168, 168, 30)), 10, 9.5, 3.5, 5); c = m.p(0, -92, 92); H.elip(c, m.r(35, 25, 31), k=m.r(5), rot=(-35, 0, 0))
+    for i in range(5): t = i * TAU / 5; H.cadena([c + m.e * np.array((30 * math.cos(t + a) * f, -14 - 9 * (1 - f) + 6 * math.sin(t + a) * f, 26 * math.sin(t + a) * f - 4)) for a, f in ((0, 1), (.7, .85), (1.4, .60), (2.2, .30))], m.r(6.5, 7.5, 7, 5), k=m.r(3), kk=m.r(4))
+    H.arruga(m.p(0, 0, 40), m.r(120, 120, 120), (70, 70, 26), m.r(1.4), 0, 5); po = forma(H, .0024, 1500, "pelo_canoso", uv_mechas(c, (0, -.7, .7), .09, (0, 1, 0)), en=.0009); ta = Campo(); ta.mas(H); X.poner("cabeza", po, piel_cabeza(R, "piel_clara", tris=3900, fuera=ta), ojos(R, "iris_claro", .7), cejas(cabeza_campo(R, False)[0], R, "pelo_canoso")); lentes(X, "laton", "redondo", 47, 42, 1.3); X.poner("cabeza", [girar(esfera("a", m.r(3.2), "plastico_blanco", (0, 0, 0), 8), en_marco(m.p(74 * s, -2, -44))) for s in (-1, 1)]); return X
+
+# ================================================================ VECINO C: chico del barrio (el juego lo achica a 0,72) ================================================================
+NICO = dict(mand=.97, menton=.95, ceja=.92, nariz=.98, nariz_a=1.0, puente=.94, labio=.68, boca=1.0, mejilla=1.02, ojo=1.09, cuello=.94, nuez=.6, sonrisa=1.7, cejas_g=1.05)
+def vecino_c():
+    X = nueva("vecino_c", 1.80, .146, .070, 1.27, rasgo=NICO | dict(ancho=1.03, mand=.84, menton=.72, ceja=.55, nariz=.74, nariz_a=.90, puente=.76, labio=.66, boca=.86, mejilla=1.13, pomulo=.95, ojo=1.24, cuello=.62, nuez=0, cz=.89, oreja=.98, cejas_g=.72, cejas_z=2.0, sonrisa=2.0), baja=.038); k = X.k; TE = ["algodon_blanco", "algodon_azul"]; PI = "piel_media"
+    P = pantalon(X, "jean", "jean_osc", 300, .90, 1.1, tris=(900, 800, 800), ruedo=1.02)
+    for q, s in LADOS: zapatilla(X, q, s, k * 1.02, "algodon_rojo", "plastico_blanco", "goma", "algodon_blanco", "algodon_blanco", tris=560)
+    X.poner("pierna_i", parche(P["pierna_i"], (0, .1, -.050), (0, 1, .02), (0, 0, 1), .080 * k, .095 * k, "algodon_rojo", .0030, 4, 4))   # rodillera cosida
+    # remera a rayas
+    T = Campo(); T.loft(esc(k, [(-.150, .160, .112, .128), (-.09, .162, .120, .130), (0, .150, .120, .114), (.10, .146, .118, .110), (.20, .149, .114, .114), (.29, .144, .102, .112), (.345, .124, .078, .098), (.385, .088, .062, .078, 0, -.010), (.42, .062, .054, .062, 0, -.018)]))
+    for q, s in LADOS: T.cono((.046 * k * s, -.018 * k, .398 * k), (.122 * k * s, -.012 * k, .354 * k), .044 * k, .046 * k, k=.04)
+    T.arruga((0, 0, -.07 * k), (.22, .20, .08), (5, 5, 20), .011, 1, 2); T.arruga((0, 0, .12), (.25, .25, .15), (6, 6, 12), .007, 1, 8)
+    for q, s in LADOS: T.arruga((.13 * k * s, .03, .26 * k), (.07, .11, .10), (12, 9, 20), .008, 1, 33 + s)
+    ce = .0205 * k; ra = lambda i, j: int(i % 4 == 3); F = [(-.146 * k, e) for e in (-82, -50, -22)] + [(-.146 * k + ce * i, 0) for i in range(22)]; F += [(F[-1][0], e) for e in (5, 10.5, 17, 24, 32, 41, 51, 63, 78)]; X.poner("torso", abanico(T, F, 38, TE, ra, .15 * k, (0, -.005 * k), ce))
+    X.poner("torso", cinta(T, [(.071 * k * math.sin(a), -.018 * k + .068 * k * math.cos(a), .43 * k) for a in np.linspace(0, TAU, 28, endpoint=False)], .017 * k, .0036, "algodon_azul", True, .018), calco_en(T, "peg_cohete", (0, .13, .200 * k), (0, 1, .05), (0, 0, 1), .125, sep=.003))
+    for q, s in LADOS:
+        C = Campo(); C.loft(esc(k, [(-.20, .0530, .0570, .0570), (-.165, .0520, .0560, .0560), (-.10, .0500, .0540, .0540), (-.04, .0480, .0520, .0520), (0, .0465, .0480, .0480)])); C.esfera((0, 0, 0), .0465 * k, k=.012); C.arruga((0, 0, -.10), (.10, .10, .08), (8, 8, 20), .008, 1, 53 + s); F = [(-.160 * k + ce * i, 0) for i in range(8)] + [(0, e) for e in (20, 42, 64, 82)]
+        X.poner("brazo_" + q, abanico(C, F, 16, TE, ra, .05 * k, (0, 0), ce), rapido("dobl", np.concatenate([C.salir([(0, 0, -.160 * k)] * 16, np.stack([np.cos(np.arange(16) * TAU / 16), np.sin(np.arange(16) * TAU / 16), np.zeros(16)], 1)), np.stack([.036 * k * np.cos(np.arange(16) * TAU / 16), .038 * k * np.sin(np.arange(16) * TAU / 16), np.full(16, -.140 * k)], 1)]), [(j, j + 16, (j + 1) % 16 + 16, (j + 1) % 16) for j in range(16)], "algodon_azul"), forma(brazo_piel(k, s, .86), .0030, 420, PI, uv_caja(), hi=(1, 1, -.09 * k))); X.poner("antebrazo_" + q, forma(antebrazo_piel(k, s, .86), .0030, 420, PI, uv_caja()))
+    manos(X, PI, .94, tris=760)
+    # mochila
+    M = Campo(); M.caja((0, -.178 * k, .185 * k), (.122 * k, .062 * k, .168 * k), .050 * k); M.elip((0, -.215 * k, .20 * k), (.10 * k, .050 * k, .15 * k), k=.03); M.abrir(); M.caja((0, -.245 * k, .105 * k), (.092 * k, .040 * k, .072 * k), .026 * k); M.cerrar("+", .006); M.arruga((0, -.2, .15), (.2, .15, .25), (9, 9, 12), .006, 1, 4); M.surco((0, -.2, .275 * k), (0, .25, 1), .006, .005); MO = "nylon_naranja"
+    X.poner("torso", forma(M, .0045, 900, MO, uv_caja(), en=.0014), [cinta(M, [(x * k, -.40, (.262 - .10 * abs(x / .12) ** 3) * k) for x in np.linspace(-.115, .115, 9)], .009, .003, "plastico_negro", paso=.03), cinta(M, [(x * k, -.40, .168 * k) for x in np.linspace(-.075, .075, 5)], .008, .003, "plastico_negro", paso=.03)], tubo("as", [(-.03 * k, -.165 * k, .345 * k), (-.026 * k, -.17 * k, .385 * k), (.026 * k, -.17 * k, .385 * k), (.03 * k, -.165 * k, .345 * k)], .006, "plastico_negro", 6, .012, seg=2), calco_en(M, "peg_planeta", (0, -.40, .105 * k), (0, -1, 0), (0, 0, 1), .105, sep=.002))
+    X.poner("torso", [cinta(T, [(.070 * s * k, -.16, .325 * k), (.085 * s * k, -.09, .39 * k), (.094 * s * k, -.01, .42 * k), (.100 * s * k, .07, .37 * k), (.103 * s * k, .13, .27 * k), (.112 * s * k, .12, .15 * k), (.140 * s * k, .05, .05 * k), (.135 * s * k, -.06, .03 * k)], .036 * k, .007, MO, paso=.028) for s in (-1, 1)])
+    # cabeza: pelo revuelto
+    R = X.R; H = pelo_corto(R, 1.12, 2.2, 11, 1.3); po = forma(H, .0030, 2500, "pelo_negro", uv_mechas(_Mm(R).p(0, -30, 60)), en=.0010); ta = Campo(); ta.mas(H); X.poner("cabeza", po, piel_cabeza(R, PI, tris=3900, fuera=ta, h=.0021), ojos(R, pestana=.8), cejas(cabeza_campo(R, False)[0], R, "pelo_negro")); return X
+
+# ================================================================ VECINO D: gorra y chaleco del club ================================================================
+SOFI = dict(ancho=.98, mand=.90, menton=.87, ceja=.66, nariz=.90, nariz_a=.92, puente=.94, labio=1.0, boca=1.04, mejilla=1.05, ojo=1.12, cuello=.78, cejas_g=.80, cejas_z=1.2, tilt=6, sonrisa=1.7, edad=.22)
+def cola(H, R, az, t, largo, gr=17, sem=3):
+    """Cola de caballo que nace en (az, t) y cae por detras."""
+    m = _Mm(R); c = m.p(*C_CRA); q = craneo(R, 0).salir([c], [dir_pelo(az, t)], .2)[0]; d = dir_pelo(az, 90); rg = random.Random(sem); e = m.e
+    for i in range(7):
+        a = i * TAU / 6; f = .62 if i < 6 else 0; o = np.array((math.cos(a), 0, math.sin(a))) * gr * f * e; b = np.array((math.cos(a), math.sin(a), 0)) * gr * f * e; L = largo * rg.uniform(.88, 1.06); H.cadena([q - d * 4 * e + o * .45, q + d * 14 * e + o * .8 + (0, 0, 3 * e), q + d * 30 * e + b * 1.1 + (0, 0, -12 * e), q + d * 31 * e + b * 1.25 + (0, 0, -L * .45 * e), q + d * 24 * e + b * 1.0 + (0, 0, -L * .8 * e), q + d * 20 * e + b * .35 + (0, 0, -L * e)], [e * gr * x for x in (.42, .52, .60, .58, .44, .12)], "+", e * 3, e * 6)
+    return q, d
+def torso_mujer(k):
+    T = Campo(); T.loft(esc(k, [(-.125, .166, .112, .128), (-.08, .168, .118, .130), (0, .148, .112, .110), (.08, .146, .114, .108), (.15, .152, .118, .114), (.22, .156, .116, .122), (.30, .150, .102, .120), (.355, .132, .080, .104), (.392, .096, .064, .084, 0, -.012), (.428, .060, .054, .062, 0, -.020)]))
+    for q, s in LADOS: T.cono((.046 * k * s, -.020 * k, .402 * k), (.132 * k * s, -.012 * k, .358 * k), .045 * k, .048 * k, k=.04); T.elip((.062 * k * s, .080 * k, .205 * k), (.062 * k, .052 * k, .060 * k), k=.035)
+    T.arruga((0, 0, -.05 * k), (.22, .20, .07), (6, 6, 28), .006, 1, 2); T.arruga((0, 0, .13), (.3, .3, .2), (9, 9, 14), .005, 1, 6); return T
+def vecino_d():
+    X = nueva("vecino_d", 1.67, .156, .083, .985, rasgo=SOFI); k = X.k; CH, CA = "algodon_mostaza", "algodon_blanco"
+    pantalon(X, "jean_osc", "jean", 400, .97, .95, cinto="cuero_marron", tris=(900, 850, 850), ruedo=.92)
+    for q, s in LADOS: zapatilla(X, q, s, k * .97, "cuero_blanco", "plastico_blanco", "goma", "algodon_rojo", tris=560)
+    T = torso_mujer(k)
+    V = chaleco(X, T, CH, CA, "algodon_azul"); X.poner("torso", forma(T, .0040, 1500, CA, uv_cil(.15), en=.0012), cuello_camisa(T, k, CA, .056, .055, (0, -.022), .028, .028, .026), [boton(T, (0, .2, z * k), "plastico_blanco", .0048) for z in (.31, .24, .17)])
+    for s in (-1, 1): X.poner("torso", parche(V, (.098 * s * k, .2, -.038 * k), (.3 * s, 1, 0), (0, 0, 1), .086 * k, .095 * k, CH, .0040, 5, 4), parche(V, (.098 * s * k, .2, .008 * k), (.3 * s, 1, 0), (0, 0, 1), .092 * k, .024 * k, "algodon_azul", .0060, 5, 2))
+    X.poner("torso", calco_en(V, "peg_cohete", (.088 * k, .2, .235 * k), (.2, 1, .1), (0, 0, 1), .066, sep=.0016), calco_en(V, "peg_club", (0, -.2, .205 * k), (0, -1, 0), (0, 0, 1), .225 / B._calco_uv("peg_club")[4], sep=.0018, nu=10), parche(V, (-.086 * k, .2, .245 * k), (-.2, 1, .1), (0, 0, 1), .070, .026, CA, .0022, 4, 2), calco_en(V, "personal", (-.086 * k, .2, .245 * k), (-.2, 1, .1), (0, 0, 1), .015, sep=.0040))
+    for q, s in LADOS:   # mangas arremangadas
+        C = tramo(.285 * k, .0475 * k, .0480 * k, [(.12, .0500 * k, .0545 * k, .0545 * k), (.5, .0490 * k, .0525 * k, .0525 * k), (.85, .0480 * k, .0500 * k, .0500 * k)]); C.arruga((0, .03, -.235 * k), (.08, .07, .08), (9, 9, 30), .0085, 1, 51 + s); C.arruga((0, 0, -.11), (.10, .10, .12), (9, 9, 20), .0065, 1, 53 + s); X.poner("brazo_" + q, forma(C, .0032, 680, CA, uv_cil(.052, costura=(-s, 0, 0)), en=.001))
+        D = tramo(.075 * k, .0470 * k, .0455 * k, [(.5, .0470 * k, .0485 * k, .0485 * k)], ext=-.004 * k); D.toro((0, 0, -.068 * k), .0425 * k, .0070 * k, k=.003); D.toro((0, 0, -.080 * k), .0418 * k, .0070 * k, k=.003); D.arruga((0, 0, -.05), (.08, .08, .05), (12, 12, 44), .004, 1, 3 + s); X.poner("antebrazo_" + q, forma(D, .0030, 560, CA, uv_cil(.05), en=.001), forma(antebrazo_piel(k, s, .90), .0030, 420, "piel", uv_caja()))
+    manos(X, "piel", .93, tris=800)
+    R = X.R; m = _Mm(R); G = gorra(X, R, "algodon_azul", "peg_cohete"); H = craneo(R, 3.0); H.elip(m.p(0, 118, -30), m.r(90, 70, 92), "-", m.r(4)); H.plano(m.p(0, -60, -26), (0, .35, -1), "-", m.r(4)); peinado_a(H, R, (180, 82), [a for a in np.linspace(-168, 168, 30) if abs(a) > 48], 8.0, 8.5, 3.5, 5); H.mas(mechas(R, [(62, 74, 60, 96, 2, 5, 34, 6), (286, 298, 60, 96, 2, 5, 34, 6)], 7, 3, 2)); bajo_gorra(H, G, R)
+    q, d = cola(H, R, 180, 83, 150); H.arruga(m.p(0, -110, -20), m.r(60, 60, 100), (60, 60, 16), m.r(1.6), 0, 5); po = forma(H, .0024, 1700, "pelo_castano", uv_mechas(m.p(*C_CRA)), en=.0009); podar(po, lambda P: -G(P) - .012); X.poner("cabeza", po, girar(toro("go", m.r(12), m.r(3.4), "algodon_rojo", 0, 14, 6), en_marco(q + d * m.r(9), d)))
+    ta = Campo(); ta.mas(G); ta.mas(H); X.poner("cabeza", piel_cabeza(R, "piel", tris=3700, fuera=ta), ojos(R, pestana=1.5), cejas(cabeza_campo(R, False)[0], R)); return X
+
+# ================================================================ VECINO E: camisa a cuadros, barba y gorra ================================================================
+def cuadros(n=2, a=0, b=0): return lambda i, j: ((i + a) // n % 2) + ((j + b) // n % 2)
+def vecino_e():
+    X = nueva("vecino_e", 1.80, .181, .082, 1.03, rasgo=dict(ancho=1.02, mand=1.08, menton=1.08, ceja=1.18, nariz=1.10, nariz_a=1.10, labio=.72, ojo=.98, edad=.35, cuello=1.02, nuez=.7, cejas_g=1.25, cejas_z=-1.5, oreja=1.05), baja=.014); k = X.k; TE = ["algodon_rojo", "algodon_bordo", "algodon_negro"]
+    pantalon(X, "jean_osc", "jean", 200, 1.0, 1.1, cinto="cuero_marron", tris=(900, 900, 900))
+    for q, s in LADOS: bota(X, q, s, k, "cuero_marron", "goma", "algodon_mostaza", "laton", 600)
+    # camisa: malla regular para que los cuadros salgan parejos
+    T = Campo(); T.loft(esc(k, [(-.150, .180, .124, .150), (-.10, .182, .132, .152), (-.03, .172, .134, .134), (.05, .165, .138, .122), (.14, .170, .134, .126), (.23, .176, .130, .132), (.30, .172, .116, .130), (.355, .150, .088, .112), (.395, .106, .068, .088, 0, -.012), (.43, .064, .056, .064, 0, -.020)]))
+    for q, s in LADOS: T.cono((.048 * k * s, -.020 * k, .406 * k), (.156 * k * s, -.012 * k, .360 * k), .048 * k, .054 * k, k=.04)
+    T.arruga((0, 0, -.06 * k), (.24, .22, .09), (5, 5, 20), .011, 1, 2); T.arruga((0, 0, .12), (.25, .25, .15), (6, 6, 12), .007, 1, 8)
+    for q, s in LADOS: T.arruga((.15 * k * s, .03, .26 * k), (.07, .11, .10), (12, 9, 20), .009, 1, 33 + s)
+    ce = .0218 * k; F = [(-.146 * k, e) for e in (-82, -50, -22)] + [(-.146 * k + ce * i, 0) for i in range(21)]; F += [(F[-1][0], e) for e in (4.5, 9, 14, 19.5, 25.5, 32, 39, 47, 56, 66, 78)]; X.poner("torso", abanico(T, F, 48, TE, cuadros(), .165 * k, (0, -.005 * k), ce)); X.poner("torso", cuello_camisa(T, k, "algodon_rojo", .061, .060), cinta(T, [(0, .2, z * k) for z in np.linspace(.385, -.14, 9)], .030, .0026, "algodon_rojo", paso=.045), [boton(T, (0, .2, z * k), "plastico_negro", .0055) for z in (.35, .27, .19, .11, .03, -.05)])
+    bo = lambda u, v: ((u - .5) * .105 * k, (v - .5) * .110 * k - (.014 * k * (1 - abs(2 * u - 1)) if v < .01 else 0)); X.poner("torso", [(parche(T, (.082 * s * k, .15, .225 * k), (.2 * s, 1, 0), (0, 0, 1), .105 * k, .11 * k, "algodon_rojo", .0038, 4, 4, bo), parche(T, (.082 * s * k, .15, .272 * k), (.2 * s, 1, 0), (0, 0, 1), .110 * k, .036 * k, "algodon_bordo", .0062, 4, 2)) for s in (-1, 1)])
+    p = T.pegar([(-.070 * k, .15, .285 * k)])[0]; X.poner("torso", girar(torno("lap", [(.004, -.05), (.004, .035), (.0045, .036), (.0045, .05), (0, .052)], ["plastico_amarillo", "plastico_amarillo", "plastico_negro", "plastico_negro"], 7, suave=40), en_marco(p + (0, .007, .012), (.05, .12, 1))))   # lapiz en el bolsillo
+    for q, s in LADOS:
+        C = tramo(.285 * k, .0530 * k, .0540 * k, [(.12, .0560 * k, .0610 * k, .0610 * k), (.5, .0550 * k, .0590 * k, .0590 * k), (.85, .0540 * k, .0560 * k, .0560 * k)]); C.arruga((0, .03, -.235 * k), (.09, .08, .09), (8, 8, 26), .009, 1, 51 + s); C.arruga((0, 0, -.11), (.10, .10, .12), (8, 8, 18), .0075, 1, 53 + s)
+        F = [(-.285 * k, e) for e in (-80, -50, -22)] + [(-.285 * k + ce * i, 0) for i in range(14)] + [(0, e) for e in (20, 42, 64, 82)]; X.poner("brazo_" + q, abanico(C, F, 16, TE, cuadros(), .056 * k, (0, 0), ce))
+        C = tramo(.090 * k, .0525 * k, .0500 * k, [(.5, .0530 * k, .0545 * k, .0540 * k)], ext=-.012 * k); C.arruga((0, 0, -.04), (.08, .08, .06), (9, 9, 30), .006, 1, 61 + s); F = [(-.070 * k + ce * i, 0) for i in range(4)] + [(-.0045 * k, e) for e in (0, 22, 44, 66, 82)]; X.poner("antebrazo_" + q, abanico(C, F, 16, TE, cuadros(2, 1), .054 * k, (0, 0), ce))
+        D = Campo(); D.toro((0, 0, -.074 * k), .0490 * k, .0072 * k); D.toro((0, 0, -.087 * k), .0480 * k, .0075 * k, k=.004); D.cil((0, 0, -.080 * k), .046 * k, .012 * k, .003, k=.004); D.arruga((0, 0, -.08), (.08, .08, .04), (14, 14, 50), .003, 1, 3 + s); X.poner("antebrazo_" + q, forma(D, .0026, 420, "algodon_rojo", uv_cil(.05), en=.001), forma(antebrazo_piel(k, s), .0030, 420, "piel_media", uv_caja()))
+    manos(X, "piel_media", 1.02, 1.08, 800); C = antebrazo_piel(k, -1); X.poner("antebrazo_i", cinta(C, [(.05 * math.cos(a), .05 * math.sin(a), -.222 * k) for a in np.linspace(0, TAU, 18, endpoint=False)], .018, .0028, "cuero_negro", True, .014), aro(C.pegar([(-.05, 0, -.222 * k)])[0], (-1, 0, 0), [(.0175, 0), (.0190, .003), (.0185, .009), (.016, .010), (0, .010)], ["acero_liso" if 0 else "aluminio", "aluminio", "aluminio", "algodon_negro"], 14))   # reloj
+    # cabeza: gorra, barba y pelo corto
+    R = X.R; m = _Mm(R); G = gorra(X, R, "algodon_verde", "peg_turbo"); H = mechas(R, [(115, 245, 50, 104, 15, 8.0, 34, 14), (70, 115, 50, 101, 6, 6.5, 14, 2), (245, 290, 50, 101, 6, 6.5, 14, 2)], 6.5, 3.5, 5); bajo_gorra(H, G, R); C, Lb = cabeza_campo(R); Cs = cabeza_campo(R, False)[0]; BB = barba(R, Cs, 6.5); H.mas(BB); po = forma(H, .0022, 2100, "pelo_negro", uv_mechas(m.p(*C_CRA)), en=.0009); podar(po, lambda P: -G(P) - .012)
+    ta = Campo(); ta.mas(G); ta.mas(H); X.poner("cabeza", po, piel_cabeza(R, "piel_media", tris=3400, fuera=ta, C=C, Lb=Lb), ojos(R), cejas(Cs, R, "pelo_negro")); return X
+
+# ================================================================ TECNICO: casco, chaleco reflectante y radio ================================================================
+def tecnico():
+    X = nueva("tecnico", 1.75, .180, .084, 1.0, rasgo=dict(ancho=1.05, mand=1.08, menton=1.02, ceja=1.10, nariz=1.04, nariz_a=1.22, puente=.96, labio=1.02, boca=1.08, mejilla=1.06, ojo=1.02, edad=.6, cuello=1.10, nuez=.5, sonrisa=1.8, cejas_g=1.35), baja=.010); k = X.k; CA, PI = "algodon_gris", "piel_oscura"
+    pantalon(X, "gabardina", None, 700, 1.07, 1.0, cinto="cuero_marron", tris=(1000, 850, 850))
+    for q, s in LADOS: bota(X, q, s, k * 1.02, "cuero_marron", "goma", "algodon_mostaza", "laton", 600)
+    T = Campo(); T.loft(esc(k, [(-.145, .176, .128, .142), (-.09, .184, .142, .146), (-.02, .184, .150, .136), (.06, .180, .148, .130), (.14, .178, .138, .130), (.22, .180, .130, .136), (.30, .172, .114, .134), (.355, .150, .088, .114), (.395, .108, .070, .092, 0, -.012), (.432, .068, .060, .070, 0, -.022)]))
+    for q, s in LADOS: T.cono((.048 * k * s, -.020 * k, .406 * k), (.150 * k * s, -.012 * k, .358 * k), .048 * k, .052 * k, k=.04)
+    T.arruga((0, 0, -.08 * k), (.24, .22, .06), (6, 6, 30), .007, 1, 2); T.arruga((0, 0, .15), (.3, .3, .25), (9, 9, 12), .005, 1, 6)
+    V = chaleco(X, T, "chaleco_fluo", CA, "nylon_naranja", [banda(-.040 * k, .048), banda(.085 * k, .048), *[[*banda(s * .108 * k, .048, 0), lambda P: P[:, 2] - .085 * k] for s in (-1, 1)]], bajo=-.112, abre=(.010, .072, .17, .40), tris=1900, sem=22)
+    X.poner("torso", forma(T, .0042, 1200, CA, uv_cil(.16), en=.0012), cuello_camisa(T, k, CA, .066, .062, (0, -.020), .030, .032, .026), [boton(T, (0, .2, z * k), "plastico_gris", .0052) for z in (.33, .26, .19)])
+    p, x, y, n = _marco_sup(V, (-.108 * k, .2, .200 * k), (-.25, 1, .12), (0, 0, 1)); X.poner("torso", caja_en(p, n, x, (.054, .094, .030), "plastico_negro", .006), caja_en(p + y * .012 + n * .026, n, x, (.036, .040, .006), "plastico_gris", .001), caja_en(p - y * .026 + n * .026, n, x, (.030, .016, .006), "pantalla", .001), tubo("ant", [(p + y * .045 + n * .016 - x * .016).tolist(), (p + y * .150 + n * .018 - x * .016).tolist()], .0042, "goma", 7), girar(torno("per", [(.007, 0), (.007, .010), (0, .011)], "plastico_gris", 8), en_marco(p + y * .046 + n * .016 + x * .012, y)))
+    X.poner("torso", parche(V, (.108 * k, .2, .190 * k), (.25, 1, .12), (0, 0, 1), .078 * k, .080 * k, "chaleco_fluo", .0040, 4, 4), placa(V.pegar([(.108 * k, .2, .235 * k)])[0] + (0, .004, 0), (.25, 1, .1), (0, 0, 1), .062, .030, "plastico_blanco"), calco_en(V, "personal", (0, -.2, .225 * k), (0, -1, 0), (0, 0, 1), .20 / B._calco_uv("personal")[4], sep=.0018, nu=8))
+    mangas(X, CA, 700, 1.04, 1.0, puno="camisa", boton_m="plastico_gris"); manos(X, PI, 1.03, 1.05, tris=800)
+    R = X.R; m = _Mm(R); G = casco_obra(X, R, "plastico_blanco", "peg_cohete"); H = pelo_corto(R, .62, .2, 23); bajo_gorra(H, G, R); po = forma(H, .0026, 1100, "pelo_canoso", uv_mechas(m.p(0, -30, 60)), en=.0009); podar(po, lambda P: -G(P) - .012); C, Lb = cabeza_campo(R); bi = forma(barba(R, C, 4.5, True, 3, False), .0015, 480, "pelo_negro", uv_mechas(m.p(0, 60, -48), (0, 0, 1), .03), en=.0007); podar(bi, lambda P: -C(P) - .0015)
+    ta = Campo(); ta.mas(G); ta.mas(H); X.poner("cabeza", po, bi, piel_cabeza(R, PI, "labios_osc", tris=3700, fuera=ta, C=C, Lb=Lb), ojos(R, pestana=.6), cejas(cabeza_campo(R, False)[0], R, "pelo_negro")); return X
+
+# ================================================================ INGENIERA: camisa, anteojos y credencial ================================================================
+def ingeniera():
+    X = nueva("ingeniera", 1.69, .157, .083, .985, rasgo=SOFI | dict(edad=.4, mejilla=1.0)); k = X.k; CA = "algodon_celeste"
+    pantalon(X, "algodon_negro", None, 600, .97, .85, bk=False, tris=(900, 850, 850), raya=True, ruedo=.96)
+    for q, s in LADOS: bota(X, q, s, k * .97, "cuero_negro", "goma", "cuero_negro", None, 480, .002, .012)
+    T = torso_mujer(k); ab = entre(lambda P: .032 * k * np.clip((P[:, 2] - .322 * k) / (.09 * k), 0, 1), lambda P: P[:, 1] - .01 * k)
+    X.poner("torso", forma(T, .0040, 2100, CA, uv_cil(.15), en=.0012, pinta=[(ab, "piel")]), cuello_camisa(T, k, CA, .057, .056, (0, -.022), .028, .030, .030), cinta(T, al_frente(T, [(0, z * k) for z in np.linspace(.318, -.115, 20)]), .026, .0036, CA, paso=.022)); T2 = T.copia(); T2.engordar(.0036); X.poner("torso", [boton(T2, (0, .2, z * k), "plastico_blanco", .0050) for z in (.300, .235, .17, .105, .04, -.03, -.095)])
+    X.poner("torso", parche(T, (.088 * k, .2, .215 * k), (.22, 1, .1), (0, 0, 1), .072 * k, .080 * k, CA, .0032, 4, 4)); p, x, y, n = _marco_sup(T, (.088 * k, .2, .262 * k), (.22, 1, .1), (0, 0, 1))
+    for i, mt in ((-1, "plastico_azul"), (1, "plastico_negro")): X.poner("torso", tubo("la", [(p + x * .008 * i - y * .045 + n * .004).tolist(), (p + x * .008 * i + y * .014 + n * .006).tolist()], .0038, mt, 7), caja_en(p + x * .008 * i - y * .004 + n * .0095, n, x, (.0025, .030, .0015), "aluminio", 0))
+    # cinta al cuello con credencial
+    X.poner("torso", [cinta(T2, [(.050 * s * k, -.055, .425 * k), (.060 * s * k, -.01, .42 * k), (.066 * s * k, .055, .37 * k), (.058 * s * k, .098, .30 * k), (.044 * s * k, .118, .235 * k), (.026 * s * k, .122, .175 * k), (.004 * s * k, .118, .115 * k)], .013, .0024, "algodon_rojo", paso=.02) for s in (-1, 1)]); p = T2.rayo([(0, .3, .112 * k)], [(0, -1, 0)])[0] + (0, .006, 0); X.poner("torso", caja_en(p, (0, 1, 0), (1, 0, 0), (.016, .020, .005), "aluminio", .001), placa(p + (0, .001, -.056), (0, 1, .06), (0, 0, 1), .062, .092, "plastico_blanco", "personal", ("nylon_celeste", "piel", "pelo_castano"), .0030))
+    mangas(X, CA, 600, .93, .9, puno="camisa"); manos(X, "piel", .93, tris=800)
+    X.poner("antebrazo_i", toro("rel", .0345 * k, .0050, "cuero_negro", -.232 * k, 20, 6))
+    R = X.R; m = _Mm(R); H = craneo(R, 3.0); H.elip(m.p(0, 118, -30), m.r(88, 70, 92), "-", m.r(4)); H.plano(m.p(0, -60, -26), (0, .35, -1), "-", m.r(4)); peinado_a(H, R, (180, 74), [a for a in np.linspace(-170, 170, 34)], 9.0, 8.5, 2.6, 5); H.mas(mechas(R, [(56, 68, 60, 96, 2, 5.5, 52, 9, 4), (292, 304, 60, 96, 2, 5.5, 52, 9, -4)], 7.5, 2.5, 2), "+", m.r(2)); q, d = cola(H, R, 180, 75, 165, 18); H.arruga(m.p(0, -110, -20), m.r(60, 60, 100), (60, 60, 16), m.r(1.6), 0, 5)
+    po = forma(H, .0024, 2100, "pelo_castano", uv_mechas(m.p(0, -110, 30), (0, -1, .2)), en=.0009); ta = Campo(); ta.mas(H); X.poner("cabeza", po, girar(toro("go", m.r(13), m.r(3.4), "algodon_rojo", 0, 14, 6), en_marco(q + d * m.r(9), d)), piel_cabeza(R, "piel", tris=3900, fuera=ta), ojos(R, pestana=1.5), cejas(cabeza_campo(R, False)[0], R)); lentes(X, "plastico_negro", "cuadrado", 46, 35, 1.6); return X
+
+# ================================================================ PILOTO: mono de vuelo azul con parches ================================================================
+def piloto():
+    X = nueva("piloto", 1.78, .173, .081, 1.0, rasgo=NICO, baja=.006); k = X.k; M, PI = "algodon_azul", "piel_media"; P = pantalon(X, M, None, 500, 1.04, 1.05, bk=False, tris=(900, 900, 850), ruedo=.95)
+    for q, s in LADOS:
+        bota(X, q, s, k, "cuero_negro", "goma", "cuero_negro", None, 560, .045, .010); C, D = P["muslo_" + q], P["pierna_" + q]; X.poner("muslo_" + q, parche(C, (.05 * s, .12, -.235 * k), (.70 * s, 1, 0), (0, 0, 1), .110 * k, .150 * k, M, .0040, 5, 5), parche(C, (.05 * s, .12, -.150 * k), (.70 * s, 1, 0), (0, 0, 1), .116 * k, .034 * k, M, .0065, 5, 2)); X.poner("pierna_" + q, parche(D, (.05 * s, .10, -.170 * k), (1.0 * s, 1, 0), (0, 0, 1), .066 * k, .140 * k, M, .0035, 4, 5), cinta(D, [(.055 * s, .12, z * k) for z in (-.105, -.16)], .008, .0060, "aluminio", paso=.03))
+    T = Campo(); T.loft(esc(k, [(-.075, .158, .108, .118), (-.045, .161, .111, .121), (-.012, .171, .125, .135), (.05, .168, .128, .130), (.13, .170, .130, .128), (.22, .174, .128, .132), (.30, .168, .114, .130), (.355, .148, .088, .112), (.395, .106, .068, .090, 0, -.012), (.432, .066, .058, .068, 0, -.022)]))
+    for q, s in LADOS: T.cono((.048 * k * s, -.020 * k, .406 * k), (.147 * k * s, -.012 * k, .358 * k), .048 * k, .051 * k, k=.04)
+    T.arruga((0, 0, .005 * k), (.22, .20, .055), (7, 7, 34), .009, 1, 2); T.arruga((0, 0, .15), (.3, .3, .25), (9, 9, 12), .006, 1, 6)
+    for q, s in LADOS: T.arruga((.145 * k * s, .03, .27 * k), (.06, .10, .09), (18, 12, 26), .006, 1, 33 + s)
+    T2 = T.copia(); T2.engordar(.0024); ab = entre(lambda P: .046 * k * np.clip((P[:, 2] - .285 * k) / (.12 * k), 0, 1), lambda P: P[:, 1] - .01 * k); X.poner("torso", forma(T, .0040, 2300, M, uv_cil(.155), en=.0012, pinta=[(ab, "algodon_blanco")]), cuello_camisa(T, k, M, .065, .061, (0, -.020), .030, .032, .030)); zs = al_frente(T, [(0, z * k) for z in np.linspace(.280, -.03, 16)]); X.poner("torso", cinta(T, zs, .034, .0026, M, paso=.025), cinta(T2, zs, .008, .0024, "aluminio", paso=.025))
+    X.poner("torso", cinta(T, [(.2 * math.cos(a), .15 * math.sin(a), -.046 * k) for a in np.linspace(0, TAU, 34, endpoint=False)], .040 * k, .0045, "algodon_negro", True, .03)); p = T.pegar([(0, .15, -.046 * k)])[0]; X.poner("torso", caja_en(p + (0, .002, 0), (0, 1, 0), (1, 0, 0), (.050 * k, .040 * k, .007), "plastico_negro", .002))
+    for s in (-1, 1): X.poner("torso", cinta(T, [(.050 * s * k, .2, .225 * k), (.118 * s * k, .2, .180 * k)], .022, .0022, M, paso=.02), cinta(T2, [(.054 * s * k, .2, .222 * k), (.114 * s * k, .2, .183 * k)], .007, .0022, "aluminio", paso=.02))
+    X.poner("torso", calco_en(T, "peg_planeta", (.090 * k, .2, .278 * k), (.2, 1, .2), (0, 0, 1), .062, sep=.0016), parche(T, (-.090 * k, .2, .272 * k), (-.2, 1, .2), (0, 0, 1), .092, .034, "algodon_negro", .0022, 5, 2), calco_en(T, "peg_estrella", (-.118 * k, .2, .272 * k), (-.2, 1, .2), (0, 0, 1), .026, sep=.0036), [cinta(T2, [((-.100 + i * .0) * k, .2, (.279 - .013 * i) * k), ((-.062 - .010 * i) * k, .2, (.279 - .013 * i) * k)], .0045, .0014, "algodon_blanco", paso=.02) for i in (0, 1)], calco_en(T, "peg_marte", (0, -.2, .235 * k), (0, -1, 0), (0, 0, 1), .150 / max(1, B._calco_uv("peg_marte")[4]), sep=.0018, nu=8, nv=6))
+    r = mangas(X, M, 500, 1.02, 1.0); manos(X, PI, 1.0, tris=800); X.poner("brazo_i", bandera(r["brazo_i"], (-.05, 0, -.105 * k), (-1, .15, 0), (0, 0, 1), .040)); X.poner("brazo_d", calco_en(r["brazo_d"], "peg_cohete", (.05, 0, -.105 * k), (1, .15, 0), (0, 0, 1), .070, sep=.0018))
+    R = X.R; H = pelo_corto(R, .86, .9, 17, .9); po = forma(H, .0024, 2300, "pelo_negro", uv_mechas(_Mm(R).p(0, -30, 60)), en=.0009); ta = Campo(); ta.mas(H); X.poner("cabeza", po, piel_cabeza(R, PI, tris=3900, fuera=ta), ojos(R, pestana=.7), cejas(cabeza_campo(R, False)[0], R, "pelo_negro")); return X
+
 # ================================================================ principal ================================================================
-PERSONAS = dict((f.__name__, f) for f in (astronauta, vecino_a))
+PERSONAS = dict((f.__name__, f) for f in (astronauta, piloto, vecino_a, vecino_b, vecino_c, vecino_d, vecino_e, tecnico, ingeniera))
 def construir(n): X = PERSONAS[n](); return X, X.piezas()
 def triangulos(X):
     r = {}

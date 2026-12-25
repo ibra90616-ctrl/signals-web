@@ -112,7 +112,6 @@ madera_blanca tablas_viejas f0eee6 1.8 1 0 1 . {"brillo":2.0}
 piso_madera piso_madera ffffff 2 .7 0 1
 revestimiento revestimiento f2efe6 2 1 0 1 pintura
 revestimiento_azul revestimiento 86a0b0 2 1 0 1
-revestimiento_verde revestimiento a7b697 2 1 0 1
 revestimiento_crema revestimiento e6d9b4 2 1 0 1
 nylon_naranja nylon f2701a 1 1 0 .6 tela,doble
 nylon_blanco nylon f6f6f4 1 1 0 .6 tela,doble
@@ -217,7 +216,6 @@ roca_venus roca_basalto 82796e 1.6 1 0 1
 roca_mercurio roca_basalto 7c7670 1.6 1 0 1
 regolito regolito ffffff 3 1 0 1
 regolito_sinter regolito 8c8780 1.5 .8 0 .5
-regolito_huella regolito b0aca6 2 1 0 1
 marte_huella marte_suelo c8b4a8 2 1 0 1
 marte_suelo marte_suelo ffffff 3 1 0 1
 marte_hormigon hormigon c98f68 4 1.1 0 1
@@ -284,6 +282,7 @@ for l in P.strip().splitlines():
     d.update(ex); D[n] = d; capa in capas or capas.append(capa)
 for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon".split(): c in capas or capas.append(c)
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "datos")
+assert len(D) <= 255, f"{len(D)} materiales: el motor admite 255 (src/gfx/mesh.cpp)"
 with open(R + "/materiales.json", "w", encoding="utf8") as f:
     f.write('{"capas":' + json.dumps(capas) + ',\n"materiales":{\n' + ",\n".join(json.dumps(k) + ":" + json.dumps(v) for k, v in D.items()) + "\n}}\n")
 print(len(D), "materiales,", len(capas), "capas"); falta = [c for c in capas if not os.path.exists(f"{R}/texturas/mat/{c}_m.jpg")]; print("faltan texturas:", falta)

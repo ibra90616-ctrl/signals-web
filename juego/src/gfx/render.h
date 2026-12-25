@@ -2,6 +2,7 @@
 #pragma once
 #include "gfx/mesh.h"
 #include "gfx/terrainview.h"
+#include "gfx/scatter.h"
 #include "sim/venusluz.h"
 
 namespace ig {
@@ -40,7 +41,7 @@ public:
     // Miniatura de una malla con sus partes: dibuja en la capa 'x,y' del atlas dado.
     void thumb(const std::vector<MeshDraw>& ds, const View& v, Texture& atlas, int x, int y, int size, float aspect = 1);
     bool screenshot(const std::string& path, int w, int h);
-    TerrainView terrain; float exposure = 0.05f; float gpuMs = 0; int drawnInst = 0; size_t drawnTris = 0;
+    TerrainView terrain; ScatterView scatter; float exposure = 0.05f; float gpuMs = 0; int drawnInst = 0; size_t drawnTris = 0;
     vec3 sunAt(const FrameDesc& f, const dvec3& p) const;                  // color del sol en un punto (transmitancia aproximada en CPU)
     void resetHistory() { cut_ = true; }
 private:

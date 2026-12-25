@@ -73,3 +73,7 @@ PRUEBA(venus_luz) { // columna de luz de las nubes al suelo
     double pr = 0; for (double z = 0; z <= 48; z += 1) { double q = lx(v.down(z, .8)); SI(q >= pr * .999); pr = q; } SI(lm(v.down(0, -.1)) < 1e-4); vec3 net = v.down(20, 1) - v.up(20, 1); SI(lm(net) > 0 && lm(net) < lm(v.down(20, 1)) * .4); // cada vez mas oscuro hacia abajo; de noche nada; difusion: sube casi tanto como baja
     VenusLight m; m.build(10.8); INFO("Maxwell (10.8 km): %.1f klx", lx(m.down(10.8, 1))); SI(lx(m.down(10.8, 1)) > lx(s)); SI(!m.build(10.85));
 }
+PRUEBA(venus_sol) { // rotacion retrograda: el Sol sale por el oeste. Venera 8 (22-7-1972 09:29 UT, -10.7, 335.25) bajo de dia, cerca del amanecer: Sol a unos 5 grados del horizonte
+    double t = -10024.5 * 86400 + 34140; dvec3 u = geoDir(-10.7 * DEG, 335.25 * DEG); dmat3 E = enuBasis(u); auto L = [&](double x) { return tmul(E, sunDirFixed(VENUS, x)); }; dvec3 a = L(t), b = L(t + 86400), c = L(t + 116.75 * 86400 / 2 - 6 * 86400); INFO("Venera 8: Sol a %.1f grados del horizonte, al %s; un dia despues %.1f", std::asin(a.z) / DEG, a.x > 0 ? "este" : "oeste", std::asin(b.z) / DEG);
+    CERCA(std::asin(a.z) / DEG, 5.5, 3); SI(a.x < 0); SI(b.z > a.z); SI(c.x > 0); double la = std::atan2(sunDirFixed(VENUS, t).y, sunDirFixed(VENUS, t).x), lb = std::atan2(sunDirFixed(VENUS, t + 86400).y, sunDirFixed(VENUS, t + 86400).x); CERCA(std::remainder(lb - la, TAU) / DEG, 360 / 116.75, .12);
+}

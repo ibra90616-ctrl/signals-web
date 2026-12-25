@@ -1,0 +1,109 @@
+#include "sim/dispersion.h"
+
+namespace ig {
+
+// Medidas de datos/modelos/vegetacion.imp (cajas de choque a escala 1).
+static const Species SP[SPECIES] = {
+    {"pasto_a", SpKind::Grass, {-.19f, -.22f, 0}, {.25f, .22f, .27f}}, {"pasto_b", SpKind::Grass, {-.36f, -.24f, 0}, {.35f, .31f, .62f}}, {"pasto_c", SpKind::Grass, {-.28f, -.31f, 0}, {.24f, .24f, .51f}}, {"pasto_d", SpKind::Grass, {-.24f, -.39f, 0}, {.26f, .35f, .25f}},
+    {"helecho", SpKind::Fern, {-.64f, -.73f, 0}, {.74f, .65f, .5f}}, {"arbusto_a", SpKind::Bush, {-.12f, -.12f, -.1f}, {.12f, .12f, 1}}, {"arbusto_b", SpKind::Bush, {-.88f, -.8f, 0}, {.87f, .9f, 1.17f}}, {"arbusto_c", SpKind::Bush, {-1.43f, -1.36f, 0}, {1.39f, 1.4f, 1.91f}},
+    {"palmera_a", SpKind::Tree, {-.17f, -.17f, -.1f}, {.17f, .17f, 6}}, {"palmera_b", SpKind::Tree, {-.16f, -.16f, -.1f}, {.16f, .16f, 8}}, {"palmera_c", SpKind::Tree, {-.19f, -.19f, -.1f}, {.19f, .19f, 4}}, {"palmito_a", SpKind::Bush, {-.98f, -1.07f, 0}, {1.04f, 1.03f, 1.23f}}, {"palmito_b", SpKind::Bush, {-1.4f, -1.58f, 0}, {1.46f, 1.59f, 1.44f}},
+    {"pino_a", SpKind::Tree, {-.2f, -.2f, -.1f}, {.2f, .2f, 8}}, {"pino_b", SpKind::Tree, {-.23f, -.23f, -.1f}, {.23f, .23f, 9}}, {"pino_c", SpKind::Tree, {-.16f, -.16f, -.1f}, {.16f, .16f, 6}}, {"roble_a", SpKind::Tree, {-.42f, -.42f, -.1f}, {.42f, .42f, 2.2f}}, {"roble_b", SpKind::Tree, {-.36f, -.36f, -.1f}, {.36f, .36f, 2}}, {"roble_c", SpKind::Tree, {-.52f, -.52f, -.1f}, {.52f, .52f, 2.4f}},
+    {"tronco", SpKind::Log, {-1.85f, -.22f, -.1f}, {1.85f, .26f, .4f}},
+    {"roca_tierra_a", SpKind::Rock, {-.58f, -.67f, -.1f}, {.65f, .51f, 1.04f}}, {"roca_tierra_b", SpKind::Rock, {-1.04f, -.74f, -.1f}, {1.32f, .76f, .58f}}, {"roca_tierra_c", SpKind::Rock, {-.36f, -.5f, -.1f}, {.6f, .33f, .33f}},
+    {"roca_luna_a", SpKind::Rock, {-.84f, -.43f, -.1f}, {.56f, .56f, 1.02f}}, {"roca_luna_b", SpKind::Rock, {-.7f, -.7f, -.1f}, {.69f, .82f, .78f}}, {"roca_luna_c", SpKind::Rock, {-.73f, -.59f, -.1f}, {1.06f, .87f, 1.14f}}, {"roca_luna_d", SpKind::Rock, {-.27f, -.56f, -.1f}, {.62f, .7f, .33f}},
+    {"roca_marte_a", SpKind::Rock, {-.47f, -.57f, -.1f}, {1.06f, .6f, .85f}}, {"roca_marte_b", SpKind::Rock, {-.91f, -.54f, -.1f}, {.42f, .37f, .67f}}, {"roca_marte_c", SpKind::Rock, {-1.48f, -.96f, -.1f}, {1.04f, .74f, .68f}}, {"roca_marte_d", SpKind::Rock, {-.4f, -.62f, -.1f}, {.61f, .49f, .36f}},
+    {"roca_venus_a", SpKind::Rock, {-.84f, -1.96f, -.1f}, {1.93f, .86f, .31f}}, {"roca_venus_b", SpKind::Rock, {-1.15f, -.76f, -.1f}, {.91f, .82f, .57f}}, {"roca_venus_c", SpKind::Rock, {-.91f, -.83f, -.1f}, {.76f, .67f, .18f}},
+    {"roca_mercurio_a", SpKind::Rock, {-.64f, -.58f, -.1f}, {.58f, .94f, .99f}}, {"roca_mercurio_b", SpKind::Rock, {-.89f, -.45f, -.1f}, {.84f, .96f, 1.12f}}, {"roca_mercurio_c", SpKind::Rock, {-.45f, -.61f, -.1f}, {.55f, .55f, .35f}}};
+enum { PASTO = 0, HELECHO = 4, ARB_A, ARB_B, ARB_C, PALMERA, PALMITO = 11, PINO = 13, ROBLE = 16, TRONCO = 19, R_TIERRA = 20, R_LUNA = 23, R_MARTE = 27, R_VENUS = 31, R_MERC = 34 };
+const Species& species(int i) { return SP[clampv(i, 0, SPECIES - 1)]; }
+
+const ScatterLayer& scatterLayer(BodyId b, int L) {
+    static const ScatterLayer T[3] = {{128, 14, 2400}, {32, 12, 280}, {8, 16, 58}}, P[3] = {{128, 12, 1100}, {32, 12, 230}, {8, 12, 44}}; return (b == EARTH ? T : P)[clampv(L, 0, 2)];
+}
+int scatterSide(BodyId b, int L) { return (int)std::floor(body(b).radius * PI / 2 / scatterLayer(b, L).cell); }
+static u64 mk(int L, int f, int x, int y) { return (u64)L << 60 | (u64)f << 56 | (u64)(u32)y << 28 | (u32)x; }
+u64 scatterKey(BodyId b, int L, const dvec3& dir) { double s, t; int f = Terrain::face(dir, s, t), n = scatterSide(b, L); return mk(L, f, clampv((int)((std::atan(s) * (2 / PI) + .5) * n), 0, n - 1), clampv((int)((std::atan(t) * (2 / PI) + .5) * n), 0, n - 1)); }
+static dvec3 dirAt(int f, double u, double v) { return Terrain::dirOf(f, std::tan((u * 2 - 1) * PI / 4), std::tan((v * 2 - 1) * PI / 4)); }
+dvec3 scatterDir(BodyId b, u64 k) { double n = scatterSide(b, scatterLayerOf(k)); return dirAt((int)(k >> 56) & 7, ((k & 0xfffffff) + .5) / n, ((k >> 28 & 0xfffffff) + .5) / n); }
+
+// ---------- Cuantas piedras hay ----------
+static double e1(double x) { // integral exponencial E1 (Abramowitz y Stegun 5.1.53 y 5.1.56)
+    if (x <= 1) return -std::log(x) - .57721566 + x * (.99999193 + x * (-.24991055 + x * (.05519968 + x * (-.00976004 + x * .00107857))));
+    return std::exp(-x) / x * ((x * (x * (x * (x + 8.5733287401) + 18.059016973) + 8.6347608925) + .2677737343) / (x * (x * (x * (x + 9.5733223454) + 25.6329561486) + 21.0996530827) + 3.9584969228));
+}
+double rockDensity(BodyId b, double D, double w) {
+    double mm = D * 1000, L5 = std::log(1.25e4 * std::pow(mm, -2.65)), L7 = std::log(7.9e3 * std::pow(mm, -1.82)); // recuentos de las Surveyor V (Tranquilidad) y VII (eyeccion de Tycho): Shoemaker y Morris 1969
+    switch (b) {
+    case MOON: return std::exp(mixd(L5, L7, w));
+    case MERCURY: return .45 * std::exp(mixd(L5, L7, w * .8));       // sin recuentos desde el suelo: como la Luna, con menos piedras porque se gastan mas rapido
+    case MARS: { double k = .012 + .11 * w * w, q = 1.79 + .152 / k, x = q * D; return 4 / PI * k * q * (std::exp(-x) / D - q * e1(x)); } // Golombek y otros: area cubierta k exp(-q D)
+    case VENUS: return D > 2.6 ? 0 : (.25 + w) * .0125 * std::pow(D, -1.95) * (1 - sqr(D / 2.6)); // laminas y cascotes; nada grande
+    case EARTH: return w * .0032 * std::pow(D, -2.3);
+    default: return 0; }
+}
+struct Rk { double pr, p, lo, hi; };
+static Rk rockLaw(BodyId b, int L, double w) { static const double E[4] = {7, 1.2, .35, .07}; double hi = b == VENUS ? minv(E[L], 2.6) : E[L], lo = E[L + 1], a = rockDensity(b, lo, w), z = rockDensity(b, hi, w); auto& S = scatterLayer(b, L); double ar = S.cell / S.grid; Rk r; r.lo = lo; r.hi = hi; r.pr = maxv(0., a - z) * ar * ar * .8; /* .8: las celdas del cubo miden en promedio un 20 % menos */ r.p = clampv(std::log(maxv(a, 1e-12) / maxv(z, a * 1e-4)) / std::log(hi / lo), .6, 7.); return r; }
+
+// ---------- Que crece en la Tierra ----------
+struct Bio { double forest, veg, bare, open; vec3 c; };
+static Bio bio(const dvec3& dir, const dvec3& p, double slope) {
+    const Terrain& T = Terrain::get(); Bio o; vec3 c(.06f, .07f, .045f); bool fine = T.color(EARTH, dir, c); o.c = c; double s = c.x + c.y + c.z + 1e-4, g = (2 * c.y - c.x - c.z) / s, br = .2126 * c.x + .7152 * c.y + .0722 * c.z; o.veg = smoothstep(.015, .15, g) * (1 - smoothstep(.16, .28, br));
+    double tree = smoothstep(.05, .20, g) * (1 - smoothstep(fine ? .046 : .055, fine ? .074 : .11, br)), n = noise3(p / 310, 7001) * .6 + noise3(p / 92, 7002) * .4; o.forest = fine ? smoothstep(.30, .62, tree + n * .22) : smoothstep(-.14, .14, tree - .5 + n * .75) * smoothstep(.02, .3, tree); o.forest *= 1 - smoothstep(.7, 1.1, slope); o.open = o.veg * (1 - o.forest); o.bare = 1 - o.veg; return o;
+}
+static double H(u32& q) { q = q * 1664525u + 1013904223u; u32 x = q ^ q >> 15; x *= 0x2C1B3C6Du; return hash01(x ^ x >> 13); }
+void scatterCell(BodyId b, u64 key, ScatterCell& o) {
+    const Terrain& T = Terrain::get(); int L = scatterLayerOf(key), f = (int)(key >> 56) & 7, X = (int)(key & 0xfffffff), Y = (int)(key >> 28 & 0xfffffff), G = scatterLayer(b, L).grid; double R = body(b).radius, n = scatterSide(b, L); dvec3 cd = scatterDir(b, key); o.o = cd * (R + T.height(b, cd, 4)); o.v.clear(); o.r = 0; const bool earth = b == EARTH;
+    if (T.flatMask(b, cd) >= .999 && L == 2) { bool all = true; for (int k = 0; k < 4 && all; k++) all = T.flatMask(b, dirAt(f, (X + (k & 1)) / n, (Y + (k >> 1)) / n)) >= .999; if (all) return; }
+    // En la capa fina las alturas salen de una grilla de 1 m: alcanza para el pasto y es diez veces mas barato.
+    constexpr int M = 9; double hg[M * M]; if (L == 2) for (int j = 0; j < M; j++) for (int i = 0; i < M; i++) hg[j * M + i] = T.height(b, dirAt(f, (X + i / double(M - 1)) / n, (Y + j / double(M - 1)) / n), .8);
+    double lat = std::fabs(std::asin(clampv(cd.z, -1., 1.))) / DEG;
+    for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) {
+        u32 q = hash3(X * G + i, Y * G + j, f * 4 + L, 7100u + (u32)b); double a = (i + .06 + .88 * H(q)) / G, c = (j + .06 + .88 * H(q)) / G, pick = H(q), rs = H(q); dvec3 d = dirAt(f, (X + a) / n, (Y + c) / n), p = d * R; double fm = T.flatMask(b, d); if (fm > (L < 2 ? .12 : .5)) continue;
+        int sp = -1; double s = 1, h, sl = -1; dvec3 nr = d; vec3 tint(.12f);
+        auto suelo = [&](double e) { // altura y normal en el punto
+            if (L == 2) { double x = a * (M - 1), y = c * (M - 1); int ix = minv((int)x, M - 2), iy = minv((int)y, M - 2); x -= ix; y -= iy; const double* g = &hg[iy * M + ix]; h = mixd(mixd(g[0], g[1], x), mixd(g[M], g[M + 1], x), y); dvec3 u = dirAt(f, (X + a + .01) / n, (Y + c) / n) - d, v = dirAt(f, (X + a) / n, (Y + c + .01) / n) - d; double w = .01 * (M - 1); dvec3 t1 = u * R + d * (mixd(g[1] - g[0], g[M + 1] - g[M], y) * w), t2 = v * R + d * (mixd(g[M] - g[0], g[M + 1] - g[1], x) * w); nr = normalize(cross(t1, t2)); if (dot(nr, d) < 0) nr = -nr; }
+            else { h = T.height(b, d, 1); if (e > 0) { dmat3 B = enuBasis(d); double hx = T.height(b, normalize(d + B.c[0] * (e / R)), 1), hy = T.height(b, normalize(d + B.c[1] * (e / R)), 1); nr = normalize(d * e - B.c[0] * (hx - h) - B.c[1] * (hy - h)); } }
+            double cs = clampv(dot(nr, d), .02, 1.); sl = std::sqrt(1 - cs * cs) / cs; };
+        auto piedra = [&](double w, int base, int cnt, double dens) { Rk k = rockLaw(b, L, w); if (pick >= k.pr * dens) return; double D = k.lo * std::pow(1 - rs * (1 - std::pow(k.lo / k.hi, k.p)), -1 / k.p); sp = base + minv(cnt - 1, (int)(H(q) * cnt)); s = D / (SP[sp].hi.x - SP[sp].lo.x + SP[sp].hi.y - SP[sp].lo.y) * 2; };
+        if (!earth) {
+            double w = noise3(p / 1300, 7201) + .55 * noise3(p / 310, 7202) + .3 * noise3(p / 85, 7203); w = smoothstep(-.15, .95, w); // manchones: cerca de crateres frescos hay mas
+            if (b == VENUS) w = smoothstep(.1, -.35, noise3(p / 74, 2240) + .5 * noise3(p / 23, 2241)) * .8 + w * .3; // cascotes sobre todo en los parches de tierra, no arriba de las losas
+            static const int BS[6] = {0, 0, R_LUNA, R_MARTE, R_MERC, R_VENUS}, CN[6] = {0, 0, 4, 4, 3, 3}; piedra(minv(1., w), BS[b], CN[b], 1); if (sp < 0) continue; suelo(maxv(.4, .5 * s)); if (sl > .85) continue; tint = vec3(b == MOON ? .122f : b == MARS ? .3f : .09f); T.color(b, d, tint);
+        } else {
+            suelo(L == 2 ? 0 : L == 1 ? .6 : 2.5); if (h < .3 || sl > 1.3) continue; Bio B = bio(d, p, sl); tint = B.c; double t = noise3(p / 520, 7010) + .45 * noise3(p / 140, 7011), costa = 1 - smoothstep(25., 70., h), cal = 1 - smoothstep(30., 33., lat); if (h < 1.1) B.forest *= .15; // orilla: solo pastos
+            if (L == 0) {
+                double pr = B.forest * .80 + B.open * .022 * smoothstep(-.1, .5, noise3(p / 260, 7012)); if (pick < pr) { double k = H(q); // bosque segun la region
+                    if (cal * costa > .5) sp = t < -.06 ? (k < .88 ? PINO + (int)(k * 3.4) : PALMERA + (int)((k - .88) * 24)) : t < .28 ? (k < .52 ? ROBLE + (int)(k * 5.7) : k < .86 ? PALMERA + (int)((k - .52) * 8.8) : PINO + (int)((k - .86) * 21)) : (k < .7 ? PALMERA + (int)(k * 4.2) : ROBLE + (int)((k - .7) * 9.9));
+                    else if (lat < 23) sp = k < .7 ? ROBLE + (int)(k * 4.2) : PALMERA + (int)((k - .7) * 9.9); else if (lat > 52 || h > 1700) sp = PINO + minv(2, (int)(k * 3)); else sp = t < .05 ? PINO + (int)(k * 2.99) : ROBLE + (int)(k * 2.99);
+                    s = .72 + .5 * rs; if (B.forest < .4) s *= .85; }
+                else if (B.bare > .3) piedra(1, R_TIERRA, 3, B.bare * (.03 + smoothstep(.12, .6, sl)));
+            } else if (L == 1) {
+                double pal = cal * costa, k = H(q), pr = B.forest * (.30 + .12 * noise3(p / 18, 7013)) + B.open * .035 * smoothstep(-.2, .4, noise3(p / 45, 7014)) + (1 - B.veg) * .012 * smoothstep(.01, .05, sl);
+                if (pick < pr) { if (B.forest > .35) { if (pal > .5) sp = t < .1 ? (k < .86 ? PALMITO + (int)(k * 2.3) : ARB_B) : (k < .5 ? HELECHO : k < .8 ? PALMITO + (k < .65) : ARB_A); else sp = k < .55 ? HELECHO : k < .8 ? ARB_B : ARB_A; if (k > .985) sp = TRONCO; } else sp = pal > .5 && k < .35 ? PALMITO : k < .8 ? ARB_B : k < .93 ? ARB_A : ARB_C; s = .65 + .6 * rs; }
+                else if (B.bare > .2) piedra(1, R_TIERRA, 3, B.bare * (.05 + smoothstep(.1, .5, sl)));
+            } else {
+                double pr = B.open * .92 + B.forest * .30 + (1 - B.veg) * .015; pr *= .55 + .45 * smoothstep(-.5, .25, noise3(p / 6.5, 7015)); if (pick < pr) { double k = H(q), alto = smoothstep(-.1, .35, noise3(p / 33, 7016)) * .6 + (h < 1.6 ? .5 : 0); sp = k < alto ? PASTO + 1 + (k * 2 < alto) : PASTO + (k > .6 ? 3 : 0); s = .75 + .6 * rs; }
+                else if (B.bare > .2) piedra(1, R_TIERRA, 3, B.bare * (.08 + smoothstep(.1, .5, sl)));
+            }
+            if (sp < 0) continue;
+        }
+        const Species& e = SP[sp]; double yaw = H(q) * TAU, i1 = H(q) - .5, i2 = H(q) - .5; dvec3 up = e.kind == SpKind::Tree ? normalize(d + (nr - d) * .05 + enuBasis(d) * dvec3(i1, i2, 0) * .05) : e.kind == SpKind::Rock || e.kind == SpKind::Log ? nr : normalize(d + (nr - d) * .8); dmat3 B = enuBasis(d); dvec3 x = B.c[0] * std::cos(yaw) + B.c[1] * std::sin(yaw); x = normalize(x - up * dot(x, up)); dmat3 m(x, cross(up, x), up);
+        double hun = e.kind == SpKind::Rock ? (.05 + .22 * H(q)) * e.hi.z * s : e.kind == SpKind::Tree ? .06 + sl * .25 : sl * .06; ScatterItem z; z.p = vec3(d * (R + h) - up * hun - o.o); z.s = (float)s; z.q = quat(fromMat3(m)); z.sp = (u8)sp; z.rank = (float)H(q); z.seed = (float)H(q); z.tint = tint; o.r = maxv(o.r, length(z.p) + (float)s * maxv(e.hi.z, maxv(e.hi.x, e.hi.y)) * 2.2f); o.v.push_back(z);
+    }
+}
+
+// ---------- Choques ----------
+double obstacleGap(const Obstacle& o, const dvec3& p, dvec3& n) {
+    dvec3 v = o.q.conj() * (p - o.c), h = o.half; if (o.trunk) { double r = (h.x + h.y) * .5, l = std::hypot(v.x, v.y), dz = std::fabs(v.z) - h.z; if (dz > l - r && dz > 0) { n = o.q * dvec3(0, 0, v.z > 0 ? 1 : -1); return dz; } n = l > 1e-6 ? o.q * (dvec3(v.x, v.y, 0) * (1 / l)) : o.q * dvec3(1, 0, 0); return maxv(l - r, dz); }
+    dvec3 a(v.x / h.x, v.y / h.y, v.z / h.z); double k = length(a); if (k < 1e-6) { n = o.q * dvec3(0, 0, 1); return -minv(h.x, minv(h.y, h.z)); } dvec3 g(a.x / h.x, a.y / h.y, a.z / h.z); double gl = length(g); n = o.q * (g * (1 / gl)); return k * (k - 1) / gl; // primer orden: exacto sobre la superficie
+}
+void rocksNear(BodyId b, const dvec3& dir, double radius, std::vector<Obstacle>& out) {
+    out.clear(); if (b == SUN || !Terrain::get().ready(b)) return; struct C { ScatterCell c; u64 used; }; static std::mutex mu; static std::unordered_map<u64, C> cache; static u64 tick = 0; static int ver = -1; static BodyId cb = NO_BODY; std::lock_guard<std::mutex> g(mu); if (cb != b || ver != Terrain::get().version()) { cache.clear(); cb = b; ver = Terrain::get().version(); }
+    double R = body(b).radius; dmat3 E = enuBasis(dir); dvec3 P = dir; tick++;
+    for (int L = 0; L < 2; L++) { double ce = scatterLayer(b, L).cell * .7, m = radius + 6; int k = (int)std::ceil(m / ce); u64 seen[128]; int ns = 0; for (int j = -k; j <= k; j++) for (int i = -k; i <= k; i++) {
+        u64 key = scatterKey(b, L, normalize(dir + (E.c[0] * (i * m / k) + E.c[1] * (j * m / k)) * (1 / R))); bool ya = false; for (int z = 0; z < ns; z++) ya |= seen[z] == key; if (ya || ns >= 128) continue; seen[ns++] = key; auto it = cache.find(key); if (it == cache.end()) { it = cache.emplace(key, C{}).first; scatterCell(b, key, it->second.c); } it->second.used = tick;
+        for (auto& z : it->second.c.v) { const Species& s = SP[z.sp]; if (s.kind != SpKind::Rock && s.kind != SpKind::Tree && s.kind != SpKind::Log) continue; dvec3 q = it->second.c.o + dvec3(z.p), w = q - P * dot(q, P); double ext = z.s * maxv(s.hi.x - s.lo.x, s.hi.y - s.lo.y) * .6; if (length(w) > radius + ext || dot(q, P) < 0) continue; Obstacle o; o.q = dquat(z.q); o.half = dvec3(s.hi - s.lo) * (.5 * z.s); o.c = q + o.q * (dvec3(s.hi + s.lo) * (.5 * z.s)); o.trunk = s.kind == SpKind::Tree; out.push_back(o); } } }
+    if (cache.size() > 600) for (auto it = cache.begin(); it != cache.end();) it = it->second.used + 400 < tick ? cache.erase(it) : std::next(it);
+}
+
+} // namespace ig

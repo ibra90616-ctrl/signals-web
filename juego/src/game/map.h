@@ -13,8 +13,9 @@ public:
     void frame(FrameDesc& f);               // el planeta de lejos, el cielo; las lineas van en ui()
     void ui();                              // orbitas, marcas y paneles
     bool back();                            // Escape: true si cerro algo propio (menu, panel)
+    std::function<void()> exit;             // si esta puesta, el mapa muestra un boton para volver a la nave
 private:
-    struct Impl; std::unique_ptr<Impl> i_;
+    struct Impl; std::unique_ptr<Impl> i_; friend struct Impl;
 };
 
 } // namespace ig

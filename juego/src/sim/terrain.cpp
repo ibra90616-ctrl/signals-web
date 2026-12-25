@@ -35,7 +35,7 @@ bool Terrain::load(BodyId b) {
     if (b == EARTH && w_.empty()) {
         std::vector<u8> wb; if (fs::read(fs::data("planetas/tierra_w.png"), wb)) { int w, h, c; u8* px = stbi_load_from_memory(wb.data(), (int)wb.size(), &w, &h, &c, 1); if (px) { wn_ = w; w_.assign(px, px + (size_t)w * h); stbi_image_free(px); } }
     }
-    D.n = n; LOGI("relieve de %s: %d px por cara (%.2f s)", body(b).key, n, nowSeconds() - t0); return true;
+    loadInsets(b); D.n = n; LOGI("relieve de %s: %d px por cara, %d recortes (%.2f s)", body(b).key, n, (int)D.ins.size(), nowSeconds() - t0); return true;
 }
 
 static inline void crw(double f, double* w) { double f2 = f * f, f3 = f2 * f; w[0] = -0.5 * f3 + f2 - 0.5 * f; w[1] = 1.5 * f3 - 2.5 * f2 + 1; w[2] = -1.5 * f3 + 2 * f2 + 0.5 * f; w[3] = 0.5 * f3 - 0.5 * f2; }
@@ -48,7 +48,7 @@ double Terrain::base(const Data& D, int f, double s, double t, double* rel) cons
         *rel = 1.5 * D.step * mixd(mixd(q[0], q[1], fx), mixd(q[2], q[3], fx), fy); }
     return D.lo + h * D.step;
 }
-double Terrain::water(const dvec3& dir) const {
+double Terrain::waterBase(const dvec3& dir) const {
     if (w_.empty()) return 0; double s, t; int f = face(dir, s, t); double x = (s + 1) * 0.5 * wn_ - 0.5, y = (t + 1) * 0.5 * wn_ - 0.5; int ix = clampv((int)std::floor(x), 0, wn_ - 2), iy = clampv((int)std::floor(y), 0, wn_ - 2); double fx = saturate(x - ix), fy = saturate(y - iy);
     const u8* p = &w_[((size_t)f * wn_ + iy) * wn_ + ix]; return (mixd(mixd(p[0], p[1], fx), mixd(p[wn_], p[wn_ + 1], fx), fy)) / 255.0;
 }
@@ -125,16 +125,28 @@ double Terrain::detail(BodyId b, const dvec3& dir, double rel, double h, double 
     return out;
 }
 double Terrain::flatMask(BodyId b, const dvec3& dir) const { double m = 0, R = body(b).radius; for (auto& z : d_[b].flat) { double d = length(dir - z.dir) * R; if (d < z.r2) m = maxv(m, 1 - smoothstep(z.r1, z.r2, d)); } return m; }
+static bool inside(const Inset& I, const dvec3& dir, double R, double& e, double& n, double& m) { dvec3 q = dir - I.dir; if (length2(q) * R * R > I.half * I.half * 2.1) return false; e = dot(q, I.enu.c[0]) * R; n = dot(q, I.enu.c[1]) * R; m = maxv(std::fabs(e), std::fabs(n)); return m < I.half; }
+static double insetH(const Inset& I, double e, double n) {
+    double x = (e / I.half * 0.5 + 0.5) * (I.n - 1), y = (n / I.half * 0.5 + 0.5) * (I.n - 1); int ix = clampv((int)x, 1, I.n - 3), iy = clampv((int)y, 1, I.n - 3); double wx[4], wy[4]; crw(x - ix, wx); crw(y - iy, wy); double v = 0; for (int j = 0; j < 4; j++) { const float* r = &I.h[(size_t)(iy - 1 + j) * I.n + ix - 1]; v += wy[j] * (wx[0] * r[0] + wx[1] * r[1] + wx[2] * r[2] + wx[3] * r[3]); } return v; }
+double Terrain::water(const dvec3& dir) const { // en los recortes manda su propia costa
+    double w = waterBase(dir), R = body(EARTH).radius; for (auto& I : d_[EARTH].ins) { double e, n, m; if (inside(I, dir, R, e, n, m)) w = mixd(w, insetH(I, e, n) < 0 ? 1 : 0, 1 - smoothstep(I.half - I.fade, I.half, m)); } return w;
+}
+void Terrain::setColor(BodyId b, int n, const std::vector<u8>& rgb) { Data& D = d_[b]; if (D.cn) return; D.col = rgb; D.cn = n; ver_++; }
+bool Terrain::color(BodyId b, const dvec3& dir, vec3& c) const {
+    static const std::vector<float> G = [] { std::vector<float> g(256); for (int i = 0; i < 256; i++) g[(size_t)i] = srgbToLin(i / 255.f); return g; }(); const Data& D = d_[b]; double R = body(b).radius;
+    auto bil = [&](const u8* p, int n, double x, double y) { int ix = clampv((int)std::floor(x), 0, n - 2), iy = clampv((int)std::floor(y), 0, n - 2); float fx = (float)saturate(x - ix), fy = (float)saturate(y - iy); vec3 o; for (int k = 0; k < 3; k++) { const u8* a = p + ((size_t)iy * n + ix) * 3 + k; const u8* q = a + (size_t)n * 3; float u = G[a[0]] + (G[a[3]] - G[a[0]]) * fx, v = G[q[0]] + (G[q[3]] - G[q[0]]) * fx; o[k] = u + (v - u) * fy; } return o; };
+    if (D.cn) { double s, t; int f = face(dir, s, t), n = D.cn; c = bil(&D.col[(size_t)f * n * n * 3], n, (s * .5 + .5) * n - .5, (t * .5 + .5) * n - .5); }
+    for (auto& I : D.ins) { double e, n, m; if (!I.cn || !inside(I, dir, R, e, n, m)) continue; float w = (float)(1 - smoothstep(I.half - I.fade, I.half, m)); c = c + (bil(I.rgb.data(), I.cn, (e / I.half * .5 + .5) * I.cn - .5, (n / I.half * .5 + .5) * I.cn - .5) - c) * w; return w > .5f; } return false;
+}
 double Terrain::height(BodyId b, const dvec3& dir, double lambda) const {
     const Data& D = d_[b]; if (!D.n) return 0; double s, t, rel, R = body(b).radius; int f = face(dir, s, t); double h = base(D, f, s, t, &rel);
     double dl = 5.0 / D.n; if (maxv(std::fabs(s), std::fabs(t)) > 1 - dl) { // cose las caras del cubo
         double sw = 0, sh = 0, sr = 0; for (int g = 0; g < 6; g++) { double a, c, r; if (!onFace(g, dir, a, c)) continue; double w = saturate((1 + dl - maxv(std::fabs(a), std::fabs(c))) / (2 * dl)); if (w <= 0) continue; sh += w * (g == f ? h : base(D, g, a, c, &r)); sr += w * (g == f ? rel : r); sw += w; } h = sh / sw; rel = sr / sw; }
     if (b == EARTH && !w_.empty()) { // costa y lagos coherentes con la mascara de agua
-        double w = water(dir); if (h < 250) { if (w > 0.5) h = minv(h, -0.6 - (w - 0.5) * 14); else if (h < 1.2) h = mixd(1.2 + (0.5 - w) * 3.0, h < 0.2 ? 0.8 : h, w < 0.02 && h < -1 ? 1.0 : 0.35); }
+        double w = waterBase(dir); if (h < 250) { if (w > 0.5) h = minv(h, -0.6 - (w - 0.5) * 14); else if (h < 1.2) h = mixd(1.2 + (0.5 - w) * 3.0, h < 0.2 ? 0.8 : h, w < 0.02 && h < -1 ? 1.0 : 0.35); }
         double lnd = 1 - smoothstep(0.35, 0.6, w); h += detail(b, dir, rel * lnd, h, lambda) * (lnd * 0.96 + 0.04);
     } else h += detail(b, dir, rel, h, lambda);
-    for (auto& I : D.ins) { dvec3 q = dir - I.dir; if (length2(q) * R * R > I.half * I.half * 2.1) continue; double e = dot(q, I.enu.c[0]) * R, n = dot(q, I.enu.c[1]) * R, m = maxv(std::fabs(e), std::fabs(n)); if (m >= I.half) continue;
-        double x = (e / I.half * 0.5 + 0.5) * (I.n - 1), y = (n / I.half * 0.5 + 0.5) * (I.n - 1); int ix = clampv((int)x, 1, I.n - 3), iy = clampv((int)y, 1, I.n - 3); double wx[4], wy[4]; crw(x - ix, wx); crw(y - iy, wy); double v = 0; for (int j = 0; j < 4; j++) { const float* r = &I.h[(size_t)(iy - 1 + j) * I.n + ix - 1]; v += wy[j] * (wx[0] * r[0] + wx[1] * r[1] + wx[2] * r[2] + wx[3] * r[3]); }
+    for (auto& I : D.ins) { double e, n, m; if (!inside(I, dir, R, e, n, m)) continue; double v = insetH(I, e, n);
         dvec3 pp = dir * R; if (lambda < 40) v += 0.35 * noise3(pp / 48.0, 61); if (lambda < 6) v += 0.05 * noise3(pp / 7.0, 62); h = mixd(h, v, 1 - smoothstep(I.half - I.fade, I.half, m)); }
     for (auto& z : D.flat) { double d = length(dir - z.dir) * R; if (d < z.r2) h = mixd(h, z.h, 1 - smoothstep(z.r1, z.r2, d)); }
     return h;
@@ -144,11 +156,14 @@ Ground Terrain::ground(BodyId b, const dvec3& dir) const {
     Ground g; double R = body(b).radius; g.bottom = height(b, dir, 0.6); g.h = g.bottom; g.water = b == EARTH && g.bottom < 0 && water(dir) > 0.25; if (g.water) { g.h = 0; g.n = dir; return g; }
     dmat3 m = enuBasis(dir); double e = 0.8, hx = height(b, normalize(dir + m.c[0] * (e / R)), 0.6), hy = height(b, normalize(dir + m.c[1] * (e / R)), 0.6); g.n = normalize(m.c[2] - m.c[0] * ((hx - g.bottom) / e) - m.c[1] * ((hy - g.bottom) / e)); return g;
 }
-void Terrain::addFlat(BodyId b, double lat, double lon, double r1, double r2, double h) { FlatZone z; z.dir = geoDir(lat, lon); z.r1 = r1; z.r2 = r2; z.h = std::isnan(h) ? height(b, z.dir, 60) : h; d_[b].flat.push_back(z); }
-bool Terrain::addInset(BodyId b, const std::string& file, double lat, double lon) { // "IGIN", n, medio (m), borde (m), min, paso, luego zlib de u16 con delta por fila
-    std::vector<u8> buf; if (!fs::read(fs::data("lugares/" + file), buf) || buf.size() < 32 || memcmp(buf.data(), "IGIN", 4)) return false; Inset I; float half, fade, lo, st; memcpy(&I.n, &buf[4], 4); memcpy(&half, &buf[8], 4); memcpy(&fade, &buf[12], 4); memcpy(&lo, &buf[16], 4); memcpy(&st, &buf[20], 4);
+void Terrain::addFlat(BodyId b, double lat, double lon, double r1, double r2, double h) { FlatZone z; z.dir = geoDir(lat, lon); z.r1 = r1; z.r2 = r2; z.h = std::isnan(h) ? height(b, z.dir, 60) : h; if (b == EARTH && std::isnan(h) && z.h < 1.5) z.h = 1.5; d_[b].flat.push_back(z); ver_++; }
+// Recortes: "IGIN", n, medio lado (m), borde de transicion (m), minimo, paso; luego zlib de u16 en dos planos con delta por fila. Al lado, <archivo sin .bin>.jpg con la foto aerea (fila 0 al sur).
+bool Terrain::addInset(BodyId b, const std::string& file, double lat, double lon) {
+    std::vector<u8> buf; if (!fs::read(fs::data("lugares/" + file), buf) || buf.size() < 32 || memcmp(buf.data(), "IGIN", 4)) return false; Inset I; float half, fade, lo, st; memcpy(&I.n, &buf[4], 4); memcpy(&half, &buf[8], 4); memcpy(&fade, &buf[12], 4); memcpy(&lo, &buf[16], 4); memcpy(&st, &buf[20], 4); if (I.n < 8 || I.n > 8192) return false;
     size_t N = (size_t)I.n * I.n; std::vector<u8> t(N * 2); if (!inflateZlib(&buf[24], buf.size() - 24, t.data(), t.size())) return false; I.h.resize(N); for (int y = 0; y < I.n; y++) { u16 a = 0; for (int x = 0; x < I.n; x++) { size_t k = (size_t)y * I.n + x; a = (u16)(a + (u16)(t[k] | (t[k + N] << 8))); I.h[k] = lo + a * st; } }
-    I.half = half; I.fade = fade; I.dir = geoDir(lat, lon); I.enu = enuBasis(I.dir); d_[b].ins.push_back(std::move(I)); return true;
+    I.name = file.substr(0, file.rfind('.')); if (fs::read(fs::data("lugares/" + I.name + ".jpg"), buf)) { int w, h, c; u8* px = stbi_load_from_memory(buf.data(), (int)buf.size(), &w, &h, &c, 3); if (px && w == h) { I.cn = w; I.rgb.assign(px, px + (size_t)w * h * 3); } if (px) stbi_image_free(px); }
+    I.half = half; I.fade = fade; I.dir = geoDir(lat, lon); I.enu = enuBasis(I.dir); d_[b].ins.push_back(std::move(I)); ver_++; return true;
 }
+void Terrain::loadInsets(BodyId b) { std::string txt, err; Json j; if (!fs::readText(fs::data("lugares/recortes.json"), txt) || !Json::parse(txt, j, &err)) return; for (auto& k : j["recortes"].arr()) if (k["cuerpo"].i() == (int)b && !addInset(b, k["archivo"].str(), k["lat"].num() * DEG, k["lon"].num() * DEG)) LOGW("recorte de terreno danado o ausente: %s", k["archivo"].str().c_str()); }
 
 } // namespace ig

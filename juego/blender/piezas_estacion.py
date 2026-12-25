@@ -174,14 +174,14 @@ def est_laboratorio():
     M = mc(R, 90, c); O += [Q(q, c) for q in [q for q in ventana_red(.30, "titanio", "vidrio_oscuro", 20, .10, M)] + [disco(.40, .05, "aluminio", 36, M=M @ Tr(0, 0, -.005))]]; T = M @ Tr(0, .47, .05) @ Rot(58, "X") @ Tr(0, .36, 0); O += [Q(q, c) for q in junto([disco(.36, .03, "aluminio", 36, M=T), disco(.29, .045, "pintura_gris", 30, z=.002, M=T), bl((.26, .10, .07), "aluminio", M=M @ Tr(0, .45, .03), b=.010)] + asa(.3, .05, .012, "pintura_amarilla", T @ Tr(0, .10, .045)))]
     for a, z, b in ((68, c - 1.6, 0), (112, c + 1.6, 180)): O += ojo(R, a, z, .16, bis=b)
     for a, z in ((0, 1.35), (180, 1.35), (0, L - 1.35), (180, L - 1.35), (270, c)): O += munon(R, a, z)
-    for a, z, l in ((22, c - 1.6, 1.6), (22, c + 1.5, 1.4), (142, c - .2, 1.9), (200, c + 1.7, 1.4), (200, c - 1.5, 1.6), (258, c - 1.9, 1.3), (318, c + .4, 1.8), (318, c - 2.1, 1.1)): O += baranda(R, a, z, l)
+    for a, z, l in ((22, c - 1.6, 1.6), (22, c + 1.5, 1.4), (142, c - .2, 1.9), (200, c + 1.7, 1.4), (200, c - 1.5, 1.6), (258, c - 1.9, 1.3), (318, c + .4, 1.8), (330, c - 2.1, 1.1)): O += baranda(R, a, z, l)
     for a, z in ((-8, c), (52, zs[1]), (52, zs[4]), (170, zs[2]), (232, zs[3]), (285, zs[1]), (340, zs[4])): O += baranda(R, a, z, .75, False)
     O += haz(R, 37, h + .2, L - h - .2, f, ("hollin", "plastico_blanco", "goma", "hollin"), nc=8) + haz(R, 218, h + .2, L - h - .2, f, ("plastico_blanco", "cobre", "hollin"), nc=8)
     for a, z, w, hh, d, m, n in ((120, zs[1] + .1, .86, .62, .26, "librea", 3), (160, zs[4] - .1, .70, .60, .24, "pintura_blanca", 2), (240, zs[2] + .2, .60, .80, .22, "pintura_gris", 3), (300, zs[3], .84, .56, .28, "librea", 3), (350, zs[1] - .1, .50, .50, .22, "aluminio_negro", 2), (75, zs[4] + .2, .56, .40, .20, "pintura_crema", 2)): O += caja_ext(R, a, z, w, hh, d, m, n, sem=int(a))
     O += [Q(caja_mli((.90, .60, .34), "mli_plata", n=7, amp=.014, sem=8, M=mc(R, 280, zs[4] - .2) @ Tr(0, 0, .155)), zs[4] - .2), Q(caja_mli((.62, .74, .30), "mli_oro", n=7, amp=.013, sem=4, M=mc(R, 8, zs[4] - .1) @ Tr(0, 0, .135)), zs[4] - .1)]
     O += grampon(mc(R, 334, c - .3), .22) + foco(mc(R, 60, zs[0] + .15), 55) + foco(mc(R, 145, L - h - .25), -55) + foco(mc(R, 330, L - h - .2), 40, "espejo")
     # soportes para la viga en el lomo (270 grados): cuatro zapatas
-    for a in (244, 296):
+    for a in (226, 314):
         for z in (c - 1.9, c + 1.9): O += [Q(q, z) for q in junto([bl((.42, .50, .10), "aluminio", M=mc(R, a, z) @ Tr(0, 0, .04), b=.012), bl((.12, .34, .20), "titanio", M=mc(R, a, z) @ Tr(0, 0, .17), b=.010), pern([mc(R, a, z) @ Tr(x, y, .09) for x in (-.16, .16) for y in (-.19, 0, .19)], .016)])]
     O += [calc("placa_general", R, 15, zs[2] + .3, .15), calc("serie_7", R, 105, zs[4] + .3, .20), calc("no_pisar", R, 90, zs[1] + .2, .12), calc("polvo_gris", R, 128, zs[2] + .3, .8), calc("oxido_chorreado_0", R, 240, zs[2] - .35, .4), calc("quemadura_1", R, 312, zs[2] + .1, .45), calc("salida", R, 90, zs[0] + .2, .10), cinta_cil(R, 185, zs[3] + .3, .7, .14, "cinta_plata", 15, sem=2), cinta_cil(R, 355, zs[2] + .2, .5, .12, "mli_ambar", 68, sem=7), cinta_cil(R, 80, zs[3] + .6, .4, .10, "mli_ambar", -30, sem=9)]
     return [armar("est_laboratorio", O, pila(L), f, L, kmin=.6, ao=.65)]
@@ -386,7 +386,7 @@ def est_radiador():
         O += [Q(q, z) for q in [bl((.10, .50, .60), "pintura_blanca", (xz + .04, 0, z), .012), bl((.16, .16, .34), "aluminio_negro", (xz + .06, .30, z + .05), .012), disco(.09, .44, "titanio", 18, z=-.22, M=marco((xz + .09, 0, z), Z))]]
         for s in (-1, 1): zz = z + s * h * .36; O += [Q(q, zz) for q in [bl((.17, .16, .16), "aluminio", (xz + .055, 0, zz), .010), torno_en([(0, -.11), (.028, -.11), (.028, .11), (0, .11)], "titanio", marco((xb - .005, 0, zz), Z), 12)]]
         O += [Q(q, z) for q in mazo([(xz - .02, -.20, z - .9), (xz + .06, -.34, z - .7), (xb + .02, -.22, z - .5), (xb + .03, -.05, z - .45)], .026, "inox_usado", 6, curva=.08) + mazo([(xz - .02, .20, z + 1.0), (xz + .06, .34, z + .8), (xb + .02, .22, z + .6), (xb + .03, .05, z + .55)], .026, "inox_usado", 6, curva=.08)]
-    for y, m in ((-.12, "inox_usado"), (.02, "inox_usado"), (.14, "mli_plata")): O.append(lin(tubo("c", [(.62, y, -L / 2 + .3), (.62, y, L / 2 - .3)], .035 if m != "mli_plata" else .05, m, 8)))
+    for y, m in ((-.12, "inox_usado"), (.02, "inox_usado"), (.14, "mli_plata")): O.append(lin(tubo("c", [(.51 if m != "mli_plata" else .53, y, -L / 2 + .08), (.51 if m != "mli_plata" else .53, y, L / 2 - .08)], .035 if m != "mli_plata" else .05, m, 8)))
     O += [Q(q, 1.9) for q in orb(.62, .52, .24, "librea", marco((.65, -y1 - .02, 1.76), N), sem=3)] + [Q(q, -1.8) for q in orb(.70, .50, .22, "pintura_vieja", marco((.65, -y1 - .02, -1.76), N), sem=5, alet=8)] + [Q(caja_mli((.40, .34, .9), "mli_plata", n=6, amp=.012, sem=2, M=Tr(.66, .42, -2.2)), -2.2), Q(caja_mli((.40, .34, 1.1), "mli_oro", n=6, amp=.012, sem=5, M=Tr(.66, .42, 2.3)), 2.3)]
     for z in (-4.0, -.6, .6, 4.0): O += [Q(q, z) for q in asa(.9, .08, .016, "pintura_amarilla", marco((.65, -y1 - .045, z), N) @ Rot(90), n=1)]
     O += [Q(calm("placa_general", marco((.65, -y1 - .28, 1.55), N), .10), 1.9), Q(calm("alta_presion", marco((.65, -y1 - .263, -1.58), N), .08), -1.8), calm("rayas", marco((xa + .045, -y1 - .0455, 3.2), N) @ Rot(90), .06)]
@@ -394,7 +394,60 @@ def est_radiador():
     A = []
     for i, z in enumerate(Zs): T, e = tramo_radiador(D, h, .050, 11, sem=5 + i, bis=(-.36, .36)); A += [poner(q, Tr(0, 0, z)) for q in plano(T)]
     F = lambda x, z, y=.026: marco((x, -y, z), N); B2 = lambda x, z, y=.026: marco((x, y, z), Y)
-    A += [calm("polvo_gris", F(1.2, -3.7), .9), calm("negro_chorreado_0", F(2.1, .6), 1.1), calm("rasponazo_1", F(.8, 3.6), .5), calm("serie_9", F(1.5, 4.7), .16), calm("quemadura_0", B2(1.3, -.4), .7), calm("polvo_gris", B2(1.9, 3.3), 1.0), cinta(.5, .12, "cinta_plata", F(1.9, -4.4, .0255), sem=4), cinta(.4, .11, "mli_ambar", F(.9, .9, .0255), sem=7)]
+    A += [calm("rasponazo_1", F(.8, 3.6), .5), calm("serie_9", F(1.5, 4.7), .16), cinta(.5, .12, "cinta_plata", F(1.9, -4.4, .0255), sem=4), cinta(.4, .11, "mli_ambar", F(.9, .9, .0255), sem=7)]
+    A += [lin(barra("g", (x, 0, -L / 2 + .10), (x, 0, L / 2 - .10), .014, "titanio", 6)) for x in (.02, D - .02)]
     return [fija, armar("est_radiador__panel", A, e, f, L, .5, ao=.3)]
+
+@conjunto
+def tanque_ext(R, a, z0, z1, r, f, mt="aluminio", sem=0):
+    """Tanque largo adosado al casco: cuerpo con casquetes, zunchos y toma."""
+    c = Vector(pol(R, a)); h = r * .75; m = 6; cap = [(r * math.sin(math.pi / 2 * i / m), h - h * math.cos(math.pi / 2 * i / m)) for i in range(1, m + 1)]; p = [(0, z0)] + [(x, z0 + z) for x, z in cap] + [(x, z1 - z) for x, z in cap[::-1]] + [(0, z1)]
+    O = [lin(poner(torno("t", p, mt, 24, suave=50), Tr(c.x, c.y)))]
+    for k in (.16, .5, .84): z = z0 + (z1 - z0) * k; O.append(zc(poner(torno("z", [(r - .004, z - .035), (r + .014, z - .03), (r + .014, z + .03), (r - .004, z + .035)], "aluminio_cepillado" if mt != "aluminio_cepillado" else "pintura_gris", 24, suave=30), Tr(c.x, c.y)), f(z)))
+    O += [zc(q, f(z1)) for q in [poner(torno("n", [(.05, z1 - .03), (.05, z1 + .05), (.03, z1 + .06), (0, z1 + .06)], "titanio", 10, suave=30), Tr(c.x, c.y)), tubo("p", [(c.x, c.y, z1 + .04), (c.x, c.y, z1 + .13), tuple(pol(R - r - .06, a, z1 + .13))], .018, "inox_usado", 7, curva=.05)]]
+    return O
+
+@P.pieza("est_carga")
+def est_carga():
+    D, L = medidas("est_carga"); R = D / 2; rc, r1, rs = 1.50, 1.45, 1.17; zs_ = 11.3; k = zs_ / L; z0, zA, zB, zC, zD, zE = .34, 1.55, 5.75, 8.35, 9.05, 10.0
+    a0, a1, b0, b1 = zA + .35, zB - .30, zB + .25, zC - .25; tot = a1 - a0 + b1 - b0
+    f = lambda z: k * (min(max(z - a0, 0), a1 - a0) + min(max(z - b0, 0), b1 - b0)) / tot if z < 12.18 else k + (1 - k) * min(1, (z - 12.18) / .24)
+    Q = lambda q, z: zc(q, f(z)); O = []
+    # popa: puerto trasero, dos motores y manta dorada
+    O += puerto_cono(marco((0, 0, 0), (0, 0, -1)), .70, .30, sem=5) + [torno("t", [(.70, .24), (.72, .30), (.78, .62), (.80, .80)], "mli_plata", 32, suave=60), torno("a", [(R - .10, z0 + .02), (R - .10, z0), (R, z0 + .003), (R, z0 + .14), (R - .03, z0 + .15)], "aluminio", 60, suave=30), arrugar(torno("f", [(R - .10, z0 + .01), (R - .12, z0 + .30)] + rec(R - .16, z0 + .34, .78, .74, 6), "mli_plata", 56, suave=70), .012, .13, 8), pern_cil(R - .002, z0 + .07, 30, .013)]
+    for a in (0, 180): M = marco(pol(1.36, a, .60), (0, 0, -1)); O += tobera(.075, .23, .50, "niobio", 24, 6, M) + [disco(.18, .14, "titanio", 24, z=-.20, M=M), poner(torno("e", [(.27, .0), (.30, .02), (.32, .05), (.30, .08)], "aluminio", 24), M @ Tr(0, 0, -.10))] + cano([M @ Vector((.14, 0, -.08)), M @ Vector((.28, .02, .02)), M @ Vector((.40, .05, -.12))], .020, "inox_usado")
+    for a in (52, 128, 232, 308): O += asa(.6, .08, .017, "pintura_amarilla", marco(pol(1.2, a, .705), (0, 0, -1)) @ Rot(90 - a))
+    O += coraza(R, [z0 + .15, zA], 12, f, "librea_mate", sem=16, seg=5, mezcla=.3)
+    for a in (22, 112, 202, 292): O += racimo(mc(R, a, 1.0))
+    O.append(zc(torno("s", [(R - .02, zA - .03), (R, zA), (R, zA + .05), (rc - .02, zA + .09)], "aluminio", 60, suave=30), 0))
+    # cuerpo angosto con ocho tanques al costado
+    O.append(lin(manta_cil(rec(rc - .012, zA + .02, rc - .012, zB, 12), 0, 360, 48, .014, "tela_gris", 3, qa=30, qz_=4, borde=0, prof=.016)))
+    for z in (zA + .72, (zA + zB) / 2, zB - .55): O.append(Q(torno("m", [(rc - .03, z - .05), (1.62, z - .04), (1.62, z + .04), (rc - .03, z + .05)], "aluminio", 48, suave=30), z))
+    for i in range(4):
+        for s in (-1, 1): O += tanque_ext(1.80, 45 + 90 * i + s * 10.5, zA + .20 + .06 * (i % 2), zB - .32, .235, f, ("aluminio_cepillado", "pintura_gris", "mli_plata", "pintura_vieja")[(i + (s > 0)) % 4], i)
+    for a, m in ((90, "pintura_blanca"), (270, "pintura_blanca")):   # radiadores chicos entre los tanques
+        O += [lin(losa([(1.70, zA + .35), (1.70, zB - .45)], a - 17, a + 17, .028, m, 6, .006)), lin(repetir(nervio([(1.728, zA + .42), (1.728, zB - .52)], zA + .42, zB - .52, .045, .012, m), [Rot(a - 14 + 7 * i) for i in range(5)], 20))] + [Q(repetir(bl((.05, .05, .26), "aluminio", (0, 0, -.09)), [mc(1.70, a + d, z) for d in (-13, 13)]), z) for z in (zA + .72, (zA + zB) / 2, zB - .55)]
+    for a in (0, 180): O += baranda(rc, a, zA + 1.2, 1.5, n=2) + baranda(rc, a, zB - 1.2, 1.5, n=2)
+    O += haz(rc, 8, zA + .1, zB - .1, f, nc=5) + haz(rc, 188, zA + .1, zB - .1, f, ("hollin", "goma", "cobre"), nc=5) + [Q(caja_mli((.42, .62, .26), "mli_oro", n=6, amp=.012, sem=3, M=mc(rc, 352, 3.2) @ Tr(0, 0, .11)), 3.2)] + caja_ext(rc, 172, 4.3, .36, .50, .20, "pintura_gris", 2, sem=2)
+    # cuerpo grande con radiadores blancos y paneles recogidos
+    O += [Q(torno("s", [(rc - .02, zB - .10), (R - .02, zB - .02), (R + .006, zB + .02), (R + .006, zB + .09), (R - .03, zB + .10)], "aluminio", 60, suave=30), zB)]; O.append(lin(manta_cil(rec(R - .012, zB + .08, R - .012, zC, 9), 0, 360, 60, .014, "tela_traje", 6, qa=30, qz_=3, borde=0, prof=.016)))
+    for q0, q1 in ((112, 160), (292, 340)): O += [lin(losa([(R + .004, zB + .25), (R + .004, zC - .20)], q0, q1, .030, "pintura_blanca", 10, .008)), lin(repetir(nervio([(R + .034, zB + .32), (R + .034, zC - .27)], zB + .32, zC - .27, .05, .014, "pintura_blanca"), [Rot(q0 + 4 + (q1 - q0 - 8) * i / 6) for i in range(7)], 20))]
+    for a in (90, 270):
+        M = mc(R - .02, a, (zB + zC) / 2); O += [lin(bl((.50, 2.1, .10), "aluminio", M=M @ Tr(0, 0, .05), b=.01)), lin(repetir(bl((.44, 2.0, .014), "panel_solar_oro", b=0), [M @ Tr(0, 0, .115 + .022 * i) for i in range(8)])), lin(bl((.48, 2.06, .03), "pintura_blanca", M=M @ Tr(0, 0, .302), b=.006))] + [Q(bl((.54, .07, .30), "aluminio", M=M @ Tr(0, y, .16), b=.008), (zB + zC) / 2 + y) for y in (-.72, .72)]   # paneles solares recogidos
+    for a, z, r_, b in ((20, 6.8, .20, 0), (200, 7.3, .20, 180), (345 - 180, 6.4, .14, 0)): O += ojo(R, a, z, r_, bis=b)
+    for a, z, l in ((8, 7.1, 1.4), (38, 7.0, 1.6), (188, 6.9, 1.6), (222, 7.1, 1.5), (68, 7.3, 1.0), (248, 6.8, 1.0)): O += baranda(R + .004, a, z, l)
+    O += caja_ext(R, 52, 7.4, .60, .56, .24, "pintura_vieja", 3) + caja_ext(R, 235, 7.6, .64, .50, .22, "pintura_gris", 3, sem=2) + caja_ext(R, 354, 7.6, .50, .52, .20, "librea", 2, sem=1) + [Q(q, 6.5) for q in grampon(mc(R, 210, 6.35), .20)]
+    # cono, cuerpo chico y compartimiento esferico
+    O.append(Q(manta_cil(rec(R - .012, zC, r1 - .010, zD, 4), 0, 360, 60, .013, "tela_gris", 4, qa=30, borde=0, prof=.016), zC)); O += [Q(torno("a", [(q - .05, z - .05), (q + .006, z - .04), (q + .006, z + .04), (q - .05, z + .06)], "aluminio", 60, suave=30), zC) for q, z in ((R, zC), (r1, zD))]
+    P_ = lambda q: zc(q, f(zs_)); O += [P_(q) for q in coraza(r1, [zD + .05, zE - .02], 10, f, "librea", sem=8, seg=5, mezcla=.25)] + [P_(torno("a", [(r1 - .04, zE - .05), (r1 + .008, zE - .04), (r1 + .008, zE + .03), (r1 - .04, zE + .04)], "aluminio", 48, suave=30)), P_(arrugar(torno("d", rec(r1 - .01, zE, .98, zE + .38, 5) + [(.86, zE + .43), (.72, zE + .50)], "mli_oro", 48, suave=70), .010, .13, 2)), P_(arrugar(torno("s", [(rs * math.cos(gr(t)), zs_ + rs * math.sin(gr(t))) for t in range(-52, 53, 8)], "tela_gris", 48, suave=80), .010, .16, 8)), P_(torno("s", [(rs + .012, zs_ - .05), (rs + .020, zs_ - .04), (rs + .020, zs_ + .04), (rs + .012, zs_ + .05)], "aluminio", 48, suave=30))]
+    O += [P_(q) for q in puerto_cono(mc(1.30, 0, zs_), .70, .34, sem=3)]
+    for a in (90, 180, 270): M = mc(rs - .02, a, zs_ + .02); O += [P_(q) for q in [disco(.44, .06, "aluminio", 32, M=M), disco(.37, .10, "pintura_blanca" if a != 180 else "pintura_crema", 28, M=M), pern([M @ Rot(45 * i) @ Tr(.405, 0, .06) for i in range(8)], .013), poner(tubo("m", [(-.14, 0, .10), (-.14, 0, .16), (.14, 0, .16), (.14, 0, .10)], .013, "pintura_amarilla", 8, curva=.03), M)]]
+    O += [zfun(q, lambda x, y, z: f(max(12.19, z))) for q in [torno("n", [(.98, zs_ + .61), (.86, zs_ + .76), (.76, zs_ + .94), (.73, zs_ + 1.16)], "tela_gris", 40, suave=60)]] + [zc(q, 1) for q in puerto_cono(marco((0, 0, L), Z), .70, .20, sem=4)]
+    for a in (45, 135, 225, 315): O += [P_(q) for q in asa(.7, .07, .015, "pintura_amarilla", mc(rs + .005, a, zs_ + .02) @ Rot(90), n=1)] + [Q(q, zC) for q in asa(.7, .08, .016, "pintura_amarilla", mc((R + r1) / 2 + .01, a + 20, (zC + zD) / 2, math.degrees(math.atan2(R - r1, zD - zC))) @ Rot(90), n=0)]
+    O += [P_(q) for q in caja_ext(r1, 60, 9.5, .50, .46, .18, "pintura_vieja", 2) + caja_ext(r1, 240, 9.5, .46, .50, .20, "aluminio_negro", 2, sem=3) + baranda(r1, 20, 9.5, .7) + baranda(r1, 160, 9.5, .7) + foco(mc(.925, 60, 12.0, 37), 60, "espejo")]
+    M = mc((R + r1) / 2, 300, (zC + zD) / 2, 40); p = M @ Vector((0, 0, .5)); O += [Q(q, zC) for q in [disco(.12, .05, "aluminio", 18, M=M), barra("m", tuple(M.to_translation()), tuple(p), .032, "aluminio", 10)] + reflector_p(.36, .24, "pintura_blanca", "carbono_mate", marco(p + pol(.08, 300, .04), pol(.8, 300, .6)), n=28, cost=6)]
+    for a, z, l, inc in ((70, 1.4, 1.1, 40), (250, 1.4, 1.1, 40), (100, zC + .3, .8, 55)): b = mc(R - (.0 if z < 5 else .24), a, z).to_translation(); O += [Q(q, z) for q in [torno_en([(.05, -.02), (.05, .06), (.025, .10), (0, .10)], "aluminio", marco(b, pol(1, a))), barra("v", tuple(b), tuple(b + pol(math.cos(gr(inc)), a, math.sin(gr(inc))) * l), .009, "titanio", 6)]]
+    O += [calc("placa_general", R + .006, 28, 6.4, .15), calc("serie_6", R, 78, 1.3, .24), calc("hipergolico", R, 168, 1.3, .16), calc("no_pisar", R + .036, 136, 7.4, .13), calc("polvo_gris", R + .036, 316, 6.6, .9), calc("negro_chorreado_0", R, 22, 1.62, .5), calc("negro_chorreado_1", R, 202, 1.62, .5), cinta_cil(R + .006, 178, 7.9, .7, .15, "cinta_plata", 12, sem=3), cinta_cil(R + .006, 60, 6.2, .5, .12, "mli_ambar", 60, sem=5), cinta_cil(rc + .006, 200, 2.6, .5, .12, "kevlar", -25, sem=8)]
+    return [armar("est_carga", O, pila(L), f, L, kmin=.72, ao=.6)]
 
 if __name__ == "__main__": P.main()

@@ -1,0 +1,350 @@
+[
+ {
+  "id": "agua_primera",
+  "name": ["Primera botella","First Bottle"],
+  "desc": ["Una botella, tres aletas de caja de zapatos y un poco de arcilla en la punta para que no se dé vuelta.","One bottle, three shoebox fins and a bit of clay in the tip so it doesn't flip."],
+  "cat": "agua",
+  "lugar": "patio",
+  "trabajos": ["primera","unamas"],
+  "medido": {
+   "masa": 0.86240000000000006,
+   "largo": 0.58999999999999997,
+   "piezas": 7,
+   "costo": 0,
+   "alto": 55,
+   "vel": 54,
+   "mach": 0.16,
+   "g": 58,
+   "aire": 7,
+   "lejos": 18
+  }
+ },
+ {
+  "id": "agua_paracaidas",
+  "name": ["Medusa","Jellyfish"],
+  "desc": ["Un temporizador de cocina suelta la bolsa cerca del punto más alto. Roja, para el cumple de Nico.","A kitchen timer lets the bag out near the top. Red, for Nico's birthday."],
+  "cat": "agua",
+  "lugar": "patio",
+  "trabajos": ["paracaidas","arbol","rojo","invernadero"],
+  "medido": {
+   "masa": 0.86919999999999997,
+   "largo": 0.59999999999999998,
+   "piezas": 10,
+   "costo": 4,
+   "alto": 52,
+   "vel": 50,
+   "mach": 0.14999999999999999,
+   "g": 51,
+   "aire": 19,
+   "lejos": 49,
+   "toque": 2.7000000000000002
+  }
+ },
+ {
+  "id": "agua_camara",
+  "name": ["Ojo de pez","Fisheye"],
+  "desc": ["Lleva una cámara chiquita pegada al costado. Sirve para encontrar goteras.","Carries a tiny camera on its side. Good for finding leaks."],
+  "cat": "agua",
+  "lugar": "patio",
+  "trabajos": ["gotera"],
+  "medido": {
+   "masa": 0.87719999999999998,
+   "largo": 0.59999999999999998,
+   "piezas": 11,
+   "costo": 29,
+   "alto": 57,
+   "vel": 56,
+   "mach": 0.16,
+   "g": 60,
+   "aire": 27,
+   "lejos": 69,
+   "toque": 2.8999999999999999
+  }
+ },
+ {
+  "id": "agua_huevo",
+  "name": ["Gallina voladora","Flying Hen"],
+  "desc": ["Un huevo crudo, goma espuma y mucha fe.","One raw egg, some foam and a lot of faith."],
+  "cat": "agua",
+  "lugar": "patio",
+  "trabajos": ["feria"],
+  "medido": {
+   "masa": 0.90869999999999995,
+   "largo": 0.77000000000000002,
+   "piezas": 9,
+   "costo": 6,
+   "alto": 46,
+   "vel": 66,
+   "mach": 0.19,
+   "g": 82,
+   "aire": 19,
+   "lejos": 44,
+   "toque": 2.8999999999999999
+  }
+ },
+ {
+  "id": "agua_record",
+  "name": ["Doble o nada","Double or Nothing"],
+  "desc": ["Dos botellas unidas boca con boca: el doble de aire para pasar los cien metros.","Two bottles joined mouth to mouth: twice the air to get past a hundred meters."],
+  "cat": "agua",
+  "lugar": "patio",
+  "trabajos": ["record"],
+  "medido": {
+   "masa": 1.1054999999999999,
+   "largo": 0.93999999999999995,
+   "piezas": 10,
+   "costo": 3,
+   "alto": 106,
+   "vel": 104,
+   "mach": 0.29999999999999999,
+   "g": 109,
+   "aire": 10,
+   "lejos": 36
+  }
+ },
+ {
+  "id": "modelo_a",
+  "name": ["Carnet 47","Member 47"],
+  "desc": ["Tubo de cartón, aletas de balsa y un motor C. Con esa arcilla en la punta sube justo a doscientos metros.","Cardboard tube, balsa fins and a C motor. With that clay in the nose it tops out right at two hundred meters."],
+  "cat": "modelo",
+  "lugar": "club",
+  "trabajos": ["carnet","exacto"],
+  "medido": {
+   "masa": 0.077200000000000005,
+   "largo": 0.40000000000000002,
+   "piezas": 10,
+   "costo": 14,
+   "dv": 123,
+   "alto": 199,
+   "vel": 72,
+   "mach": 0.20999999999999999,
+   "g": 17,
+   "aire": 91,
+   "lejos": 285,
+   "toque": 2.7999999999999998
+  }
+ },
+ {
+  "id": "modelo_largo",
+  "name": ["Panadero","Dandelion"],
+  "desc": ["Gordo, liviano y con mucha tela. Baja como una semilla.","Fat, light and with plenty of cloth. It comes down like a seed."],
+  "cat": "modelo",
+  "lugar": "club",
+  "trabajos": ["flotar"],
+  "medido": {
+   "masa": 0.083900000000000002,
+   "largo": 0.46000000000000002,
+   "piezas": 9,
+   "costo": 16,
+   "dv": 112,
+   "alto": 178,
+   "vel": 65,
+   "mach": 0.19,
+   "g": 16,
+   "aire": 84,
+   "lejos": 256,
+   "toque": 2.8999999999999999
+  }
+ },
+ {
+  "id": "modelo_huevo",
+  "name": ["Paloma mensajera","Carrier Pigeon"],
+  "desc": ["Bahía transparente para una carta o un huevo y un paracaídas grande para que el viento haga el resto.","A clear bay for a letter or an egg and a big parachute so the wind does the rest."],
+  "cat": "modelo",
+  "lugar": "club",
+  "trabajos": ["correo"],
+  "medido": {
+   "masa": 0.28389999999999999,
+   "largo": 0.69999999999999996,
+   "piezas": 11,
+   "costo": 48,
+   "dv": 102,
+   "alto": 192,
+   "vel": 58,
+   "mach": 0.17000000000000001,
+   "g": 11,
+   "aire": 78,
+   "lejos": 210,
+   "toque": 3.6000000000000001
+  }
+ },
+ {
+  "id": "modelo_dos",
+  "name": ["Relevo","Relay"],
+  "desc": ["El motor de abajo no lleva retardo: con el último suspiro prende al de arriba y se cae solo.","The bottom motor has no delay: with its last breath it lights the one above and drops away."],
+  "cat": "modelo",
+  "lugar": "club",
+  "trabajos": ["dosetapas"],
+  "medido": {
+   "masa": 0.1011,
+   "largo": 0.42999999999999999,
+   "piezas": 16,
+   "costo": 19,
+   "dv": 280,
+   "alto": 399,
+   "vel": 109,
+   "mach": 0.32000000000000001,
+   "g": 22,
+   "aire": 179,
+   "lejos": 632,
+   "toque": 2.3999999999999999
+  }
+ },
+ {
+  "id": "modelo_g",
+  "name": ["Torbellino","Whirlwind"],
+  "desc": ["Motor G de compuesto, aletas de contrachapado y medio kilómetro de altura.","Composite G motor, plywood fins and half a kilometer of altitude."],
+  "cat": "modelo",
+  "lugar": "club",
+  "trabajos": ["torneo"],
+  "medido": {
+   "masa": 0.47749999999999998,
+   "largo": 1.02,
+   "piezas": 12,
+   "costo": 63,
+   "dv": 307,
+   "alto": 608,
+   "vel": 200,
+   "mach": 0.58999999999999997,
+   "g": 21,
+   "aire": 113,
+   "lejos": 411,
+   "toque": 6
+  }
+ },
+ {
+  "id": "hp_cert1",
+  "name": ["Primer examen","First Exam"],
+  "desc": ["Motor H, tubo de fibra y un altímetro que abre arriba. Nada raro: la idea es que Ramiro firme.","H motor, fiberglass tube and an altimeter that opens at the top. Nothing fancy: the idea is for Ramiro to sign."],
+  "cat": "potencia",
+  "lugar": "desierto",
+  "trabajos": ["cert1"],
+  "medido": {
+   "masa": 0.87839999999999996,
+   "largo": 1.1799999999999999,
+   "piezas": 11,
+   "costo": 196,
+   "dv": 208,
+   "alto": 842,
+   "vel": 180,
+   "mach": 0.54000000000000004,
+   "g": 22,
+   "aire": 175,
+   "lejos": 713,
+   "toque": 5.2000000000000002
+  }
+ },
+ {
+  "id": "hp_cert2",
+  "name": ["Cazanubes","Cloud Chaser"],
+  "desc": ["Dos paracaídas: el chico en el punto más alto y el grande a doscientos metros del suelo, para no ir a buscarlo a otra provincia.","Two parachutes: the small one at the top and the big one two hundred meters up, so you don't have to fetch it from another state."],
+  "cat": "potencia",
+  "lugar": "desierto",
+  "trabajos": ["cert2","nube"],
+  "medido": {
+   "masa": 2.5899000000000001,
+   "largo": 1.3600000000000001,
+   "piezas": 13,
+   "costo": 366,
+   "dv": 728,
+   "alto": 3080,
+   "vel": 493,
+   "mach": 1.48,
+   "g": 34,
+   "aire": 337,
+   "lejos": 1591,
+   "toque": 5.7999999999999998
+  }
+ },
+ {
+  "id": "hp_mach",
+  "name": ["Trueno","Thunderclap"],
+  "desc": ["Cuatro centímetros de diámetro y un motor J entero atrás. Todo lo que no empuja, sobra.","Four centimeters across with a whole J motor behind it. If it doesn't push, it's not there."],
+  "cat": "potencia",
+  "lugar": "desierto",
+  "trabajos": ["mach"],
+  "medido": {
+   "masa": 1.2015,
+   "largo": 0.91000000000000003,
+   "piezas": 13,
+   "costo": 217,
+   "dv": 690,
+   "alto": 2390,
+   "vel": 493,
+   "mach": 1.48,
+   "g": 43,
+   "aire": 163,
+   "lejos": 733,
+   "toque": 6.5999999999999996
+  }
+ },
+ {
+  "id": "hp_hibrido",
+  "name": ["Carcajada","Belly Laugh"],
+  "desc": ["Goma y gas de la risa: se prende, se apaga y se puede volver a llenar en la misma tarde.","Rubber and laughing gas: it lights, it shuts down, and you can refill it the same afternoon."],
+  "cat": "potencia",
+  "lugar": "desierto",
+  "trabajos": ["hibrido"],
+  "medido": {
+   "masa": 15.2959,
+   "largo": 2.5899999999999999,
+   "piezas": 12,
+   "costo": 1445,
+   "dv": 968,
+   "alto": 5306,
+   "vel": 677,
+   "mach": 2.0499999999999998,
+   "g": 27,
+   "aire": 454,
+   "lejos": 2393,
+   "toque": 5.9000000000000004
+  }
+ },
+ {
+  "id": "hp_cert3",
+  "name": ["Gavilán","Sparrowhawk"],
+  "desc": ["Motor M en una célula de diámetro mínimo. Pasa los dos mil kilómetros por hora y vuelve colgado de siete metros de tela.","M motor in a minimum-diameter airframe. Goes past two thousand kilometers per hour and comes home under seven meters of cloth."],
+  "cat": "potencia",
+  "lugar": "desierto",
+  "trabajos": ["cert3"],
+  "medido": {
+   "masa": 14.112,
+   "largo": 2.21,
+   "piezas": 14,
+   "costo": 1324,
+   "dv": 952,
+   "alto": 5436,
+   "vel": 588,
+   "mach": 1.79,
+   "g": 18,
+   "aire": 437,
+   "lejos": 2178,
+   "toque": 6.7999999999999998
+  }
+ },
+ {
+  "id": "hp_estrato",
+  "name": ["Mediodía negro","Black Noon"],
+  "desc": ["Un O empuja y un N remata. Soltá la primera apenas se apague (a los 7 s) y aguantá hasta los 24 para encender la segunda: antes hay tanto aire que la fibra se cocina. Pintura pulida: cada raya cuesta metros.","An O pushes and an N finishes the job. Drop the first stage as soon as it burns out (at 7 s) and hold until 24 to light the second: any earlier and there is so much air the fiberglass cooks. Polished paint: every scratch costs meters."],
+  "cat": "potencia",
+  "lugar": "desierto",
+  "trabajos": ["estrato"],
+  "vuelo": {
+   "etapas": [7.2999999999999998,24]
+  },
+  "medido": {
+   "masa": 44.832000000000001,
+   "largo": 3.7200000000000002,
+   "piezas": 25,
+   "costo": 3807,
+   "dv": 1900,
+   "alto": 32204,
+   "vel": 933,
+   "mach": 3.1800000000000002,
+   "g": 21,
+   "aire": 1112,
+   "lejos": 6175,
+   "toque": 6.4000000000000004
+  }
+ }
+]

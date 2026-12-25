@@ -1,0 +1,26 @@
+// Ignis — reparto de plantas y piedras sobre el terreno. Una celda da siempre lo mismo, asi que el dibujo (gfx/scatter) y los choques ven las mismas piedras.
+#pragma once
+#include "sim/terrain.h"
+
+namespace ig {
+
+enum class SpKind : u8 { Grass, Fern, Bush, Tree, Log, Rock };
+struct Species { const char* mesh; SpKind kind; vec3 lo, hi; };          // lo, hi: caja solida de la malla a escala 1 (tronco en los arboles, piedra entera en las rocas)
+constexpr int SPECIES = 37, SCATTER_LAYERS = 3;
+const Species& species(int i);
+
+struct ScatterItem { vec3 p; float s; quat q; vec3 tint; float rank, seed; u8 sp; };   // p: respecto del origen de la celda (ejes del planeta); tint: albedo del suelo; rank: 0..1, con la distancia se dejan de dibujar primero los de rank alto
+struct ScatterCell { dvec3 o; float r = 0; std::vector<ScatterItem> v; };
+struct ScatterLayer { double cell; int grid; double view; };             // lado de la celda (m), candidatos por lado, alcance del dibujo (m)
+const ScatterLayer& scatterLayer(BodyId b, int L);                       // 0: arboles y penascos, 1: matas y piedras, 2: pasto y piedritas
+int scatterSide(BodyId b, int L);                                        // celdas por lado en cada cara del cubo
+u64 scatterKey(BodyId b, int L, const dvec3& dir); dvec3 scatterDir(BodyId b, u64 key); inline int scatterLayerOf(u64 key) { return (int)(key >> 60) & 3; }
+void scatterCell(BodyId b, u64 key, ScatterCell& out);                   // se puede llamar desde cualquier hilo
+double rockDensity(BodyId b, double D, double w);                        // piedras de mas de D metros por m2; w: 0 llanura vieja, 1 eyeccion fresca
+
+// Piedras de mas de 35 cm y troncos de arboles cerca de un punto, para chocar.
+struct Obstacle { dvec3 c, half; dquat q; bool trunk = false; };         // elipsoide (piedra) o caja parada (tronco), en ejes fijos al planeta
+void rocksNear(BodyId b, const dvec3& dir, double radius, std::vector<Obstacle>& out);
+double obstacleGap(const Obstacle& o, const dvec3& p, dvec3& n);         // distancia con signo a la superficie y normal hacia afuera
+
+} // namespace ig

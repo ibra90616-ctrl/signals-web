@@ -1,0 +1,9 @@
+// Plantas y piedras sueltas (gfx/scatter). Cada instancia ocupa 32 bytes y su posicion es respecto del origen de su pagina de 64.
+struct Dis { vec4 p; uvec2 q; uint d, e; };                         // posicion + escala; cuaternion (snorm16); especie | tinte RGB (raiz del albedo); orden de poda, semilla (unorm16)
+layout(std430, binding = 0) readonly buffer Diss { Dis dis[]; };
+layout(std430, binding = 2) readonly buffer Pags { vec4 pag[]; };    // origen relativo a la camara, alcance (m)
+uniform vec4 uEsp[40];                                              // por especie: radio, altura del centro, clase (0 pasto, 1 mata, 2 arbol, 3 piedra), distancia donde empieza la poda
+vec4 cuat(uvec2 q) { return vec4(unpackSnorm2x16(q.x), unpackSnorm2x16(q.y)); }
+vec3 gira(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+// Cuanto se achica segun la distancia; 0 = no se dibuja. La poda saca primero las de orden alto y las que quedan crecen un poco.
+float encoge(float d, float V, float ord, vec4 E) { float w = 1. - smoothstep(V * .86, V, d); if (E.z < 2.5) { float f = clamp(E.w / max(d, .1), .28, 1.); w *= clamp((f * 1.07 - ord) / .07, 0., 1.); if (E.z < .5) w *= 1. + .6 * (1. - f); } return w; }

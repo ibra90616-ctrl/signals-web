@@ -38,7 +38,7 @@ struct VPart {
     bool flip = false, onSide = false, off = false, stby = false;                         // flip: tras un acople el arbol se recorre al reves y 'at' dice como se engancha el PADRE en esta pieza; onSide: cuelga del costado de otra; off: apagada a mano; stby: motor en espera mientras la nave esta acoplada a otra que manda
     int ownNode() const { return flip ? at.pn : at.cn; } int parNode() const { return flip ? at.cn : at.pn; }   // nudo propio y nudo del padre de la union, sin importar el sentido
     double Ja = 0, Jm = 0, Jt = 0, JaU = 0, JaL = 0; int Ju = -1; dvec3 Jp, Jn; bool jside = false;                      // union con el padre: resistencia, lugar y normal hacia afuera del padre; Ju, JaU, JaL: pieza de arriba y compresion que aguanta cada lado
-    bool is(PT t) const { return def->type == t; } double propMass() const { return ox + fu; }
+    bool is(PT t) const { return def->type == t; } bool corta() const { return is(PT::Decoupler) || (stage > 0 && is(PT::Struct) && def->id == "acople_modelo"); } double propMass() const { return ox + fu; }
     dvec3 at3(const dvec3& l) const { return pos + rot * l; } void specs();
 };
 
