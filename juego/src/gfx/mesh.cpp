@@ -32,8 +32,8 @@ bool MeshLib::loadPack(const std::string& file) {
             size_t a = v_.size(); v_.resize(a + nv); memcpy((void*)&v_[a], vb8.data(), vb8.size()); size_t c = i_.size(); i_.resize(c + ni); memcpy(&i_[c], ib8.data(), ib8.size());
             for (size_t k = a; k < v_.size(); k++) { Vertex& q = v_[k]; q.mat = (u8)(q.mat < mm.size() ? mm[q.mat] : 0); if (m->lods == 1) m->box.add(q.pos); u32 fl = mats[q.mat].flags; if (fl & (MF_GLASS | MF_WATER)) m->blend = true; if (fl & MF_DECAL) m->decal = true; if (fl & MF_PAINT) m->paintable = true; }
         }
-        m->center = m->box.center(); m->radius = length(m->box.ext());
-        for (auto& s : jm["enganches"].arr()) { Socket k; k.name = s["n"].str(); k.pos = jv3(s["p"]); auto& r = s["r"]; if (r.size() == 4) k.rot = quat((float)r[(size_t)0].num(), (float)r[1].num(), (float)r[2].num(), (float)r[3].num()); k.size = (float)s["s"].num();
+        m->center = m->box.center(); m->radius = length(m->box.ext()); m->kmin = (float)m->extra["kmin"].num(0); m->centered = m->extra["centrada"].num(0) > 0; m->axX = m->extra["eje"].str() == "x"; if (m->axX) for (int q = 0; q < m->lods; q++) for (u32 w = 0; w < m->lod[q].verts; w++) v_[m->lod[q].baseVertex + w].flags |= 4;
+        for (auto& s : jm["enganches"].arr()) { Socket k; k.axX = m->axX; k.name = s["n"].str(); k.pos = jv3(s["p"]); auto& r = s["r"]; if (r.size() == 4) k.rot = quat((float)r[(size_t)0].num(), (float)r[1].num(), (float)r[2].num(), (float)r[3].num()); k.size = (float)s["s"].num();
             const Json& z = m->extra["zonas"][k.name.c_str()]; if (!z.isNull()) k.zone = (float)z.num(); else if (m->baseLen > 0 && m->lods) { const MeshLod& L = m->lod[0]; float best = 1e30f; for (u32 q = 0; q < L.verts; q++) { const Vertex& w = v_[L.baseVertex + q]; vec3 e = w.pos - k.pos; float d = dot(e, e); if (d < best) { best = d; k.zone = w.zone / 255.f; } } }   // sin dato: la del vertice mas cercano
             m->sockets.push_back(k); }
         for (auto& h : jm["casco"].arr()) m->hull.push_back(jv3(h));

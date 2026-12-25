@@ -7,9 +7,19 @@ out vec2 vUv; flat out uint vMat;
 #else
 out vec3 vPos, vN, vT, vLoc, vNl; out vec2 vUv; out vec4 vCol, vCl, vPr; flat out uvec2 vMat; flat out uint vI; flat out float vSg;
 #endif
+// Paracaidas: la forma sale de cuanto se inflo (par.y), el largo de cuerdas (par.z, en diametros) y el tiempo. Unidades: un diametro nominal. Origen donde se juntan las cuerdas, +Z hacia la copa.
+vec3 copa(float u, float v, float g, float Ll, float t) {
+    float a = u * 6.2831853, b = abs(sin(a * 12.)), fi = v * 1.70, am = mix(.050, .0055, g), g1 = clamp(g * 1.6 - v * .6 * (1. - g), 0., 1.);
+    float rF = .35 * sin(fi) * (.955 + .085 * b * sin(fi)), rS = .030 + .020 * b + .012 * v, zF = .235 * cos(fi), zS = (1. - v) * .46; float r = mix(rS, rF * (1. + .025 * sin(t * 3.1)), g1), z = mix(zS, zF, g1);
+    float o = sin(a * 3. + t * 8.7) * .6 + sin(a * 5. - t * 13.1 + v * 7.) * .4, o2 = sin(a * 2. - t * 6.3 + v * 9.) * .6 + sin(a * 7. + t * 15.) * .4; r += am * v * o * (.4 + b); z += am * .7 * v * o2; float sk = mix(.05, .345, g); return vec3(r * cos(a), r * sin(a), sqrt(max(Ll * Ll - sk * sk, .01)) + z);
+}
 void main() {
-    uint k = aInst + uBase; Inst I = inst[k]; float z = float(aMat.y) / 255.; vec3 p = aPos * I.par.x; vec3 n = octD(aNrm); float w = mix(1., I.par.z, z); p.xy *= w; p.z += z * I.par.y;
-    if (I.par.w > 0.) n = normalize(vec3(n.xy, n.z * I.par.w)); // conos estirados
+    uint k = aInst + uBase; Inst I = inst[k]; float z = float(aMat.y) / 255.; vec3 p = aPos * I.par.x; vec3 n = octD(aNrm); float w = mix(1., I.par.z, z); if ((aMat.z & 4u) != 0u) p.x += z * I.par.y; else { p.xy *= w; p.z += z * I.par.y; }
+    if (I.par.w != 0.) n = normalize(vec3(n.xy, n.z + I.par.w * length(n.xy))); // conos estirados
+    if ((aMat.z & 8u) != 0u) { // tela y cuerdas de paracaidas
+        float g = I.par.y, L = I.par.z, t = uT.x + I.ext.w * 17.; if (aPos.z < .5) { p = copa(aPos.x, aPos.y, g, L, t); vec3 e1 = copa(aPos.x + .004, aPos.y, g, L, t) - p, e2 = copa(aPos.x, aPos.y + .02, g, L, t) - p; n = normalize(cross(e2, e1) + vec3(0, 0, 1e-6)); if (dot(n, vec3(p.xy, p.z - sqrt(max(L * L - .1, .01)) + .05)) < 0.) n = -n; p *= I.par.x; }
+        else { vec3 s = copa(aPos.x, 1., g, L, t); float h = aPos.y - 1.; p = s * (1. - h); p.xy += .006 * sin(h * 3.1416) * vec2(sin(t * 5. + aPos.x * 40.), cos(t * 4. + aPos.x * 31.)); p *= I.par.x; float di = length(vec3(dot(I.m0, vec4(p, 1)), dot(I.m1, vec4(p, 1)), dot(I.m2, vec4(p, 1)))), q = (aPos.z - 1.) * 6.2831853; n = vec3(cos(q), sin(q), 0); p += n * max(.00045 * I.par.x, di * .00042); }
+    }
 #ifdef CAPA
     bool cal = (floatBitsToUint(mats[aMat.x].e.z) & 512u) != 0u; if (cal != (CAPA == 1)) { gl_Position = vec4(2, 2, 2, 1); return; }
 #endif

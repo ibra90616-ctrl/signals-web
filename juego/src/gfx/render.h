@@ -8,8 +8,8 @@ namespace ig {
 struct View { dvec3 pos; dvec3 fwd{0, 1, 0}, up{0, 0, 1}; double fov = 60 * DEG, zn = 0.08; dvec3 right() const { return normalize(cross(fwd, up)); } };
 struct Skin { vec3 c1{0.85f, 0.85f, 0.85f}, c2{0.02f, 0.02f, 0.025f}, c3{0.6f, 0.05f, 0.03f}; int design = -1; float v0 = 0, vs = 1; float wear = 0.5f, soot = 0; };
 struct MeshDraw {
-    int mesh = 0; dvec3 pos; quat rot; float scale = 1, dz = 0, taper = 1, coneK = 0; Skin skin; float heat = 290, seed = 0, diam = 1; bool planar = false; float mirror = 1; u8 mark = 0; u64 key = 0; bool shadow = true;
-}; // mark: 0 nada, 1 al pasar el raton, 2 seleccionado, 3 invalido, 4 fantasma
+    int mesh = 0; dvec3 pos; quat rot; float scale = 1, dz = 0, taper = 1, coneK = 0, zk = 1; Skin skin; float heat = 290, seed = 0, diam = 1; bool planar = false; float mirror = 1; u8 mark = 0; u64 key = 0; bool shadow = true;
+}; // zk: achatado en Z; coneK: correccion de la normal en conos; mark: 0 nada, 1 al pasar el raton, 2 seleccionado, 3 invalido, 4 fantasma
 struct LightDef { dvec3 pos; float radius = 10; vec3 color; bool spot = false; vec3 dir{0, 0, -1}; float cosAng = 0.7f; };          // color: intensidad en kcd
 struct PlumeDef { dvec3 pos; vec3 dir; float re = 0.1f, len = 3, rmax = 1, pr = 1, diam = 0; vec3 c1, c2; float bright = 10, opac = 0.2f, speed = 60, expo = 1.5f, seed = 0; };
 struct ParticleDef { vec3 pos; float size; vec3 color; float alpha; vec3 emit; float rot; vec3 stretch; float type; };                 // pos relativa a la camara

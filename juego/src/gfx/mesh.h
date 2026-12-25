@@ -13,8 +13,8 @@ static_assert(sizeof(Vertex) == 36);
 
 // zone: lo mismo que en los vertices, para que lo que cuelga del enganche acompane a la pieza cuando cambia de largo.
 struct Socket {
-    std::string name; vec3 pos; quat rot; float size = 0, zone = 0;
-    vec3 at(float scale, float dz = 0, float taper = 1) const { float k = scale * (1 + (taper - 1) * zone); return {pos.x * k, pos.y * k, pos.z * scale + zone * dz}; }   // lugar en la pieza ya cambiada de tamano (igual que part.glsl)
+    std::string name; vec3 pos; quat rot; float size = 0, zone = 0; bool axX = false;
+    vec3 at(float scale, float dz = 0, float taper = 1, float zk = 1) const { float k = scale * (1 + (taper - 1) * zone); return axX ? vec3(pos.x * scale + zone * dz, pos.y * scale, pos.z * scale) : vec3(pos.x * k, pos.y * k, pos.z * scale * zk + zone * dz); }   // lugar en la pieza ya cambiada de tamano (igual que part.glsl)
 };
 struct MeshLod { u32 baseVertex = 0, firstIndex = 0, count = 0, verts = 0; float err = 0; };
 struct Mesh {
@@ -22,7 +22,8 @@ struct Mesh {
     AABB box; vec3 center; float radius = 0;
     std::vector<Socket> sockets; std::vector<vec3> hull;   // puntos para contacto con el suelo
     std::vector<AABB> boxes;                               // colisionadores (cajas) en coordenadas del modelo
-    float baseLen = 0; bool blend = false, decal = false, paintable = false; Json extra;     // blend: contiene materiales transparentes
+    float baseLen = 0, kmin = 0; bool centered = false, axX = false;   // kmin: por debajo de esa proporcion de largo se achata; centered: origen a media altura; axX: se estira en X
+    bool blend = false, decal = false, paintable = false; Json extra;     // blend: contiene materiales transparentes
     const Socket* socket(const char* n) const { for (auto& s : sockets) if (s.name == n) return &s; return nullptr; }
     // Copia en CPU del LOD de fragmentacion (triangulos sueltos) para el sistema de dano.
     std::vector<vec3> tris;
