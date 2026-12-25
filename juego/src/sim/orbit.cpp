@@ -16,13 +16,15 @@ bool kepler(double mu, const dvec3& r0, const dvec3& v0, double dt, dvec3& r, dv
     if (al > 1e-9 / R) x = sm * dt * al;
     else if (al < -1e-9 / R) { double sg = dt < 0 ? -1 : 1, a = 1 / al; double q = -2 * mu * al * dt / (dot(r0, v0) + sg * std::sqrt(-mu * a) * (1 - R * al)); x = q > 0 ? sg * std::sqrt(-a) * std::log(q) : sm * dt / R; }
     else x = sm * dt / R;
-    bool ok = false; double c2 = .5, c3 = 1. / 6, z = 0, k = 1 - al * R;
-    for (int i = 0; i < 80; i++) { // Laguerre-Conway: converge desde cualquier arranque
+    // La cuenta del tiempo crece siempre con x (su derivada es la distancia), asi que la raiz es unica y queda encerrada entre lo y hi: si el paso de Laguerre-Conway se sale o se desborda (escapes largos), se parte al medio.
+    bool ok = false; double c2 = .5, c3 = 1. / 6, z = 0, k = 1 - al * R, lo = dt > 0 ? 0 : -INFINITY, hi = dt > 0 ? INFINITY : 0, ancho = INFINITY; if (!std::isfinite(x) || x * dt <= 0) x = sm * dt / R;
+    const double tope = al < 0 ? 600 / std::sqrt(-al) : INFINITY; if (std::fabs(x) > tope) x = dt > 0 ? tope : -tope;
+    for (int i = 0; i < 200; i++) {
         z = al * x * x; stumpff(z, c2, c3);
-        double F = rv * x * x * c2 + k * x * x * x * c3 + R * x - sm * dt, d = rv * x * (1 - z * c3) + k * x * x * c2 + R, dd = rv * (1 - z * c2) + k * x * (1 - z * c3);
-        double s = std::sqrt(std::fabs(16 * d * d - 20 * F * dd)), dx = -5 * F / (d + (d < 0 ? -s : s)); if (!std::isfinite(dx)) break; x += dx;
-        if (std::fabs(dx) <= 1e-13 * maxv(1., std::fabs(x))) { ok = true; break; }
-        if (i > 40 && std::fabs(dx) <= 1e-9 * std::fabs(x)) { ok = true; break; }
+        double F = rv * x * x * c2 + k * x * x * x * c3 + R * x - sm * dt, d = rv * x * (1 - z * c3) + k * x * x * c2 + R, dd = rv * (1 - z * c2) + k * x * (1 - z * c3); if (!std::isfinite(F)) F = x > 0 ? INFINITY : -INFINITY; if (F > 0) hi = minv(hi, x); else lo = maxv(lo, x); if (F == 0) { ok = true; break; }
+        double s = std::sqrt(std::fabs(16 * d * d - 20 * F * dd)), dx = -5 * F / (d + (d < 0 ? -s : s)), y = x + dx; if (al < 0) { const double G = std::fabs(F + sm * dt), H = sm * std::fabs(dt); if (G > 8 * H) y = x - (x > 0 ? 1 : -1) * std::log(G / H) / std::sqrt(-al), dx = y - x; }   // muy pasado: ahi la cuenta es una exponencial y se vuelve de un salto
+        bool parte = false; if (i % 4 == 3) { parte = hi - lo > ancho * .5; ancho = hi - lo; } if (parte || !std::isfinite(y) || y <= lo || y >= hi) { y = std::isfinite(lo) && std::isfinite(hi) ? (lo + hi) / 2 : x * 2; dx = y - x; } x = y;
+        if (std::fabs(dx) <= 1e-13 * maxv(1., std::fabs(x)) || (i > 40 && std::fabs(dx) <= 1e-12 * std::fabs(x))) { ok = true; break; }
     }
     z = al * x * x; stumpff(z, c2, c3); double f = 1 - x * x / R * c2, g = dt - x * x * x / sm * c3; r = r0 * f + v0 * g; double rm = length(r), fd = sm / (rm * R) * x * (z * c3 - 1), gd = 1 - x * x / rm * c2; v = r0 * fd + v0 * gd; return ok;
 }
