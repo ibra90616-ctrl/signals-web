@@ -25,11 +25,14 @@ public:
     double warpHint(const World& w, const Vessel& v) const;      // cuanto se puede acelerar el tiempo sin perderse la proxima accion
 private:
     int ph_ = 0; double t0_ = 0, tm_ = 0, a_ = 0, b_ = 0, best_ = 1e30; dvec3 x_, y_; std::vector<double> mem_;
+    dvec3 gol_, ruta_; double golAlt_ = 0, pie_ = 0, k_ = .86, phi_ = 0, tl_ = 0, tl2_ = 0, alza_ = 0, cae_ = 0, vio_ = 0; bool prende_ = false, frena_ = false, pan_ = false; std::shared_ptr<Vessel> mod_; std::vector<dvec3> vto_; double tc_ = -1e9, esc_ = 1, hig_ = -1, vb_ = 0, mf_ = 0; int flota_ = -1; std::vector<double> cdb_; int ciclo_ = 0, npz_ = 0;   // flota_: 1 el motor al minimo puede flotar, 0 una sola frenada hasta el suelo, -1 sin decidir; bajada: lugar (marco fijo) y su altura, distancia del centro de masa a los pies, regulacion prevista, angulo que recorre la frenada, duracion
     int sub_ = 0; double tp_ = -1, ts_ = 0, tg_ = 0, tq_ = 0, az_ = 0, thr_ = 1, tst_ = -1e9, ch_ = 0; dvec3 n_, vp_, rp_; std::vector<dvec3> ref_; std::vector<double> cda_; NextStage nx_; double goalR_ = 0, goalV_ = 0, goalH_ = 0; std::vector<int> eng_; bool relight_ = false;
     void say(const std::string& es, const std::string& en); void fail(Vessel& v, const std::string& es, const std::string& en); void finish(Vessel& v, const std::string& es, const std::string& en);
     bool planAscent(World& w, Vessel& v); void ascent(World& w, Vessel& v, double dt); bool staging(World& w, Vessel& v, bool fairing); bool execNode(World& w, Vessel& v, double dt); bool ullage(World& w, Vessel& v);
+    bool posar(World& w, Vessel& v, double dt); bool frenar(World& w, Vessel& v, double dt); bool planBajada(World& w, Vessel& v); void quieto(World& w, Vessel& v); void paneles(World& w, Vessel& v); void modelo(World& w, Vessel& v); bool caer(World& w, Vessel& v, double dt); bool planAire(World& w, Vessel& v, bool motor);
     void land(World& w, Vessel& v, double dt); void returnTo(World& w, Vessel& v, double dt); void entry(World& w, Vessel& v, double dt); void hover(World& w, Vessel& v, double dt); void rendezvous(World& w, Vessel& v, double dt); void dockTo(World& w, Vessel& v, double dt); void drive(World& w, Vessel& v, double dt);
 };
+double alturaLugar(const World& w, BodyId b, const dvec3& dirFija);   // altura de apoyo sobre el radio medio: el suelo, o la plataforma o barcaza (World::boxes) que haya ahi
 // Calculos de planificacion que tambien usa el mapa.
 Maneuver planCircularize(BodyId b, double t, const dvec3& r, const dvec3& v, bool apo);
 Maneuver planChangeAlt(BodyId b, double t, const dvec3& r, const dvec3& v, bool atApo, double newAlt);     // lleva el lado opuesto a esa altura

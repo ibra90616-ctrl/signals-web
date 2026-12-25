@@ -1,9 +1,8 @@
 // Piloto automatico. Cada modo es una maquina de estados chica (ph_) que solo mueve los mandos y pide etapas.
-#include "sim/autopilot.h"
+#include "sim/autopilot_util.h"
 
 namespace ig {
 
-static const dvec3 ZZ(0, 0, 1); static const double G0 = 9.80665;
 
 // ---------- Vuelo de prueba en el plano de la orbita ----------
 // Tres grados de libertad en coordenadas polares: radio, velocidad radial y horizontal. k y u: tramo de la quema y segundos ya gastados de ese tramo.
@@ -44,16 +43,11 @@ void Autopilot::say(const std::string& es, const std::string& en) { msg[0] = es;
 void Autopilot::fail(Vessel& v, const std::string& es, const std::string& en) { stop(v); say(es, en); failed = true; }
 void Autopilot::finish(Vessel& v, const std::string& es, const std::string& en) { stop(v); say(es, en); done = true; }
 void Autopilot::stop(Vessel& v) { mode = AP::Off; done = failed = false; nodes.clear(); eta = NAN; v.ctl.trans = dvec3(0); v.ctl.rot = dvec3(0); v.ctl.maxRate = 0; v.ctl.rollTo = NAN; v.ctl.drive = v.ctl.steer = 0; if (v.ctl.sas != Sas::Off) { v.ctl.sas = Sas::Hold; v.ctl.att = v.q; } msg[0].clear(); msg[1].clear(); }
-static double thrustNow(const Vessel& v, double pa) { return maxv(1., v.maxThrust(pa)); }
-static bool burning(const Vessel& v) { for (auto& p : v.parts) if (p.thrust > 0 && !p.is(PT::Rcs)) return true; return false; }
-static double tailDv(const Vessel& v) { double s = 0; for (auto& p : v.parts) if (p.is(PT::Engine) && p.thrust > 0) s += p.thrust * (p.e.spool * .10 + .01); return s / v.mass; }   // lo que todavia empuja despues del corte
-static dvec3 pole(BodyId b, double t) { return normalize(bodyRot(b, t) * ZZ); }
 static double lerpRef(const std::vector<dvec3>& r, double x, int c) { if (r.empty()) return PI / 2; if (x <= r.front().x) return r.front()[c]; if (x >= r.back().x) return r.back()[c]; size_t a = 0, b = r.size() - 1; while (b - a > 1) { size_t m = (a + b) / 2; (r[m].x <= x ? a : b) = m; } return mixd(r[a][c], r[b][c], (x - r[a].x) / maxv(1e-9, r[b].x - r[a].x)); }
 static std::vector<double> dragTable(const Vessel& v0) { Vessel v = v0; v.curThrust = 1; std::vector<double> t; AirState A = airAt(EARTH, 8000); for (int i = 0; i < 16; i++) { double M = maxv(.2, i * .4), q = .5 * A.rho * sqr(M * A.a); dvec3 F, T; v.airForces(A, dvec3(0, 0, M * A.a), F, T); t.push_back(maxv(0., -F.z / q)); } return t; }
 // Normal de un plano que pasa por r con inclinacion inc sobre el ecuador; elige la que mas se parece a la orientacion pedida.
 static dvec3 planeThrough(const dvec3& r, const dvec3& pol, double inc, const dvec3& like) { dvec3 u = normalize(r), pp = pol - u * dot(pol, u); double c = length(pp), ci = std::cos(inc); if (c < 1e-9) return normalize(cross(u, like)); if (std::fabs(ci) >= c) return pp * ((ci < 0 ? -1 : 1) / c); dvec3 a = pp * (ci / (c * c)), k = cross(u, pp / c) * std::sqrt(maxv(0., 1 - ci * ci / (c * c))); dvec3 n1 = a + k, n2 = a - k; return dot(n1, like) >= dot(n2, like) ? n1 : n2; }
 static dvec3 nodeNormal(const dvec3& pol, double inc, double lan) { dvec3 x = normalize(dvec3(1, 0, 0) - pol * pol.x), y = cross(pol, x), N = x * std::cos(lan) + y * std::sin(lan), m = cross(pol, N); return normalize(pol * std::cos(inc) - m * std::sin(inc)); }
-static double rcsAxial(const Vessel& v) { double s = 0; for (auto& t : v.rcs) if (t.d.z > .3 && v.propLeft(t.part, t.prop) > 1e-3) s += t.F * t.d.z; return s; }   // empuje hacia adelante de los chorros
 static bool canRelight(const Vessel& v) { bool rc = rcsAxial(v) > 8e-4 * 2e4; for (auto& p : v.parts) if (p.is(PT::Tank) && p.def->x["diafragma"].b()) rc = true; bool eng = false; int s = v.stages; for (auto& p : v.parts) if (p.is(PT::Engine) && p.e.ignitions >= 2 && (p.stage > 1 || s <= 1)) { eng = true; if (p.e.F <= 3000) rc = true; } return rc && eng; }
 
 // ---------- Ascenso ----------
@@ -76,7 +70,7 @@ bool Autopilot::planAscent(World& w, Vessel& v) {
 // Pide la etapa siguiente cuando lo que se suelta ya no sirve. Devuelve verdadero si acaba de pedirla.
 bool Autopilot::staging(World& w, Vessel& v, bool fairing) {
     if (!p.autoStage || w.t - tst_ < 1.2) return false; if (w.t - tq_ > .1 || w.t < tq_) { nx_ = nextStage(v); tq_ = w.t; } bool go = false; if (!nx_.stage) return false; double V = v.fl.speed;
-    if (nx_.due()) { if (!nx_.solo) go = true; else go = fairing && (v.fl.rho <= 0 || .5 * v.fl.rho * V * V * V < 1135) && v.fl.alt > (body(v.body).atmTop > 0 ? 80e3 : 100); } else if (nx_.ignites && !burning(v) && v.ctl.thr > 0 && w.t - tst_ > 4 && (!nx_.drops || nx_.spent || !nx_.alive)) go = true;
+    if (nx_.due()) { if (!nx_.solo) go = true; else go = fairing && (v.fl.rho <= 0 || .5 * v.fl.rho * V * V * V < 1135) && v.fl.alt > (body(v.body).atmTop > 0 ? 80e3 : 100); } else if (nx_.ignites && !burning(v) && v.ctl.thr > 0 && w.t - tst_ > 4 && (!nx_.drops || !nx_.alive)) go = true;
     if (go) { w.stage(v); tst_ = w.t; tq_ = -1e9; } return go;
 }
 
@@ -123,21 +117,27 @@ bool Autopilot::execNode(World& w, Vessel& v, double dt) {
 
 // ---------- Entrada general ----------
 void Autopilot::start(AP m, const ApParams& q, World& w, Vessel& v) {
-    std::vector<Maneuver> keep = std::move(nodes); stop(v); mode = m; p = q; ph_ = sub_ = 0; t0_ = w.t; tm_ = w.t; tp_ = -1; ts_ = tq_ = tst_ = -1e9; best_ = 1e30; ch_ = 0; n_ = dvec3(0); ref_.clear(); mem_.clear(); eng_.clear(); done = failed = false; if (m == AP::Off) return; if (!v.controllable()) { fail(v, "Esta nave no tiene quién la maneje: falta una cabina o una computadora.", "This vehicle has no crew or computer to steer it."); return; }
+    std::vector<Maneuver> keep = std::move(nodes); stop(v); mode = m; p = q; ph_ = sub_ = 0; t0_ = w.t; tm_ = w.t; tp_ = -1; ts_ = tq_ = tst_ = -1e9; best_ = 1e30; ch_ = 0; n_ = dvec3(0); ref_.clear(); mem_.clear(); eng_.clear(); done = failed = false; gol_ = ruta_ = dvec3(0); golAlt_ = phi_ = tl_ = tl2_ = alza_ = cae_ = vio_ = 0; k_ = .86; prende_ = frena_ = pan_ = false; ciclo_ = npz_ = 0; mod_.reset(); vto_.clear(); tc_ = -1e9; esc_ = 1; hig_ = -1; vb_ = mf_ = 0; flota_ = -1; if (m == AP::Off) return; if (!v.controllable()) { fail(v, "Esta nave no tiene quién la maneje: falta una cabina o una computadora.", "This vehicle has no crew or computer to steer it."); return; }
     if (m == AP::Ascent) { // plano fijo en el espacio: hay que esperar a que el lugar pase por abajo
         const Body& B = body(v.body); if (p.target) if (Vessel* o = w.find(p.target)) if (o->body == v.body) n_ = normalize(cross(o->r, o->v)); if (length2(n_) < .5 && std::isfinite(p.lan) && std::isfinite(p.inc)) n_ = nodeNormal(pole(v.body, w.t), p.inc, p.lan); if (length2(n_) > .5) { dvec3 rf = rotInv(bodyRot(v.body, w.t), v.r); double T = std::fabs(B.siderealDay), pa = 0; bool ok = false; auto f = [&](double s) { return dot(normalize(bodyRot(v.body, w.t + s) * rf), n_); }; double lead = B.atmTop > 0 ? 85 : 20; pa = f(lead); for (int i = 1; i <= 720 && !ok; i++) { double s = T * i / 720 + lead, b = f(s); if (pa * b <= 0) { double x0 = s - T / 720, x1 = s; for (int k = 0; k < 40; k++) { double x = (x0 + x1) / 2; (f(x0) * f(x) <= 0 ? x1 : x0) = x; } double x = (x0 + x1) / 2; dvec3 up = normalize(bodyRot(v.body, w.t + x) * rf), d = cross(n_, up), nor = pole(v.body, w.t); if (dot(d, nor - up * dot(nor, up)) > -1e-9 || T > 1e6 || !p.target) { tm_ = w.t + maxv(0., x - lead); ok = true; } } pa = b; } if (!ok) { double m0 = 1e9; for (int i = 0; i < 720; i++) { double s = T * i / 720, a = std::fabs(f(s)); if (a < m0) { m0 = a; tm_ = w.t + s; } } } }
         if (tm_ <= w.t + 1 && !planAscent(w, v)) return; }
     if (m == AP::Circularize) { Elements o = elements(body(v.body).mu, v.r, v.v); bool apo = o.e < 1 && (o.rp < body(v.body).radius + maxv(body(v.body).atmTop, 8e3) || timeToApo(body(v.body).mu, o) < timeToPeri(body(v.body).mu, o)); nodes.assign({planCircularize(v.body, w.t, v.r, v.v, apo)}); } if (m == AP::Node) nodes = keep;
     update(w, v, 0);
 }
+// Esperas largas en el espacio: abre los paneles para no quedarse sin bateria y los guarda antes de prender motores.
+void Autopilot::paneles(World&, Vessel& v) { const bool lejos = std::isfinite(eta) && eta > (pan_ ? 90 : 900) && v.fl.alt > body(v.body).atmTop; if (lejos && !pan_ && !v.ctl.panels) { v.ctl.panels = true; pan_ = true; } else if (!lejos && pan_) { v.ctl.panels = false; pan_ = false; } }
 void Autopilot::update(World& w, Vessel& v, double dt) {
-    if (mode == AP::Off || v.parts.empty()) return; switch (mode) {
+    if (mode == AP::Off || v.parts.empty()) return; if (!v.controllable() && !v.fl.ground) { fail(v, v.charge <= 0 ? "Se quedó sin batería: nadie maneja la nave." : "La nave se quedó sin mando.", v.charge <= 0 ? "The battery died: nothing is steering the vehicle." : "The vehicle lost its controls."); return; } switch (mode) {
     case AP::Ascent: ascent(w, v, dt); break;
     case AP::Circularize: case AP::Node: if (execNode(w, v, dt)) { const Body& B = body(v.body); Elements o = elements(B.mu, v.r, v.v); if (o.e < 1) finish(v, strf("Maniobra lista: %.0f x %.0f km", (o.ra - B.radius) / 1000, (o.rp - B.radius) / 1000), strf("Burn complete: %.0f x %.0f km", (o.ra - B.radius) / 1000, (o.rp - B.radius) / 1000)); else finish(v, "Maniobra lista: trayectoria de escape", "Burn complete: escape trajectory"); } break;
+    case AP::Land: land(w, v, dt); break;
+    case AP::Return: returnTo(w, v, dt); break;
     default: fail(v, "Ese modo todavía no está listo.", "That mode is not ready yet."); }
 }
 double Autopilot::warpHint(const World& w, const Vessel& v) const {
-    if (mode == AP::Off) return 1e9; auto hasta = [](double s, double pre) { return s > pre ? clampv((s - pre) / 2, 1., 1e6) : 1.; }; if (mode == AP::Ascent) { if (ph_ == 0) return hasta(tm_ - w.t, 20); if (ph_ == 3 && tg_ - w.t < 12) return 1; if (ph_ <= 3) return 4; } if (mode == AP::Ascent || mode == AP::Circularize || mode == AP::Node) { if (sub_ == 0 && !nodes.empty()) return hasta(eta, 25); return eta < 8 ? 1 : 4; } (void)v; return 4;
+    if (mode == AP::Off) return 1e9; auto hasta = [](double s, double pre) { return s > pre ? clampv((s - pre) / 2, 1., 1e6) : 1.; }; if (mode == AP::Ascent) { if (ph_ == 0) return hasta(tm_ - w.t, 20); if (ph_ == 3 && tg_ - w.t < 12) return 1; if (ph_ <= 3) return 4; } if (mode == AP::Ascent || mode == AP::Circularize || mode == AP::Node) { if (sub_ == 0 && !nodes.empty()) return hasta(eta, 25); return eta < 8 ? 1 : 4; }
+    if (mode == AP::Land || mode == AP::Return) { if (ph_ == 20) return v.fl.alt > body(v.body).atmTop * 1.02 ? hasta(minv(tl_, timeToRadius(body(v.body).mu, v.r, v.v, body(v.body).radius + body(v.body).atmTop, false)), 20) : tl_ > 60 && hig_ > 0 && v.fl.alt > hig_ + 6000 ? 4 : 2; if (ph_ >= 10) return 2; if (ph_ == 1 || ph_ == 3) return sub_ == 0 && !nodes.empty() ? hasta(eta, 25) : 4; if (ph_ == 4) return hasta(eta, 45); if (ph_ == 5) return eta < 20 ? 2 : 4; if (ph_ == 6) return v.fl.agl > 2500 ? 4 : v.fl.agl > 400 ? 2 : 1; return 1; }
+    return 4;
 }
 
 // ---------- Planificacion ----------
@@ -147,10 +147,5 @@ Maneuver planMatchPlane(BodyId b, double t, const dvec3& r, const dvec3& v, cons
     double mu = body(b).mu; Elements o = elements(mu, r, v); dvec3 h = normalize(o.hv), n = normalize(normal), L = cross(h, n); Maneuver m; m.t = t; if (length(L) < 1e-9) return m; L = normalize(L); dvec3 pe = o.e > 1e-9 ? o.ev / o.e : normalize(r), qe = cross(h, pe); double nu0 = std::atan2(dot(r, qe), dot(r, pe)), best = 1e30; Elements e = o; e.nu = nu0;
     for (int s = -1; s <= 1; s += 2) { dvec3 d = L * (double)s; double nu = std::atan2(dot(d, qe), dot(d, pe)), dt = timeBetween(mu, e, nu0, nu); if (!std::isfinite(dt) || dt < 0) continue; dvec3 a, w; kepler(mu, r, v, dt, a, w); dvec3 u = normalize(a); double vr = dot(w, u), vh = length(w - u * vr); dvec3 dv = u * vr + cross(n, u) * vh - w; double c = length(dv) + dt * (o.e < .02 ? 1e-4 : 1e-7); if (c < best) { best = c; m.t = t + dt; m.dv = tmul(orbitAxes(a, w), dv); } } return m;
 }
-
-// (provisorio) se reemplazan en el hito del piloto automatico
-bool planTransfer(BodyId, double, const dvec3&, const dvec3&, BodyId, Maneuver&, double*) { return false; }
-bool planRendezvous(BodyId, double, const dvec3&, const dvec3&, const dvec3&, const dvec3&, std::vector<Maneuver>&) { return false; }
-Porkchop porkchop(BodyId, BodyId, double, double, int, int) { return {}; }
 
 } // namespace ig

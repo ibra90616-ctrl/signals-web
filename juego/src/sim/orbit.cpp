@@ -86,7 +86,7 @@ dmat3 orbitAxes(const dvec3& r, const dvec3& v) { dvec3 p = normalize(v), n = no
 std::vector<Leg> predict(BodyId b, double t, const dvec3& r0, const dvec3& v0, const std::vector<Maneuver>& mv, int maxLegs, double hor) {
     std::vector<Leg> L; dvec3 r = r0, v = v0; size_t im = 0; while (im < mv.size() && mv[im].t < t) im++; double tEnd = t + hor;
     while ((int)L.size() < maxLegs && t < tEnd) {
-        Leg g; g.body = b; g.t0 = t; g.r0 = r; g.v0 = v; const Body& B = body(b); double mu = B.mu; Elements o = elements(mu, r, v); double t1 = tEnd; g.end = LegEnd::Horizon; bool closed = o.e < 1 && o.ra < B.soi; if (closed && t + o.period < t1) { t1 = t + o.period; g.end = LegEnd::Closed; }
+        Leg g; g.body = b; g.t0 = t; g.r0 = r; g.v0 = v; const Body& B = body(b); double mu = B.mu; Elements o = elements(mu, r, v); double t1 = tEnd; g.end = LegEnd::Horizon; bool closed = o.e < 1 && o.ra < B.soi; const bool pend = im < mv.size() && mv[im].t < tEnd; if (closed && !pend && t + o.period < t1) { t1 = t + o.period; g.end = LegEnd::Closed; }   // con una maniobra pendiente sigue dando vueltas hasta ella
         if (b != SUN && !closed) { double d = timeToRadius(mu, r, v, B.soi, true); if (std::isfinite(d) && t + d < t1) { t1 = t + d; g.end = LegEnd::Escape; g.next = body(b).parent; } }
         if (o.rp < B.radius && length(r) > B.radius) { double d = timeToRadius(mu, r, v, B.radius, false); if (std::isfinite(d) && t + d < t1) { t1 = t + d; g.end = LegEnd::Impact; } }
         if (B.atmTop > 0 && o.rp < B.radius + B.atmTop && length(r) > B.radius + B.atmTop) { double d = timeToRadius(mu, r, v, B.radius + B.atmTop, false); if (std::isfinite(d)) g.tAir = t + d; }

@@ -57,7 +57,7 @@ void Vessel::control(Env& e, double h) {
         if (p.k.torque > 0 && !p.dead && !p.off && charge > 0) for (int a = 0; a < 3; a++) { dvec3 b(0); b[a] = p.k.torque; Effector x; x.part = (int)i; x.kind = (u8)(4 + a); x.b = b; if (p.hw[a] > p.k.hmax) x.lo = 0; if (p.hw[a] < -p.k.hmax) x.hi = 0; eff.push_back(x); }   // rueda saturada: solo puede descargarse
     }
     dvec3 au(0); for (auto& x : eff) for (int a = 0; a < 3; a++) au[a] += std::fabs(x.b[a]); dvec3 jt(0); if (ctl.rcs && can) { for (auto& t : rcs) { dvec3 m = cross(t.p - com, t.d * t.F); for (int a = 0; a < 3; a++) jt[a] += std::fabs(m[a]) * .5; } au += jt; } authority = au;
-    dvec3 Id(I.c[0].x, I.c[1].y, I.c[2].z), T(0); double wn = clampv(5.2 / std::sqrt(maxv(len, .4)), .5, 6.); bool man = length(ctl.rot) > .02; dvec3 am; for (int a = 0; a < 3; a++) am[a] = maxv(au[a] * .1, au[a] - std::fabs(trim[a])) / Id[a];
+    dvec3 Id(I.c[0].x, I.c[1].y, I.c[2].z), T(0); double wn = clampv(5.2 / std::sqrt(maxv(len, .4)), .5, 6.) * clampv(ctl.agil, .3, 3.); bool man = length(ctl.rot) > .02; dvec3 am; for (int a = 0; a < 3; a++) am[a] = maxv(au[a] * .1, au[a] - std::fabs(trim[a])) / Id[a];
     if (can) {
         if (ctl.sas == Sas::Off) T = ctl.rot * au;
         else {

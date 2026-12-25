@@ -41,6 +41,14 @@ inline Craft cLanzador(double carga = 15000) {
     int t1 = tanque(c, "tanque_alli", in, true, P_RP1LOX, D, 39.5); std::vector<int> ms; int pl = motores(c, t1, "motor_forja", 9, D, .9, 1.05, &ms); (void)pl; int cf = c.add("cofia", ai, nudo(1, 0), 5.2, 13.1); (void)cf;
     for (int k = 0; k < 4; k++) { c.add("rcs_frio", in, piel(4.6, PI / 4 + k * PI / 2)); int r = c.add("rcs_frio", ai, piel(.25, PI / 4 + k * PI / 2)); if (k & 1) P(c, r).at.twist = PI / 2; } for (int k = 0; k < 2; k++) { int b = c.add("botella_nitrogeno", in, piel(3.6, k * PI)); P(c, b).D = .5; P(c, b).L = 1.1; b = c.add("botella_nitrogeno", ai, piel(.25, k * PI)); P(c, b).D = .35; P(c, b).L = .45; } c.layout(); c.autoStage(); return c;
 }
+// Lo que necesita una primera etapa para volver: rejillas y chorros de gas frio arriba, computadora propia y cuatro patas. in: interetapa o tapa de arriba, zi: altura de las rejillas; t1: tanque, zp: altura de las patas.
+inline void equipoVuelta(Craft& c, int in, double zi, int t1, double zp, double az = PI / 4) {
+    c.ring("rejilla_titanio", in, 4, zi, az, 1.6, 2.0); c.ring("pata_mediana", t1, 4, zp, az + PI / 4, 1.8, 8.5); int s = c.nextSym++, s2 = c.nextSym++; for (int k = 0; k < 4; k++) { int r = c.add("rcs_frio", in, piel(zi - 1, az + PI / 4 + k * PI / 2), .6, .6); P(c, r).sym = s; } for (int k = 0; k < 4; k++) { int b = c.add("botella_nitrogeno", in, piel(zi - 2.2, az + PI / 4 + k * PI / 2)); P(c, b).D = .6; P(c, b).L = 1.5; P(c, b).sym = s2; } int cp = c.add("computadora_vuelo", in, dentro(zi - .6)); P(c, cp).D = .5; P(c, cp).L = .35; int bt = c.add("bateria_litio", in, dentro(zi - 1.4)); (void)bt;
+}
+// Primera etapa sola, con una tapa en lugar de la segunda: vuelos de prueba del regreso.
+inline Craft cPropulsor(double lleno = 1) {
+    Craft c; c.name = "Propulsor"; const double D = 3.66; int na = c.add("nariz_ogival", -1, {}, D, 5); int in = c.stack("interetapa", na, true, D, 5.6); P(c, in).D2 = D; int t1 = tanque(c, "tanque_alli", in, true, P_RP1LOX, D, 39.5); P(c, t1).cfg.fill = lleno; motores(c, t1, "motor_forja", 9, D, .9, 1.05); equipoVuelta(c, in, 4.4, t1, 2.9); c.layout(); c.autoStage(); return c;
+}
 // Chorros con su tanque alrededor de una pieza: n bloques de cuatro toberas y dos esferas de propelente.
 inline void chorros(Craft& c, int padre, double z, int n, double D, double dt) { int s = c.nextSym++; for (int k = 0; k < n; k++) { int r = c.add("rcs_cuadruple", padre, piel(z, PI / 4 + k * TAU / n), D, D); P(c, r).sym = s; } int s2 = c.nextSym++; for (int k = 0; k < 2; k++) { int b = c.add("tanque_esferico", padre, piel(z, k * PI), dt, dt); P(c, b).cfg.prop = P_MMHNTO; P(c, b).sym = s2; } }
 // Puntal entre la piel de una pieza y el costado de otra: refuerza la union del acelerador.
@@ -76,6 +84,10 @@ inline Craft cCapsula(bool escudo = true, double alPiloto = 7500, double alPrinc
 inline Craft cLunar() {
     Craft c; c.name = "Modulo lunar"; int cab = c.add("cabina_alunizaje", -1, {}, 4.2, 2.6); int ta = tanque(c, "tanque_aluminio", cab, true, P_MMHNTO, 2.4, .62); c.stack("motor_despegue_lunar", ta, true); c.stack("puerto_acople", cab, false, 1.0, .3);
     int s = c.stack("separador_piro", cab, true, 4.0, .35), f = c.stack("seccion_reforzada", s, true, 4.0, 1.65), td = tanque(c, "tanque_aluminio", f, true, P_MMHNTO, 4.0, .92); int m = c.stack("motor_seda", td, true); P(c, m).at.off = {0, 0, 1.0}; c.ring("pata_lunar", td, 4, .3, PI / 4, 3.5, 4.1); c.layout(); c.autoStage(); return c;
+}
+// Aterrizador robot de patas: mando, propelente hipergolico, un motor regulable y chorros. L: largo del tanque.
+inline Craft cPosador(double L = 2.2, double carga = 300, const char* mot = "motor_seda") {
+    Craft c; c.name = "Aterrizador"; int n = c.add("nucleo_sonda", -1, {}, 2.0, .45); int t = tanque(c, "tanque_aluminio", n, true, P_MMHNTO, 2.4, L); int m = c.stack(mot, t, true); P(c, m).at.off = {0, 0, .9}; c.ring("pata_lunar", t, 4, .3, PI / 4, 3.2, 3.8); c.ring("rcs_cuadruple", t, 4, L - .4, 0, .8, .34); c.ring("panel_ala", t, 2, L * .6, PI / 2, 1.4, 1.2); if (carga > 0) { int k = c.add("contrapeso", n, dentro(.1), .8, .3); P(c, k).cfg.mass = carga; } c.layout(); c.autoStage(); return c;
 }
 // Remolcador orbital: mando, ruedas de reaccion, propelente hipergolico para trasvasar, chorros en los dos extremos y boca adelante.
 inline Craft cRemolque(double lleno = 1) {

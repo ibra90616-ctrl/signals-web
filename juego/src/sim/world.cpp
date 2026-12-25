@@ -35,7 +35,8 @@ void World::stage(Vessel& v) { if (v.stage >= v.stages) return; Env e = env(v, t
 void World::cut(Vessel& v, int k, std::vector<std::unique_ptr<Vessel>>& born, double dv) {
     if (k <= 0 || k >= (int)v.parts.size()) return; VPart& c = v.parts[(size_t)k]; dvec3 jp = c.Jp, jn = c.Jn; Vessel o = v.split(k); double m = o.mass * v.mass / (o.mass + v.mass);
     if (dv > 0) { auto kick = [&](Vessel& s, double g) { dvec3 J = jn * (m * dv * g), a = jp; s.v += s.q * (J / s.mass); s.w += s.Iinv * cross(a - s.com, J) * .35; }; kick(o, 1); kick(v, -1); }
-    if (!v.controllable() && o.controllable()) { std::swap(v, o); std::swap(v.id, o.id); }   // la identidad sigue al pedazo que se puede manejar
+    auto falta = [&](const Vessel& s) { int n = 0; for (auto& p : s.parts) if (!p.dead && p.stage > v.stage) n++; return n; };
+    if (o.controllable() && (!v.controllable() || (falta(o) > 0 && falta(v) == 0))) { std::swap(v, o); std::swap(v.id, o.id); }   // la identidad sigue al pedazo que se puede manejar; si los dos pueden, al que todavia tiene etapas por delante
     
     o.debris = !o.controllable(); o.name = v.name; if (o.debris) { o.ctl.thr = maxv(o.ctl.thr, 0.); o.ctl.sas = Sas::Off; o.ctl.rot = dvec3(0); } auto p = std::make_unique<Vessel>(std::move(o)); p->id = next_++; apart_[((u64)minv(p->id, v.id) << 32) | maxv(p->id, v.id)] = t + 4; born.push_back(std::move(p));
 }

@@ -16,6 +16,7 @@ std::vector<Node> partNodes(const CraftPart& p) {
     if (d.type == PT::EnginePlate) { int k = clampv(p.cfg.nc > 0 ? p.cfg.nc : 1, 1, 61); double e = p.D2 > 0 ? p.D2 : p.D * .3; for (auto& s : engineSlots(k, R, e)) n.push_back({{s.x, s.y, 0}, {}, e, NK::Slot, true}); }
     else if (d.x["porta"].b()) n.push_back({{0, 0, -p.D * .12}, {}, p.D, NK::Inside, true});
     else if (d.x["seis"].b()) for (int i = 0; i < 4; i++) { double a = i * PI / 2; n.push_back({{R * std::cos(a), R * std::sin(a), p.L / 2}, dquat::axisAngle({0, 0, 1}, a) * dquat::axisAngle({0, 1, 0}, PI / 2), p.D, NK::Top, true}); }
+    else if (d.x["caras"].size() > 0) { double kd = p.D / d.d[2], kl = p.L / d.l[2]; for (auto& c : d.x["caras"].arr()) { double a = c[1].num() * DEG, r = c[2].num() * kd; n.push_back({{r * std::cos(a), r * std::sin(a), c[(size_t)0].num() * kl}, dquat::axisAngle({0, 0, 1}, a) * dquat::axisAngle({0, 1, 0}, PI / 2), c[3].num() * kd, NK::Top, true}); } }   // puertos laterales: [altura, azimut, radio, diametro]
     else if (d.x["radial"].b() || d.x["pilon"].b()) n.push_back({{p.ph.depth, 0, 0}, {}, p.D, NK::Face, true});
     return n;
 }

@@ -47,7 +47,7 @@ struct Port { int part = -1; dvec3 p, d, up; double D = 0; bool busy = false; in
 struct Liga { int a = 0, b = 0; std::string na, nb; u32 ia = 0, ib = 0; double ta = -1, tb = -1; dquat ra, rb; };   // acople hecho: uid de las dos bocas, y nombre, identidad, hora de despegue y giro de la boca en los ejes de cada nave antes de unirse
 
 enum class Sas : u8 { Off, Hold, Prograde, Retrograde, Normal, AntiNormal, RadialOut, RadialIn, Target, AntiTarget, Node, Direction };
-struct Controls { dvec3 rot, trans; double thr = 0; bool rcs = false, gear = false, brakes = false, lights = false, panels = false; Sas sas = Sas::Off; dvec3 dir; dquat att; double rollTo = NAN; bool abort = false; double maxRate = 0; double drive = 0, steer = 0; };   // drive, steer: rovers, -1..1
+struct Controls { dvec3 rot, trans; double thr = 0; bool rcs = false, gear = false, brakes = false, lights = false, panels = false; Sas sas = Sas::Off; dvec3 dir; dquat att; double rollTo = NAN; bool abort = false; double maxRate = 0; double drive = 0, steer = 0, agil = 1; };   // drive, steer: rovers, -1..1; agil: que tan nerviosa responde la orientacion automatica (1 tranquila, 2 para posarse y acoplar)
 
 struct WaterSys { bool on = false; double V = 0, mw = 0, mair = 0, P = 0, T = 293, A = 0, cd = .97, tube = 0; int nozzle = -1; std::vector<int> bottles; };
 struct FlowGroup { std::vector<int> tanks, feeders; };

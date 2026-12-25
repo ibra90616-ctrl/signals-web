@@ -1,0 +1,51 @@
+// Ayudas internas del piloto automatico, compartidas entre sus archivos.
+#pragma once
+#include "sim/autopilot.h"
+
+namespace ig {
+
+static const dvec3 ZZ(0, 0, 1); static const double G0 = 9.80665;
+inline double thrustNow(const Vessel& v, double pa) { return maxv(1., v.maxThrust(pa)); }
+inline bool burning(const Vessel& v) { for (auto& p : v.parts) if (p.thrust > 0 && !p.is(PT::Rcs)) return true; return false; }
+inline double tailDv(const Vessel& v) { double s = 0; for (auto& p : v.parts) if (p.is(PT::Engine) && p.thrust > 0) s += p.thrust * (p.e.spool * .10 + .01); return s / v.mass; }   // lo que todavia empuja despues del corte
+inline dvec3 pole(BodyId b, double t) { return normalize(bodyRot(b, t) * ZZ); }
+inline double rcsAxial(const Vessel& v) { double s = 0; for (auto& t : v.rcs) if (t.d.z > .3 && v.propLeft(t.part, t.prop) > 1e-3) s += t.F * t.d.z; return s; }   // empuje hacia adelante de los chorros
+// Giro mas rapido (rad/s) que se puede arrancar y frenar gastando a lo sumo la fraccion f del propelente de los chorros.
+inline double giroRcs(const Vessel& v, double f) { double J = 0, M = 0; int k = 0; for (auto& t : v.rcs) { double q = v.propLeft(t.part, t.prop); J = maxv(J, q * t.isp * G0); if (q > 1e-6) { M += std::fabs(t.p.z - v.com.z); k++; } } return k ? f * J * (M / k) / (2 * maxv(1., maxv(v.I.c[0].x, v.I.c[1].y))) : 0; }
+// Segundos que aguanta la bateria con el mando prendido; infinito si algo la recarga o hay tripulacion.
+inline double aguante(const Vessel& v) { double kw = 0; for (auto& p : v.parts) { if (p.dead) continue; if (p.is(PT::Panel) || p.is(PT::Generator) || (p.is(PT::Capsule) && p.cfg.crew != 0)) return 1e30; if ((p.is(PT::Command) || p.is(PT::Sensor)) && !p.off) kw += p.k.w; else if (p.is(PT::Wheel) && !p.off) kw += p.k.w * .3; } return kw > 0 ? v.charge / kw * 3600 : 1e30; }
+
+// ---------- Orbita ----------
+inline Maneuver bajarA(BodyId b, double t, const dvec3& r, const dvec3& v, double td, double rp) { double mu = body(b).mu; dvec3 a, w; kepler(mu, r, v, td - t, a, w); double R = length(a); dvec3 h = normalize(cross(normalize(cross(a, w)), a)); Maneuver m; m.t = td; m.dv = tmul(orbitAxes(a, w), h * std::sqrt(2 * mu * rp / (R * (R + rp))) - w); return m; }
+inline double anguloA(const dvec3& r, const dvec3& s, const dvec3& n) { return wrapTau(std::atan2(dot(cross(r, s), n), dot(r, s))); }   // cuanto falta para pasar sobre s girando alrededor de n
+// Lo que queda de la nave despues de soltar todos los separadores: la capsula con su escudo y sus paracaidas.
+inline Vessel soloCapsula(const Vessel& v0) { Vessel v = v0; for (int g = 0; g < 40; g++) { int mi = mainPart(v), k = -1; bool dentro = false; for (size_t i = 0; i < v.parts.size() && k < 0; i++) if (v.parts[i].is(PT::Decoupler) || v.parts[i].is(PT::Escape) || v.parts[i].is(PT::Fairing)) { if (!v.parts[i].is(PT::Decoupler)) { if (v.parts[i].parent >= 0) k = (int)i; } else { auto j = v.sepJoints((int)i); if (!j.empty()) k = j[0]; } if (k >= 0) { dentro = false; for (int q = mi; q >= 0; q = v.parts[(size_t)q].parent) if (q == k) dentro = true; } } if (k < 0) break; Vessel o = v.split(k); if (dentro) v = o; } return v; }
+
+// ---------- Motores ----------
+// Lo que pueden dar juntos los motores listos: empuje en vacio, perdida por presion, minimo de regulacion, consumo y demora del arranque.
+struct Emp {
+    double F = 0, A = 0, mn = 0, md = 0, sp = 0; int n = 0;
+    double mx(double pa) const { return maxv(0., F - pa * A); } double mi(double pa) const { return maxv(0., F * mn - pa * A); }
+    double mando(double T, double pa) const { return F > 0 ? clampv((T + pa * A) / F, mn, 1.) : 0; } double ve() const { return md > 0 ? F / md : 3000; }
+};
+inline Emp emp(const Vessel& v) { Emp e; for (auto& p : v.parts) if (p.is(PT::Engine) && p.active && !p.dead && !p.stby) { double k = p.cfg.thr; e.F += p.e.F * k; e.A += p.e.areaEff(); e.mn = maxv(e.mn, p.e.thrMin); e.md += p.e.mdot() * k; e.sp = maxv(e.sp, p.e.spool); e.n++; } return e; }
+inline std::vector<int> vivos(const Vessel& v) { std::vector<int> o; for (size_t i = 0; i < v.parts.size(); i++) { const VPart& p = v.parts[i]; if (!p.is(PT::Engine) || p.dead || p.stby || (p.stage > maxv(1, v.stage) && !p.active) || (p.rot * ZZ).z < .9 || (p.es == ES::Off && p.ign <= 0) || v.propLeft((int)i, p.e.prop) <= 1e-3 * v.propCap((int)i, p.e.prop)) continue; o.push_back((int)i); } return o; }
+inline double propMotor(const Vessel& v) { double s = 0; std::vector<int> vio; for (int i : vivos(v)) { int g = v.parts[(size_t)i].group * 100 + v.parts[(size_t)i].e.prop; if (std::find(vio.begin(), vio.end(), g) != vio.end()) continue; vio.push_back(g); s += v.propLeft(i, v.parts[(size_t)i].e.prop); } return s; }
+// Deja andando los n motores mas centrados y mejor repartidos; devuelve cuanto quedo corrido el empuje (m).
+inline double elegir(Vessel& v, const std::vector<int>& L, int n, bool aplica = true) {
+    if (L.empty()) return 0; n = clampv(n, 1, (int)L.size()); std::vector<int> mejor; double bj = 1e30, bs = 0; for (int modo = 0; modo < 2; modo++) { std::vector<int> s; dvec2 S(0, 0); double rr = 0; while ((int)s.size() < n) { int bk = -1; double b = 1e30; for (int i : L) { if (std::find(s.begin(), s.end(), i) != s.end()) continue; dvec3 d = v.parts[(size_t)i].at3({0, 0, 0}) - v.com; double r2 = d.x * d.x + d.y * d.y; if (modo && s.empty() && r2 < .01) continue; double j = sqr(S.x + d.x) + sqr(S.y + d.y) + .02 * r2; if (j < b) { b = j; bk = i; } } if (bk < 0) break; dvec3 d = v.parts[(size_t)bk].at3({0, 0, 0}) - v.com; S.x += d.x; S.y += d.y; rr += d.x * d.x + d.y * d.y; s.push_back(bk); } if ((int)s.size() < n) continue; double x = std::hypot(S.x, S.y) / n, j = x * 10 + std::sqrt(rr / n); if (j < bj) { bj = j; bs = x; mejor = s; } }
+    if (aplica) for (int i : L) { VPart& p = v.parts[(size_t)i]; p.active = std::find(mejor.begin(), mejor.end(), i) != mejor.end(); } return bs;
+}
+// Cuantos motores conviene usar para posarse: los menos posibles que todavia frenen con holgura.
+inline int cuantos(const Vessel& v0, const std::vector<int>& L, double masa, double g, double pa, double holgura) { Vessel v = v0; int n = 1; for (; n < (int)L.size(); n++) { double x = elegir(v, L, n); if (x > .06 * v.len / 10 + .02) continue; if (emp(v).mx(pa) > holgura * masa * g) break; } return n; }
+
+// ---------- Suelo ----------
+// Cuanto quedan los pies por debajo del centro de masa con las patas abiertas y la nave derecha.
+inline double pies(const Vessel& v) { double z = 0; for (auto& c : v.touch) { const VPart& p = v.parts[(size_t)c.part]; dvec3 lp = c.lp; double ex = 0; if (c.kind == 1) { const PartDef& d = *p.def; lp = (d.legP + d.legF) * (p.D / d.d[2]); } else if (c.kind == 2) ex = p.def->wheelR * p.D / p.def->d[2]; z = minv(z, (p.at3(lp) - v.com).z - ex); } return -z; }
+inline double huella(const Vessel& v) { double r = 0; for (auto& c : v.touch) { const VPart& p = v.parts[(size_t)c.part]; dvec3 lp = c.lp; if (c.kind == 1) { const PartDef& d = *p.def; lp = (d.legP + d.legF) * (p.D / d.d[2]); } dvec3 x = p.at3(lp) - v.com; if (x.z < 0) r = maxv(r, std::hypot(x.x, x.y)); } return clampv(r, 1., 30.); }
+inline double desnivel(BodyId b, const dvec3& d, double paso) { const Terrain& T = Terrain::get(); dmat3 E = enuBasis(d); double e = paso / body(b).radius, h0 = T.height(b, d), x1 = T.height(b, normalize(d + E.c[0] * e)), x0 = T.height(b, normalize(d - E.c[0] * e)), y1 = T.height(b, normalize(d + E.c[1] * e)), y0 = T.height(b, normalize(d - E.c[1] * e)); return std::hypot(x1 - x0, y1 - y0) / (2 * paso) + (std::fabs(x1 + x0 - 2 * h0) + std::fabs(y1 + y0 - 2 * h0)) / (2 * paso); }
+// El lugar parejo mas cercano a d: mira la pendiente a la escala de las patas y la del terreno de alrededor.
+inline dvec3 llano(BodyId b, const dvec3& d, double radio, double paso) {
+    auto nota = [&](const dvec3& x) { return desnivel(b, x, paso) + desnivel(b, x, paso * 4) * .6; }; double bj = nota(d); dvec3 mejor = d; if (bj < .05) return d; dmat3 E = enuBasis(d); double R = body(b).radius; const int N = 260; for (int k = 1; k <= N; k++) { double r = radio * std::sqrt(k / (double)N), a = k * 2.399963; dvec3 x = normalize(d + (E.c[0] * std::cos(a) + E.c[1] * std::sin(a)) * (r / R)); if (b == EARTH && Terrain::get().ground(b, x).water) continue; double j = nota(x) + .04 * r / radio; if (j < bj) { bj = j; mejor = x; } if (bj < .05) break; } return mejor; }
+
+} // namespace ig
