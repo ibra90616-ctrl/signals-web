@@ -29,6 +29,8 @@ bool tripMap(const TripReq& q, TripMap& o, std::atomic<float>* prog = nullptr, c
 struct TripPlan { bool ok = false; Maneuver mv; double tArr = 0, dvArr = 0, alt = 0; };           // tArr: llegada (paso mas cercano); dvArr: frenado para quedar en orbita; alt: altura del paso
 // Maniobra exacta para salir cerca de 'date' y tardar 'tof'. alt: a que altura pasar por el destino. free: puede mover un poco la fecha y la duracion para gastar menos; wArr: cuanto pesa el frenado al elegir.
 bool tripPlan(const TripReq& q, TripKind k, double date, double tof, double alt, bool free, TripPlan& o, double wArr = .15);
+// Lo mismo para la casilla (i, j) del mapa; si la cuenta exacta sale mucho mas cara que lo que decia el mapa (cerca de media vuelta pasa), prueba las fechas de al lado.
+bool tripNear(const TripReq& q, const TripMap& m, int i, int j, double alt, bool free, bool brake, TripPlan& o);
 // Retoque en pleno viaje: maniobra chica en 'tb' para pasar por 'to' (que gira alrededor de q.b) a la altura pedida, llegando mas o menos a la hora 'tA'.
 bool tripFix(const TripReq& q, double tb, double tA, double alt, TripPlan& o);
 double parkAlt(BodyId b);                                                                          // altura de una orbita baja comoda

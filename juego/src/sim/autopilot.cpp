@@ -40,7 +40,7 @@ struct Sim {
 
 // ---------- Ayudas ----------
 void Autopilot::say(const std::string& es, const std::string& en) { msg[0] = es; msg[1] = en; }
-void Autopilot::fail(Vessel& v, const std::string& es, const std::string& en) { stop(v); say(es, en); failed = true; }
+void Autopilot::fail(Vessel& v, const std::string& es, const std::string& en) { std::vector<Maneuver> queda; if (mode == AP::Node && sub_ == 0) queda = std::move(nodes); stop(v); nodes = std::move(queda); say(es, en); failed = true; }   // la maniobra que no llego a empezar se queda en el mapa
 void Autopilot::finish(Vessel& v, const std::string& es, const std::string& en) { stop(v); say(es, en); done = true; }
 void Autopilot::stop(Vessel& v) { mode = AP::Off; done = failed = false; nodes.clear(); eta = NAN; v.ctl.trans = dvec3(0); v.ctl.rot = dvec3(0); v.ctl.maxRate = 0; v.ctl.rollTo = NAN; v.ctl.drive = v.ctl.steer = 0; if (v.ctl.sas != Sas::Off) { v.ctl.sas = Sas::Hold; v.ctl.att = v.q; } msg[0].clear(); msg[1].clear(); }
 static double lerpRef(const std::vector<dvec3>& r, double x, int c) { if (r.empty()) return PI / 2; if (x <= r.front().x) return r.front()[c]; if (x >= r.back().x) return r.back()[c]; size_t a = 0, b = r.size() - 1; while (b - a > 1) { size_t m = (a + b) / 2; (r[m].x <= x ? a : b) = m; } return mixd(r[a][c], r[b][c], (x - r[a].x) / maxv(1e-9, r[b].x - r[a].x)); }
@@ -114,8 +114,8 @@ bool Autopilot::execNode(World& w, Vessel& v, double dt) {
         if (rem < maxv(.012, 1e-4 * best_) || (t - t0_ > tm_ + 30 && rem < .05 * best_ + .05)) { c.trans = dvec3(0); sub_ = 2; t0_ = t; } else if (l.mas.z < 1e-6 || t - t0_ > 2 * tm_ + 90) fail(v, strf("La maniobra quedó corta: faltaron %.1f m/s.", rem), strf("The burn fell %.1f m/s short.", rem)); return false; }
     if (sub_ == 2) { c.thr = 0; c.trans = dvec3(0); if (burning(v) && t - t0_ < 6) return false; nodes.erase(nodes.begin()); sub_ = 0; return nodes.empty(); }   // la cola del corte todavia empuja
     // quema: descuenta el delta-v ya logrado (cambio de velocidad sin la gravedad)
-    double h = t - tp_; if (h > 0) { dvec3 g0 = rp_ * (-B.mu / std::pow(length(rp_), 3)), g1 = v.r * (-B.mu / std::pow(length(v.r), 3)); x_ -= v.v - vp_ - (g0 + g1) * (h / 2); vp_ = v.v; rp_ = v.r; tp_ = t; } double rem = dot(x_, normalize(length(x_) > 1 ? x_ : c.dir)), al = dot(x_, v.nose()); if (rem > 3) c.dir = normalize(x_); double a = maxv(am, 1e-6); c.thr = al < a * 1.2 ? clampv(al / (a * 1.2), .015, 1.) : 1; staging(w, v, true); eta = rem / a; say(strf("Quemando: faltan %.1f m/s", maxv(0., al)), strf("Burning: %.1f m/s to go", maxv(0., al)));
-    bool fin = al <= maxv(.02, v.curThrust / v.mass * dt * .55 + tailDv(v)); if (!fin && t - t0_ > 8 && !burning(v) && t - tst_ > 6) { fail(v, strf("La maniobra quedó corta: faltaron %.1f m/s.", al), strf("The burn fell %.1f m/s short.", al)); return false; } if (fin) { c.thr = 0; c.trans = dvec3(0); sub_ = 2; t0_ = t; } return false;
+    double h = t - tp_; if (h > 0) { dvec3 g0 = rp_ * (-B.mu / std::pow(length(rp_), 3)), g1 = v.r * (-B.mu / std::pow(length(v.r), 3)); x_ -= v.v - vp_ - (g0 + g1) * (h / 2); vp_ = v.v; rp_ = v.r; tp_ = t; } double rem = dot(x_, normalize(length(x_) > 1 ? x_ : c.dir)), al = dot(x_, v.nose()); if (rem > 3) c.dir = normalize(x_); double a = maxv(am, 1e-6); if (burning(v) || seca_ < t0_) seca_ = t; c.thr = al < a * 1.2 ? clampv(al / (a * 1.2), .015, 1.) : 1; staging(w, v, true); eta = rem / a; say(strf("Quemando: faltan %.1f m/s", maxv(0., al)), strf("Burning: %.1f m/s to go", maxv(0., al)));
+    bool fin = al <= maxv(.02, v.curThrust / v.mass * dt * .55 + tailDv(v)); if (!fin && t - t0_ > 8 && t - seca_ > 3 && t - tst_ > 6) { fail(v, strf("La maniobra quedó corta: faltaron %.1f m/s.", al), strf("The burn fell %.1f m/s short.", al)); return false; } if (fin) { c.thr = 0; c.trans = dvec3(0); sub_ = 2; t0_ = t; } return false;
 }
 
 // ---------- Entrada general ----------
