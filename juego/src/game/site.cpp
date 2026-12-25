@@ -18,10 +18,10 @@ void drawSite(Renderer& R, const SiteDef& s, const SiteFrame& f, const SiteState
         dquat q = f.q * dquat::axisAngle({0, 0, 1}, yaw); const Mesh& me = M.at(p.id); MeshDraw d; d.mesh = p.id; d.pos = f.at(p.p); d.rot = quat(q); d.skin.wear = .5f; d.seed = (float)hash01(hash3((int)(p.p.x * 10), (int)(p.p.y * 10), (int)(p.p.z * 10))); d.key = key0 + 16 * i++; R.add(d); int kid = 0;
         for (auto& k : me.sockets) {
             if (k.name.rfind("luz", 0) == 0) {
-                if (st.lamps <= 0) continue; double a = maxv((double)k.size, .15); bool faro = p.mesh == "farola"; LightDef l; l.pos = d.pos + q * dvec3(k.pos); l.dir = vec3(q * (dquat(k.rot) * dvec3(0, 0, 1))); l.spot = true;
+                if (st.lamps <= 0) continue; double a = maxv((double)k.size, .15); bool faro = p.mesh == "farola"; LightDef l; l.pos = d.pos + q * dvec3(k.at(d.scale, d.dz)); l.dir = vec3(q * (dquat(k.rot) * dvec3(0, 0, 1))); l.spot = true;
                 l.cosAng = a > .65 ? .72f : faro ? .5f : .2f; double kcd = a > 3 ? 900 : a > .65 ? 95 : faro ? 4.5 : 1.1 * a / .5; l.radius = (float)(a > 3 ? 150 : a > .65 ? 85 : faro ? 32 : 14); l.color = vec3(1.f, .93f, .82f) * (float)(kcd * st.lamps); R.add(l); continue; }
             std::string n = k.name; while (!n.empty() && isdigit((unsigned char)n.back())) n.pop_back(); const Mesh* c = M.find(p.mesh + "__" + n); if (!c) continue;
-            MeshDraw x = d; x.mesh = c->id; x.pos = d.pos + q * dvec3(k.pos); dquat r = q * dquat(k.rot); if (n == "mordaza") r = r * dquat::axisAngle({0, 1, 0}, st.clamps * 1.35); x.rot = quat(r); x.key = d.key + ++kid; R.add(x);
+            MeshDraw x = d; x.mesh = c->id; x.pos = d.pos + q * dvec3(k.at(d.scale, d.dz)); dquat r = q * dquat(k.rot); if (n == "mordaza") r = r * dquat::axisAngle({0, 1, 0}, st.clamps * 1.35); x.rot = quat(r); x.key = d.key + ++kid; R.add(x);
         }
     }
 }

@@ -45,7 +45,9 @@ def cinta_retirar(p, n, l, zn=0.0, sem=1, w=None):
     p, n = V3(p), V3(n).normalized(); w = w or l * .16; t = V3((0, 0, 1)).cross(n).normalized(); q = random.Random(sem); P = []; O = [tubo("pi", [p - n * l * .03, p + n * l * .10], l * .014, "acero", 7), toro("an", l * .05, l * .009, "acero", 0, 14, 6)]; hacia(O[1], p + n * l * .13, t)
     for i in range(9): u = i / 8; P.append(p + n * (l * .17 + l * .05 * math.sin(u * 5 + sem)) - V3((0, 0, 1)) * l * (.03 + .97 * u) + t * l * .05 * math.sin(u * 4 + 1))
     F = [[a - t * w / 2 + n * w * .1 * math.sin(i * 1.3), a + t * w / 2] for i, a in enumerate(P)]; O += [sup(F, "nylon_rojo", suave=80), sup([[a - n * .0004 * l for a in f] for f in F], "nylon_rojo", suave=80, alreves=True)]
-    m = (P[3] + P[4]) / 2; c = calco("retirar", m + n * l * .02, n, w * .82, pi / 2, sep=l * .012); return Zc(O, zn) + [Zc(c, zn)]
+    lu = .82 * w * ib._calco_uv("retirar")[4] / (l * .97)
+    def txt(a, b): u = 3.6 + (.5 - a) * lu * 8; i = min(7, max(0, int(u))); return V3(F[i][0]).lerp(F[i + 1][0], u - i).lerp(V3(F[i][1]).lerp(F[i + 1][1], u - i), .5 - (b - .5) * .82) + n * l * .004  # el texto sigue las ondas del banderin
+    return Zc(O, zn) + [Zc(ib._calco_malla("retirar", 8, 1, txt), zn)]
 def tapa_registro(rf, ang, z, w, h, e, m, r=.0016, nx=4, nz=3, zn=0.0, mt="acero", otro="laton", cada=(1,), falta=(), nu=6):
     """Tapa de registro atornillada con junta."""
     k = min(w, h) * .10; return [chapa(rf, ang, z, w * 1.06, h * 1.05, e * .35, "goma", nu=nu, zn=zn), chapa(rf, ang, z, w, h, e, m, nu=nu, zn=zn), clavos(contorno(rf, ang, z, w - 2 * k, h - 2 * k, nx, nz, 0, zn, e), r, r * .55, mt, "allen", otro=otro, cada=list(cada), falta=falta)]
@@ -88,6 +90,21 @@ def tobera_solida(rt, re, Lz, e, lados=48, me="ablativo", mg="carbono_carbono", 
     for f, w, h in aros: z = Lz * f; O.append(rev([(xf(z - w / 2) - .002, z - w / 2), (xf(z) + h, z - w / 2), (xf(z) + h, z + w / 2), (xf(z + w / 2) - .002, z + w / 2)], ma, lados, zn, 25))
     if rc: z = Lz; O.append(rev([(X[-1][0], z), (rc, z + rt * .25), (rc, z + rt * .9)], ma, lados, zn, 30))
     return O, rf, xf
+def vestir_tobera(xf, Lz, pv, fo, k=1.0, orejas=(.75, .75 + pi / 2), bridas=(.70, .86), chamusco=(.070, .305)):
+    """Lo que hace creible a una tobera solida: carcasa de acero con bridas abulonadas, banda chamuscada junto al labio, termocuplas con grampas y
+    orejas con pasador para los pistones. xf: radio externo por altura (boca en 0); pv: altura del pivote; fo: altura relativa del suncho de las orejas; k: tamano."""
+    X = lambda q: xf(q + pv); za = Lz * fo; z0 = za + .06 * k; esc = lambda z: xf(z) + .012 * k + (.03 * k if z > Lz * .865 else 0)
+    T = [rev([(esc(z), z - pv) for z in lin(z0, Lz, 9)], "acero_oscuro", 64, 0, 60), rev([(xf(z0) - .004, z0 - pv), (esc(z0), z0 - pv)], "acero", 64, 0, 30), rev([(xf(z) + .0025 * k, z - pv) for z in lin(*[c * k for c in chamusco], 5)], "ablativo_quemado", 72, 0, 60)]
+    for f in bridas:
+        z = Lz * f; r = xf(z); T += [rev([(r + .010 * k, z - pv - .030 * k), (r + .052 * k, z - pv - .026 * k), (r + .052 * k, z - pv + .026 * k), (r + .010 * k, z - pv + .030 * k)], "acero", 56, 0, 25), clavos([(V3(((r + .034 * k) * math.cos(a), (r + .034 * k) * math.sin(a), z - pv - .028 * k)), V3((0, 0, -1))) for a in lin(0, TAU, 25)[:-1]], .012 * k, .011 * k, "acero", "hex", otro="laton", cada=[5, 17])]
+    T += [clavos(aro(xf(za) + .045 * k, za - pv, 36, .05), .014 * k, .010 * k, "acero", "hex", otro="laton", cada=[9, 22], falta=[30]), clavos(aro(xf(Lz * .030) + .026 * k, Lz * .030 - pv, 48, .02), .008 * k, .005 * k, "acero", "tapa", otro="laton", cada=[13])]
+    for a in orejas:
+        for s_ in (-.065 * k, .065 * k): T.append(rad(caja("or", (.17 * k, .035 * k, .17 * k), "acero", (0, s_, 0), .02 * k, 1), a, xf(za) + .085 * k, za - pv))
+        T.append(rad(tubo("pa", [(0, -.11 * k, 0), (0, .11 * k, 0)], .036 * k, "acero_oscuro", 12), a, xf(za) + .115 * k, za - pv))
+    for a, m in ((1.9, "goma"), (2.05, "plastico_naranja"), (4.4, "goma")):
+        T.append(tubo("ca", [V3(((xf(z) + k * (.020 + (.034 if abs(z - za) < .10 * k else 0))) * math.cos(a), (xf(z) + k * (.020 + (.034 if abs(z - za) < .10 * k else 0))) * math.sin(a), z - pv)) for z in lin(Lz * .062, Lz * .80, 9)], .009 * k, m, 7, .02 * k))
+        for f in (.136, .272, .383, .63): T.append(rad(caja("gr", (.022 * k, .060 * k, .026 * k), "acero", (0, 0, 0), .003 * k, 1), a, xf(Lz * f) + .018 * k, Lz * f - pv))
+    return T
 def ignitor(z, r, zn=1.0, cables=True):
     """Ignitor con dispositivo de armado, conectores y cables sobre el domo delantero (apoyo en z)."""
     O = [rev([(r * 1.35, z - r * .3), (r * 1.35, z + r * .10), (r * 1.28, z + r * .18), (r * .92, z + r * .18), (r * .92, z + r * .55), (r * .86, z + r * .62), (r * .40, z + r * .62), (r * .40, z + r * .90), (r * .36, z + r * .95), (0, z + r * .95)], ["aluminio", "aluminio", "aluminio", "titanio", "titanio", "titanio", "aluminio_oro", "aluminio_oro", "aluminio_oro"], 32, zn, 30), clavos(aro(r * 1.10, z + r * .18, 16, .1, "Z", zn), r * .075, r * .07, "acero", "hex", otro="laton", cada=[5], falta=[11])]
@@ -158,7 +175,7 @@ def aleta_aluminio(id):
         for z in (-h / 2, h / 2): c = obj("tc", [(x, y, z) for x, y in ((.034, s * (t / 2 + .0032)), (.0040, s * (t / 2 + .0032)), (.0032, s * (t / 2 + .0040)), (.0032, s * (t / 2 + .0190)), (-.0030, s * (t / 2 + .0190)), (-.0010, s * t / 2), (.034, s * t / 2))], [tuple(range(7))], "aluminio_cepillado"); zona(c, zf); O.append(c); c.data.polygons[0].normal.z * z < 0 and c.data.flip_normals()
         S += [(V3((.020, s * (t / 2 + .0032), z)), V3((0, s, 0)), zf(0, 0, z)) for z in lin(-h * .42, h * .42, 5)] + [(V3((.0032, s * (t / 2 + .0118), z)), V3((1, 0, 0)), zf(0, 0, z)) for z in lin(-h * .36, h * .36, 4)]
     O.append(clavos(S, .0036, .0026, "acero", "hex", otro="laton", cada=[2, 11], falta=[7]))
-    O += [calp("num_2", (.074, -t / 2, -.030), (0, -1, 0), .050, 0, .38), calp("num_2", (.074, t / 2, -.030), (0, 1, 0), .050, 0, .38), calp("serie_1", (.062, t / 2, -.078), (0, 1, 0), .0070, 0, .2), calp("rasponazo_1", (.095, -t / 2, -.075), (0, -1, 0), .026, .7, za(L)), calp("negro_chorreado_0", (.030 + .012, -t / 2, -.095), (0, -1, 0), .040, 0, za(L))]
+    O += [calp("num_2", (.074, -t / 2, -.030), (0, -1, 0), .050, 0, .38), calp("num_2", (.074, t / 2, -.030), (0, 1, 0), .050, 0, .38), calp("serie_1", (.062, t / 2, -.078), (0, 1, 0), .0070, 0, .2), calp("rasponazo_1", (.095, -t / 2, -.075), (0, -1, 0), .026, .7, za(L), True), calp("negro_chorreado_0", (.030 + .012, -t / 2, -.092), (0, -1, 0), .040, 0, za(L), True)]
     return pz(id, O, ao=.03)
 
 # --- motores recargables: carcasa anodizada, cierres roscados, tobera de grafito
@@ -321,7 +338,7 @@ def camara_externa(id):
     O += [clavos([(V3((.0010, y, z)), V3((1, 0, 0))) for y, z in ((-.0145, -.058), (.0145, -.058), (-.0150, .030), (.0150, .030), (0, .0660))], .0021, .0010, "acero", "allen", otro="laton", cada=[1], falta=[3])]
     # objetivo: mira hacia abajo y un poco hacia afuera
     d = V3((.42, 0, -.91)).normalized(); l = [rev([(.0092, -.006), (.0092, .0040), (.0086, .0050), (.0074, .0050), (.0066, .0030)], ["aluminio_negro", "aluminio_negro", "aluminio", "plastico_negro"], 28, suave=30), rev([(.0066, .0030), (.0045, .0040), (.0022, .0045), (0, .0046)], "vidrio_oscuro", 24, suave=80), rev([(.0094, .0004), (.0100, .0008), (.0100, .0022), (.0094, .0026)], "goma_roja", 28, suave=30)]; hacia(l, V3((.0112, 0, -.0470)), d); O += l
-    O += [chapa(lambda z: .0230, 0, -.018, .0150, .0100, .0006, "plastico_negro", .002, 4, 1), clavos([(V3((.0236, .0040, -.018)), V3((1, 0, 0)))], .0010, .0006, "led_rojo", "rem", lados=8), calp("no_tocar", (.0231, 0, -.0305), (1, 0, 0), .0036), calp("saltado_0", (.0215, .004, .010), (1, 0, .18), .018, .3), cinta(lambda z: .0168 + 0 * z, 0, 0, .001, .001)][:4]
+    O += [chapa(lambda z: .0230, 0, -.018, .0150, .0100, .0006, "plastico_negro", .002, 4, 1), clavos([(V3((.0236, .0040, -.018)), V3((1, 0, 0)))], .0010, .0006, "led_rojo", "rem", lados=8), calp("no_tocar", (.0231, 0, -.0305), (1, 0, 0), .0036, pegar=True), calp("saltado_0", (.0215, .004, .010), (1, 0, .18), .016, .3, pegar=True), cinta(lambda z: .0168 + 0 * z, 0, 0, .001, .001)][:4]
     # cinta en la junta y cable que entra al fuselaje
     F = [[(x, y, z) for x, y in ((.0010, -W * 1.02), (.0044, -.0162), (.0100, -.0163))] for z in (-.020, .004)]; O += [sup(F, "cinta_plata", suave=60, alreves=False), tubo("ca", [(.0040, -.010, -.0460), (.0045, -.011, -.0560), (.0022, -.010, -.0640), (-.0010, -.0100, -.0660)], .0013, "goma", 6, .004), calp("serie_3", (.0012, 0, -.0605), (1, 0, 0), .0036)]
     return pz(id, O, [("lente", tuple(V3((.0112, 0, -.0470)) + d * .005), qdir(d))], ao=.015)
@@ -348,9 +365,10 @@ def acelerador_delgado(id):
 @pieza("acelerador_monolitico")
 def acelerador_monolitico(id):
     D, L = medidas(id); R = D / 2; b0, b1 = 2.25, L - 1.75; zf = lambda z: min(1, max(0, (z - b0) / (b1 - b0))); p0, p1 = 3.45, 8.55; g = [(5.0, 6.2, .55, .016)]
-    # faldon trasero corto con las ventanas de los actuadores, manta termica y domo
-    O = [rev([(R - .055, .78), (R - .018, .78), (R, .798), (R, .93), (R - .014, .94), (R - .014, .956), (R, .966), (R, b0 - .10), (R + .010, b0 - .09), (R + .010, b0 - .02), (R, b0)], ["aluminio", "aluminio", "aluminio"] + ["librea"] * 7, 64, 0, 30), rev([(R - .055, 1.95), (R - .055, .78)], "imprimacion", 64, 0), rev([(1.16, 1.50), (1.25, 1.42), (1.42, 1.44), (1.56, 1.56), (R - .055, 1.60)], "manta", 48, 0, 60), rev([(1.16, 1.62), (1.16, 1.50)], "manta", 48, 0), rev([(.45, 1.80), (.95, 1.74), (1.35, 1.80)], "carbono_mate", 48, 0, 60)]
-    for i in range(32): a = TAU * i / 32; O.append(rad(caja("ne", (.05, .03, .74), "imprimacion", (0, 0, 0), 0), a, R - .075, 1.18, 0))
+    # faldon trasero corto: termina en zs y deja a la vista la tobera, sus pistones y la manta termica
+    zs = 1.16
+    O = [rev([(R - .055, zs), (R - .018, zs), (R, zs + .018), (R, zs + .15), (R - .014, zs + .16), (R - .014, zs + .176), (R, zs + .186), (R, b0 - .10), (R + .010, b0 - .09), (R + .010, b0 - .02), (R, b0)], ["aluminio", "aluminio", "aluminio"] + ["librea"] * 7, 64, 0, 30), rev([(R - .055, 1.95), (R - .055, zs)], "imprimacion", 64, 0), rev([(1.16, 1.50), (1.25, 1.42), (1.42, 1.44), (1.56, 1.56), (R - .055, 1.60)], "manta", 48, 0, 60), rev([(1.16, 1.62), (1.16, 1.50)], "manta", 48, 0), rev([(.45, 1.80), (.95, 1.74), (1.35, 1.80)], "carbono_mate", 48, 0, 60)]
+    for i in range(32): a = TAU * i / 32; O.append(rad(caja("ne", (.05, .03, .38), "imprimacion", (0, 0, 0), 0), a, R - .075, zs + .23, 0))
     # vaina bobinada: carbono a la vista en las puntas, pintura en el medio
     O += [rev([(R, b0), (R, 2.7), (R, 3.1), (R, p0)], "carbono", 64, zf, 50), abollar(rev([(R - .001, p0), (R + .002, p0 + .004)] + [(R + .002, z) for z in filas(p0 + .05, p1 - .05, g, (4.7, 7.6), 9)] + [(R + .002, p1 - .004), (R - .001, p1)], "librea", 64, zf, 50), g), rev([(R, p1), (R, 9.1), (R, b1)], "carbono", 64, zf, 50)]
     for z, h in ((2.42, .16), (2.95, .12), (8.95, .12), (9.50, .16)): O.append(rev([(R, z - h / 2), (R + .007, z - h / 2 + .012), (R + .007, z + h / 2 - .012), (R, z + h / 2)], "carbono", 64, zf(z), 25))
@@ -359,20 +377,21 @@ def acelerador_monolitico(id):
         a = TAU * i / 14; s = 1 if i % 2 else -1; z = 2.62 if i < 7 else 9.18; O.append(sup([[_punto(R, a + s * t * .30, w, z - .13 + .30 * t, .0035)[0] for w in (-.045, .045)] for t in lin(0, 1, 4)], "carbono_mate", zf(z), suave=60))
     # faldon delantero
     O += [rev([(R, b1), (R + .010, b1 + .02), (R + .010, b1 + .09), (R, b1 + .10), (R, L - .16), (R - .014, L - .152), (R - .014, L - .136), (R, L - .128), (R, L - .018), (R - .018, L)], "librea", 64, 1, 30)] + tope(R - .018, L, .037, 1.15, .72, "aluminio", "imprimacion", "carbono", 64, 1, 32, bul=48) + ignitor(L - 1.15 + .715, .17, 1)
-    O += [clavos(aro(R + .010, b1 + .055, 60, .02, zn=1) + aro(R, L - .073, 60, .02, zn=1) + aro(R + .010, b0 - .055, 60, .02, zn=0) + aro(R, .864, 60, .02, zn=0), .012, .007, "acero", "hex", otro="laton", cada=[14, 77, 139, 190], falta=[31, 155])]
+    O += [clavos(aro(R + .010, b1 + .055, 60, .02, zn=1) + aro(R, L - .073, 60, .02, zn=1) + aro(R + .010, b0 - .055, 60, .02, zn=0) + aro(R, zs + .084, 60, .02, zn=0), .012, .007, "acero", "hex", otro="laton", cada=[14, 77, 139, 190], falta=[31, 155])]
     # actuadores de la tobera
     for a in (.75, .75 + pi / 2):
-        c, s_ = math.cos(a), math.sin(a); X = lambda r, z: V3((r * c, r * s_, z)); O += Zc([tubo("ac", [X(1.55, 1.10), X(1.17, 1.02)], .095, "aluminio_cepillado", 14), tubo("ac", [X(1.17, 1.02), X(.96, .975)], .048, "acero", 12), rad(caja("mo", (.17, .16, .30), "aluminio_negro", (0, 0, 0), .02, 1), a + .13, 1.43, 1.24), tubo("ca", [X(1.42, 1.32), X(1.50, 1.42), X(1.60, 1.46)], .018, "goma", 7, .05), rad(caja("an", (.16, .26, .26), "imprimacion", (0, 0, 0), .02, 1), a, 1.60, 1.12)], 0)
+        c, s_ = math.cos(a), math.sin(a); X = lambda r, z: V3((r * c, r * s_, z)); O += Zc([tubo("ac", [X(1.56, 1.40), X(1.21, 1.07)], .098, "aluminio_cepillado", 16), tubo("ac", [X(1.235, 1.094), X(1.195, 1.056)], .112, "aluminio_oro", 16), tubo("ac", [X(1.20, 1.06), X(.90, .775)], .050, "inox_pulido", 14), rad(caja("mo", (.17, .16, .30), "aluminio_negro", (0, 0, 0), .02, 1), a + .14, 1.44, 1.40), tubo("ca", [X(1.42, 1.50), X(1.50, 1.62), X(1.60, 1.66)], .018, "goma", 7, .05), rad(caja("an", (.16, .26, .26), "imprimacion", (0, 0, 0), .02, 1), a, 1.60, 1.42)], 0)
     # bandejas, amarres, tapas y remiendos
     O += canaleta(R, 1.55, b0 + .22, b1 - .18, .34, .11, "librea", zf, 1.15, r=.0) + canaleta(R, 5.45, b0 + .22, b1 - .18, .20, .07, "librea", zf, 1.15)
     for a, w in ((1.55, .46), (5.45, .32)): O += [Zc(chapa(R, a, 1.62, w, .62, .075, "librea", .07, 6, 1), 0), clavos(contorno(R, a, 1.62, w * .8, .52, 3, 5, 0, 0, .075), .014, .008, "acero", "hex", otro="laton", cada=[4]), Zc(chapa(R, a, b1 + .55, w, .62, .075, "librea", .07, 6, 1), 1), clavos(contorno(R, a, b1 + .55, w * .8, .52, 3, 5, 0, 1, .075), .014, .008, "acero", "hex", falta=[3])]
     for z, zc in ((1.72, 0), (b1 + .95, 1)):
         for da in (-.32, .32): O += [Zc(chapa(R, pi + da, z, .36, .50, .030, "aluminio", .05, 4, 1), zc), rad([caja("he", (.10, .10, .28), "acero", (.040, 0, 0), .02, 1), tubo("pa", [(.055, -.10, 0), (.055, .10, 0)], .036, "acero_oscuro", 12)], pi + da, R, z, zc), clavos(contorno(R, pi + da, z, .26, .40, 2, 4, 0, zc, .030), .018, .013, "acero", "hex", otro="laton", cada=[2])]
     O += tapa_registro(R, .15, b1 + .95, .62, .50, .014, "pintura_vieja", .013, 6, 5, 1) + [parche(R, 4.7, 6.25, .85, .60, .008, "aluminio", .013, 9, 6, zf(6.25), -.04, falta=[6], otro="laton", cada=[13]), chapa(R + .002, .20, 7.4, .95, .62, .003, "imprimacion", .09, 6, 1, zf(7.4)), chapa(R, 2.55, 2.72, .75, .55, .004, "fibra_vidrio", .08, 6, 1, zf(2.72)), chapa(R, .55, 1.62, .42, .30, .010, "aluminio", .03, 5, 1, 0), clavos(contorno(R, .55, 1.62, .34, .22, 4, 3, 0, 0, .010), .010, .006, "acero", "hex", otro="laton", cada=[3])]
-    O += [cal("explosivo", R + .002, .72, 4.15, .62, 0, zf(4.15)), cal("placa_motor", R, 1.02, b1 + .95, .34, 0, 1), cal("serie_3", R + .002, .72, 7.95, .22, 0, zf(7.95)), cal("cuidado_caliente", R, .75, 1.98, .15, 0, 0), cal("izar", R, .72, b1 + .42, .24, 0, 1), cal("hollin_1", R, 1.05, 1.18, .8, 0, 0), cal("hollin_0", R, 5.9, 1.2, .8, 0, 0), cal("negro_chorreado_1", R + .002, .30, 6.0, 1.3, 0, zf(6)), cal("saltado_2", R + .002, 1.10, 5.2, .7, 0, zf(5.2)), cal("mira", R, .18, 1.45, .28, 0, 0)]
-    pv = 1.86; T, rf, xf = tobera_solida(.27, 1.00, 1.62, .055, 64, "carbono_mate", "grafito", "carbono_mate", aros=((.06, .06, .030), (.36, .05, .028), (.58, .10, .040)), rc=.80, n=14); mover(T, (0, 0, -pv))
-    z = 1.62 * .58 - pv; T += [clavos(aro(xf(1.62 * .58) + .040, z, 28, .05), .013, .009, "acero", "hex", otro="laton", cada=[9]), rev([(.80, .0), (.86, .05), (.86, .13), (.80, .18), (.3, .20)], "goma", 48, 0, 40), chapa(lambda q: xf(q + pv), .4, 1.62 * .22 - pv, .30, .20, .004, "titanio_quemado", .02, 5, 2)]
-    for a in (.75, .75 + pi / 2): T.append(rad(caja("or", (.13, .13, .16), "acero", (0, 0, 0), .02, 1), a, xf(1.62 * .58) + .055, z))
+    O += [cal("explosivo", R + .002, .72, 4.15, .62, 0, zf(4.15)), cal("placa_motor", R, 1.02, b1 + .95, .34, 0, 1), cal("serie_3", R + .002, .72, 7.95, .22, 0, zf(7.95)), cal("cuidado_caliente", R, .75, 1.98, .15, 0, 0), cal("izar", R, .72, b1 + .42, .24, 0, 1), cal("hollin_1", R, 1.05, zs + .40, .8, 0, 0), cal("hollin_0", R, 5.9, zs + .40, .8, 0, 0), cal("negro_chorreado_1", R + .002, .30, 6.0, 1.3, 0, zf(6)), cal("saltado_2", R + .002, 1.10, 5.2, .7, 0, zf(5.2)), cal("mira", R, .18, 1.45, .28, 0, 0)]
+    # tobera: carcasa de acero abulonada, cono ablativo con sunchos, labio quemado, cableado y orejas para los pistones
+    pv = 1.86; Lz = 1.62; T, rf, xf = tobera_solida(.27, 1.00, Lz, .060, 72, "ablativo", "grafito", "titanio_quemado", aros=((.030, .055, .026), (.20, .045, .024), (.345, .045, .024), (.475, .12, .045)), rc=.80, n=16); mover(T, (0, 0, -pv)); za = Lz * .475; X = lambda q: xf(q + pv)
+    T += vestir_tobera(xf, Lz, pv, .475) + [rev([(.80, .0), (.86, .05), (.86, .13), (.80, .18), (.3, .20)], "goma", 48, 0, 40)]
+    T += [chapa(X, .45, .55 - pv, .30, .16, .004, "aluminio", .02, 5, 2), cals("serie_4", lambda q: X(q) + .0045, .45, .55 - pv, .085, 0, 0), cals("cuidado_caliente", lambda q: X(q) + .001, 5.6, .442 - pv, .135, 0, 0), parche(X, 2.75, .42 - pv, .26, .20, .004, "corcho", .006, 5, 4, 0, .1)]
     return [pz(id, O, [("pivote", (0, 0, pv))], ao=.8, extra=dict(zonas=dict(pivote=0))), sub(id + "__campana", T, [("fuego", (0, 0, -pv), None, 2.0)], ao=.5)]
 
 @pieza("acelerador_segmentado")
@@ -410,9 +429,18 @@ def acelerador_segmentado(id):
     O += tapa_registro(R, .20, b1 + .90, .72, .82, .016, "pintura_vieja", .014, 6, 7, 1) + [Zc(chapa(R, 5.75, b1 + .88, .50, .36, .045, "aluminio", .04, 5, 1), 1)] + Zc([hacia(rev([(.055, 0), (.055, .05), (.046, .06), (.034, .06), (.034, .035), (0, .035)], "acero" if i else "aluminio_oro", 16, 0, 30), *_punto(R, 5.75, d, b1 + .88 + e_, .045)) for i, (d, e_) in enumerate(((-.13, .07), (0, .07), (.13, .07), (-.07, -.08), (.07, -.08)))], 1)
     O += [parche(R, 4.75, 9.05, 1.25, .85, .010, "aluminio", .017, 11, 7, zf(9.05), .03, falta=[8], otro="laton", cada=[15]), chapa(R, .28, 14.6, 1.3, .9, .004, "imprimacion", .12, 7, 1, zf(14.6)), chapa(R, .75, 26.4, .9, 1.3, .004, "pintura_vieja", .12, 6, 1, zf(26.4)), cordon(R, 21.6, "librea", .05, .007, zf, 64), chapa(R, 2.8, 32.5, 1.1, .7, .004, "imprimacion", .1, 6, 1, zf(32.5))]
     O += [cal("explosivo", R, .70, 7.7, 1.0, 0, zf(7.7)), cal("placa_motor", R, .82, b1 + .95, .46, 0, 1), cal("serie_1", R, .70, 25.0, .40, 0, zf(25)), cal("izar", R, .70, J[0] - .75, .34, 0, zf(J[0])), cal("izar", R, .70, J[2] - .75, .34, 0, zf(J[2])), cal("num_1", R, .70, 30.5, 1.5, 0, zf(30.5)), cal("no_pisar", R, 1.95, 4.6, .13, 0, zf(4.6)), cal("hollin_0", R + .02, 1.0, 3.35, 1.3, 0, zf), cal("oxido_chorreado_0", R + .001, .35, J[1] - .85, 1.0, 0, zf(J[1])), cal("oxido_chorreado_2", R + .001, 1.05, J[2] - .80, 1.0, 0, zf(J[2])), cal("negro_chorreado_0", R, .3, 11.9, 1.6, 0, zf(11.9)), cal("rayas_ancho", R + .0005, 2.6, b0 + .26, .30, 0, zf(b0 + .26))]
-    pv = 2.62; T, rf, xf = tobera_solida(.66, 1.68, 2.35, .075, 64, "ablativo", "grafito", "carbono_mate", aros=((.05, .08, .045), (.30, .06, .040), (.50, .12, .055)), rc=1.25, n=14); mover(T, (0, 0, -pv)); z = 2.35 * .50 - pv
-    T += [clavos(aro(xf(2.35 * .5) + .055, z, 40, .05), .018, .012, "acero", "hex", otro="laton", cada=[13], falta=[30]), rev([(1.25, .30), (1.32, .34), (1.32, .46), (.5, .52)], "goma", 48, 0, 40), chapa(lambda q: xf(q + pv), .7, 2.35 * .17 - pv, .62, .34, .005, "ablativo_quemado", .05, 6, 2), chapa(lambda q: xf(q + pv), 2.4, 2.35 * .20 - pv, .42, .22, .005, "corcho", .05, 6, 2)]
-    return [pz(id, O, [("pivote", (0, 0, pv))], ao=1.1, extra=dict(zonas=dict(pivote=0))), sub(id + "__campana", T, [("fuego", (0, 0, -pv), None, 3.36)], ao=.8)]
+    # pistones de la tobera, colgados de la falda
+    for a in (.75, .75 + pi / 2):
+        c, s_ = math.cos(a), math.sin(a); X = lambda r, z: V3((r * c, r * s_, z)); O += Zc([tubo("ac", [X(2.08, 1.62), X(1.68, 1.16)], .135, "aluminio_cepillado", 16), tubo("ac", [X(1.71, 1.195), X(1.66, 1.14)], .155, "aluminio_oro", 16), tubo("ac", [X(1.67, 1.15), X(1.44, .885)], .070, "inox_pulido", 14), rad(caja("mo", (.24, .24, .42), "aluminio_negro", (0, 0, 0), .03, 1), a + .16, 1.98, 1.72), rad(caja("an", (.22, .36, .34), "imprimacion", (0, 0, 0), .03, 1), a, 2.02, 1.70)], 0)
+    # la falda sube medio metro para que la tobera asome (como en los aceleradores reales, que cuelgan dentro de la plataforma); la vaina lo absorbe
+    sube, za, zb = .55, 6.6, 10.9; g = lambda z: z + sube if z <= za else (z if z >= zb else za + sube + (z - za) * (zb - za - sube) / (zb - za))
+    pv, Lz = 2.62 + sube, 2.35 + sube; T, rf, xf = tobera_solida(.66, 1.68, Lz, .080, 72, "ablativo", "grafito", "titanio_quemado", aros=((.030, .085, .040), (.17, .070, .038), (.31, .070, .038), (.47, .18, .070)), rc=1.25, n=16); mover(T, (0, 0, -pv)); X = lambda q: xf(q + pv)
+    T += vestir_tobera(xf, Lz, pv, .47, 1.55, chamusco=(.085, .31)) + [rev([(1.25, .30), (1.32, .34), (1.32, .46), (.5, .52)], "goma", 48, 0, 40), chapa(X, .45, .70 - pv, .46, .22, .006, "aluminio", .03, 5, 2), cals("serie_5", lambda q: X(q) + .007, .45, .70 - pv, .12, 0, 0), cals("cuidado_caliente", lambda q: X(q) + .0015, 5.6, .70 - pv, .22, 0, 0), parche(X, 2.75, .70 - pv, .44, .26, .006, "corcho", .009, 5, 4, 0, .1)]
+    p = pz(id, O, [("pivote", (0, 0, pv))], ao=1.1, extra=dict(zonas=dict(pivote=0)))
+    for o in (p.o, p.calcos):
+        for v in o.data.vertices: v.co.z = g(v.co.z)
+        o.data.update()
+    p.casco = p.casco and [(x, y, g(z)) for x, y, z in p.casco]; return [p, sub(id + "__campana", T, [("fuego", (0, 0, -pv), None, 3.36)], ao=.8)]
 
 @pieza("motor_estrella")
 def motor_estrella(id):

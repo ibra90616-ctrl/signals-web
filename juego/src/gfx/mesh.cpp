@@ -33,7 +33,9 @@ bool MeshLib::loadPack(const std::string& file) {
             for (size_t k = a; k < v_.size(); k++) { Vertex& q = v_[k]; q.mat = (u8)(q.mat < mm.size() ? mm[q.mat] : 0); if (m->lods == 1) m->box.add(q.pos); u32 fl = mats[q.mat].flags; if (fl & (MF_GLASS | MF_WATER)) m->blend = true; if (fl & MF_DECAL) m->decal = true; if (fl & MF_PAINT) m->paintable = true; }
         }
         m->center = m->box.center(); m->radius = length(m->box.ext());
-        for (auto& s : jm["enganches"].arr()) { Socket k; k.name = s["n"].str(); k.pos = jv3(s["p"]); auto& r = s["r"]; if (r.size() == 4) k.rot = quat((float)r[(size_t)0].num(), (float)r[1].num(), (float)r[2].num(), (float)r[3].num()); k.size = (float)s["s"].num(); m->sockets.push_back(k); }
+        for (auto& s : jm["enganches"].arr()) { Socket k; k.name = s["n"].str(); k.pos = jv3(s["p"]); auto& r = s["r"]; if (r.size() == 4) k.rot = quat((float)r[(size_t)0].num(), (float)r[1].num(), (float)r[2].num(), (float)r[3].num()); k.size = (float)s["s"].num();
+            const Json& z = m->extra["zonas"][k.name.c_str()]; if (!z.isNull()) k.zone = (float)z.num(); else if (m->baseLen > 0 && m->lods) { const MeshLod& L = m->lod[0]; float best = 1e30f; for (u32 q = 0; q < L.verts; q++) { const Vertex& w = v_[L.baseVertex + q]; vec3 e = w.pos - k.pos; float d = dot(e, e); if (d < best) { best = d; k.zone = w.zone / 255.f; } } }   // sin dato: la del vertice mas cercano
+            m->sockets.push_back(k); }
         for (auto& h : jm["casco"].arr()) m->hull.push_back(jv3(h));
         for (auto& h : jm["cajas"].arr()) { AABB a; a.lo = jv3(h[(size_t)0]); a.hi = jv3(h[1]); m->boxes.push_back(a); }
         // Triangulos de CPU para fragmentar: LOD mas ligero que tenga suficientes caras

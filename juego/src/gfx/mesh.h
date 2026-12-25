@@ -11,7 +11,11 @@ struct Vertex {
 static_assert(sizeof(Vertex) == 36);
 // color: R=oclusion ambiental, G=desgaste/borde, B=mascara de pintura (librea), A=emision
 
-struct Socket { std::string name; vec3 pos; quat rot; float size = 0; };
+// zone: lo mismo que en los vertices, para que lo que cuelga del enganche acompane a la pieza cuando cambia de largo.
+struct Socket {
+    std::string name; vec3 pos; quat rot; float size = 0, zone = 0;
+    vec3 at(float scale, float dz = 0, float taper = 1) const { float k = scale * (1 + (taper - 1) * zone); return {pos.x * k, pos.y * k, pos.z * scale + zone * dz}; }   // lugar en la pieza ya cambiada de tamano (igual que part.glsl)
+};
 struct MeshLod { u32 baseVertex = 0, firstIndex = 0, count = 0, verts = 0; float err = 0; };
 struct Mesh {
     std::string name; int id = 0; MeshLod lod[4]; int lods = 0;

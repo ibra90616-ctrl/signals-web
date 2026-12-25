@@ -125,6 +125,10 @@ Nada parece recién salido de fábrica, pero tampoco destruido ("usado, no destr
 
 **Complejo 1** (cohetes de 1 a 5 m de diámetro, hasta unos 70 m de alto): cubierta a 7 m con trinchera de 10 × 23 m y deflector curvo, mesa de 5 m con cuatro mordazas y dos mástiles de servicio, torre de tramos de 10 m con ascensor, escalera y caños, tres brazos umbilicales y uno de tripulación, grúa giratoria, cuatro pararrayos de 122 m, cuatro torres de luces, diluvio, granja de tanques, torre de agua y cerco. La torre, los brazos y la mesa se acomodan solos al cohete: los tramos se apilan y la mesa se escala con el diámetro.
 
+## Extras pedidos (para más adelante)
+
+- **Partes estilo Starship.** Un conjunto para armar una nave gigante de acero de 9 m: cuerpo de anillos soldados, punta, cuatro flaps, losetas hexagonales en la panza, propulsor de 33 motores de metano (13 giran, 20 fijos), separación en caliente, rejillas, puerta de carga, mesa y torre que atrapa con brazos. Buena parte ya está en el catálogo suelta (flaps, rejillas, losetas, motor de metano, pasador de captura); el extra es completar lo que falte y dejar una nave de ejemplo armada. Con nombre y pintura propios del juego.
+
 ## Marcas
 
 Los motores y cohetes tienen nombres propios del juego con prestaciones de clase real. No se usan nombres comerciales

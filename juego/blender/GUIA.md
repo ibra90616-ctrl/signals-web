@@ -28,6 +28,8 @@ Las UV van en metros (las pone la biblioteca); en cilindros grandes la u da la v
 - Motores: `fuego` (o `fuego0..n`) en el centro de cada salida de tobera, tamaño = diámetro de salida. Si el motor pivota (`x.card`>0),
   lo que se mueve va en otra malla **`id__campana`** modelada con el pivote en el origen, y la malla fija `id` lleva el enganche `pivote`.
   Los enganches `fuego` van entonces en `id__campana`. Interior de la tobera visible (cara interna, garganta oscura).
+  **La tobera se tiene que ver de costado**: que asome al menos un tercio de su diámetro por debajo de la falda (salvo que en la realidad vaya al ras, como
+  los motorcitos de papel). `herramientas/revisar_modelos.py` lo controla. Para sólidos grandes, `vestir_tobera` le agrega bridas, cables y orejas.
 - RCS y cohetes chicos con varias toberas: `tob0..n` con cuaternión cuyo +Z local es la dirección **hacia donde sale el gas**, tamaño = salida.
 - Partes móviles: malla aparte `id__nombre` con su eje en el origen + enganche con el mismo nombre en la malla fija:
   `__rejilla` (rejillas: enganche en la raíz; modelada desplegada, el panel perpendicular al eje Z del cohete y creciendo hacia +X), `__timon`
