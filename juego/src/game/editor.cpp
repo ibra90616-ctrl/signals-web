@@ -12,8 +12,8 @@ static const Room ROOMS[3] = {{"garaje_interior", {0, .55, .92}, 1.62, .55, {-2.
 void Editor::enter() {
     if (cats.empty()) { cats.resize(Catalog::get().cats.size()); for (auto& d : Catalog::get().parts) if (d.type != PT::Launcher) cats[(size_t)d.cat].push_back(&d); } if (c.parts.empty()) c.name = T("Mi cohete", "My rocket"); c.layout(); setEnv(envFor()); fit(true); changed(); lib = gOpenLibrary; gOpenLibrary = false; Audio::get().stopWorld(); Audio::get().music(Audio::Track::Workshop); Fx::get().reset(); autoSt = true; { Craft k = c; k.autoStage(); for (size_t i = 0; i < k.parts.size(); i++) if (k.parts[i].stage != c.parts[i].stage) { autoSt = false; break; } } for (int i = 0; i < (int)cats.size(); i++) if (!c.parts.empty() && c.parts[0].def->cat == i) cat = i; brush = Paint();
 }
-void Editor::leave() { if (holding) cancel(); std::string s = c.save().dump(0); if (!A.test) fs::writeAtomic(fs::userDir() + "taller.json", s.data(), s.size()); }
-void Editor::back() { if (setts) setts = false; else if (lib) lib = false; else if (launch) launch = false; else if (lab) lab = false; else if (holding) cancel(); else if (painting) painting = false; else if (sel) sel = 0; else A.go(makeMenu()); }
+void Editor::leave() { if (holding) cancel(); std::string s = c.save().dump(0); if (S.on) A.extra.set("diseno", c.save()); else if (!A.test) fs::writeAtomic(fs::userDir() + "taller.json", s.data(), s.size()); }
+void Editor::back() { if (setts) setts = false; else if (lib) lib = false; else if (launch) launch = false; else if (lab) lab = false; else if (holding) cancel(); else if (painting) painting = false; else if (sel) sel = 0; else if (S.on) { S.save(); A.go(makeStory()); } else A.go(makeMenu()); }
 int Editor::envFor() const { dvec3 lo, hi; c.bounds(lo, hi); if (c.parts.empty()) return env >= 0 ? env : 0; double L = hi.z - lo.z, D = maxv(hi.x - lo.x, hi.y - lo.y); int l = c.level(), e = 0; for (e = 0; e < 2; e++) if (L < ROOMS[e].maxL && D < ROOMS[e].maxD && (e > 0 || l <= 2)) break; return maxv(e, l >= 4 ? 2 : l == 3 ? 1 : 0); }
 void Editor::setEnv(int e) { if (e == env) return; env = e; probe = true; Renderer::get().resetHistory(); }
 void Editor::fit(bool now) {
@@ -38,6 +38,7 @@ static Craft extract(const Craft& c, int i) { // subarbol como cohete aparte; la
     Craft h; h.parts.clear(); h.nextUid = c.nextUid; h.nextSym = c.nextSym; std::vector<int> s = c.subtree(i); std::unordered_map<int, int> m; for (size_t k = 0; k < s.size(); k++) m[s[k]] = (int)k; for (int k : s) { CraftPart p = c.parts[(size_t)k]; p.parent = k == i ? -1 : m[p.parent]; h.parts.push_back(p); } h.parts[0].at = Attach(); h.parts[0].sym = 0; h.layout(); return h;
 }
 void Editor::take(const PartDef& d) {
+    if (S.on && !S.partOk(d)) { A.toast(S.partWhy(d), "lock", th::warn, 4); A.sound(Snd::UiError, .6f); return; }
     held = Craft(); held.parts.clear(); held.add(d.id, -1, {}); held.parts[0].paint = brush; if (d.type == PT::Chute) held.parts[0].paint.c[2] = 0xe8641c; held.layout(); holding = fresh = true; dragging = true; moved = false; turn = dquat(); heldK = 1; sel = 0; painting = false; pressAt = Ui::get().mouse; hold = 0; A.sound(Snd::PartPick);
 }
 void Editor::grab(int uid, bool copy) {
@@ -105,7 +106,7 @@ void Editor::keys() {
     else { if (in.pressed[key::F] && sel) { int i = c.index(sel); if (i >= 0) { auto& p = c.parts[(size_t)i]; tgtW = p.center(); distW = clampv(maxv(p.D, p.L) * 2.6, .2, 200.); fitT = 1; } } double v = camD * .8 * u.dt; if (in.down[key::W] || in.down[key::Up]) { tgt.z += v; fitT = 0; } if (in.down[key::S] || in.down[key::Down]) { tgt.z -= v; fitT = 0; } if (in.down[key::A] || in.down[key::Left]) yaw -= 1.6 * u.dt; if (in.down[key::D] || in.down[key::Right]) yaw += 1.6 * u.dt; }
 }
 void Editor::update(double dt) {
-    Ui& u = Ui::get(); Input& in = *u.in; const Room& Rm = ROOMS[env]; bool modal = lib || launch || setts || lab; keys(); if (dirty && (dirtyT -= dt) <= 0) { dirty = false; st = craftStats(c, EARTH, 0); }
+    Ui& u = Ui::get(); Input& in = *u.in; const Room& Rm = ROOMS[env]; bool modal = lib || launch || setts || lab; keys(); if (dirty && (dirtyT -= dt) <= 0) { dirty = false; st = craftStats(c, EARTH, 0); if (S.on) { costAll = S.cost(c, &costProp); locked = S.missing(c); } }
     dvec3 lo, hi; c.bounds(lo, hi); double zt = c.parts.empty() ? 0 : -lo.z + (env == 0 ? .015 : env == 1 ? .25 : 1.2); oz += (zt - oz) * (1 - std::exp(-dt * 7)); if (first) { oz = zt; first = false; } O = Rm.base + dvec3(0, 0, oz);
     if (fitT > 0) { double k = 1 - std::exp(-dt * 6); tgt = tgt + (tgtW - tgt) * k; camD += (distW - camD) * k; fitT -= dt * .8; } bool over = !u.wantMouse && !modal && !u.popupOpen();
     if (over || u.in->mdown[3]) { if (in.mdown[3] && length(u.dmouse) > 0) { yaw -= u.dmouse.x * .0052 * A.set.sens; pitch = clampv(pitch + u.dmouse.y * .0045 * A.set.sens * (A.set.invY ? -1 : 1), -1.35, 1.45); } } if (over && in.mdown[2]) { dvec3 r = view.right(), up = cross(r, normalize(view.fwd)); double k = 2 * camD * std::tan(view.fov / 2) / u.H; tgt = tgt - r * (u.dmouse.x * k) + up * (u.dmouse.y * k); fitT = 0; }

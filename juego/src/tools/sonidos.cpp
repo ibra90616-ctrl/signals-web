@@ -5,6 +5,7 @@
 #include "audio/audio.h"
 #include "audio/dsp.h"
 #include "core/core.h"
+#include <ctime>
 #include <filesystem>
 using namespace ig;
 
@@ -21,7 +22,7 @@ static void mide(const std::string& n, const std::vector<float>& s, double cpu) 
 }
 static std::vector<float> corre(const Caso& c, double* cpu = nullptr) {
     A.pause(false); A.stopWorld(); A.music(Audio::Track::None, .05f); A.listener({}); A.update(1 / 60.f); std::vector<float> z(48000 * 2); for (int i = 0; i < 4; i++) A.render(z.data(), 48000);
-    if (c.ini) c.ini(); int nf = (int)(c.dur * 60); std::vector<float> o((size_t)nf * 1600); double t0 = nowSeconds(); for (int i = 0; i < nf; i++) { c.f(i / 60., 1 / 60.); A.update(1 / 60.f); A.render(&o[(size_t)i * 1600], 800); } if (cpu) *cpu = (nowSeconds() - t0) / c.dur; return o;
+    if (c.ini) c.ini(); int nf = (int)(c.dur * 60); std::vector<float> o((size_t)nf * 1600); std::clock_t t0 = std::clock(); for (int i = 0; i < nf; i++) { c.f(i / 60., 1 / 60.); A.update(1 / 60.f); A.render(&o[(size_t)i * 1600], 800); } if (cpu) *cpu = (double)(std::clock() - t0) / CLOCKS_PER_SEC / c.dur; return o;   // tiempo de procesador: no lo ensucia la carga de la maquina
 }
 
 // ---------- Escenas ----------

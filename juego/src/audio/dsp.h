@@ -18,6 +18,7 @@ inline float mtof(float m) { return 440.f * std::exp2((m - 69) / 12.f); }
 inline float cents(float c) { return std::exp2(c / 1200.f); }
 inline f4 set1(float x) { return _mm_set1_ps(x); }
 inline f4 set4(float a, float b, float c, float d) { return _mm_setr_ps(a, b, c, d); }
+inline float sq(float x) { return x * x; }
 inline float hsum(f4 v) { f4 t = _mm_add_ps(v, _mm_movehl_ps(v, v)); return _mm_cvtss_f32(_mm_add_ss(t, _mm_shuffle_ps(t, t, 1))); }
 
 // Azar rapido (xorshift). bi(): uniforme [-1, 1); gauss(): aprox. normal, desvio 1.
@@ -31,7 +32,7 @@ struct Rnd {
     float pick(std::initializer_list<float> l) { return l.begin()[(size_t)(uni() * (float)l.size())]; }
 };
 struct Rnd4 {                                              // cuatro ruidos blancos independientes
-    __m128i s; explicit Rnd4(u32 k = 1) { Rnd r(k); s = _mm_setr_epi32((int)r.bits(), (int)r.bits(), (int)r.bits(), (int)r.bits()); }
+    __m128i s; explicit Rnd4(u32 k = 1) { u32 v[4]; for (u32 i = 0; i < 4; i++) { u32 z = k * 0x9E3779B9u + i * 0x7F4A7C15u + 0x1234567u; z = (z ^ (z >> 16)) * 0x85EBCA6Bu; z = (z ^ (z >> 13)) * 0xC2B2AE35u; v[i] = (z ^ (z >> 16)) | 1u; } s = _mm_setr_epi32((int)v[0], (int)v[1], (int)v[2], (int)v[3]); }   // semillas dispersas: seguidas darian la misma secuencia corrida una muestra
     f4 operator()() { s = _mm_xor_si128(s, _mm_slli_epi32(s, 13)); s = _mm_xor_si128(s, _mm_srli_epi32(s, 17)); s = _mm_xor_si128(s, _mm_slli_epi32(s, 5)); return _mm_cvtepi32_ps(s) * set1(4.6566129e-10f); }
 };
 // Azar lento y suave: camina entre blancos al azar con la velocidad pedida (Hz). Un valor por llamada.

@@ -6,7 +6,7 @@ bool SiteDef::load(const std::string& n) {
     std::string txt, err; if (!fs::readText(fs::data("sitios/" + n + ".json"), txt)) { LOGW("falta el lugar %s", n.c_str()); return false; } Json j; if (!Json::parse(txt, j, &err)) { LOGE("sitios/%s.json: %s", n.c_str(), err.c_str()); return false; }
     id = j["id"].str(); for (int i = 0; i < 2; i++) name[i] = j["nombre"][i].str(); r1 = j["plano"][(size_t)0].num(100); r2 = j["plano"][1].num(250); stand = toVec3(j["apoyo"]); pit = toVec3(j["foso"]); pitYaw = j["foso"][3].num(-90) * DEG; pieces.clear();
     for (auto& k : j["piezas"].arr()) { SitePiece p; p.mesh = k[(size_t)0].str(); p.p = dvec3(k[1].num(), k[2].num(), k[3].num()); p.yaw = k[4].num() * DEG; p.role = k[5].str(); const Mesh* m = MeshLib::get().find(p.mesh); if (!m) { LOGW("%s: falta la malla %s", n.c_str(), p.mesh.c_str()); continue; } p.id = m->id; pieces.push_back(std::move(p)); }
-    return true;
+    people.clear(); for (auto& k : j["gente"].arr()) people.push_back({k[(size_t)0].num(), k[1].num(), k[2].num() * DEG}); return true;
 }
 SiteFrame siteFrame(BodyId b, double lat, double lon, double yaw, double flat1, double flat2) {
     auto& T = Terrain::get(); T.load(b); if (flat1 > 0) { struct F { BodyId b; double la, lo, r; }; static std::vector<F> hechos; bool ya = false; for (auto& k : hechos) ya |= k.b == b && std::fabs(k.la - lat) < 1e-9 && std::fabs(k.lo - lon) < 1e-9 && k.r >= flat1; if (!ya) { hechos.push_back({b, lat, lon, flat1}); T.addFlat(b, lat, lon, flat1, flat2); } } dvec3 d = geoDir(lat, lon); SiteFrame f; f.o = d * (body(b).radius + T.surfaceAlt(b, d)); dmat3 E = enuBasis(d); f.B = E * toMat3(dquat::axisAngle({0, 0, 1}, yaw)); f.q = fromMat3(f.B); return f;

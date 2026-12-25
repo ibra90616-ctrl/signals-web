@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Convierte los mosaicos globales en cubemaps del juego.
-Uso: procesar.py <tierra|luna|marte|estrellas> <carpeta_fuentes> <carpeta_salida>
+Uso: procesar.py <tierra|luna|marte|mercurio|venus|estrellas> <carpeta_fuentes> <carpeta_salida>
 Salidas: <cuerpo>_h.bin (altura u16, prediccion + zlib), <cuerpo>_c<0..5>.jpg (albedo sRGB), tierra_w.png (agua), tierra_n.jpg (luces)"""
 import sys, os, struct, zlib, math, json
 import numpy as np, numba as nb
@@ -133,6 +133,59 @@ def luna(F, S):
     al = np.clip(a / 255 * .78, .035, .5)[..., None]; mare = np.clip((.13 - al) / .08, 0, 1)
     c = al * (np.array([1.05, 1.0, .925], np.float32) * (1 - mare) + np.array([1.02, 1.0, .965], np.float32) * mare)
     guardar_color(u16(c), 4096, 1, S + "/luna_c", 86)
+
+def mediana(a, n): k = n; return ndi.median_filter(np.concatenate([a[:, -k:], a, a[:, :k]], 1), n, mode="nearest")[:, k:-k]
+def rellenar(a, ok, vueltas=10):
+    """Tapa huecos: promedio valido de una piramide (de grueso a fino) y relajacion dentro del hueco. a: (H, W), ok: mascara de dato valido."""
+    P = [(np.where(ok, a, 0).astype(np.float32), ok.astype(np.float32))]
+    while min(P[-1][0].shape) > 4:
+        v, w = P[-1]; H, W = v.shape; H -= H % 2; W -= W % 2; f = lambda z: z[:H, :W].reshape(H // 2, 2, W // 2, 2).sum((1, 3)); sw = f(w); P.append((f(v * w) / np.maximum(sw, 1e-6) * (sw > 0), np.minimum(sw, 1)))
+    v, w = P[-1]; g = np.where(w > 0, v, (v * w).sum() / max(w.sum(), 1e-6))
+    for v, w in P[-2::-1]:
+        H, W = v.shape; yy = (np.arange(H) + .5) / H * g.shape[0] - .5; xx = (np.arange(W) + .5) / W * g.shape[1] - .5; u = ndi.map_coordinates(g, np.meshgrid(yy, xx, indexing="ij"), order=1, mode="nearest"); g = np.where(w > 0, v, u).astype(np.float32); h = w <= 0
+        if h.any():
+            for _ in range(vueltas): b = ndi.uniform_filter(g, 3, mode=("nearest", "wrap")); g[h] = b[h]
+    return g
+
+def polos(a, lat, desde, hasta):  # cerca del polo el sol rasante ensucia la medida: queda el tono de baja frecuencia
+    H, W = a.shape; bl = lambda z, s: ndi.gaussian_filter(z, (s, s), mode=("nearest", "wrap")); base = bl(ndi.zoom(a, .125, order=1), 7); suave = ndi.zoom(base, (H / base.shape[0], W / base.shape[1]), order=1)[:H, :W]
+    for j in range(H):
+        if abs(lat[j]) > 66: n = int(min(W // 2, 30 / max(math.cos(math.radians(lat[j])), .002))) | 1; suave[j] = ndi.uniform_filter1d(suave[j], n, mode="wrap")
+    w = np.clip((np.abs(lat) - desde) / (hasta - desde), 0, 1)[:, None]; return a, suave, (w * w * (3 - 2 * w)).astype(np.float32)
+
+def mercurio(F, S):
+    d = np.load(F + "/mercurio_dem.npy").astype(np.float32) * .5; d = np.roll(d, d.shape[1] // 2, 1); y, x = np.unravel_index(d.argmin(), d.shape); print("minimo lat", 90 - y / 32, "lon", x / 32 - 180, d.min(), d.max())
+    guardar_altura(a_cubo(d[..., None], 2048, BORDE, 3)[..., 0], S + "/mercurio_h.bin", 2.0); del d
+    a = np.load(F + "/mercurio_albedo.npy").astype(np.float32); H, W = a.shape; lat = 90 - (np.arange(H) + .5) / H * 180; ok = (a > 0) & (a < 255) | (np.abs(lat) < 40)[:, None] & (a > 0)
+    a = rellenar(a, ok, 8); a, sv, w = polos(a, lat, 50, 70); a = a * (1 - w) + (sv * .80 + np.clip(a, 30, 190) * .20) * w; lim = np.clip(np.abs(lat) - 80, 0, 8)[:, None] / 8; a = a * (1 - lim) + sv * lim; del sv
+    # tono: diferencia entre 1000 y 430 nm del mosaico de tres colores (estirado banda por banda, asi que solo se usa el signo y la forma)
+    m = np.load(F + "/mercurio_color.npy"); h, wd = m.shape[1:]; q = (m.min(0) > 0) & (np.abs(90 - (np.arange(h) + .5) / h * 180) < 72)[:, None]; t = (m[0].astype(np.float32) - m[2]) / (m.sum(0) / 3. + 40); t = ndi.gaussian_filter(rellenar(np.clip(t, -1, 1), q, 8), 1.6, mode=("nearest", "wrap")); print("tono", np.percentile(t, [2, 50, 98])); t = np.clip((t - np.median(t)) / .45, -1, 1)
+    C = np.empty((H, W, 3), np.uint16); xx = (np.arange(W) + .5) / W * wd - .5
+    for r in bandas(H):  # reflectancia: medio .105; llanuras claras ~.14, material oscuro ~.075, rayos frescos hasta ~.21
+        yy = (np.arange(r.start, r.stop) + .5) / H * h - .5; k = ndi.map_coordinates(t, np.meshgrid(yy, xx, indexing="ij"), order=1, mode="nearest")[..., None]; al = (.105 * (.45 + .55 * a[r] / 97))[..., None]; C[r] = u16(al * np.array([1.105, 1.0, .855], np.float32) * (1 + k * np.array([.075, 0, -.115], np.float32)))
+    del a; guardar_color(C, 4096, 2, S + "/mercurio_c", 86)
+
+def venus(F, S):
+    v = np.load(F + "/venus_dem.npy").astype(np.float32); ok = v > -32768; v = rellenar(v, ok); H, W = v.shape; lat = 90 - (np.arange(H) + .5) / H * 180   # metros sobre 6051.0 km
+    med = mediana(v, 5); dis = np.abs(v - med); loc = ndi.uniform_filter(dis, 15, mode=("nearest", "wrap")); malo = dis > np.maximum(140, 3.2 * loc); print("puntos corregidos %.2f %%" % (malo.mean() * 100)); v = np.where(malo, med, v)
+    for j in range(H):  # el mosaico se estira en los polos: promedio a lo largo de la longitud
+        c = math.cos(math.radians(lat[j])); n = int(min(W // 4, .7 / max(c, .003))) | 1
+        if n > 1: v[j] = ndi.uniform_filter1d(v[j], n, mode="wrap")
+    v = ndi.gaussian_filter(v, .7, mode=("nearest", "wrap")); hueco = ndi.gaussian_filter((~ok).astype(np.float32), 5, mode=("nearest", "wrap")); n = ruido_polar(H, W, 26, 31) * 170 + ruido_polar(H, W, 9, 32) * 80 + ruido_polar(H, W, 3, 33) * 35; v += n * hueco - 800; print("maximo", v.max(), "minimo", v.min())
+    guardar_altura(a_cubo(v[..., None], 2048, BORDE, 2)[..., 0], S + "/venus_h.bin", 4.0)
+    r = np.load(F + "/venus_radar.npy").astype(np.float32); h2, w2 = r.shape; 
+    # huecos: valen 0, pero el remuestreo les dejo un borde de 1 a ~75; ademas hay lineas finas entre pasadas (se buscan con el cierre morfologico)
+    malo = r < 76; malo |= ndi.grey_closing(r, 7, mode="nearest") - r > np.maximum(20, 3.4 * ndi.uniform_filter(np.abs(r - ndi.uniform_filter(r, 5, mode="nearest")), 31, mode="nearest")); malo = ndi.binary_dilation(malo, iterations=3)
+    n = ruido_polar(h2, w2, 22, 41) * 11 + ruido_polar(h2, w2, 7, 42) * 7 + ruido_polar(h2, w2, 2.5, 43) * 5; b = rellenar(r, ~malo, 12); b += n * np.clip(ndi.gaussian_filter(malo.astype(np.float32), 2.5, mode=("nearest", "wrap")) * 1.4 - .2, 0, 1); print("radar rellenado %.1f %%" % (malo.mean() * 100)); b = mediana(b, 3) * .6 + b * .4
+    b2 = ndi.gaussian_filter(b, 1.1, mode=("nearest", "wrap")); la = 90 - (np.arange(h2) + .5) / h2 * 180
+    for j in range(h2):
+        n = int(min(w2 // 4, .8 / max(math.cos(math.radians(la[j])), .003))) | 1
+        if n > 1: b2[j] = ndi.uniform_filter1d(b2[j], n, mode="wrap")
+    C = np.empty((h2, w2, 3), np.uint16); xx = (np.arange(w2) + .5) / w2 * W - .5
+    for q in bandas(h2):  # basalto: rugoso y joven algo mas claro que las llanuras lisas; cumbres con escarcha metalica
+        yy = (np.arange(q.start, q.stop) + .5) / h2 * H - .5; z = ndi.map_coordinates(v, np.meshgrid(yy, xx, indexing="ij"), order=1, mode="nearest"); t = np.clip((b2[q] - 98) / 72, 0, 1.25)[..., None]; c = np.array([.070, .062, .054], np.float32) * (1 - t) + np.array([.150, .135, .118], np.float32) * t
+        e = np.clip((z - 3900 - 260 * (np.abs(la[q])[:, None] > 40)) / 1100, 0, 1)[..., None] * np.clip(t * 1.3, .2, 1); C[q] = u16(c * (1 - e) + np.array([.215, .208, .19], np.float32) * (.72 + .28 * np.clip(t, 0, 1)) * e)
+    guardar_color(C, 4096, 2, S + "/venus_c", 84)
 
 def estrellas(F, S):
     j = json.load(open(F + "/../npmtest/package/data/stars.8.json")); o = []; e = math.radians(23.4392911)

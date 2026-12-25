@@ -2,6 +2,8 @@
 #include "game/walker.h"
 #include "game/craftview.h"
 #include "game/person.h"
+#include "game/story.h"
+#include "sim/goals.h"
 #include "sim/terrain.h"
 
 namespace ig {
@@ -9,8 +11,8 @@ namespace ig {
 static const dvec3 X0(1, 0, 0), Y0(0, 1, 0), Z0(0, 0, 1);
 static const double RAD = .32, MMU = 45, AIR = 8 * 3600;      // radio del cuerpo, delta-v de la mochila (m/s) y aire del traje (s)
 
-static int seatsOf(const VPart& p) { return p.dead ? 0 : p.is(PT::Seat) ? 1 : (int)p.def->xn("trip"); }
-static int crewOf(const VPart& p) { int s = seatsOf(p); return !s ? 0 : p.is(PT::Seat) ? (p.cfg.crew > 0 ? 1 : 0) : p.cfg.crew < 0 ? s : minv(p.cfg.crew, s); }
+
+
 static double segDist(const dvec3& c, const dvec3& a, const dvec3& b, dvec3& q) { dvec3 d = b - a; double l = length2(d), t = l > 0 ? clampv(dot(c - a, d) / l, 0., 1.) : 0; q = a + d * t; return length(c - q); }
 
 struct Walker::Impl {
@@ -41,7 +43,7 @@ struct Walker::Impl {
         if (floor && (in.pressed[key::Space] || (in.hasPad && in.ppressed[pad::A]))) { vz = suit ? 1.75 : 2.8; floor = false; Audio::get().play(Snd::Jump, .5f); }
         if (!floor) vz -= g * dt; double was = length(p); dvec3 n0 = p + vh * dt; n0 = normalize(n0) * (was + vz * dt); v = vh + up * vz; double h = ground(n0, v); double alt = length(n0) - B.radius; bool f0 = floor;
         if (alt <= h || (floor && alt - h < .42 && vz <= .01)) { double sl = (h - (was - B.radius)); if (!f0 && vz < -1.2) { step(clampv(-vz / 5, .3, 1.)); if (vz < -3) A.plat.rumble(.3f, .2f, 120); } if (sl > .55 + .0 && f0) { n0 = p; v = dvec3(0); h = was - B.radius; } n0 = normalize(n0) * (B.radius + h); v = v - up * dot(v, up); floor = true; } else floor = false;
-        p = n0; double sp = length(v - up * dot(v, up)); vis += (sp - vis) * (1 - std::exp(-dt * 10)); if (sp > .15) { dvec3 e = tmul(enuBasis(normalize(p)), v); double to = std::atan2(e.x, e.y), d = std::remainder(to - face, TAU); face += clampv(d, -dt * 9, dt * 9); } else if (first) face += clampv(std::remainder(yaw - face, TAU), -dt * 5, dt * 5);
+        p = n0; double sp = length(v - up * dot(v, up)); if (Story::get().on) Story::get().trk.walked(b, sp * dt); vis += (sp - vis) * (1 - std::exp(-dt * 10)); if (sp > .15) { dvec3 e = tmul(enuBasis(normalize(p)), v); double to = std::atan2(e.x, e.y), d = std::remainder(to - face, TAU); face += clampv(d, -dt * 9, dt * 9); } else if (first) face += clampv(std::remainder(yaw - face, TAU), -dt * 5, dt * 5);
         PersonPose want; hop = 0; if (!floor) want = poseJump(dot(v, normalize(p))); else if (vis > .12) { double sl = stepLength(vis, g), ph0 = phase; phase += vis / (2 * sl) * dt; if (std::floor(ph0 * 2) != std::floor(phase * 2)) step(clampv(.25 + vis * .12, 0., .8)); if (g < 5 && vis > .8) { double T_ = sl / vis, x = std::fmod(phase * 2, 1.); hop = minv(.22, g * T_ * T_ / 8) * 4 * x * (1 - x) * smoothstep(.8, 1.6, vis); } phase = std::fmod(phase, 1.); want = PersonPose::mix(poseStand(t), poseWalk(phase, vis, g, suit), clampv(vis * 1.4, 0., 1.)); } else want = poseStand(t);
         if (vis < .3 && !first) { want.headYaw += clampv(std::remainder(yaw - face, TAU), -1.1, 1.1); want.headPitch += clampv(pitch * .6, -.5, .5); } want.rise = NAN; pose = PersonPose::mix(pose, want, 1 - std::exp(-dt * 14)); pose.rise = NAN;
     }
@@ -69,7 +71,7 @@ struct Walker::Impl {
         Vessel* o = W.find(door.ship); if (!o) return false; int k = -1; if (door.part >= 0 && door.part < (int)o->parts.size() && crewOf(o->parts[(size_t)door.part]) < seatsOf(o->parts[(size_t)door.part])) k = door.part; else for (size_t i = 0; i < o->parts.size(); i++) if (crewOf(o->parts[i]) < seatsOf(o->parts[i])) { k = (int)i; break; } if (k < 0) return false; auto& c = o->parts[(size_t)k].cfg.crew; c = crewOf(o->parts[(size_t)k]) + 1; out = o->id; Audio::get().play(Snd::DoorClose, .7f); return true;
     }
     void flag() {
-        const PartDef* d = nullptr; for (auto& k : Catalog::get().parts) if (k.type == PT::Flag) d = &k; if (!d || fly || !floor) return; dvec3 up = normalize(p); dmat3 E = enuBasis(up); dvec3 at = p + E * dvec3(std::sin(yaw), std::cos(yaw), 0) * 1.3; dvec3 n = normalize(at); at = n * (ig::body(b).radius + Terrain::get().height(b, n, .5) - .12); GroundProp g; g.def = d; g.D = d->d[2]; g.L = d->l[2]; g.pos = at; g.rot = fromMat3(enuBasis(n)) * dquat::axisAngle(Z0, -yaw - .6); g.body = b; g.paint.wear = .1f; int m = 0; for (auto& k : W.props) if (k.def == d) m++; if (m > 40) for (size_t i = 0; i < W.props.size(); i++) if (W.props[i].def == d) { W.props.erase(W.props.begin() + (long)i); break; } W.props.push_back(g); flagT = 2; Audio::get().play(b == EARTH ? Snd::FootGrass : Snd::FootRegolith, 1, .7f); A.toast(strf(T("Bandera plantada en %s", "Flag planted on %s"), bodyName(b)), "flag", th::ok);
+        const PartDef* d = nullptr; for (auto& k : Catalog::get().parts) if (k.type == PT::Flag) d = &k; if (!d || fly || !floor) return; dvec3 up = normalize(p); dmat3 E = enuBasis(up); dvec3 at = p + E * dvec3(std::sin(yaw), std::cos(yaw), 0) * 1.3; dvec3 n = normalize(at); at = n * (ig::body(b).radius + Terrain::get().height(b, n, .5) - .12); GroundProp g; g.def = d; g.D = d->d[2]; g.L = d->l[2]; g.pos = at; g.rot = fromMat3(enuBasis(n)) * dquat::axisAngle(Z0, -yaw - .6); g.body = b; g.paint.wear = .1f; int m = 0; for (auto& k : W.props) if (k.def == d) m++; if (m > 40) for (size_t i = 0; i < W.props.size(); i++) if (W.props[i].def == d) { W.props.erase(W.props.begin() + (long)i); break; } W.props.push_back(g); flagT = 2; if (Story::get().on) Story::get().trk.flag(b); Audio::get().play(b == EARTH ? Snd::FootGrass : Snd::FootRegolith, 1, .7f); A.toast(strf(T("Bandera plantada en %s", "Flag planted on %s"), bodyName(b)), "flag", th::ok);
     }
 };
 

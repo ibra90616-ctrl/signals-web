@@ -16,6 +16,11 @@ FUENTES = {
     "marte_color":  ("Mars_Viking_ClrMosaic_global_925m.tif", 277367, 11530, 23059, 3, "u1", 1),
     "luna_dem":     ("Lunar_LRO_LOLA_Global_LDEM_118m_Mar2014.tif", 738233, 46080, 92160, 1, "<i2", 4),
     "luna_albedo":  ("Lunar_Clementine_UVVIS_750nm_Global_Mosaic_118m_v2.1.tif", 738071, 46080, 92160, 1, "u1", 4),
+    "mercurio_dem":   ("Mercury_Messenger_USGS_DEM_Global_665m_v2.tif", 92981, 11520, 23040, 1, "<i2", 2),               # en medios metros; empieza en longitud 0
+    "mercurio_albedo": ("Mercury_MESSENGER_MDIS_Basemap_LOI_Mosaic_Global_166m.tif", 738283, 46080, 92160, 1, "u1", 4),   # 750 nm con el Sol alto: se ve el tono del suelo y no las sombras
+    "mercurio_color": ("Mercury_MESSENGER_MDIS_Basemap_MD3Color_Mosaic_Global_665m.tif", 277139, 11520, 23040, 3, "u1", 3), # 1000, 750 y 430 nm
+    "venus_dem":      ("Venus_Magellan_Topography_Global_4641m_v02.tif", 33415, 4096, 8192, 1, "<i2", 1),
+    "venus_radar":    ("Venus_Magellan_C3-MDIR_Global_Mosaic_2025m.tif", 75753, 9388, 18775, 1, "u1", 1),
 }
 
 def rango(url, a, b, intentos=6):

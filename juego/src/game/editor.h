@@ -1,6 +1,6 @@
 // Ignis — taller: armar el cohete pieza por pieza con el raton (encastre, simetria, etapas, pintura, informe) y mandarlo a volar.
 #pragma once
-#include "game/app.h"
+#include "game/story.h"
 
 namespace ig {
 
@@ -11,7 +11,7 @@ class Editor : public Scene {
 public:
     void enter() override; void leave() override; void update(double dt) override; void frame(FrameDesc& f) override; void ui() override; void back() override;
 private:
-    App& A = App::get(); Craft& c = App::get().design; std::vector<Craft> loose; Craft held, heldSrc; bool holding = false, fresh = false, dragging = false, moved = false; dquat turn; double heldK = 1; Snap snap;
+    App& A = App::get(); Story& S = Story::get(); Craft& c = App::get().design; double costAll = 0, costProp = 0; std::vector<const PartDef*> locked; float jobH_ = 0; bool jobOpen_ = true; std::vector<Craft> loose; Craft held, heldSrc; bool holding = false, fresh = false, dragging = false, moved = false; dquat turn; double heldK = 1; Snap snap;
     int symN = 1; bool mirror = false, snapAng = true, autoSize = true, xray = false, autoSt = true, markers = true, dims = false; int sel = 0, hov = 0, tab = 0, cat = 0, env = -1; bool lib = false, launch = false, setts = false, lab = false; std::string find;
     double yaw = -1.1, pitch = .16, camD = 3; dvec3 tgt, O; double oz = 0; bool probe = true, press = false, first = true; vec2 pressAt; int pressUid = 0; CraftStats st; bool dirty = true; double dirtyT = 0; View view; double fitT = 0; dvec3 tgtW; double distW = 3, hold = 0;
     struct Undo { Craft c; std::vector<Craft> l; bool a; }; std::vector<Undo> undo_, redo_; u32 lastU = 0; double lastUT = -9;
@@ -23,6 +23,6 @@ private:
     dvec3 tgtDrop() const;
     template <class F> void each(int uid, F f) { int i = c.index(uid); if (i < 0) return; for (int k : sibs(c, i)) f(c.parts[(size_t)k]); }
     // editor_ui.cpp
-    void palette(Rect r); void topBar(Rect r); void rightPanel(Rect r); void stagesTab(Rect r); void partTab(Rect r); void paintTab(Rect r); void reportTab(Rect r); void bottomBar(Rect r); void overlay3d(); void pumpDesigns(); void card(const PartDef& d, float y); void library(); void launchDlg(); void labDlg(); bool num2(Rect& r, const char* label, double& v, double lo, double hi, const std::string& shown, double step = 0, bool log = false); void resize(CraftPart& p, double D, double L, double D2);
+    void palette(Rect r); void topBar(Rect r); void rightPanel(Rect r); void stagesTab(Rect r); void partTab(Rect r); void paintTab(Rect r); void reportTab(Rect r); void bottomBar(Rect r); void jobPanel(Rect r); void overlay3d(); void pumpDesigns(); void card(const PartDef& d, float y); void library(); void launchDlg(); void labDlg(); bool num2(Rect& r, const char* label, double& v, double lo, double hi, const std::string& shown, double step = 0, bool log = false); void resize(CraftPart& p, double D, double L, double D2);
 };
 } // namespace ig

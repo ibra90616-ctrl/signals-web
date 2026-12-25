@@ -16,7 +16,7 @@ void main() {
         if (su) { vec3 p = o + d * tm; l += T * transSol(p * 1.00001, s) * max(dot(normalize(p), s), 0.) * aExt.w / PI; } L2 += l; F += f; }
     float w = 4. * PI / float(K * K); L2 *= w / (4. * PI) ; F *= w; imageStore(oImg, px, vec4(L2 / (1. - min(F, vec3(.98))), 1));
 #else
-    vec3 up = normalize(uCam.xyz), s = uSol.xyz; float r = clamp(length(uCam.xyz), RB + .002, RT - .01); float mh = -sqrt(max(0., 1. - RB * RB / (r * r))), h = asin(mh); float v = uv.y; float e = v >= .5 ? (v - .5) * (v - .5) * 4. * (PI * .5 - h) : -(.5 - v) * (.5 - v) * 4. * (PI * .5 + h); float el = e + h, az = uv.x * uv.x * PI;
-    vec3 x = s - up * dot(s, up); x = length(x) < 1e-4 ? normalize(cross(up, abs(up.z) < .9 ? vec3(0, 0, 1) : vec3(1, 0, 0))) : normalize(x); vec3 y = cross(up, x); vec3 d = up * sin(el) + (x * cos(az) + y * sin(az)) * cos(el); vec3 o = up * r; float t0 = 0., t1 = 1e6; vec2 g = esfera(o, d, RB); if (g.x > 0.) t1 = g.x; tramo(o, d, t0, t1); vec3 T; vec3 L = marchar(o, d, t0, t1, 32, s, .4, T); imageStore(oImg, px, vec4(L, luma(T)));
+    vec3 up = normalize(uCam.xyz), s = VENUS ? uSolReal.xyz : uSol.xyz; float r = clamp(length(uCam.xyz), RB + .002, RT - .01); float mh = -sqrt(max(0., 1. - RB * RB / (r * r))), h = asin(mh); float v = uv.y; float e = v >= .5 ? (v - .5) * (v - .5) * 4. * (PI * .5 - h) : -(.5 - v) * (.5 - v) * 4. * (PI * .5 + h); float el = e + h, az = uv.x * uv.x * PI;
+    vec3 x = s - up * dot(s, up); x = length(x) < 1e-4 ? normalize(cross(up, abs(up.z) < .9 ? vec3(0, 0, 1) : vec3(1, 0, 0))) : normalize(x); vec3 y = cross(up, x); vec3 d = up * sin(el) + (x * cos(az) + y * sin(az)) * cos(el); vec3 o = up * r; float t0 = 0., t1 = 1e6; vec2 g = esfera(o, d, RB); if (g.x > 0.) t1 = g.x; tramo(o, d, t0, t1); vec3 T; vec3 L = marchar(o, d, t0, t1, VENUS ? 48 : 32, s, VENUS ? .5 : .4, T); imageStore(oImg, px, vec4(L, luma(T)));
 #endif
 }

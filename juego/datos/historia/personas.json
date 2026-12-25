@@ -1,0 +1,16 @@
+{"personas": [
+{"id": "abuela", "n": ["Abuela Nilda", "Grandma Nilda"], "rol": ["Tu abuela. Cosió paracaídas para naves que volvieron de la Luna", "Your grandmother. She sewed parachutes for ships that came back from the Moon"], "modelo": "vecino_b"},
+{"id": "nico", "n": ["Nico", "Nico"], "rol": ["El vecinito de enfrente", "The kid across the street"], "modelo": "vecino_c", "alto": 0.72},
+{"id": "nico2", "n": ["Nico", "Nico"], "rol": ["Piloto de pruebas de tu empresa", "Your company's test pilot"], "modelo": "piloto"},
+{"id": "sofi", "n": ["Sofi", "Sofi"], "rol": ["Tu mejor amiga. Hace las cuentas antes que nadie", "Your best friend. She does the math before anyone else"], "modelo": "vecino_d"},
+{"id": "sofi2", "n": ["Sofi", "Sofi"], "rol": ["Ingeniera jefa", "Chief engineer"], "modelo": "ingeniera"},
+{"id": "tito", "n": ["Tito", "Tito"], "rol": ["Dueño de la ferretería", "Owns the hardware store"], "modelo": "tecnico"},
+{"id": "marta", "n": ["Doña Marta", "Mrs. Marta"], "rol": ["Vecina de al lado", "Next-door neighbor"], "modelo": "vecino_b"},
+{"id": "ferreira", "n": ["Señor Ferreira", "Mr. Ferreira"], "rol": ["El vecino que se queja de todo", "The neighbor who complains about everything"], "modelo": "vecino_a"},
+{"id": "elena", "n": ["Profe Elena", "Ms. Elena"], "rol": ["Profesora de ciencias y presidenta del club", "Science teacher and president of the club"], "modelo": "vecino_d"},
+{"id": "ramiro", "n": ["Ramiro", "Ramiro"], "rol": ["Jefe de seguridad del desierto", "Desert range safety officer"], "modelo": "tecnico"},
+{"id": "bruno", "n": ["Bruno Salas", "Bruno Salas"], "rol": ["Dueño de Vértice, la competencia", "Owner of Vértice, the competition"], "modelo": "vecino_a"},
+{"id": "iris", "n": ["Comandante Iris Vega", "Commander Iris Vega"], "rol": ["Astronauta", "Astronaut"], "modelo": "astronauta"},
+{"id": "agencia", "n": ["Agencia Espacial", "Space Agency"], "rol": ["Oficina de contratos", "Contracts office"], "modelo": "ingeniera"},
+{"id": "vos", "n": ["Vos", "You"], "rol": ["", ""], "modelo": ""}
+]}

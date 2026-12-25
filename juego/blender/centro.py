@@ -464,6 +464,7 @@ B._bordes = _bordes_masa
 
 # ================================================================= oclusion
 _CACHE = os.environ.get("IGNIS_CACHE", os.path.join(tempfile.gettempdir(), "ignis_ao"))
+ALZA = 0.0  # cuanto se despega la muestra de la cara: con ~2 cm las chapitas y molduras apoyadas encima no dejan negra a la cara de abajo
 def oclusion(o, dist, muestras=48, suelo=None, retiro=.35):
     """Oclusion por esquina medida un poco adentro de cada cara (no en la arista, que siempre da negro) y promediada entre esquinas
     coincidentes de igual normal. En las caras mucho mas grandes que 'dist', y en las que tienen todas las esquinas metidas dentro de otra
@@ -474,9 +475,9 @@ def oclusion(o, dist, muestras=48, suelo=None, retiro=.35):
     def escribir(a): (me.color_attributes.get("AO") or me.color_attributes.new("AO", "FLOAT_COLOR", "CORNER")).data.foreach_set("color", np.repeat(a.astype(np.float32)[:, None], 4, 1).ravel())
     C = np.add.reduceat(P, ls) / lt[:, None]; fn = np.repeat(_uu(np.add.reduceat(N, ls)), lt, 0); al = np.maximum.reduceat(np.abs(((P - np.repeat(C, lt, 0)) * fn).sum(1)), ls); al[al < 4e-4] = 0  # alabeo: cuanto se aparta la cara de su plano medio
     rc = np.linalg.norm(P - np.repeat(C, lt, 0), axis=1); gr = np.minimum.reduceat(rc, ls) > 1.6 * dist  # caras grandes
-    h = hashlib.md5(); [h.update(x) for x in (np.round(P, 3).tobytes(), np.round(N, 2).tobytes(), tapa.tobytes(), repr((dist, muestras, suelo, retiro, 4)).encode())]; f = os.path.join(_CACHE, h.hexdigest() + ".npy")
+    h = hashlib.md5(); [h.update(x) for x in (np.round(P, 3).tobytes(), np.round(N, 2).tobytes(), tapa.tobytes(), repr((dist, muestras, suelo, retiro, 4, *((ALZA,) if ALZA else ()))).encode())]; f = os.path.join(_CACHE, h.hexdigest() + ".npy")
     if os.path.exists(f): escribir(np.load(f).astype(np.float32) / 255); return True
-    d = np.repeat(C, lt, 0) - P; L = np.linalg.norm(d, axis=1); Pp = P + d * np.minimum(.33, retiro * dist / np.maximum(L, 1e-6))[:, None] + fn * (max(2e-4, dist * 3e-4) + 1.4 * np.repeat(al, lt))[:, None]; Pc = np.repeat(C, lt, 0) + (P - np.repeat(C, lt, 0)) * .12 + (Pp - P - d * np.minimum(.33, retiro * dist / np.maximum(L, 1e-6))[:, None])
+    d = np.repeat(C, lt, 0) - P; L = np.linalg.norm(d, axis=1); Pp = P + d * np.minimum(.33, retiro * dist / np.maximum(L, 1e-6))[:, None] + fn * (max(2e-4, dist * 3e-4, ALZA) + 1.4 * np.repeat(al, lt))[:, None]; Pc = np.repeat(C, lt, 0) + (P - np.repeat(C, lt, 0)) * .12 + (Pp - P - d * np.minimum(.33, retiro * dist / np.maximum(L, 1e-6))[:, None])
     def malla(n, V, q):
         V = V[np.repeat(q, lt)]; l = lt[q]; m = bpy.data.meshes.new(n); m.vertices.add(len(V)); m.vertices.foreach_set("co", V.astype(np.float32).ravel()); m.loops.add(len(V)); m.loops.foreach_set("vertex_index", np.arange(len(V), dtype=np.int32)); m.polygons.add(len(l)); m.polygons.foreach_set("loop_start", (np.cumsum(l) - l).astype(np.int32)); m.update(calc_edges=True); m.materials.append(bpy.data.materials.get("gris_ao") or bpy.data.materials.new("gris_ao")); x = bpy.data.objects.new(n, m); bpy.context.collection.objects.link(x); return x
     a, b = malla("ao_a", Pp, np.ones(nf, bool)), malla("ao_b", P, tapa); s = bpy.context.scene; otros = [(q, q.hide_render) for q in bpy.data.objects if q not in (a, b)]; ps = None

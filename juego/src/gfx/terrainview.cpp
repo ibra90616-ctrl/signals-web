@@ -15,7 +15,7 @@ void TerrainView::init(int slots, int) {
     at(0, 3, GL_FLOAT, false, offsetof(TV, pos)); at(1, 1, GL_FLOAT, false, offsetof(TV, dh)); at(2, 2, GL_SHORT, true, offsetof(TV, n)); at(3, 2, GL_SHORT, true, offsetof(TV, nc)); glEnableVertexArrayAttrib(vao_, 4); glVertexArrayAttribIFormat(vao_, 4, 4, GL_UNSIGNED_BYTE, offsetof(TV, i)); glVertexArrayAttribBinding(vao_, 4, 0);
     glEnableVertexArrayAttrib(vao_, 6); glVertexArrayAttribIFormat(vao_, 6, 1, GL_UNSIGNED_INT, 0); glVertexArrayAttribBinding(vao_, 6, 1);
 }
-void TerrainView::destroy() { while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
+void TerrainView::destroy() { while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); tmp_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
 
 void TerrainView::setBody(BodyId b) {
     if (b == body_) return; body_ = b; gen_++; { std::lock_guard<std::mutex> g(m_); done_.clear(); } nodes_.clear(); vis_.clear(); freeSlots_.clear(); for (int i = slots_ - 1; i >= 0; i--) freeSlots_.push_back(i); colorOk_ = false;
@@ -74,20 +74,26 @@ void TerrainView::update(const dvec3& cam, const dvec3& fwd, double cone, double
         for (int f = 0; f < 6; f++) { Node q = old[(size_t)f]; q.child = -1; q.state = 0; q.slot = -1; nodes_.push_back(q); }
         wait = true;
     }
-    for (int it = 0; it < (wait ? 400 : 1); it++) {
-        k_ = k * fit_; full_ = false; pollUploads(wait ? 100000 : 10); vis_.clear();
+    double t0 = nowSeconds(); bool prisa = false; // recien cargado o tras un salto grande: lo que hay bajo la camara es demasiado grueso (la costa saldria como mar) y se espera al detalle minimo de la zona
+    for (int it = 0; it < (wait || prisa ? 400 : 1); it++) {
+        k_ = k * fit_ * (prisa ? .55 : 1.); full_ = false; pollUploads(wait ? 100000 : 10); vis_.clear();
         std::vector<std::pair<double, int>> want; for (int f = 0; f < 6; f++) select(f, cam, want);
+        if (!wait && (it == 0 || prisa)) { bool g = coarse(cam); if (g && !prisa) { prisa = true; k_ = k * fit_ * .55; vis_.clear(); want.clear(); for (int f = 0; f < 6; f++) select(f, cam, want); } else if (!g && prisa) { LOGI("terreno: detalle minimo listo en %.2f s (%d trozos)", nowSeconds() - t0, (int)vis_.size()); break; } }
         size_t need = 0; for (auto& w : want) need += w.first < 1e8;
         if (need > freeSlots_.size()) evict();
-        if (full_ || need > freeSlots_.size() + (wait ? 0u : 24u)) { // no entra: menos detalle en vez de generar y tirar sin parar
-            fit_ = maxv(.2, fit_ * (wait ? .86 : .985)); if (wait) { frame_ += 4; continue; }
+        if (full_ || need > freeSlots_.size() + (wait || prisa ? 0u : 24u)) { // no entra: menos detalle en vez de generar y tirar sin parar
+            fit_ = maxv(.2, fit_ * (wait || prisa ? .86 : .985)); if (wait || prisa) { frame_ += 4; continue; }
         } else if (!wait && fit_ < 1 && freeSlots_.size() > (size_t)slots_ / 6) fit_ = minv(1.0, fit_ * 1.003);
-        std::sort(want.begin(), want.end()); int room = wait ? 100000 : maxv(0, Jobs::get().threads() * 3 - inFlight_.load());
-        for (auto& w : want) { if (room-- <= 0) break; if (w.first > 1e8 && wait) continue; request(w.second); }
-        if (!wait) break;
+        std::sort(want.begin(), want.end()); int room = wait || prisa ? 100000 : maxv(0, Jobs::get().threads() * 3 - inFlight_.load());
+        for (auto& w : want) { if (room-- <= 0) break; if (w.first > 1e8 && (wait || prisa)) continue; request(w.second); }
+        if (!wait && !prisa) break;
         while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::microseconds(300));
+        if (prisa) { pollUploads(100000); continue; }
         if (!need && done_.empty() && (colorOk_ || colorState_ == 0)) break;
     }
+}
+bool TerrainView::coarse(const dvec3& cam) const { // el trozo que se dibuja bajo la camara tiene celdas enormes para la altura a la que esta
+    double s, t, cl = length(cam); int f = Terrain::face(cam / cl, s, t); double a = std::atan(s) * (4 / PI), b = std::atan(t) * (4 / PI); for (int n : vis_) { const Node& q = nodes_[(size_t)n]; if (q.face != f) continue; int m = 1 << q.level; if (minv(m - 1, (int)((a + 1) * .5 * m)) != q.x || minv(m - 1, (int)((b + 1) * .5 * m)) != q.y) continue; return q.level < maxLevel_ && q.size / N > maxv(45.0, .12 * (cl - ig::body(body_).radius - q.alt)); } return true;
 }
 void TerrainView::prepare(const dvec3& cam) {
     struct Ch { vec4 p, uv, up, ex; }; std::vector<Ch> c; c.reserve(vis_.size()); sph_.clear();
@@ -103,7 +109,9 @@ void TerrainView::setLayers(Shader& s) const { // numeros de las capas de suelo 
     if (cnt != l.size()) { cnt = l.size(); for (int i = 0; i < 16; i++) { L[i] = 0; bool ok = !*N[i]; for (size_t k = 0; k < l.size(); k++) if (l[k] == N[i]) { L[i] = (float)k; ok = true; } if (!ok) LOGW("falta la capa de suelo %s", N[i]); } }
     vec4 v[4]; for (int i = 0; i < 4; i++) v[i] = {L[i * 4], L[i * 4 + 1], L[i * 4 + 2], L[i * 4 + 3]}; s.set("uCapas", v, 4);
 }
-void TerrainView::bindColor(int unit) const { if (colorOk_) color_.bind(unit); }
+void TerrainView::bindColor(int unit) const { // mientras se descomprime el mapa, el color medio del cuerpo
+    if (colorOk_) { color_.bind(unit); return; } static const u8 M[BODY_COUNT][3] = {{255, 255, 255}, {92, 96, 78}, {97, 95, 92}, {160, 112, 76}, {96, 91, 85}, {92, 87, 82}}; if (!tmp_.id) tmp_.createCube(1, GL_SRGB8_ALPHA8); u8 p[24]; for (int i = 0; i < 24; i++) p[i] = i % 4 == 3 ? 255 : M[clampv((int)body_, 0, BODY_COUNT - 1)][i % 4]; glTextureSubImage3D(tmp_.id, 0, 0, 0, 0, 1, 1, 6, GL_RGBA, GL_UNSIGNED_BYTE, p); tmp_.bind(unit);
+}
 void TerrainView::loadColor(BodyId b) {
     while (colorState_ == 1) std::this_thread::sleep_for(std::chrono::milliseconds(2)); colorState_ = 1; colorData_.assign(6, {}); avg_.assign(6 * 64 * 64 * 3, 128); avgN_ = 64; auto left = std::make_shared<std::atomic<int>>(6); std::string key = ig::body(b).key;
     for (int f = 0; f < 6; f++) Jobs::get().push([this, f, key, left] {

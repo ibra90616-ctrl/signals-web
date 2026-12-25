@@ -30,7 +30,7 @@ PersonPose poseWalk(double ph, double v, double g, bool suit) {
 PersonPose poseJump(double vz) { PersonPose p; double u = clampv(vz / 2.5, -1., 1.); p.lean = .10; for (int i = 0; i < 2; i++) { p.hip[i] = .30 - .15 * u + (i ? .12 : 0); p.knee[i] = .55 - .30 * u + (i ? .2 : 0); p.ankle[i] = -.35 * u; p.arm[i] = .35 + .25 * u; p.armAb[i] = .35; p.elbow[i] = .7; p.hipAb[i] = .06; } return p; }
 PersonPose poseFloat(double t, const dvec3& k) { PersonPose p; p.lean = .10 + .10 * k.y; p.headPitch = .04 + .03 * std::sin(t * .4); p.headYaw = .10 * std::sin(t * .23); for (int i = 0; i < 2; i++) { double w = std::sin(t * .55 + i * 1.7); p.hip[i] = .42 + .05 * w - .18 * k.y; p.knee[i] = .72 + .06 * w + .15 * k.y; p.ankle[i] = -.35; p.hipAb[i] = .10; p.arm[i] = .62 + .05 * w; p.armAb[i] = .30 + .04 * w; p.elbow[i] = 1.05 + .06 * w; p.wrist[i] = .1; } p.rise = 0; return p; }
 PersonPose poseSit() { PersonPose p; p.lean = -.12; for (int i = 0; i < 2; i++) { p.hip[i] = 1.45; p.knee[i] = 1.35; p.hipAb[i] = .08; p.arm[i] = .55; p.elbow[i] = .95; p.armAb[i] = .14; } p.rise = 0; return p; }
-bool drawPerson(Renderer& R, const char* model, const dvec3& feet, const dquat& q0, const PersonPose& s, u64 key, bool head, float wear) {
+bool personMeshes(std::vector<MeshDraw>& out, const char* model, const dvec3& feet, const dquat& q0, const PersonPose& s, u64 key, bool head, float wear, double size) {
     const Rig& r = rig(model); if (!r.ok) return false; dvec3 P[15]; dquat Q[15]; auto rx = [](double a) { return dquat::axisAngle(X, a); }; auto ry = [](double a) { return dquat::axisAngle(Y, a); };
     Q[0] = dquat::axisAngle(Z, s.twist * .5) * ry(s.side); P[0] = dvec3(0);
     for (int i = 1; i < 15; i++) {
@@ -38,8 +38,9 @@ bool drawPerson(Renderer& R, const char* model, const dvec3& feet, const dquat& 
         Q[i] = Q[b.parent] * r.rest[i] * j; P[i] = P[b.parent] + Q[b.parent] * r.off[i];
     }
     double up = s.rise; if (std::isnan(up)) { up = -1e9; for (int i = 13; i < 15; i++) { const AABB& bx = r.m[i]->box; for (int c = 0; c < 4; c++) { dvec3 v = P[i] + Q[i] * dvec3(c & 1 ? bx.hi.x : bx.lo.x, c & 2 ? bx.hi.y : bx.lo.y, bx.lo.z); up = maxv(up, -v.z); } } }
-    for (int i = 0; i < 15; i++) { if (i == 2 && !head) continue; MeshDraw d; d.mesh = r.m[i]->id; d.pos = feet + q0 * (P[i] + dvec3(0, 0, up)); d.rot = quat(q0 * Q[i]); d.skin.wear = wear; d.seed = (float)hash01(key); d.key = key + (u64)i; R.add(d); const std::string gl = r.m[i]->name + "__visor"; if (i == 2) if (const Mesh* g = MeshLib::get().find(gl)) { d.mesh = g->id; d.key = key + 15; R.add(d); } }
+    for (int i = 0; i < 15; i++) { if (i == 2 && !head) continue; MeshDraw d; d.mesh = r.m[i]->id; d.pos = feet + q0 * ((P[i] + dvec3(0, 0, up)) * size); d.rot = quat(q0 * Q[i]); d.scale = (float)size; d.skin.wear = wear; d.seed = (float)hash01(key); d.key = key + (u64)i; out.push_back(d); const std::string gl = r.m[i]->name + "__visor"; if (i == 2) if (const Mesh* g = MeshLib::get().find(gl)) { d.mesh = g->id; d.key = key + 15; out.push_back(d); } }
     return true;
 }
+bool drawPerson(Renderer& R, const char* model, const dvec3& feet, const dquat& q, const PersonPose& s, u64 key, bool head, float wear, double size) { std::vector<MeshDraw> v; if (!personMeshes(v, model, feet, q, s, key, head, wear, size)) return false; for (auto& d : v) R.add(d); return true; }
 
 } // namespace ig

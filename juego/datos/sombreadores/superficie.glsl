@@ -4,9 +4,9 @@ in vec3 vPos, vN, vT, vLoc, vNl; in vec2 vUv; in vec4 vCol, vCl, vPr; flat in uv
 float suave(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 Sup superficie(bool frente) {
     Inst I = inst[vI]; Mat M = mats[vMat.x]; uint fl = floatBitsToUint(M.e.z); Sup S; int vj = int(M.e.w + .5); float D = max(I.ext2.x, .02), sem = I.ext.w; vec2 um = vUv * I.par.x; // metros
-    vec2 uv = um * M.p.z + vec2(sem * 7.31, sem * 3.17); float cap = M.t.w; vec4 A = texture(tAlb, vec3(uv, cap)); vec3 O = texture(tOrm, vec3(uv, cap)).rgb; vec2 nm = texture(tNrm, vec3(uv, cap)).rg * 2. - 1.; S.alfa = 1.;
-    if ((fl & 8u) != 0u) { S.alfa = O.b; O.b = 1.; }
-    S.alb = A.rgb * M.t.rgb; S.rug = clamp(O.r * M.p.x, .04, 1.); S.met = M.p.y >= 0. ? M.p.y : O.g; float ao = vCol.r; S.emi = vec3(0); S.laca = (fl & 64u) != 0u ? 1. : 0.;
+    vec2 uv = (fl & 4u) != 0u ? vUv * M.p.z : um * M.p.z + vec2(sem * 7.31, sem * 3.17); float cap = M.t.w; vec4 A = texture(tAlb, vec3(uv, cap)); vec3 O = texture(tOrm, vec3(uv, cap)).rgb; vec2 nm = texture(tNrm, vec3(uv, cap)).rg * 2. - 1.; S.alfa = 1.;
+    if ((fl & 8u) != 0u) { S.alfa = O.b * (1. + .24 * max(textureQueryLod(tOrm, uv).y, 0.)); O.b = 1.; }
+    S.alb = A.rgb * M.t.rgb; if ((fl & 4u) != 0u) S.alb *= mix(vec3(.84, .91, .80), vec3(1.16, 1.08, 1.02), fract(sem * 7.77)); S.rug = clamp(O.r * M.p.x, .04, 1.); S.met = M.p.y >= 0. ? M.p.y : O.g; float ao = vCol.r; S.emi = vec3(0); S.laca = (fl & 64u) != 0u ? 1. : 0.;
     bool pint = (fl & 1u) != 0u; float dif = I.ext2.y;
     if (pint) { // color del jugador + diseno
         vec3 c = mix(I.c1.rgb, I.c2.rgb, suave(.45, .55, vCol.b));

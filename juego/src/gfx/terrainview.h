@@ -28,8 +28,8 @@ private:
     struct Ready { int node; u32 gen; std::vector<TV> v; double hmin, hmax, radius; dvec3 center; double alt; };
     BodyId body_ = NO_BODY; u32 gen_ = 0; std::vector<Node> nodes_; std::vector<int> freeSlots_; int maxLevel_ = 18, slots_ = 0; u64 frame_ = 0; double k_ = 1.6, fit_ = 1, cone_ = PI; dvec3 fwd_; bool full_ = false;   // fit_: baja sola si no alcanzan los lugares
     Buffer vb_, ib_, inst_, ids_; mutable Buffer cmd_; GLuint vao_ = 0; int idxCount_ = 0; std::vector<int> vis_; std::mutex m_; std::vector<Ready> done_; std::atomic<int> inFlight_{0};
-    Texture color_; std::atomic<int> colorState_{0}; bool colorOk_ = false; std::vector<std::vector<u8>> colorData_; std::vector<u8> avg_; int avgN_ = 0; std::vector<vec4> sph_;
-    void request(int n); void select(int n, const dvec3& cam, std::vector<std::pair<double, int>>& want); void split(int n); static Ready build(BodyId b, Node nd, int id, u32 gen); void evict(); void loadColor(BodyId b);
+    Texture color_; mutable Texture tmp_; std::atomic<int> colorState_{0}; bool colorOk_ = false; std::vector<std::vector<u8>> colorData_; std::vector<u8> avg_; int avgN_ = 0; std::vector<vec4> sph_;
+    void request(int n); void select(int n, const dvec3& cam, std::vector<std::pair<double, int>>& want); void split(int n); static Ready build(BodyId b, Node nd, int id, u32 gen); void evict(); bool coarse(const dvec3& cam) const; void loadColor(BodyId b);
 };
 
 } // namespace ig

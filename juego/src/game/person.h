@@ -16,6 +16,7 @@ PersonPose poseFloat(double t, const dvec3& push);                              
 PersonPose poseSit();
 double stepLength(double speed, double g);
 double personHeight(const char* model);                                             // altura de los ojos sobre el piso (0 si falta el modelo)
-bool drawPerson(Renderer& R, const char* model, const dvec3& feet, const dquat& q, const PersonPose& s, u64 key, bool head = true, float wear = .35f);   // ejes de la persona: +Y adelante, +X derecha, +Z arriba
+bool drawPerson(Renderer& R, const char* model, const dvec3& feet, const dquat& q, const PersonPose& s, u64 key, bool head = true, float wear = .35f, double size = 1);   // ejes de la persona: +Y adelante, +X derecha, +Z arriba
+bool personMeshes(std::vector<MeshDraw>& out, const char* model, const dvec3& feet, const dquat& q, const PersonPose& s, u64 key, bool head = true, float wear = .35f, double size = 1);
 
 } // namespace ig

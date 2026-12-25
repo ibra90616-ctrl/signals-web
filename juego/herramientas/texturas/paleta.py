@@ -15,6 +15,10 @@ pintura_naranja pintura e8691b 1.2 .8 0 .5
 pintura_amarilla pintura f0b90f 1.2 .8 0 .5
 pintura_azul pintura 1d4f9c 1.2 .8 0 .5
 pintura_verde pintura 2f7a45 1.2 .8 0 .5
+pintura_celeste pintura 8ea6b2 1.2 .8 0 .4
+pintura_bordo pintura 62282a 1.2 .75 0 .4
+pintura_arena pintura b8a57e 1.2 .8 0 .4
+pintura_musgo pintura 56634c 1.2 .85 0 .4
 pintura_vieja pintura_vieja e6e6e1 2 1 0 1
 pintura_crema pintura e8dfc6 1.2 .9 0 .5
 imprimacion pintura b9a43a 1.2 1.1 0 .5
@@ -77,6 +81,7 @@ pet liso d8eef0 1 .1 0 0 vidrio {"aux":0.12}
 pet_verde liso 5cc27a 1 .1 0 0 vidrio {"aux":0.35}
 pet_azul liso 6fb4e6 1 .1 0 0 vidrio {"aux":0.3}
 agua_tanque liso 7fc3dc 1 .06 0 0 vidrio {"aux":0.45}
+agua_pileta liso 7fd0d6 1 .05 0 0 vidrio,agua
 etiqueta plastico e23b30 .6 .6 0 .3 pintura
 cinta_plata acero_liso b9bcc0 .3 1.5 .6 1
 cinta_aislante plastico 1c1c1e .3 .7 0 1
@@ -90,8 +95,16 @@ madera_vieja tablas_viejas ffffff 1.8 1 0 1
 osb osb ffffff 1.2 1 0 1
 terraza terraza c9a27c 1.6 1 0 1
 cerca cerca ffffff 1.8 1 0 1
+cerca_gris cerca c4c3c2 1.8 1 0 1
+madera_azul tablas_viejas 6c8db0 1.8 1 0 1 . {"brillo":1.4}
+madera_verde tablas_viejas 86a67e 1.8 1 0 1 . {"brillo":1.2}
+madera_roja tablas_viejas b85a48 1.8 1 0 1 . {"brillo":1.4}
+madera_blanca tablas_viejas f0eee6 1.8 1 0 1 . {"brillo":2.0}
 piso_madera piso_madera ffffff 2 .7 0 1
 revestimiento revestimiento f2efe6 2 1 0 1 pintura
+revestimiento_azul revestimiento 86a0b0 2 1 0 1
+revestimiento_verde revestimiento a7b697 2 1 0 1
+revestimiento_crema revestimiento e6d9b4 2 1 0 1
 nylon_naranja nylon f2701a 1 1 0 .6 tela,doble
 nylon_blanco nylon f6f6f4 1 1 0 .6 tela,doble
 nylon_rojo nylon d3261f 1 1 0 .6 tela,doble
@@ -109,6 +122,7 @@ arcilla goma a86a4a .4 2 0 1
 tenis tela d3e14a .12 1.6 0 1 tela
 vidrio liso cfe0e4 1 .06 0 0 vidrio {"aux":0.15}
 vidrio_oscuro liso 1c2226 1 .06 0 0 laca
+mosquitero liso 6f7776 1 .16 0 0 vidrio,doble
 vidrio_dorado liso d8a03a 1 .12 1 0
 vidrio_edificio liso 3c5561 1 .08 .3 0 laca
 panel_solar panel_solar ffffff 1 .8 0 .5 laca
@@ -135,9 +149,15 @@ hormigon_losas hormigon_losas ffffff 8 1.1 0 1
 hormigon_arido hormigon_arido ffffff 3 1 0 1
 hormigon_quemado hormigon 5a5550 4 1.2 0 1
 ladrillo ladrillo ffffff 1.6 1 0 1
+ladrillo_casa ladrillo ffffff 1.05 1 0 1
 ladrillo_refractario bloque cfa27a 2.4 1 0 1
 bloque bloque c9c7c1 3.2 1 0 1
+bloque_crema bloque e6dcc2 1.6 1 0 1
+bloque_casa bloque c9c7c1 1.6 1 0 1
 estuco estuco efe9dc 2.5 1.1 0 1 pintura
+estuco_salmon estuco e8bfa4 2.5 1.1 0 1
+estuco_celeste estuco a7c3c8 2.5 1.1 0 1
+estuco_amarillo estuco e8d09a 2.5 1.1 0 1
 asfalto asfalto ffffff 3 1.1 0 1
 asfalto_viejo asfalto_viejo ffffff 4 1.1 0 1
 epoxi_gris hormigon b9bfc4 6 .45 0 .25 laca
@@ -149,18 +169,37 @@ linea_roja pintura_vieja c5271f 2 1 0 .5
 linea_negra pintura_vieja 1a1a1b 2 1 0 .5
 tejas tejas ffffff 2.2 1 0 1
 tejas_rojas tejas_rojas ffffff 2.4 1 0 1
+tejas_grises tejas d4d8dc 2.2 1 0 1 . {"brillo":1.7}
+tejas_marrones tejas dcb696 2.2 1 0 1 . {"brillo":1.6}
+tejas_curtidas tejas_rojas bcf4ff 2.4 1.1 0 1 . {"brillo":1.75}
 azulejo azulejo eef2f4 1.2 1 0 1
 yeso estuco f4f2ec 3 1.2 0 .4 pintura
 corteza corteza ffffff 1 1 0 1
 corteza2 corteza2 ffffff 1 1 0 1
 hojas liso 4f7f35 1 1.2 0 0 follaje,doble
-hojas_palma liso 5b8a3a 1 1.1 0 0 follaje,doble
-hojas_pino liso 3a5f37 1 1.2 0 0 follaje,doble
+hojas_palma hojas_palma ffffff 1 1.9 0 1 follaje,doble,recorte
+hojas_palma_clara hojas_palma f8f4dc 1 1.9 0 1 follaje,doble,recorte {"brillo":1.12}
+hojas_palma_seca hojas_palma ffcf9a 1 1.9 0 1 follaje,doble,recorte {"brillo":1.9}
+hojas_pino hojas_pino ffffff 1 1.9 0 1 follaje,doble,recorte
+hojas_pino_claro hojas_pino f2efc8 1 1.9 0 1 follaje,doble,recorte {"brillo":1.25}
+hojas_roble hojas_roble ffffff 1 1.9 0 1 follaje,doble,recorte
+hojas_roble_claro hojas_roble f3f0cc 1 1.9 0 1 follaje,doble,recorte {"brillo":1.22}
+musgo hojas_roble f6f8ee 1 1.9 0 1 follaje,doble,recorte
+hojas_arbusto hojas_arbusto ffffff 1 1.9 0 1 follaje,doble,recorte
+hojas_arbusto_claro hojas_arbusto f3efc6 1 1.9 0 1 follaje,doble,recorte {"brillo":1.22}
+pasto_hoja pasto_matas ffffff 1 1.9 0 .8 follaje,doble,recorte
+pasto_hoja_claro pasto_matas fff0c0 1 1.9 0 .8 follaje,doble,recorte {"brillo":1.25}
+flor_roja pasto_matas e0304a 1 1.9 0 1 follaje,doble,recorte
+corteza_palma corteza_palma ffffff 1 1 0 .9
+corteza_pino corteza d6b8a0 1 1 0 1
+corteza_rama corteza2 b4a798 1 1 0 1
 hojas_seco liso 9b8a55 1 1.2 0 0 follaje,doble
 cultivo cultivo ffffff .8 1 0 1 follaje
 roca roca ffffff 2.5 1 0 1
-roca_luna regolito c9c4bc 2 1 0 1.3
-roca_marte marte_piedra e0a884 2.5 1 0 1
+roca_luna roca_basalto a8a49c 1.6 1 0 1
+roca_marte roca_basalto b98e6f 1.6 1 0 1
+roca_venus roca_basalto 82796e 1.6 1 0 1
+roca_mercurio roca_basalto 7c7670 1.6 1 0 1
 regolito regolito ffffff 3 1 0 1
 regolito_sinter regolito 8c8780 1.5 .8 0 .5
 marte_suelo marte_suelo ffffff 3 1 0 1
@@ -169,19 +208,52 @@ arena arena ffffff 2 1.1 0 1
 grava grava ffffff 1.5 1.1 0 1
 tierra laterita b9a07e 2 1.1 0 1 . {"brillo":1.8}
 piel liso d9a07c 1 1.1 0 0
+piel_clara liso e9b898 1 1.1 0 0
+piel_media liso b67c56 1 1.1 0 0
+piel_oscura liso 7a4f37 1 1.05 0 0
+labios liso c0796a 1 .9 0 0
+labios_osc liso 70443a 1 .9 0 0
+ojo liso f1ede6 1 .35 0 0 laca
+iris_marron liso 4a2a16 1 .3 0 0 laca
+iris_claro liso 5f7f8c 1 .3 0 0 laca
+pelo_negro acero 1c1715 .25 1 0 1.2
+pelo_castano acero 4b2f1d .25 1 0 1.2
+pelo_rubio acero a67c48 .25 1 0 1.2
+pelo_canoso acero b8b3ab .25 1.1 0 1.2
+traje_blanco nylon ebe8e0 .2 1.35 0 .8 tela
+traje_gris nylon 8b8f94 .2 1.35 0 .8 tela
+traje_polvo nylon a4998a .2 1.5 0 .8 tela
+traje_sucio nylon cdc5b7 .2 1.45 0 .8 tela
+traje_naranja nylon de5f1c .2 1.3 0 .9 tela
+jean tela 48648f .12 1.15 0 .8 tela {"brillo":1.45}
+jean_osc tela 2b3950 .12 1.15 0 .8 tela {"brillo":1.45}
+algodon_blanco fibra_vidrio f5f1ec .16 1.9 0 .8 tela
+algodon_gris fibra_vidrio 94979d .16 1.9 0 .8 tela
+algodon_negro fibra_vidrio 27272b .16 1.9 0 .8 tela
+algodon_rojo fibra_vidrio b93d2a .16 1.9 0 .8 tela
+algodon_bordo fibra_vidrio 6a221d .16 1.9 0 .8 tela
+algodon_azul fibra_vidrio 33558c .16 1.9 0 .8 tela
+algodon_verde fibra_vidrio 4d7a48 .16 1.9 0 .8 tela
+algodon_mostaza fibra_vidrio d79b2c .16 1.9 0 .8 tela
+gabardina tela a58d66 .1 1.2 0 .7 tela {"brillo":1.45}
+cuero_marron goma 5b3a24 .3 .8 0 .5
+cuero_negro goma 201e1d .3 .75 0 .5
+chaleco_fluo nylon cfe61e .3 1.2 0 .5 tela
+reflectante acero_liso d5d8da .3 1.1 .35 .5
+cuero_blanco goma f0ede6 .3 .8 0 .5 . {"brillo":1.2}
 hielo nieve e8f3fa 1.5 .5 0 .8
 """
 # Como envejece cada material (lo usa el sombreador): 1 pintura sobre metal, 2 metal que no se oxida, 3 hierro/acero, 4 plastico y goma,
 # 5 papel/carton/madera, 6 tela, 7 mineral, 8 compuesto, 9 proteccion termica, 0 no envejece
 def vejez(n, capa, marcas):
-    if any(m in marcas for m in ("emisivo", "vidrio", "follaje", "calco")) or n.startswith(("vidrio", "espejo", "piel", "hielo", "hollin", "regolito", "marte_suelo", "arena", "grava", "tierra", "roca", "corteza", "cultivo", "agua")): return 0
+    if any(m in marcas for m in ("emisivo", "vidrio", "follaje", "calco")) or n.startswith(("vidrio", "espejo", "piel", "pelo_", "ojo", "iris", "labios", "hielo", "hollin", "regolito", "marte_suelo", "arena", "grava", "tierra", "roca", "corteza", "cultivo", "agua")): return 0
     if n in ("papel", "carton", "carton_pintado", "balsa", "contrachapado", "osb", "etiqueta") or n.startswith(("madera", "terraza", "cerca", "piso_madera", "revestimiento")): return 5
     if n.startswith(("acero_estructura", "acero_rojo", "librea", "pintura", "imprimacion", "chapa_blanca", "chapa_gris", "chapa_azul", "linea_", "epoxi")): return 7 if n.startswith("epoxi") else 2 if n == "librea_inox" else 1
     if n.startswith(("aluminio", "isorejilla", "inox", "titanio", "inconel", "niobio", "cobre", "laton", "tobera", "galvanizado", "circuito")): return 2
     if n.startswith(("acero", "hierro", "oxid", "chapa_diamante", "rejilla")): return 3
     if n.startswith(("carbono", "fibra", "grafito", "panel_solar")): return 8
     if n.startswith(("espuma", "corcho", "mli", "losetas", "ablativo", "manta", "poliestireno")): return 9
-    if n.startswith(("nylon", "tela", "acolchado", "cuerda", "kevlar", "tenis")): return 6
+    if n.startswith(("nylon", "tela", "acolchado", "cuerda", "kevlar", "tenis", "traje_", "jean", "algodon", "gabardina", "chaleco")): return 6
     if n.startswith(("hormigon", "ladrillo", "bloque", "estuco", "asfalto", "tejas", "azulejo", "yeso", "marte_hormigon")): return 7
     return 4
 D = {}; capas = []

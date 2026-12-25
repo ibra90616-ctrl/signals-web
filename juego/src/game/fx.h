@@ -9,7 +9,7 @@ class Fx : NoCopy {
 public:
     static Fx& get();
     void init();                                                                                   // despues de cargar los modelos
-    void reset();                                                                                  // al cambiar de escena o de cuerpo
+    void reset();                                                                                  // al cambiar de escena: borra todo, tambien 'pad' (ponerla despues). El cambio de cuerpo se detecta solo en update
     // Lugar de despegue: por donde sale el humo de la plataforma. deluge: caudal del diluvio, 0..1.
     struct Pad { bool on = false; dvec3 stand, pit, dir, up; double deluge = 0, size = 1; } pad;    // marco fijo del cuerpo; dir: hacia donde sale la trinchera; size: escala (1 = plataforma mediana)
     void events(const World& w, const std::vector<SimEvent>& ev);                                   // lo que acaba de pasar en la simulacion
@@ -19,7 +19,7 @@ public:
     int count() const;                                                                             // particulas dibujadas en el ultimo cuadro
     float quality = 1;                                                                             // 0.3 .. 1.5: cantidad de particulas
 private:
-    struct Impl; std::unique_ptr<Impl> i_;
+    void clear(); struct Impl; std::unique_ptr<Impl> i_;
 };
 
 } // namespace ig

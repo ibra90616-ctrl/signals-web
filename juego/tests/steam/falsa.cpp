@@ -1,6 +1,8 @@
 // Biblioteca de Steam de mentira, solo para probar src/plat/steam.cpp sin Steam: cuenta las llamadas, guarda lo ultimo que recibio y
 // encola avisos. No tiene nada de Valve ni se entrega con el juego. La maneja tests/steam/prueba.cpp con las funciones falsa_*.
 #include "plat/steam_abi.h"
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -23,6 +25,8 @@ EXP void falsa_poner(const char* k, const char* v) { K[k] = v; }
 EXP const char* falsa_leer(const char* k) { auto i = K.find(k); return i == K.end() ? "" : i->second.c_str(); }
 EXP void falsa_aviso(int id, const void* d, int n) { Q a; a.id = id; if (n) a.d.assign((const uint8_t*)d, (const uint8_t*)d + n); q.push_back(a); }
 EXP int falsa_total() { int t = 0; for (auto& a : N) if (a.first.rfind("Steam", 0) == 0) t += a.second; return t; }
+// Con FALSA_SALIDA=archivo, al cerrar escribe todo lo que recibio: sirve para probar el juego entero, no solo prueba.cpp.
+static struct Fin { ~Fin() { const char* f = getenv("FALSA_SALIDA"); FILE* o = f ? fopen(f, "w") : nullptr; if (!o) return; for (auto& a : N) fprintf(o, "%6d  %s\n", a.second, a.first.c_str()); for (auto& a : K) fprintf(o, "%s = %s\n", a.first.c_str(), a.second.c_str()); fclose(o); } } fin;
 // ---- Nucleo ----
 EXP int SteamAPI_InitFlat(char (*e)[1024]) { hit(__func__, false); int r = num("init"); if (r) { strcpy(*e, "falla pedida"); return r; } inited = true; return 0; }
 EXP void SteamAPI_Shutdown() { hit(__func__); inited = false; }

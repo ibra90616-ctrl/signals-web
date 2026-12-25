@@ -6,7 +6,7 @@ namespace ig {
 struct SitePiece { std::string mesh, role; int id = -1; dvec3 p; double yaw = 0; };      // yaw en radianes; papel: mesa, brazo, grua, valla...
 struct SiteDef {
     std::string id, name[2]; double r1 = 100, r2 = 250; dvec3 stand, pit; double pitYaw = 0;   // stand: donde apoya el cohete; pit: boca de la trinchera y rumbo de salida
-    std::vector<SitePiece> pieces;
+    std::vector<SitePiece> pieces; std::vector<dvec3> people;                               // people: x, y y rumbo (radianes) donde se para la gente a mirar
     bool load(const std::string& id);
 };
 // Marco de un lugar sobre un planeta (ejes X este, Y norte, Z arriba, girados 'yaw').

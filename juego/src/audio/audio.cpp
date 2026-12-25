@@ -24,7 +24,7 @@ struct Voice {
 };
 struct Mixer {
     Ring<Msg, 4096> q; Bank* bank = nullptr; static constexpr int NV = 56, MAXV = 40, NP = 96, NL = 24; Voice v[NV]; struct Pend { MPlay m; bool on = false; } pend[NP]; EngVoice eng[EngTracker::GROUPS + 4]; LoopVoice loops[NL]; Music music; Reverb field, hall; Limiter lim; MLis L{}; MVol vt{1, 1, 1, 1, 1}, vc{0, 0, 0, 0, 0}; Rnd r{1234};
-    Bus sfx, amb, ui, wet; alignas(16) float ml[BLK], mr[BLK]; float out[BLK * 2]; int at = BLK; bool paused = false; float pg = 1; Biquad hp[2]; One det[2]; float env = 0, cg = 1, roomc = 0, airc = 1; std::atomic<float> cpu{0}, cpuMax{0}, peak{0}, rms{0}; std::atomic<int> nv{0}, ne{0}, nl{0}, nn{0}, drop{0};
+    Bus sfx, amb, ui, wet; alignas(16) float ml[BLK], mr[BLK]; float out[BLK * 2]; int at = BLK; bool paused = false; float pg = 1; Biquad hp[2]; One det[2]; float env = 0, slow = -60, cg = 1, roomc = 0, airc = 1; std::atomic<float> cpu{0}, cpuMax{0}, peak{0}, rms{0}; std::atomic<int> nv{0}, ne{0}, nl{0}, nn{0}, drop{0};
     void init(Bank* b) { bank = b; field.init(2.3f, 3); field.set(2.6f, 1500, 45, .5f); hall.init(.95f, 4); hall.set(1.9f, 4200, 90, .4f); lim.reset(); hp[0].hpf(20, .7071f); hp[1].hpf(20, .7071f); det[0].set(90); det[1].set(90); L.pos = {}; L.fwd = {0, 1, 0}; L.up = {0, 0, 1}; L.rt = {1, 0, 0}; L.air = 1; L.c = 340; L.craft = 40; music.init(*b); }
     void begin(const MPlay& m) {
         const Clip* c = bank->get(m.id, m.var); if (!c) return; const SndInfo& in = sndInfo(m.id); int live = 0; Voice *f = nullptr, *w = nullptr; float wl = 1e9f; for (auto& x : v) { if (!x.c) { if (!f) f = &x; continue; } if (x.die) continue; live++; float s = (float)x.prio * 12 + todb(x.lev + 1e-4f); if (s < wl) { wl = s; w = &x; } }
@@ -53,8 +53,8 @@ struct Mixer {
     void handle(const Msg& m) {
         switch (m.k) {
             case Msg::Play: { MPlay p = ::ig::get<MPlay>(m); if (p.delay < BDT) begin(p); else { Pend* f = nullptr; for (auto& e : pend) if (!e.on) { f = &e; break; } if (f) { f->m = p; f->on = true; } else drop++; } break; }
-            case Msg::Eng: { EngParam p = ::ig::get<EngParam>(m); EngVoice *f = nullptr, *e = nullptr; for (auto& x : eng) { if (x.on && x.id == p.id) { f = &x; break; } if (!x.on && !e) e = &x; } if (f) f->set(p); else if (e && p.g + p.gs > 1e-5f) e->start(p, r.bits()); break; }
-            case Msg::Lp: { LoopParam p = ::ig::get<LoopParam>(m); LoopVoice *f = nullptr, *e = nullptr; for (auto& x : loops) { if (x.on && x.key == p.key && x.kind() == p.kind) { f = &x; break; } if (!x.on && !e) e = &x; } if (f) f->set(p); else if (e && p.g > 1e-5f) e->start(p, r.bits()); break; }
+            case Msg::Eng: { EngParam p = ::ig::get<EngParam>(m); EngVoice *f = nullptr, *e = nullptr; for (auto& x : eng) { if (x.on && x.id == p.id) { f = &x; break; } if (!x.on && !e) e = &x; } if (f) f->set(p); else if (e && p.g + p.gs > 1e-5f) e->start(p, r.bits(), bank); break; }
+            case Msg::Lp: { LoopParam p = ::ig::get<LoopParam>(m); LoopVoice *f = nullptr, *e = nullptr; for (auto& x : loops) { if (x.on && x.key == p.key && x.kind() == p.kind) { f = &x; break; } if (!x.on && !e) e = &x; } if (f) f->set(p); else if (e && p.g > 1e-5f) e->start(p, r.bits(), bank); break; }
             case Msg::Lis: L = ::ig::get<MLis>(m); break; case Msg::Vol: vt = ::ig::get<MVol>(m); break; case Msg::Mus: { MMusic u = ::ig::get<MMusic>(m); music.play(u.track, u.fade); break; } case Msg::Mood: music.mood(::ig::get<float>(m)); break; case Msg::Pause: paused = ::ig::get<bool>(m); break;
             case Msg::Stop: for (auto& x : v) if (x.c && x.world) x.die = true; for (auto& e : pend) if (e.m.world) e.on = false; for (auto& x : eng) x.target().g = x.target().gs = 0; for (auto& x : loops) x.target().g = 0; break;
         }
@@ -71,8 +71,10 @@ struct Mixer {
             const float K = 1.f / BLK; for (int n = 0; n < BLK; n++) { float u = (float)n * K; sfx.s[n] = sfx.s[n] * set1(v0.sfx + (vc.sfx - v0.sfx) * u) + amb.s[n] * set1(v0.amb + (vc.amb - v0.amb) * u); }
             roomc += (clampv(L.room, 0.f, 1.f) - roomc) * .03f; float ka = L.air > 1e-6f ? minv(1.f, std::pow(L.air, .35f)) : 0.f; airc += (ka - airc) * .05f; field.process(sfx, wet, .9f * (1 - roomc) * airc); hall.process(sfx, wet, 1.1f * roomc * maxv(airc, .0f));
             float e = 0; for (int n = 0; n < BLK; n++) { sfx.s[n] = sfx.s[n] + wet.s[n]; alignas(16) float s[4]; _mm_store_ps(s, sfx.s[n]); float x = det[0].hp(s[0]), y = det[1].hp(s[1]); e += x * x + y * y; } e = e / (2 * BLK); env += (e - env) * (e > env ? .22f : .012f);
-            float lv = 4.3429448f * std::log(env + 1e-10f), over = lv + 15, gr = over < -4 ? 0 : over > 4 ? over * .62f : .62f * sqr(over + 4) / 16; float g0 = cg, g1 = dbg(-gr); cg = g1; for (int n = 0; n < BLK; n++) { float u = (float)n * K; sfx.s[n] = sat4(sfx.s[n] * set1((g0 + (g1 - g0) * u) * .8f)) * set1(1.25f * (p0 + (pg - p0) * u)); }
-        } else for (int n = 0; n < BLK; n++) sfx.s[n] = _mm_setzero_ps();
+            float lv = 4.3429448f * std::log(env + 1e-10f), over = lv + 15, gr = over < -4 ? 0 : over > 4 ? over * .62f : .62f * sqr(over + 4) / 16; slow += (maxv(lv, -60.f) - slow) * BDT / (lv > slow ? 9.f : 3.5f); gr += clampv((slow + 24) * .42f, 0.f, 5.f);   // el oido se acostumbra: un rugido sostenido baja hasta 5 dB en unos segundos
+            float g0 = cg, g1 = dbg(-gr); cg = g1; for (int n = 0; n < BLK; n++) { float u = (float)n * K; sfx.s[n] = sat4(sfx.s[n] * set1((g0 + (g1 - g0) * u) * .8f)) * set1(1.25f * (p0 + (pg - p0) * u)); }
+            music.duck(1 - .5f * smoothstep(-26.f, -10.f, lv + todb(vc.sfx + 1e-6f)));                      // la musica cede hasta 6 dB cuando rugen los motores
+        } else { for (int n = 0; n < BLK; n++) sfx.s[n] = _mm_setzero_ps(); music.duck(1); }
         music.render(ml, mr); float pk = 0, sq = 0; for (int n = 0; n < BLK; n++) { float u = (float)n / BLK; alignas(16) float s[4], w[4]; _mm_store_ps(s, sfx.s[n]); _mm_store_ps(w, ui.s[n]); float gm = v0.music + (vc.music - v0.music) * u, gu = v0.ui + (vc.ui - v0.ui) * u, G = v0.master + (vc.master - v0.master) * u; out[n * 2] = hp[0]((s[0] + w[0] * gu + ml[n] * gm) * G); out[n * 2 + 1] = hp[1]((s[1] + w[1] * gu + mr[n] * gm) * G); }
         lim.process(out, BLK); for (float x : out) { pk = maxv(pk, std::fabs(x)); sq += x * x; } peak = maxv(pk, peak.load() * .996f); rms = rms.load() + (sq / (2 * BLK) - rms.load()) * .01f; nv = a; ne = b; nl = c; nn = music.notes();
     }

@@ -1,4 +1,5 @@
 #include "game/app.h"
+#include "game/person.h"
 #include <ctime>
 #include <fstream>
 #include <sstream>
@@ -123,6 +124,10 @@ vec4 App::cellUv(int c, int n) const { float s = 1.f / n, x = (c % n) * s, y = (
 static View iconView(double r, double fov, dvec3 dir) { View v; v.fov = fov; dir = normalize(dir); v.pos = dir * (r / std::sin(fov / 2) * 1.02); v.fwd = -dir; v.up = {0, 0, 1}; v.zn = maxv(.005, r * .02); return v; }
 void App::craftThumb(CraftFile& c) {
     if (c.cell >= 0) return; c.cell = craftCell_++ % 64; std::vector<MeshDraw> ds; dvec3 lo, hi; c.craft.bounds(lo, hi); dvec3 m = (lo + hi) * .5; Pose s; for (auto& p : c.craft.parts) { s.dep = p.def->type == PT::Fairing ? 0.f : 0.f; drawPart(ds, refOf(p, -m, {}), s, 0, 0); } double r = length(hi - lo) * .5; Renderer::get().thumb(ds, iconView(r, 24 * DEG, {-.55, -1, .18}), craftAtlas, (c.cell % 8) * 192, (c.cell / 8) * 192, 192);
+}
+int App::faceCell(const std::string& model, double size) {
+    if (model.empty()) return -1; std::string k = model + (size < 1 ? "-" : ""); for (size_t i = 0; i < faces_.size(); i++) if (faces_[i] == k) return (int)i; double h = personHeight(model.c_str()); if (h <= 0 || faces_.size() >= 16) return -1; if (!faceAtlas.id) { faceAtlas.create2D(1024, 1024, GL_RGBA8); faceAtlas.filter(GL_LINEAR, GL_LINEAR); float z[4] = {0, 0, 0, 0}; glClearTexImage(faceAtlas.id, 0, GL_RGBA, GL_FLOAT, z); }
+    std::vector<MeshDraw> ds; PersonPose p = poseStand(1.3); p.headYaw = .12; if (!personMeshes(ds, model.c_str(), {0, 0, 0}, dquat(), p, 5, true, .35f, 1)) return -1; View v; v.fov = 27 * DEG; bool suit = model == "astronauta"; v.pos = {-.42, suit ? 1.45 : 1.16, h + .06}; v.fwd = normalize(dvec3(0, 0, h - (suit ? .02 : .035)) - v.pos); v.up = {0, 0, 1}; v.zn = .05; int c = (int)faces_.size(); faces_.push_back(k); Renderer::get().thumb(ds, v, faceAtlas, (c % 4) * 256, (c / 4) * 256, 256); return c;
 }
 int App::partCell(const PartDef& d) { if (!partDone_[(size_t)d.idx]) partDone_[(size_t)d.idx] = 1; return d.idx; }
 void App::thumbsPump(double ms) {

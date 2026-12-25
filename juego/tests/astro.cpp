@@ -1,5 +1,6 @@
 #include "prueba.h"
 #include "sim/body.h"
+#include "sim/venusluz.h"
 using namespace ig;
 PRUEBA(calendario) {
     CERCA(dateToTime({2000, 1, 1, 12, 0, 0}), 0, 1e-9); CERCA(dateToTime({2024, 2, 29, 0, 0, 0}), (8825 - .5) * 86400.0, 1e-6);
@@ -63,4 +64,12 @@ PRUEBA(venus_aire) { // VIRA: presion en bar, temperatura en K y densidad en kg/
     double peor = 0, zp = 0; const Body& v = body(VENUS); for (double z = 0; z < 100000; z += 500) { AirState l = airAt(VENUS, z), h = airAt(VENUS, z + 500), m = airAt(VENUS, z + 250); double g = v.mu / sqr(v.radius + z + 250), e = std::fabs((h.p - l.p) / (-m.rho * g * 500) - 1); if (e > peor) peor = e, zp = z; } INFO("desequilibrio hidrostatico maximo %.1f %% a %.0f km", peor * 100, zp / 1000); SI(peor < .16);
     double m = 0; for (double z = 0; z < 250000; z += 100) m += airDensity(VENUS, z) * 100; INFO("columna de aire: %.0f t/m2", m / 1000); CERCA(m / 1000, 1040, 25); SI(airAt(MERCURY, 0).rho == 0); CERCA(std::log10(airDensity(VENUS, 140000)), -8.1, .35);
     dvec3 w = windAt(VENUS, 65000, 0, 0, 0); SI(w.x < -80 && w.x > -125); w = windAt(VENUS, 1, 0, 0, 0); SI(length(w) < 1.6); // superrotacion hacia el oeste arriba, casi calma abajo
+}
+PRUEBA(venus_luz) { // columna de luz de las nubes al suelo
+    VenusLight v; double t0 = nowSeconds(); v.build(0); double ms = (nowSeconds() - t0) * 1000; const double E = 128 / sqr(.7233); auto lm = [](vec3 c) { return c.x * .2126 + c.y * .7152 + c.z * .0722; }; auto lx = [&](vec3 c) { return lm(c) * E; };
+    vec3 s = v.down(0, 1), s33 = v.down(0, std::cos(33 * DEG)), nb = v.down(47, 1); INFO("suelo con el Sol en el cenit %.1f klx (rgb %.2f %.2f %.2f), a 33 grados %.1f klx (Venera 10 midio ~6.9 y Venera 9 ~10.5), bajo las nubes %.0f klx; tabla en %.0f ms", lx(s), 1., s.y / s.x, s.z / s.x, lx(s33), lx(nb), ms);
+    SI(lx(s) > 5 && lx(s) < 15); SI(lx(s33) > 6.9 && lx(s33) < 10.5); SI(s.x > s.y * 1.6 && s.y > s.z * 3); SI(lx(nb) > 100); double ta = 0, th = 0; for (double z = 0; z < 100; z += .1) ta += VenusLight::cloud(z) * .1; for (double z = 100; z > 0 && th == 0; z -= .1) { static double q = 0; q += VenusLight::cloud(z) * .1; if (q >= 1) th = z; } INFO("profundidad optica de las nubes %.1f, tope (tau 1) a %.1f km", ta, th); SI(ta > 20 && ta < 35); CERCA(th, 70.5, 1.5);
+    dvec3 al; for (int i = 0; i < 40; i++) { double m = (i + .5) / 40; al += dvec3(v.up(99.5, m)) * (2 / 40.); } INFO("albedo esferico %.3f %.3f %.3f", al.x, al.y, al.z); SI(al.y > .72 && al.y < .86 && al.z < al.y); // Bond medido: 0.76
+    double pr = 0; for (double z = 0; z <= 48; z += 1) { double q = lx(v.down(z, .8)); SI(q >= pr * .999); pr = q; } SI(lm(v.down(0, -.1)) < 1e-4); vec3 net = v.down(20, 1) - v.up(20, 1); SI(lm(net) > 0 && lm(net) < lm(v.down(20, 1)) * .4); // cada vez mas oscuro hacia abajo; de noche nada; difusion: sube casi tanto como baja
+    VenusLight m; m.build(10.8); INFO("Maxwell (10.8 km): %.1f klx", lx(m.down(10.8, 1))); SI(lx(m.down(10.8, 1)) > lx(s)); SI(!m.build(10.85));
 }

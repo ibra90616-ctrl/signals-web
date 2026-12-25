@@ -27,7 +27,7 @@ struct Place { std::string id, name[2], desc[2], site; BodyId body = EARTH; doub
 // Cohetes guardados y de catalogo.
 struct CraftFile { std::string path, name, note[2]; bool stock = false; double mass = 0, len = 0, width = 0; int parts = 0, level = 0; Craft craft; int cell = -1; };
 
-struct FlightStart { Craft craft; std::string place; double hour = -1; Weather wx; float clouds = .35f; bool resume = false; u32 vessel = 0; int job = -1; };   // hour: -1 = la hora que sea; resume: seguir con una nave que ya esta en el mundo
+struct FlightStart { Craft craft; std::string place; double hour = -1; Weather wx; float clouds = .35f; bool resume = false; u32 vessel = 0; };   // hour: -1 = la hora que sea; resume: seguir con una nave que ya esta en el mundo
 
 class App : NoCopy {
 public:
@@ -38,17 +38,17 @@ public:
     void applySettings(); void settingsUi(bool& open); bool confirm(int id, const std::string& title, const std::string& text, const std::string& yes); void ask(int id) { ask_ = id; }                      // confirm: true cuando se acepta; antes hay que llamar a ask(id)
     bool window(Rect& r, float w, float h, const std::string& title, const char* icon, bool* open = nullptr);                                                                                            // ventana centrada con el fondo oscurecido; deja en r el interior
     // cohetes
-    std::vector<CraftFile>& crafts(bool reload = false); bool saveCraft(const Craft& c, std::string* err = nullptr); void deleteCraft(const std::string& path); void craftThumb(CraftFile& c); Texture craftAtlas, partAtlas; vec4 cellUv(int cell, int n) const; int partCell(const PartDef& d); void thumbsPump(double budgetMs);
+    std::vector<CraftFile>& crafts(bool reload = false); bool saveCraft(const Craft& c, std::string* err = nullptr); void deleteCraft(const std::string& path); void craftThumb(CraftFile& c); Texture craftAtlas, partAtlas; vec4 cellUv(int cell, int n) const; int partCell(const PartDef& d); void thumbsPump(double budgetMs); Texture faceAtlas; int faceCell(const std::string& model, double size = 1);   // faceCell: retrato de una persona, -1 si falta el modelo
     // partidas
     bool saveWorld(const std::string& file); bool loadWorld(const std::string& file); std::vector<std::pair<std::string, std::string>> saves() const; Json extra = Json::object();   // extra: progreso de la historia
     double hud = 1; bool hideUi = false; int shots = 0; std::string shotPath; bool test = false; double clock = 0;
     void sound(Snd s, float vol = 1, float pitch = 1) { Audio::get().play(s, vol, pitch); }
 private:
     bool boot(int argc, char** argv); void loading(float k, const std::string& what); void loop(); void overlay(); bool script(double& dt); void parseKeys();
-    std::unique_ptr<Scene> sc_, next_; float fade_ = 0; bool quit_ = false, fading_ = false; struct Toast { std::string s; const char* icon; vec4 c; double t, dur; }; std::vector<Toast> toasts_; int ask_ = 0, bindAct_ = -1, setTab_ = 0; std::vector<CraftFile> crafts_; bool craftsOk_ = false; std::vector<int> partDone_; int thumbAt_ = 0, craftCell_ = 0;
+    std::unique_ptr<Scene> sc_, next_; float fade_ = 0; bool quit_ = false, fading_ = false; struct Toast { std::string s; const char* icon; vec4 c; double t, dur; }; std::vector<Toast> toasts_; int ask_ = 0, bindAct_ = -1, setTab_ = 0; std::vector<CraftFile> crafts_; bool craftsOk_ = false; std::vector<int> partDone_; std::vector<std::string> faces_; int thumbAt_ = 0, craftCell_ = 0;
     std::vector<std::vector<std::string>> guion_; size_t gi_ = 0; double gwait_ = 0, gdt_ = 0; int gframes_ = 0, ghold_ = 0, gdrag_ = 0, gdn_ = 0; vec2 gm0_, gm1_; bool skipDraw_ = false, noGfx_ = false; double skipLeft_ = 0;
 };
-std::unique_ptr<Scene> makeMenu(); std::unique_ptr<Scene> makeEditor(); std::unique_ptr<Scene> makeFlight(FlightStart s);
+std::unique_ptr<Scene> makeMenu(); std::unique_ptr<Scene> makeEditor(); std::unique_ptr<Scene> makeFlight(FlightStart s); std::unique_ptr<Scene> makeStory();
 const char* bodyName(BodyId b); const char* bodyIcon(BodyId b);
 
 } // namespace ig
