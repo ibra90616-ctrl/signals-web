@@ -214,10 +214,10 @@ roca_luna roca_basalto a8a49c 1.6 1 0 1
 roca_marte roca_basalto b98e6f 1.6 1 0 1
 roca_venus roca_basalto 82796e 1.6 1 0 1
 roca_mercurio roca_basalto 7c7670 1.6 1 0 1
-regolito regolito ffffff 3 1 0 1
-regolito_sinter regolito 8c8780 1.5 .8 0 .5
-marte_huella marte_suelo c8b4a8 2 1 0 1
-marte_suelo marte_suelo ffffff 3 1 0 1
+regolito regolito 9a9997 3 1 0 1
+regolito_sinter regolito 7f7e7c 1.5 .8 0 .5
+marte_huella marte_suelo a5877e 2 1 0 1
+marte_suelo marte_suelo d6b4a8 3 1 0 1
 marte_hormigon hormigon c98f68 4 1.1 0 1
 arena arena ffffff 2 1.1 0 1
 grava grava ffffff 1.5 1.1 0 1

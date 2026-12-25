@@ -22,7 +22,8 @@ dvec3 Terrain::dirOf(int f, double s, double t) {
 }
 
 bool Terrain::load(BodyId b) {
-    Data& D = d_[b]; if (D.n) return true; if (b == SUN) return false; double t0 = nowSeconds();
+    if (b == SUN) return false; static std::mutex mx; std::lock_guard<std::mutex> lk(mx); Data& D = d_[b]; if (D.n) return true; double t0 = nowSeconds();   // el mapa carga relieves desde otro hilo
+   
     std::vector<u8> buf; if (!fs::read(fs::data(strf("planetas/%s_h.bin", body(b).key)), buf) || buf.size() < 24 || memcmp(buf.data(), "IGHT", 4)) { LOGE("falta el relieve de %s", body(b).key); return false; }
     int n, bo; memcpy(&n, &buf[4], 4); memcpy(&bo, &buf[8], 4); memcpy(&D.lo, &buf[12], 4); memcpy(&D.step, &buf[16], 4); int m = n; n = m - 2 * bo; D.border = bo; D.m = m;
     size_t off[6], len[6], p = 20; for (int i = 0; i < 6; i++) { u32 l; memcpy(&l, &buf[p], 4); off[i] = p + 4; len[i] = l; p += 4 + l; }

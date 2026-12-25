@@ -40,7 +40,8 @@ def complejo(tramos=5):
         for s in (-1, 1):
             if s > 0 and -1.5 < y < 18.5: continue
             p("valla", s * A, y, 0, 270 if s < 0 else 90, "valla")
-    return {"id": "complejo", "nombre": ["Complejo de lanzamiento 1", "Launch Complex 1"], "plano": [190, 420], "apoyo": [0, 0, H + 5.0], "foso": [0, -18, 0, -90], "piezas": P}
+    gente = [[x, y, round(math.degrees(math.atan2(x, -y)), 1)] for x, y in ((45, -72), (43.2, -74.2), (47.6, -73.3), (40.4, -71.4), (50.3, -71.8), (38.2, -73.6))]   # en el piso, al pie de la plataforma, mirando al cohete
+    return {"id": "complejo", "nombre": ["Complejo de lanzamiento 1", "Launch Complex 1"], "plano": [190, 420], "apoyo": [0, 0, H + 5.0], "foso": [0, -18, 0, -90], "gente": gente, "piezas": P}
 
 if __name__ == "__main__":
     os.makedirs(DEST, exist_ok=True)
