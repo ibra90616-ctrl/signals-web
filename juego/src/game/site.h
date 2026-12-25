@@ -12,7 +12,8 @@ struct SiteDef {
 // Marco de un lugar sobre un planeta (ejes X este, Y norte, Z arriba, girados 'yaw').
 struct SiteFrame { dvec3 o; dmat3 B; dquat q; dvec3 at(const dvec3& p) const { return o + B * p; } };
 SiteFrame siteFrame(BodyId b, double lat, double lon, double yaw, double flat1, double flat2);
-// Agrega todas las piezas al cuadro. lamps: 0 apagadas, 1 encendidas. armOpen: 0 brazos contra el cohete, 1 retirados.
-void drawSite(Renderer& R, const SiteDef& s, const SiteFrame& f, float lamps, double armOpen, u64 key0 = 1u << 20);
+// Estado de las partes que se mueven: brazos y mordazas 0 = contra el cohete, 1 = abiertos; crane: giro de la pluma en radianes.
+struct SiteState { float lamps = 0; double arms = 0, crewArm = 1, clamps = 0, crane = 0; };
+void drawSite(Renderer& R, const SiteDef& s, const SiteFrame& f, const SiteState& st, u64 key0 = 1u << 20);
 
 } // namespace ig

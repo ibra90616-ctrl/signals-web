@@ -115,6 +115,16 @@ La primera noche se ve un lanzamiento desde el patio; en el final, el propio coh
 
 Las piezas de nivel 2 en adelante son paramétricas: diámetro y largo libres, con masa y resistencia calculadas por física.
 
+## Aspecto usado y diseños
+
+Nada parece recién salido de fábrica, pero tampoco destruido ("usado, no destruido"). Cada pieza guarda en el modelo la oclusión y los bordes; el sombreador agrega según el material: pintura saltada en los cantos, chorreados, polvo abajo, óxido, manchas y parches. El jugador maneja por pieza (y por cohete entero) cuatro cosas: **diseño** (54 máscaras de tres colores), **colores**, **desgaste** (0 a 1, de fábrica 0,45) y **hollín** (0 a 1; 0,03 en tanques, 0,06 en aceleradores, 0,25 en la zona de motores; 0,35 ya es muy sucio). El hollín y las quemaduras suben solos con cada vuelo.
+
+## Lugares
+
+`datos/sitios/*.json` dice qué malla va en qué lugar; lo escribe `herramientas/sitios.py` y lo dibuja `src/game/site.cpp`. Cada lugar trae el radio que se aplana del terreno, el punto donde apoya el cohete y la boca de la trinchera (por ahí sale el humo). Los papeles (`mesa`, `brazo`, `brazo_tripulacion`, `grua`, `valla`) le avisan al juego qué piezas se mueven.
+
+**Complejo 1** (cohetes de 1 a 5 m de diámetro, hasta unos 70 m de alto): cubierta a 7 m con trinchera de 10 × 23 m y deflector curvo, mesa de 5 m con cuatro mordazas y dos mástiles de servicio, torre de tramos de 10 m con ascensor, escalera y caños, tres brazos umbilicales y uno de tripulación, grúa giratoria, cuatro pararrayos de 122 m, cuatro torres de luces, diluvio, granja de tanques, torre de agua y cerco. La torre, los brazos y la mesa se acomodan solos al cohete: los tramos se apilan y la mesa se escala con el diámetro.
+
 ## Marcas
 
 Los motores y cohetes tienen nombres propios del juego con prestaciones de clase real. No se usan nombres comerciales

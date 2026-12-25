@@ -154,8 +154,9 @@ def mesa_media(M):
         for sy in (-1, 1):
             a = math.atan2(sy * 1.42, sx * 1.20); x = sx * 1.20; ye = sy * (B_ - .7); yi = sy * 1.50
             M.poli3([(x - .34, ye, z1), (x - .34, yi, z1), (x - .34, yi, z1 - .55), (x - .34, ye, z0 + .1)][::-sy], m); M.poli3([(x + .34, ye, z1), (x + .34, yi, z1), (x + .34, yi, z1 - .55), (x + .34, ye, z0 + .1)][::sy], m); M.caja((x - .36, min(ye, yi), z1 - .02), (x + .36, max(ye, yi), z1 + .06), "chapa_diamante"); M.cuad((x - .34, yi, z1 - .55), (x + .34, yi, z1 - .55), (x + .34, ye, z0 + .1), (x - .34, ye, z0 + .1), AO_, n=(0, -sy * .3, -1)); M.cuad((x - .34, yi, z1 - .55), (x + .34, yi, z1 - .55), (x + .34, yi, z1), (x - .34, yi, z1), AO_, n=(0, -sy, 0))
-            with M.en((R * math.cos(a), R * math.sin(a), z1 + .06), rz=math.degrees(a)):  # mordaza: zapata, brazo articulado, cilindro hidraulico
-                M.caja((-.22, -.26, 0), (.55, .26, .04), "acero", bd=.8); M.caja((.16, -.22, .04), (.30, -.12, .85), "pintura_roja", ch=.02); M.caja((.16, .12, .04), (.30, .22, .85), "pintura_roja", ch=.02); M.cil((.23, -.26, .70), (.23, .26, .70), .06, "acero", 12); M.poli3([(-.05, -.09, .42), (.28, -.09, .55), (.34, -.09, .85), (.18, -.09, .95), (-.07, -.09, .56)], "acero"); M.poli3([(-.05, .09, .42), (.28, .09, .55), (.34, .09, .85), (.18, .09, .95), (-.07, .09, .56)][::-1], "acero"); M.cuad((-.05, -.09, .42), (-.05, .09, .42), (-.07, .09, .56), (-.07, -.09, .56), "acero", n=(-1, 0, 0)); M.cuad((-.07, -.09, .56), (-.07, .09, .56), (.18, .09, .95), (.18, -.09, .95), "acero", n=(-1, 0, 1)); M.cuad((.18, -.09, .95), (.18, .09, .95), (.34, .09, .85), (.34, -.09, .85), "acero", n=(1, 0, 1)); M.cil((.62, 0, .10), (.36, 0, .72), .07, "pintura_naranja", 12); M.cil((.44, 0, .53), (.33, 0, .80), .035, "inox_pulido", 10); M.caja((.52, -.14, 0), (.74, .14, .2), AO_)
+            ca, sa = math.cos(a), math.sin(a); M.eng("mordaza%d" % ((sx > 0) * 2 + (sy > 0)), ((R + .23) * ca, (R + .23) * sa, z1 + .76), Quaternion((0, 0, 1), a))
+            with M.en((R * ca, R * sa, z1 + .06), rz=math.degrees(a)):  # zapata, horquilla y cilindro hidraulico; el brazo que abre es otra malla
+                M.caja((-.22, -.26, 0), (.55, .26, .04), "acero", bd=.8); M.caja((.16, -.22, .04), (.30, -.12, .85), "pintura_roja", ch=.02); M.caja((.16, .12, .04), (.30, .22, .85), "pintura_roja", ch=.02); M.cil((.62, 0, .10), (.36, 0, .72), .07, "pintura_naranja", 12); M.cil((.44, 0, .53), (.33, 0, .80), .035, "inox_pulido", 10); M.caja((.52, -.14, 0), (.74, .14, .2), AO_)
                 M.tubo([(.64, .05, .2), (.9, .12, .1), (1.3, .15, .06)], .018, "goma", 6)
     # anillo de diluvio bajo el borde y rociadores
     z = z0 - .28; L = [(-A + .95, -B_ + .95), (A - .95, -B_ + .95), (A - .95, B_ - .95), (-A + .95, B_ - .95)]
@@ -179,8 +180,23 @@ def mesa_media(M):
     for k in range(18): a = M.rnd.uniform(0, TAU); s_ = M.rnd.choice((-1, 1)); M.calco(("hollin_0", "quemadura_0", "hollin_1", "quemadura_1")[k % 4], (M.rnd.uniform(-A, A), s_ * B_, z1 + .06), (0, 0, 1), 1.35, M.rnd.uniform(0, 360), sep=.007 + k * .0003)
     for s_ in (-1, 1):
         for k in range(6): x = -5.4 + k * 2.1; M.calco(("oxido_chorreado_%d" % (k % 3)) if k % 2 else "negro_chorreado_%d" % (k // 2 % 2), (x, s_ * (B_ + .702), z1 - .55), (0, s_, 0), .95)
-    M.caja((2.7, -B_ - .81, 3.8), (4.5, -B_ - .78, 4.6), "pintura_blanca", ch=.008); M.calco("max_carga", (3.6, -B_ - .81, 4.2), (0, -1, 0), .6); M.caja((-4.4, -B_ - .81, 3.85), (-2.8, -B_ - .78, 4.55), "pintura_roja", ch=.008); M.calco("peligro", (-3.6, -B_ - .81, 4.2), (0, -1, 0), .55)
+    M.caja((2.75, -B_ - .81, 3.85), (4.45, -B_ - .78, 4.55), "pintura_amarilla", ch=.008); M.calco("precaucion", (3.6, -B_ - .81, 4.2), (0, -1, 0), .5); M.caja((-4.4, -B_ - .81, 3.85), (-2.8, -B_ - .78, 4.55), "pintura_roja", ch=.008); M.calco("peligro", (-3.6, -B_ - .81, 4.2), (0, -1, 0), .55)
     for sy in (-1, 1): [M.viga((sx * (A - .5), sy * B_, .5), (0, sy * B_, z0 - .05), .22, .22, m) for sx in (-1, 1)] if sy > 0 else None; M.eng("arriba", (0, 0, z1 + .1))
+
+def mordaza(M):
+    """Brazo de la mordaza: pivota en el origen sobre Y (giro positivo = abre hacia arriba y afuera). +X es radial hacia afuera."""
+    P = [(-.28, -.28), (.05, -.15), (.11, .15), (-.05, .25), (-.30, -.14)]
+    for y in (-.09, .09): M.poli3([(x, y, z) for x, z in (P if y < 0 else P[::-1])], "acero")
+    for (a, b), (c, d) in zip(P, P[1:] + P[:1]): n = (d - b, 0, a - c); M.cuad((a, -.09, b), (a, .09, b), (c, .09, d), (c, -.09, d), "acero", n=n, bd=.8)
+    M.cil((0, -.26, 0), (0, .26, 0), .06, "acero_oscuro", 12); M.caja((-.31, -.11, -.30), (-.27, .11, -.13), "laton", ch=.01); M.calco("no_tocar", (.0, -.0905, .03), (0, -1, 0), .09)
+class ModeloEst(Modelo):
+    """Modelo de largo variable: zf(z) -> zona de estirado (0 abajo, 1 arriba)."""
+    def __init__(s, *a, largo=0.0, zf=None, **k): super().__init__(*a, **k); s.largo, s.zf = largo, zf
+    def pieza(s, final=True, q=0):
+        p = super().pieza(final, q); p.largo = s.largo
+        for o in (p.o, p.calcos, *(p.lod_obj or ())):
+            if o: B.zona(o, lambda x, y, z: s.zf(z))
+        return p
 
 # ================================================================= torre de servicio 9 x 9
 def _nivel(M, z, esc=True, asc=True):
@@ -346,6 +362,6 @@ def explanada(M):
     for k in range(34): x, y = M.rnd.uniform(-104, 104), M.rnd.choice((-1, 1)) * (B_ - M.rnd.uniform(1.4, 5.6)); abs(x) < 84 and M.calco(("aceite_0", "aceite_1", "aceite_2", "humedad_1", "rasponazo_0")[k % 5], (x, y, z), (0, 0, 1), M.rnd.uniform(1.2, 3.4), M.rnd.uniform(0, 360), sep=.02)
 
 # ================================================================= lista y vistas
-MODELOS = [Modelo("plataforma_media", plataforma_media, 4.0, (.35, 1.4), None, 40), Modelo("mesa_media", mesa_media, 1.8, (.16, .6), None, 40), Modelo("torre_base", torre_base, 2.0, (.22, .8), None, 32), Modelo("torre_tramo", torre_tramo, 2.0, (.22, .8), None, 32), Modelo("torre_cima", torre_cima, 2.0, (.22, .8), None, 32), Modelo("torre_grua", torre_grua, 1.0, (.2, .7), None, 24),
+MODELOS = [Modelo("plataforma_media", plataforma_media, 4.0, (.35, 1.4), None, 40), ModeloEst("mesa_media", mesa_media, 1.8, (.16, .6), None, 40, largo=5.0, zf=lambda z: min(1.0, max(0.0, (z - .5) / 2.9))), Modelo("mesa_media__mordaza", mordaza, .3, (.03, .12), None, 32, lod=1), Modelo("torre_base", torre_base, 2.0, (.22, .8), None, 32), Modelo("torre_tramo", torre_tramo, 2.0, (.22, .8), None, 32), Modelo("torre_cima", torre_cima, 2.0, (.22, .8), None, 32), Modelo("torre_grua", torre_grua, 1.0, (.2, .7), None, 24),
            Modelo("torre_brazo_umbilical", torre_brazo_umbilical, .9, (.12, .45), None, 32), Modelo("torre_brazo_tripulacion", torre_brazo_tripulacion, 1.0, (.14, .5), None, 32), Modelo("pararrayos", pararrayos, 2.0, (.5, 1.8), 0.0, 24), Modelo("torre_luces", torre_luces, 1.2, (.25, .9), 0.0, 24), Modelo("diluvio", diluvio, .8, (.1, .4), 0.0, 32), Modelo("explanada", explanada, 1.0, (.5, 2.0), None, 16)]
 if __name__ == "__main__": principal("plataformas", MODELOS)

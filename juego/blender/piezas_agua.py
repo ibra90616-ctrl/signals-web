@@ -2,8 +2,9 @@
 """Paquete 'agua': cohetes de patio (botellas PET, boquillas, aletas caseras) y modelismo (carton, balsa, motores A-G).
 Uso: piezas_agua.py            construye y exporta datos/modelos/agua.imp + blender/modelos/agua.blend
      piezas_agua.py ver a b c  hoja de contacto de esos ids (sin ids: todos) en $SALIDA (carpeta); AZ, EL, COLS, CELDA, NOMBRE opcionales
+     AO_DIR=x HORNO=1/3 ...    hornea solo esa parte y la guarda en x; al final, con AO_DIR=x y sin HORNO, exporta sin volver a hornear
 La primera mitad del archivo son utilidades compartidas por piezas_potencia.py y piezas_tanques.py."""
-import sys, os, math, random, zlib, tempfile
+import sys, os, math, random, zlib, tempfile, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ignis_bl import *
 import ignis_bl as ib
@@ -273,6 +274,14 @@ def construir(ids):
     L = []
     for i in ids: r = REG[i](i); L += list(r) if isinstance(r, (list, tuple)) else [r]
     return L
+def _horno(dd):
+    """Oclusion guardada en disco (por geometria): permite hornear un paquete grande en varias corridas cortas."""
+    real = ib.hornear_ao
+    def f(o, dist, muestras=48, suelo=False):
+        me = o.data; co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); k = hashlib.md5(np.round(co, 5).tobytes() + repr((len(me.loops), round(dist, 6), muestras, bool(suelo))).encode()).hexdigest(); arch = os.path.join(dd, k + ".npy")
+        if os.path.exists(arch): a = np.load(arch); ca = me.color_attributes.get("AO") or me.color_attributes.new("AO", "FLOAT_COLOR", "CORNER"); ca.data.foreach_set("color", a); return a.reshape(-1, 4)[:, 0]
+        real(o, dist, muestras, suelo); a = np.empty(len(me.loops) * 4, np.float32); me.color_attributes["AO"].data.foreach_get("color", a); np.save(arch, a); return a.reshape(-1, 4)[:, 0]
+    return f
 def principal(paquete, orden):
     ar = sys.argv[1:]; faltan = [i for i in orden if i not in REG]
     if faltan: print("SIN MODELAR:", faltan)
@@ -287,7 +296,15 @@ def principal(paquete, orden):
             cc = os.environ.get("CENTRO"); vista_previa(ob, f"{dd}/{nom}.jpg", dist=g("DIST", 1.5), az=g("AZ", 40), el=g("EL", 18), muestras=int(g("MUESTRAS", 16)), res=(int(g("CELDA", 900)),) * 2, centro=[float(v) for v in cc.split(",")] if cc else None)
         else: hoja(el, f"{dd}/{nom}.jpg", cols=int(g("COLS", min(4, len(el)))), celda=int(g("CELDA", 300)), muestras=int(g("MUESTRAS", 12)), az=-g("AZ", 40), el=g("EL", 16))
         print("ok", f"{dd}/{nom}.jpg"); return
-    limpiar(); L = construir([i for i in orden if i in REG]); print(len(L), "mallas,", sum(tri(p) for p in L), "tri", flush=True); exportar(paquete, L, blend=paquete)
+    limpiar(); L = construir([i for i in orden if i in REG]); print(len(L), "mallas,", sum(tri(p) for p in L), "tri", flush=True); dd = os.environ.get("AO_DIR"); ho = os.environ.get("HORNO")
+    if dd: os.makedirs(dd, exist_ok=True); ib.hornear_ao = _horno(dd)
+    if dd and ho:  # HORNO=1/3: hornea esa parte y la guarda en AO_DIR; despues se exporta sin HORNO y no vuelve a hornear
+        i, n = map(int, ho.split("/")); t = tot = 0; todo = sum(tri(p) for p in L)
+        for p in L:
+            if int(tot * n / todo) == i - 1 and p.ao > 0: p.o.data.validate(clean_customdata=False); ib.hornear_ao(p.o, p.ao, 48, False); t += 1
+            tot += tri(p)
+        print(f"horno {ho}: {t} mallas"); return
+    exportar(paquete, L, blend=paquete)
 
 # =============================================================== AGUA Y PATIO
 # --- botellas: cuello hacia abajo, boca en z=0, base de cinco patas en z=L
