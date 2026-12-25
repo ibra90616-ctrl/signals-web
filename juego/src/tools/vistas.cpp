@@ -38,9 +38,9 @@ static std::vector<Tobera> cohete(Escena& e, dvec3 o, dquat q, double L1, float 
 static void fuegos(Escena& e, const std::vector<Tobera>& t, dquat q, double pa, double estela, double vel, int cuadro) {
     dvec3 dir = e.B * (q * dvec3(0, 0, -1)); for (auto& n : t) {
         PlumeDef p; p.pos = P(e, n.p.x, n.p.y, n.p.z); p.dir = vec3(dir); p.re = n.re; double pe = n.solido ? 70e3 : 62e3, pr = pe / maxv(pa, 5.); p.pr = (float)pr; p.rmax = (float)(n.re * clampv(1.6 + 1.5 * std::pow(pr, .45), 2., 40.)) + (n.solido ? 1.5f : 1.f); p.len = (float)(n.re * (n.solido ? 46 : 52) * clampv(std::pow(pr, .25), .8, 3.)); p.diam = n.solido ? 0 : .9f; p.seed = (float)(length(n.p) * .37); p.speed = 60; p.expo = 1.4f;
-        if (n.solido) { p.c1 = {1.f, .86f, .62f}; p.c2 = {1.f, .56f, .24f}; p.bright = (float)arg("BRILLO", 1) * 60; p.opac = .75f; } else { p.c1 = {1.f, .84f, .55f}; p.c2 = {1.f, .42f, .12f}; p.bright = (float)arg("BRILLO", 1) * 26; p.opac = .10f; } e.R.add(p);
+        if (n.solido) { p.c1 = {1.f, .86f, .62f}; p.c2 = {1.f, .56f, .24f}; p.bright = (float)arg("BRILLO", 1) * 520; p.opac = .75f; } else { p.c1 = {1.f, .84f, .55f}; p.c2 = {1.f, .42f, .12f}; p.bright = (float)arg("BRILLO", 1) * 170; p.opac = .10f; } e.R.add(p);
     }
-    LightDef l; dvec3 c = t[8].p + q * dvec3(0, 0, -7); l.pos = P(e, c.x, c.y, c.z); l.radius = 160; l.color = vec3(1.f, .62f, .30f) * (float)arg("LUZ", 900); e.R.add(l);
+    if (t.size() < 9) return; LightDef l; dvec3 c = t[8].p + q * dvec3(0, 0, -9); l.pos = P(e, c.x, c.y, c.z); l.radius = 160; l.color = vec3(1.f, .62f, .30f) * (float)arg("LUZ", 7000); e.R.add(l);
     if (estela > 0) for (auto& n : t) if (n.solido) for (int i = 0; i < 150; i++) { double u = (i + .5) / 150, s = 9 + estela * u * u; u32 h = hash3(i, (int)(n.p.x * 10), 7); double r1 = hash01(h) - .5, r2 = hash01(h * 2654435761u) - .5, r = .9 + 5.5 * std::pow(u, .7) * estela / 160; dvec3 c = P(e, n.p.x, n.p.y, n.p.z) + dir * s + e.B * dvec3(r1 * r * 1.1, r2 * r * 1.1, 0); ParticleDef k; k.pos = vec3(c - e.f.view.pos); k.size = (float)(r * (1.1 + .5 * hash01(h ^ 77u))); k.color = {.86f, .84f, .82f}; k.alpha = (float)(.55 * (1 - u * .75)); k.emit = vec3(1.f, .55f, .22f) * (float)(18 * std::exp(-s / 13.)); k.rot = (float)(hash01(h * 31u) * TAU); k.type = (float)(.0 + .99 * hash01(h * 97u)); e.R.add(k); }
     (void)vel; (void)cuadro;
 }
