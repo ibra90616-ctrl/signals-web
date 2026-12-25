@@ -15,7 +15,7 @@ enum class Act : int { PitchDn, PitchUp, YawL, YawR, RollL, RollR, ThrUp, ThrDn,
 struct ActInfo { const char *id, *es, *en; int key, pad; }; const ActInfo& actInfo(Act a);
 
 struct Settings {
-    int lang = -1, w = 1600, h = 900, quality = 2; bool full = true, vsync = true; float ui = 1, fov = 60, sens = 1; bool invY = false, shake = true, hints = true, countdown = true, failures = true; RenderCfg gfx; float fx = 1;
+    int lang = -1, w = 1600, h = 900, quality = 2, joints = 1; bool full = true, vsync = true; float ui = 1, fov = 60, sens = 1; bool invY = false, shake = true, hints = true, countdown = true, guard = true, failures = true; RenderCfg gfx; float fx = 1;
     float vMaster = .8f, vSfx = 1, vMusic = .55f, vUi = .6f, vAmb = .8f; int keys[(int)Act::COUNT]{}, pads[(int)Act::COUNT]{};
     Settings(); void preset(int q); void load(); void save() const;
 };
@@ -35,7 +35,7 @@ public:
     Platform plat; Input in; Settings set; World world; double fxClouds = .35; std::vector<Place> places; Craft design; std::string saveName;   // design: lo que hay en el taller
     void go(std::unique_ptr<Scene> s, bool fade = true); void quit() { if (!azarN_) quit_ = true; } bool pressed(Act a) const; bool held(Act a) const; float axis(Act neg, Act pos) const; std::string keyName(Act a) const;
     void toast(const std::string& s, const char* icon = "info", vec4 c = th::blue, double secs = 4); const Place* place(const std::string& id) const;
-    void applySettings(); void settingsUi(bool& open); void guideUi(bool& open); bool confirm(int id, const std::string& title, const std::string& text, const std::string& yes); void ask(int id) { ask_ = id; }                      // confirm: true cuando se acepta; antes hay que llamar a ask(id)
+    void applySettings(); void simRules(); void settingsUi(bool& open); void guideUi(bool& open); bool confirm(int id, const std::string& title, const std::string& text, const std::string& yes); void ask(int id) { ask_ = id; }                      // confirm: true cuando se acepta; antes hay que llamar a ask(id)
     bool window(Rect& r, float w, float h, const std::string& title, const char* icon, bool* open = nullptr);                                                                                            // ventana centrada con el fondo oscurecido; deja en r el interior
     // cohetes
     std::vector<CraftFile>& crafts(bool reload = false); bool saveCraft(const Craft& c, std::string* err = nullptr); void deleteCraft(const std::string& path); void craftThumb(CraftFile& c); Texture craftAtlas, partAtlas; vec4 cellUv(int cell, int n) const; int partCell(const PartDef& d); void thumbsPump(double budgetMs); Texture faceAtlas; int faceCell(const std::string& model, double size = 1);   // faceCell: retrato de una persona, -1 si falta el modelo

@@ -9,7 +9,7 @@ Vessel* World::find(u32 id) { for (auto& v : vessels) if (v->id == id) return v.
 void World::clear() { vessels.clear(); events.clear(); props.clear(); pend_.clear(); apart_.clear(); soft_.clear(); nocap_.clear(); boxes.clear(); rocks.clear(); focus = 0; warp = 1; acc_ = 0; }
 
 Env World::env(const Vessel& v, double tt) const {
-    Env e; e.t = tt; e.rot = bodyRot(v.body, tt); e.om = bodyOmega(v.body, tt); e.wx = wx; e.boxes = v.body == boxBody && !boxes.empty() ? &boxes : nullptr; e.rocks = v.body == rockBody && !rocks.empty() ? &rocks : nullptr; e.failures = failures; double d = 0; if (v.body == SUN) { d = maxv(length(v.r), 1e9); e.sun = v.r * (-1 / d); e.solar = 1361 * sqr(1.495978707e11 / d); return e; }   // en viaje entre planetas la nave ve el Sol desde donde esta
+    Env e; e.t = tt; e.rot = bodyRot(v.body, tt); e.om = bodyOmega(v.body, tt); e.wx = wx; e.boxes = v.body == boxBody && !boxes.empty() ? &boxes : nullptr; e.rocks = v.body == rockBody && !rocks.empty() ? &rocks : nullptr; e.failures = failures; e.cuida = cuida; e.resist = resist; double d = 0; if (v.body == SUN) { d = maxv(length(v.r), 1e9); e.sun = v.r * (-1 / d); e.solar = 1361 * sqr(1.495978707e11 / d); return e; }   // en viaje entre planetas la nave ve el Sol desde donde esta
     dvec3 s = sunDirFixed(v.body, tt, &d); e.sun = e.rot * s; e.solar = 1361 * sqr(1.495978707e11 / d); double c = dot(v.r, e.sun), R = body(v.body).radius; if (c < 0 && length2(v.r) - c * c < R * R) e.solar = 0; return e;
 }
 

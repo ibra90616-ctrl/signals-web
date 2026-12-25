@@ -33,7 +33,7 @@ public:
         dvec3 up = normalize(cam_); if (shot_ == 1) return normalize(c - cam_); if (shot_ == 2) return normalize(ground(foot_ + dvec3(-3.3, .12, 0), 1.42) - cam_);
         dvec3 d = normalize(c - cam_), h = normalize(d - up * dot(d, up)); double el = std::asin(clampv(dot(d, up), -1., 1.)), a = clampv(el * (shot_ == 3 ? .72 : .62), 3 * DEG, 40 * DEG); return h * std::cos(a) + up * std::sin(a);
     }
-    void leave() override { Audio::get().stopWorld(); Fx::get().reset(); if (!keep_.empty()) { Json j; if (Json::parse(keep_, j)) W.load(j); } else W.vessels.clear(); W.failures = A.set.failures; if (T0_ > 0 && keep_.empty()) W.t = T0_; }
+    void leave() override { Audio::get().stopWorld(); Fx::get().reset(); if (!keep_.empty()) { Json j; if (Json::parse(keep_, j)) W.load(j); } else W.vessels.clear(); A.simRules(); if (T0_ > 0 && keep_.empty()) W.t = T0_; }
     void finish() { if (out_) return; out_ = true; A.go(makeStory()); }
     void back() override { finish(); }
     void update(double dt) override {

@@ -58,13 +58,22 @@ void Vessel::control(Env& e, double h) {
     }
     dvec3 au(0); for (auto& x : eff) for (int a = 0; a < 3; a++) au[a] += std::fabs(x.b[a]); dvec3 jt(0); if (ctl.rcs && can) { for (auto& t : rcs) { dvec3 m = cross(t.p - com, t.d * t.F); for (int a = 0; a < 3; a++) jt[a] += std::fabs(m[a]) * .5; } au += jt; } authority = au;
     dvec3 Id(I.c[0].x, I.c[1].y, I.c[2].z), T(0); double wn = clampv(5.2 / std::sqrt(maxv(len, .4)), .5, 6.) * clampv(ctl.agil, .3, 3.); bool man = length(ctl.rot) > .02; dvec3 am; for (int a = 0; a < 3; a++) am[a] = maxv(au[a] * .1, au[a] - std::fabs(trim[a])) / Id[a];
+    // A mano: el giro crece de a poco y se frena antes de que algo se parta. Un cohete de 75 m dobla a unos 7 grados por segundo; una capsula, mucho mas rapido.
+    double rm = clampv(1 / std::sqrt(maxv(len, 1.)), .07, .8), afl = 1, aMax = 1e9, ata = 0; dvec3 fuera(0); if (can && e.cuida && (man || ctl.sas == Sas::Hold || ctl.sas == Sas::Off)) {
+        double L = 0; for (auto& p : parts) if (p.parent >= 0) L = maxv(L, p.load); if (man) afl = clampv((.82 - L) / .3, 0., 1.);
+        const double s = std::hypot(lastU.x, lastU.y); double Dm = .01; for (auto& p : parts) if (!p.onSide) Dm = maxv(Dm, p.D);
+        if (qd > 800 && V > 30 && s > 1e-6 * V && lastU.z > 0 && (curThrust > 0 || (man && len > Dm * 6))) { // solo de nariz y subiendo: una capsula que vuelve o una etapa que baja de cola se dejan como el piloto las puso. fuera: giro que aleja la nariz de la corriente
+            ata = std::atan2(s, lastU.z); fuera = dvec3(lastU.y / s, -lastU.x / s, 0); aMax = clampv(3e5 / qd, 3.5, 85.) * DEG; if (L > .7) aMax = minv(aMax, ata * maxv(.2, 1 - (L - .7) * 4)); const double tira = -dot(trim, fuera), tope = std::fabs(fuera.x) * au.x + std::fabs(fuera.y) * au.y; if (ata > 1.5 * DEG && tira > 0) aMax = minv(aMax, maxv(2.5 * DEG, ata * .42 * tope / tira)); } }   // ademas, los cardanes tienen que poder traerla de vuelta
+    { const dvec3 pide = man && can ? dvec3(ctl.rot.x * rm, ctl.rot.y * rm, ctl.rot.z * minv(1.6, rm * 2.6)) * afl : dvec3(0); for (int a = 0; a < 3; a++) { const double lim = minv(a == 2 ? 1.6 : .8, maxv(.03, std::sqrt(am[a]) * .9)), d = clampv(pide[a], -lim, lim) - wMano[a], k = rm * (a == 2 ? 2.6 : 1) * h / (e.cuida ? .7 : .15); wMano[a] += clampv(d, -k, k); } }
+    cedeK += clampv((aMax < 10 ? clampv((ata - aMax) * 2.6 / rm, 0., 1.) : 0.) - cedeK, -h / .6, h / .6); const double ra = cedeK > 0 ? -.6 * rm * cedeK : maxv(0., (aMax - ata) * 1.6);   // entra de a poco: corregir de golpe tambien carga las uniones
+    auto cede = [&](dvec3& wd) { if (aMax > 10) return; const double r = dot(wd, fuera); if (r > ra) { wd -= fuera * (r - ra); if (ata > aMax && ctl.sas == Sas::Hold) ctl.att = q; } };   // pasado el angulo que aguanta, la nariz cede hacia donde va el cohete
     if (can) {
-        if (ctl.sas == Sas::Off) T = ctl.rot * au;
+        if (ctl.sas == Sas::Off) { if (!e.cuida) T = ctl.rot * au; else { T = dvec3(ctl.rot.x * minv(au.x, Id.x * rm * 1.5), ctl.rot.y * minv(au.y, Id.y * rm * 1.5), ctl.rot.z * minv(au.z, Id.z * rm * 4)) * afl; if (qd > 800) for (int a = 0; a < 2; a++) T[a] *= clampv((1.4 * rm - w[a] * (ctl.rot[a] >= 0 ? 1 : -1)) / (.5 * rm), 0., 1.); if (aMax < 10 && ata > aMax * .5) { const double wf = dot(w, fuera), T0 = dot(T, fuera), Tm = (std::fabs(fuera.x) * au.x + std::fabs(fuera.y) * au.y), Tq = clampv((ra - wf) * 1.8 * wn * dot(fuera * fuera, Id) + dot(trim, fuera), -Tm, Tm); if (T0 > Tq) T += fuera * (Tq - T0); } } }
         else {
             dvec3 th(0), wd(0); bool ok = true, roll = false; if (ctl.sas == Sas::Hold) { if (man) ctl.att = q; dquat d = q.conj() * ctl.att; if (d.w < 0) d = d * -1.; double l = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z); if (l > 1e-12) th = dvec3(d.x, d.y, d.z) * (2 * std::atan2(l, d.w) / l); roll = true; }
             else { dvec3 dd = rotInv(q, sasDir(e, ok)); if (!ok) dd = ZZ; dvec3 ax = cross(ZZ, dd); double s = length(ax), an = std::atan2(s, dd.z); th = s > 1e-9 ? ax * (an / s) : dvec3(an > 1 ? PI : 0, 0, 0); if (std::isfinite(ctl.rollTo) && an < .35 && std::fabs(fl.pitch) < 1.5) { th.z = wrapPi(ctl.rollTo - fl.roll); roll = true; } }
             double kd = 1.8 * wn, kp = .5 * wn, mxr = ctl.maxRate > 0 ? ctl.maxRate : 0; dvec3 lat(th.x, th.y, 0); double tl = length(lat); if (tl > 1e-12) { double ama = 1 / std::sqrt(sqr(lat.x / tl / maxv(am.x, 1e-12)) + sqr(lat.y / tl / maxv(am.y, 1e-12))), r0 = minv(minv(kp * tl, std::sqrt(1.1 * ama * tl) * .75), mxr > 0 ? mxr : .8); wd = lat * (r0 / tl); } wd.z = clampv(kp * th.z, -1., 1.) * minv(1., minv(std::sqrt(1.1 * am.z * std::fabs(th.z)) * .75, mxr > 0 ? mxr : 1.5) / maxv(1e-12, std::fabs(kp * th.z)));
-            for (int a = 0; a < 3; a++) if (std::fabs(ctl.rot[a]) > .02) wd[a] = ctl.rot[a] * minv(a == 2 ? 1.6 : .8, maxv(.03, std::sqrt(am[a]) * .9)); if (!roll && std::fabs(ctl.rot.z) < .02) wd.z = 0;
+            for (int a = 0; a < 3; a++) if (std::fabs(ctl.rot[a]) > .02) wd[a] = wMano[a]; if (e.cuida && (man || ctl.sas == Sas::Hold)) cede(wd); if (!roll && std::fabs(ctl.rot.z) < .02) wd.z = 0;
             dvec3 al = (wd - w) * kd; al.z *= .7; T = I * al + cross(w, I * w) + trim;   // trim: lo contrario de los momentos ajenos medidos en el paso anterior (aire, empuje corrido)
         }
     }
@@ -178,10 +187,12 @@ void Vessel::contacts(Env& e, double h) {
 void Vessel::loads(Env& e, double h) {
     size_t n = parts.size(); static thread_local std::vector<dvec3> S, K; S.assign(n, dvec3(0)); K.assign(n, dvec3(0)); double km = minv(1., h / .045); (void)e;
     for (size_t i = n; i-- > 0;) {
-        VPart& p = parts[i]; dvec3 d = p.com - com, a = aFelt + cross(alp, d) + cross(w, cross(w, d)), f = p.F - a * p.m; S[i] += f; K[i] += cross(p.com, f) + p.M; if (p.parent < 0) continue;
+        VPart& p = parts[i]; dvec3 d = p.com - com, a = aFelt + cross(alp, d) + cross(w, cross(w, d)), f = p.F - a * p.m; S[i] += f;
+        const dvec3 al = rotInv(p.rot, alp), wl = rotInv(p.rot, w); K[i] += cross(p.com, f) + p.M - p.rot * (p.Io * al + cross(wl, p.Io * wl)); if (p.parent < 0) continue;   // sin la inercia propia, el giro de un tanque de 400 t se lo cobraba entero la union de arriba
         dvec3 J = -S[i], Mj = -(K[i] - cross(p.Jp, S[i])); double N = dot(J, p.Jn), sh = length(J - p.Jn * N), mb = length(Mj - p.Jn * dot(Mj, p.Jn)), to = std::fabs(dot(Mj, p.Jn)); double ax = N > 0 ? N / p.Ja : -N / p.Jt; if (N > 0 && !p.jside) { const VPart& U = parts[(size_t)p.Ju]; double liq = U.is(PT::Tank) ? U.ox + U.fu : 0; ax = maxv(N / p.JaL, (N - liq * clampv(dot(aFelt, U.rot * ZZ), 0., N / maxv(1e-9, liq))) / p.JaU); }   // el liquido apoya en la tapa de abajo: no carga la pared del tanque
+        if (e.resist <= 0) { p.load = 0; S[(size_t)p.parent] += S[i]; K[(size_t)p.parent] += K[i]; continue; }
         double x = ax + (p.jside ? mb / p.Jm * .8 + sh / (p.Ja * .9) : mb / p.Jm + sh / (p.Ja * .8)) + to / (p.Jm * 1.6);
-        double tk = p.def->Tmax, hot = clampv((tk * 1.15 - p.T) / (tk * .5), .08, 1.); p.load += (x / hot - p.load) * km; if (p.load > 1 && !p.sep) { cuts.push_back((int)i); why.push_back(p.jside ? "se arranco del costado" : N > 0 ? (mb / p.Jm > N / p.Ja ? "se quebro por flexion" : "se aplasto por la carga") : "se arranco por traccion"); p.load = 0; }
+        double tk = p.def->Tmax, hot = clampv((tk * 1.15 - p.T) / (tk * .5), .08, 1.); p.load += (x / (hot * e.resist) - p.load) * km; if (p.load > 1 && !p.sep) { cuts.push_back((int)i); why.push_back(p.jside ? "se arranco del costado" : N > 0 ? (mb / p.Jm > N / p.Ja ? "se quebro por flexion" : "se aplasto por la carga") : "se arranco por traccion"); p.load = 0; }
         S[(size_t)p.parent] += S[i]; K[(size_t)p.parent] += K[i];
     }
 }

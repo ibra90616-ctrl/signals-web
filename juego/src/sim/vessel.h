@@ -29,7 +29,7 @@ struct PartK { double movil = 0, torque = 0, hmax = 0, kw = 0, vmax = 0; double 
 
 struct VPart {
     const PartDef* def = nullptr; PartPhys ph; PartCfg cfg; Paint paint; int uid = 0, parent = -1, stage = 0, sym = 0; u16 groups = 0; Attach at; dvec3 pos; dquat rot; double D = 0, L = 0, D2 = 0; Geo g; int target = -1; dvec3 tpos;
-    double m = 0, dry = 0, ox = 0, fu = 0; dvec3 com; int group = -1;                    // com en ejes del vehiculo
+    double m = 0, dry = 0, ox = 0, fu = 0; dvec3 com, Io; int group = -1;                    // com en ejes del vehiculo; Io: inercia propia de la pieza, en sus ejes
     double T = 288, abl = 0, abl0 = 0, hurt = 0, load = 0, soot = 0, burn = 0; bool shield = false, active = false, dead = false, half = false, popped = false; int halfId = 0; int slow = 0; bool wet = false, palo = false;   // popped: punta suelta que cuelga del cordon
     EngineSpec e; SolidSpec s; ES es = ES::Off; double thr = 0, ign = 0, tb = -1, thrust = 0, mdot = 0, tOn = 0; dvec2 gim; bool sep = false;
     double dep = 0, want = 0, hold = 0, boca = 0; dvec3 cdir; bool armed = false, torn = false;     // boca: del paracaidas hasta la punta abierta del tubo que lo guarda; despliegue: patas, paneles, paracaidas...
@@ -54,7 +54,7 @@ struct FlowGroup { std::vector<int> tanks, feeders; };
 struct Effector { int part = 0; u8 kind = 0; dvec3 b; double u = 0, lo = -1, hi = 1; };   // kind: 0 y 1 cardan (x, y), 2 aleta, 3 verniers de giro, 4..6 rueda de reaccion, 7 paletas en el chorro, 8 rejilla
 
 struct Env {                                                 // lo que el mundo le presta al paso; t y rot corresponden al final del paso
-    double t = 0; dquat rot; dvec3 om; Weather wx; const std::vector<Collider>* boxes = nullptr; const std::vector<Obstacle>* rocks = nullptr; std::vector<SimEvent>* ev = nullptr; bool failures = true; dvec3 sun; double solar = 0;   // sun: direccion inercial (cero a la sombra), solar: W/m2
+    double t = 0; dquat rot; dvec3 om; Weather wx; const std::vector<Collider>* boxes = nullptr; const std::vector<Obstacle>* rocks = nullptr; std::vector<SimEvent>* ev = nullptr; bool failures = true, cuida = true; double resist = 2; dvec3 sun; double solar = 0;   // cuida: el mando a mano afloja antes de romper algo; resist: cuantas veces mas que la cota de calculo aguantan las uniones (0: no se rompen); sun: direccion inercial (cero a la sombra), solar: W/m2
 };
 struct Flight {                                              // instrumentos
     double alt = 0, agl = 0, speed = 0, vs = 0, hs = 0, ospeed = 0, mach = 0, q = 0, aoa = 0, gload = 0, gmax = 0, qmax = 0, vmax = 0, altmax = 0, tmax = 0, twr = 0, thrust = 0, rho = 0, press = 0, heat = 0; bool ground = false, water = false; double lat = 0, lon = 0, pitch = 0, heading = 0, roll = 0; dvec3 up; double met = 0;
@@ -92,7 +92,7 @@ public:
     dvec3 sasDir(const Env& e, bool& ok) const;              // direccion inercial que pide el piloto automatico simple
     dvec3 target; bool hasTarget = false;                    // posicion inercial relativa al cuerpo del objetivo elegido
     dvec3 nodeDir;
-    double maxThrust(double pa) const; double curThrust = 0; dvec3 acc, alp; dvec3 lastU, trim, mctl; double wAero = 0, settle = 1, tRest = 0, minGap = 1e9; int nStep = 0; double loadK = 1; dvec3 aFelt, aInst;   // aFelt: aceleracion sentida, ejes del vehiculo; aInst: lo que marca el acelerometro (filtro de 30 ms)
+    double maxThrust(double pa) const; double curThrust = 0; dvec3 acc, alp; dvec3 lastU, trim, mctl, wMano; double cedeK = 0; double wAero = 0, settle = 1, tRest = 0, minGap = 1e9; int nStep = 0; double loadK = 1; dvec3 aFelt, aInst;   // aFelt: aceleracion sentida, ejes del vehiculo; aInst: lo que marca el acelerometro (filtro de 30 ms)
     double cpZ = 0; // centro de presion instantaneo (z del vehiculo)
     Ground gc; double gcT = -1; dvec3 gcD; u8 mandos = 0;  // suelo recordado bajo la nave; mandos: posicion anterior de patas, frenos, luces y paneles
     std::vector<Effector> eff; double groundR = 0, groundT = -1e9; dvec3 groundN; double sleepT = 0, flatT = 0; int nTouch = 0; double thrW = 0;
