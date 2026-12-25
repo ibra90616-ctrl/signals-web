@@ -1,0 +1,121 @@
+# Del Patio a Marte — documento de diseño
+
+Juego de cohetes para Steam (Windows x64 y Linux x64) con motor propio, **Ignis**, en C++20 y OpenGL 4.5.
+Este documento es la referencia de arquitectura: si algo del código contradice esto, uno de los dos está mal.
+
+## Qué pidió el dueño del proyecto (no negociable)
+
+1. Se empieza con un **cohete de agua chiquito en el patio** y se termina con **cohetes profesionales con componentes reales**.
+2. Trabajos del vecindario, **muchos lugares**, hasta fundar **compañías enteras** que hacen cohetes.
+3. **Modo historia** y **modo libre** (armar cohetes cuando uno quiera).
+4. **Ultra realista**, modelos hechos en **Blender**.
+5. Sistema propio de **física, daño y mundo**.
+6. **Tres mundos completamente detallados**: Tierra, Luna y Marte.
+7. Para **Steam**, con **motor propio**, y que los cohetes puedan ser **gigantes**.
+8. **Más de 100 piezas distintas** para construir cohetes (meta: ~150), cada una con función real en la simulación.
+
+9. **Orden de entrega: V1 = modo libre. V2 = modo historia.** (decisión del dueño, reemplaza el orden anterior)
+10. El modo libre tiene un **área de construcción estilo Kerbal Space Program** y el cohete puede llevar **todo lo que
+    lleva un cohete real**.
+
+## V1 — Modo libre (lo que se está construyendo ahora)
+
+**Área de construcción (edificio de ensamblaje).** Editor 3D dentro de un hangar modelado:
+- Lista de piezas a la izquierda por categorías, con buscador, miniatura 3D, ficha técnica y favoritos.
+- Arrastrar, soltar y encajar por nodos; montaje superficial; simetría radial 1–32 y espejo; imán angular.
+- Herramientas de colocar, desplazar, rotar, escalar y re-enraizar; clonar, deshacer/rehacer, subconjuntos.
+- Piezas paramétricas: diámetro, largo, material, forma, combustible. Sin límite de tamaño (hasta 18 m+ de diámetro).
+- Etapas a la derecha: arrastrar iconos, encender/separar, Δv y empuje/peso por etapa en Tierra, Luna, Marte y vacío.
+- Marcadores de centro de masa, empuje y presión; informe del ingeniero (estructura, control, calor, energía, avisos).
+- Pintura y calcas, vista de corte (rayos X), banco de pruebas de motor y túnel de viento.
+- Guardar, cargar, versiones y cohetes de ejemplo listos para volar.
+
+**Todo lo que tiene un cohete real**, cada cosa con efecto en la simulación:
+| Sistema | Qué incluye |
+|---|---|
+| Estructura | tanques por material y espesor, domos comunes, bafles, interetapas, faldones, estructura de empuje, cofias, adaptadores, bandejas de cables, líneas de alimentación |
+| Propulsión | ciclos reales, turbobombas y su arranque, ignitores limitados, cardán, estrangulación, enfriamiento previo, separación de flujo, ulaje, asentamiento |
+| Presurización y fluidos | COPV de helio, autógena, reguladores, venteo, evaporación, llenado y drenaje, alimentación cruzada |
+| Aviónica | computadora de vuelo, IMU, GPS, rastreador de estrellas, radar, telemetría con alcance real, caja negra, sistema de terminación de vuelo |
+| Energía y calor | baterías, paneles, RTG, celda de combustible, reactor, radiadores, aislantes, escudos |
+| Control | cardán, vernieres, RCS frío/hipergólico/metano, ruedas de reacción, aletas móviles, rejillas, flaps |
+| Separación | pernos pirotécnicos, empujadores neumáticos, banda Marman, anillo de separación en caliente, motores de separación y ulaje |
+| Recuperación | paracaídas piloto y principal, patas, airbags, retrocohetes, captura con torre |
+| Tripulación | cápsulas, soporte vital, torre de escape, esclusa, trajes, acoples |
+| Tierra | plataforma, trinchera y deflector, diluvio, torre de servicio, umbilicales, brazo de tripulación, sujeciones, transportador, tanques de carga, pararrayos |
+
+**Vuelo libre.** Elegir sitio (patio, desierto, costa, otros países, órbita, Luna, Marte), hora y clima; cuenta regresiva
+con carga de propelente y secuencia real; vuelo con cámaras, telemetría, mapa orbital, nodos, autopiloto; fallas
+opcionales; caminar en primera persona por el centro espacial, la Luna y Marte; rovers y bases.
+
+**V2 — Modo historia.** Vecindario, trabajos, club, empresas y campaña (capítulos de abajo).
+
+## Convenciones
+
+- Unidades SI. Ángulos en radianes. Tiempo del mundo: segundos desde J2000 (TDB aprox.), `double`.
+- Ejes: **Z arriba** en todos lados (igual que Blender). Sitio local: X=Este, Y=Norte, Z=arriba. Cohete: eje en +Z hacia la nariz.
+- Marco inercial: eclíptica J2000. Marco fijo al cuerpo: Z = polo norte, X = lon 0, Y = lon 90 E.
+- Todo lo posicional del mundo es `double`. Al GPU solo llegan `float` relativos a la cámara.
+- Marco de render = marco fijo al cuerpo enfocado. Profundidad invertida, 32F, plano lejano infinito.
+- Cubemaps con la convención de caras de OpenGL, muestreados con la dirección en el marco fijo al cuerpo.
+- Identificadores en inglés, comentarios y documentos en español. Textos del juego en ES y EN (`datos/textos.csv`).
+
+## Carpetas
+
+| Carpeta | Contenido |
+|---|---|
+| `src/core` | matemática, hilos, archivos, JSON, ruido, azar |
+| `src/plat` | ventana, entrada, bucle principal (SDL3 solo para esto) |
+| `src/gfx` | cargador GL, sombreadores, texturas, mallas, renderer, terreno, partículas, interfaz 2D y texto |
+| `src/sim` | cuerpos celestes, atmósferas, órbitas, relieve en CPU, piezas, vehículo, propulsión, aerodinámica, calor, estructura, contacto, guiado (sin gráficos: se prueba solo) |
+| `src/game` | menús, editor, vuelo, mapa, caminata, guardado, Steam (carga dinámica: el juego corre igual sin Steam); en V2, historia y empresa |
+| `src/audio` | mezclador y síntesis |
+| `blender` | scripts que generan los modelos (`.blend`) y los exportan |
+| `herramientas` | procesado de datos planetarios, texturas, tipografías |
+| `datos` | lo que se distribuye con el juego (incluye `datos/sombreadores`, GLSL con `#include`) |
+
+## Simulación
+
+- **Vehículo** = árbol de piezas rígido. Las cargas internas de cada unión se calculan por Newton-Euler recursivo
+  (fuerzas externas menos masa por aceleración del subárbol). Si superan la resistencia (fluencia, pandeo NASA SP-8007,
+  estabilización por presión), la unión se rompe y nace otro vehículo. Escala a miles de piezas sin uniones elásticas.
+- **No hay burbuja de física**: todos los vehículos activos se simulan aunque estén a miles de km (la primera etapa puede
+  aterrizar sola mientras la segunda sigue a órbita).
+- **Agua**: expansión adiabática del aire, Bernoulli en la boquilla, fase de tubo, fase de aire. Botellas que revientan.
+- **Sólidos**: curvas de empuje por geometría de grano. **Líquidos**: termoquímica por combinación, ciclo, presión de cámara,
+  relación de expansión, separación de flujo, cavitación, encendidos limitados.
+- **Aerodinámica**: Barrowman + resistencia por Mach + flujo cruzado; momentos por fuerza aplicada en cada pieza.
+- **Calor**: Sutton-Graves, radiación, ablación. **Atmósferas**: US Standard 1976 + termosfera, Marte; Luna sin aire.
+- **Órbitas**: cónicas parcheadas con propagador universal; efemérides keplerianas de Tierra, Luna y Marte a escala 1:1.
+
+## Historia (capítulos, V2)
+
+1. **El patio** — cohete de agua, trabajos del vecindario, feria de ciencias.
+2. **El club** — modelismo con motores A–G, paracaídas, dos etapas pequeñas.
+3. **Alta potencia** — desierto, motores H–O, supersónico, recuperación doble, híbridos.
+4. **La empresa** — taller, primeros empleados, motor líquido propio, línea de Kármán.
+5. **Órbita** — lanzador pequeño, satélites, contratos.
+6. **Gigantes** — reutilización, carga pesada, tripulación, divisiones/compañías del grupo.
+7. **La Luna** — sobrevuelo, órbita, alunizaje, base.
+8. **Marte** — ventana de transferencia, entrada, descenso, aterrizaje, ciudad. Después sigue abierto.
+
+La primera noche se ve un lanzamiento desde el patio; en el final, el propio cohete despega visto desde ese mismo patio.
+
+## Catálogo de piezas (meta ~150)
+
+| Familia | Ejemplos |
+|---|---|
+| Agua (nivel 0) | botellas PET 0,5–3 L, reforzada, acoples, boquillas 9/15/21 mm, aletas de cartón/coroplast/balsa/3D, conos, lastre, paracaídas de bolsa, temporizador, cápsula de huevo |
+| Modelismo (1) | tubos 18–66 mm, ojivas, reducciones, motores A–G, aletas, soporte de motor, cinta/paracaídas, altímetro, carga transparente |
+| Alta potencia (2) | tubos de fibra 54–203 mm, carbono, motores H–O, híbrido, bahía de aviónica, piloto y principal, GPS, frenos de aire |
+| Orbital (3–5) | tanques Al 2219 / Al-Li / inoxidable / compuesto / domo común / esférico / toroidal, COPV, motores por ciclo, placas de motor 1–33+, interetapas, cofias, separadores, sólidos segmentados, aletas de rejilla, patas, RCS, ruedas de reacción |
+| Aviónica y energía | computadora, IMU, rastreador de estrellas, antenas, baterías, paneles, RTG, celda de combustible, reactor |
+| Tripulación y espacio | cápsulas, torre de escape, hábitat, soporte vital, esclusa, escudos, radiadores, acoples, motores iónico y nuclear, ISRU |
+| Cargas | cubesat, satélites, telescopio, rovers, módulos de base lunar y marciana |
+
+Las piezas de nivel 2 en adelante son paramétricas: diámetro y largo libres, con masa y resistencia calculadas por física.
+
+## Marcas
+
+Los motores y cohetes tienen nombres propios del juego con prestaciones de clase real. No se usan nombres comerciales
+de empresas existentes en el juego ni en la tienda.

@@ -1,0 +1,141 @@
+#include "gfx/device.h"
+#include <set>
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_NO_HDR
+#define STBI_NO_LINEAR
+#include "stb/stb_image.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb/stb_image_write.h"
+#define STB_DXT_IMPLEMENTATION
+#include "stb/stb_dxt.h"
+
+namespace ig {
+
+GLuint gEmptyVao = 0;
+static float gMaxAniso = 1;
+
+static void APIENTRY dbg(GLenum src, GLenum type, GLuint id, GLenum sev, GLsizei, const GLchar* msg, const void*) {
+    (void)src; (void)id; if (sev == GL_DEBUG_SEVERITY_NOTIFICATION) return;
+    if (type == GL_DEBUG_TYPE_PERFORMANCE && sev != GL_DEBUG_SEVERITY_HIGH) return;
+    static std::map<std::string, int> seen; if (++seen[msg] > 3) return;
+    logf(type == GL_DEBUG_TYPE_ERROR ? LogLevel::Error : LogLevel::Warn, "GL: %s", msg);
+}
+void initDevice() {
+    glCreateVertexArrays(1, &gEmptyVao);
+    glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &gMaxAniso); if (gMaxAniso < 1) gMaxAniso = 1;
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
+    if (glDebugMessageCallback) { glEnable(GL_DEBUG_OUTPUT); if (getenv("IGNIS_GLDEBUG")) glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS); glDebugMessageCallback(dbg, nullptr); }
+}
+
+// ---------- Texturas ----------
+void Texture::create2D(int W, int H, GLenum f, int lv) { destroy(); target = GL_TEXTURE_2D; w = W; h = H; d = 1; fmt = f; levels = lv; glCreateTextures(target, 1, &id); glTextureStorage2D(id, lv, f, W, H); filter(lv > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR, GL_LINEAR); wrap(GL_CLAMP_TO_EDGE); }
+void Texture::createArray(int W, int H, int n, GLenum f, int lv) { destroy(); target = GL_TEXTURE_2D_ARRAY; w = W; h = H; d = n; fmt = f; levels = lv; glCreateTextures(target, 1, &id); glTextureStorage3D(id, lv, f, W, H, n); filter(lv > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR, GL_LINEAR); wrap(GL_REPEAT); }
+void Texture::create3D(int W, int H, int D, GLenum f) { destroy(); target = GL_TEXTURE_3D; w = W; h = H; d = D; fmt = f; levels = 1; glCreateTextures(target, 1, &id); glTextureStorage3D(id, 1, f, W, H, D); filter(GL_LINEAR, GL_LINEAR); wrap(GL_CLAMP_TO_EDGE); }
+void Texture::createCube(int S, GLenum f, int lv) { destroy(); target = GL_TEXTURE_CUBE_MAP; w = h = S; d = 6; fmt = f; levels = lv; glCreateTextures(target, 1, &id); glTextureStorage2D(id, lv, f, S, S); filter(lv > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR, GL_LINEAR); wrap(GL_CLAMP_TO_EDGE); }
+void Texture::aniso(float a) const { glTextureParameterf(id, GL_TEXTURE_MAX_ANISOTROPY, minv(a, gMaxAniso)); }
+
+void Fbo::create(std::initializer_list<const Texture*> color, const Texture* depth) {
+    destroy(); glCreateFramebuffers(1, &id); std::vector<GLenum> att; int i = 0;
+    for (const Texture* t : color) { glNamedFramebufferTexture(id, GL_COLOR_ATTACHMENT0 + (GLenum)i, t->id, 0); att.push_back(GL_COLOR_ATTACHMENT0 + (GLenum)i); w = t->w; h = t->h; i++; }
+    if (depth) { glNamedFramebufferTexture(id, GL_DEPTH_ATTACHMENT, depth->id, 0); w = depth->w; h = depth->h; }
+    if (att.empty()) { glNamedFramebufferDrawBuffer(id, GL_NONE); glNamedFramebufferReadBuffer(id, GL_NONE); } else glNamedFramebufferDrawBuffers(id, (GLsizei)att.size(), att.data());
+    GLenum s = glCheckNamedFramebufferStatus(id, GL_FRAMEBUFFER); if (s != GL_FRAMEBUFFER_COMPLETE) LOGE("framebuffer incompleto 0x%x", s);
+}
+void Fbo::attachLayer(GLenum att, const Texture& t, int level, int layer) {
+    if (!id) glCreateFramebuffers(1, &id);
+    glNamedFramebufferTextureLayer(id, att, t.id, level, layer); w = maxv(1, t.w >> level); h = maxv(1, t.h >> level);
+}
+
+// ---------- Sombreadores ----------
+static bool loadSrc(const std::string& f, std::string& out, std::set<std::string>& seen, int depth) {
+    std::string s; if (!fs::readText(fs::data("sombreadores/" + f), s)) { LOGE("no se pudo leer el sombreador %s", f.c_str()); return false; }
+    if (depth > 12) return false;
+    size_t p = 0; int ln = 1;
+    while (p < s.size()) {
+        size_t e = s.find('\n', p); if (e == std::string::npos) e = s.size(); std::string_view l(s.data() + p, e - p);
+        if (l.rfind("#include", 0) == 0) { size_t a = l.find('"'), b = l.rfind('"'); std::string inc(l.substr(a + 1, b - a - 1)); if (seen.insert(inc).second) { if (!loadSrc(inc, out, seen, depth + 1)) return false; } out += strf("#line %d\n", ln + 1); }
+        else { out.append(l); out += '\n'; }
+        p = e + 1; ln++;
+    }
+    return true;
+}
+static GLuint compile(GLenum t, const std::string& file, const std::string& defs) {
+    std::string src = "#version 450 core\n"; size_t p = 0;
+    while (p < defs.size()) { size_t e = defs.find(';', p); if (e == std::string::npos) e = defs.size(); std::string d = defs.substr(p, e - p); if (!d.empty()) { size_t q = d.find('='); src += "#define " + (q == std::string::npos ? d + " 1" : d.substr(0, q) + " " + d.substr(q + 1)) + "\n"; } p = e + 1; }
+    src += t == GL_VERTEX_SHADER ? "#define VERTEX 1\n" : t == GL_FRAGMENT_SHADER ? "#define FRAGMENT 1\n" : "#define COMPUTE 1\n"; src += "#line 1\n";
+    std::set<std::string> seen; if (!loadSrc(file, src, seen, 0)) return 0;
+    GLuint s = glCreateShader(t); const char* c = src.c_str(); glShaderSource(s, 1, &c, nullptr); glCompileShader(s); GLint ok; glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) { char b[4096]; glGetShaderInfoLog(s, sizeof b, nullptr, b); LOGE("error en %s [%s]:\n%s", file.c_str(), defs.c_str(), b); glDeleteShader(s); return 0; }
+    return s;
+}
+bool Shader::build() {
+    GLuint p = glCreateProgram(), a = 0, b = 0;
+    if (!cs.empty()) { a = compile(GL_COMPUTE_SHADER, cs, defines); if (!a) { glDeleteProgram(p); return false; } glAttachShader(p, a); }
+    else { a = compile(GL_VERTEX_SHADER, vs, defines); b = compile(GL_FRAGMENT_SHADER, fs, defines); if (!a || !b) { glDeleteProgram(p); return false; } glAttachShader(p, a); glAttachShader(p, b); }
+    glLinkProgram(p); GLint ok; glGetProgramiv(p, GL_LINK_STATUS, &ok); glDeleteShader(a); if (b) glDeleteShader(b);
+    if (!ok) { char l[4096]; glGetProgramInfoLog(p, sizeof l, nullptr, l); LOGE("error al enlazar %s:\n%s", name.c_str(), l); glDeleteProgram(p); return false; }
+    if (prog) glDeleteProgram(prog); prog = p; locs_.clear(); return true;
+}
+int Shader::loc(const char* n) { auto it = locs_.find(n); if (it != locs_.end()) return it->second; int l = glGetUniformLocation(prog, n); locs_[n] = l; return l; }
+ShaderLib& ShaderLib::get() { static ShaderLib s; return s; }
+Shader& ShaderLib::gfx(const std::string& v, const std::string& f, const std::string& d) {
+    auto& s = all_[v + "|" + f + "|" + d]; if (!s) { s = std::make_unique<Shader>(); s->vs = v; s->fs = f; s->defines = d; s->name = v + "+" + f; if (!s->build()) { errors++; s->prog = 0; } } return *s;
+}
+Shader& ShaderLib::compute(const std::string& c, const std::string& d) {
+    auto& s = all_[c + "||" + d]; if (!s) { s = std::make_unique<Shader>(); s->cs = c; s->defines = d; s->name = c; if (!s->build()) { errors++; s->prog = 0; } } return *s;
+}
+int ShaderLib::reload() { int bad = 0; for (auto& p : all_) if (!p.second->build()) bad++; LOGI("sombreadores recargados (%d con error)", bad); return bad; }
+
+void GpuTimer::begin() { if (!init) { glCreateQueries(GL_TIMESTAMP, 4, q[0]); glCreateQueries(GL_TIMESTAMP, 4, q[1]); init = true; } glQueryCounter(q[0][f & 3], GL_TIMESTAMP); }
+void GpuTimer::end() { glQueryCounter(q[1][f & 3], GL_TIMESTAMP); f++; if (f >= 4) { GLint av = 0; glGetQueryObjectiv(q[1][f & 3], GL_QUERY_RESULT_AVAILABLE, &av); if (av) { GLuint64 a, b; glGetQueryObjectui64v(q[0][f & 3], GL_QUERY_RESULT, &a); glGetQueryObjectui64v(q[1][f & 3], GL_QUERY_RESULT, &b); ms = ms * 0.9 + (double)(b - a) * 1e-6 * 0.1; } } }
+
+// ---------- Imagenes ----------
+bool decodeImage(const u8* d, size_t n, Image& im, int comps) {
+    int w, h, c; u8* p = stbi_load_from_memory(d, (int)n, &w, &h, &c, comps); if (!p) return false;
+    im.w = w; im.h = h; im.n = comps ? comps : c; im.px.assign(p, p + (size_t)w * h * im.n); stbi_image_free(p); return true;
+}
+bool loadImage(const std::string& path, Image& im, int comps) { std::vector<u8> b; if (!fs::read(path, b)) return false; return decodeImage(b.data(), b.size(), im, comps); }
+static void wr(void* c, void* d, int n) { auto* v = (std::vector<u8>*)c; v->insert(v->end(), (u8*)d, (u8*)d + n); }
+bool savePNG(const std::string& path, int w, int h, int c, const u8* px, bool flip) {
+    std::vector<u8> f, out; if (flip) { f.resize((size_t)w * h * c); for (int y = 0; y < h; y++) memcpy(&f[(size_t)y * w * c], px + (size_t)(h - 1 - y) * w * c, (size_t)w * c); px = f.data(); }
+    stbi_write_png_compression_level = 6; if (!stbi_write_png_to_func(wr, &out, w, h, c, px, w * c)) return false; return fs::writeAtomic(path, out.data(), out.size());
+}
+bool saveJPG(const std::string& path, int w, int h, int c, const u8* px, int q) { std::vector<u8> out; if (!stbi_write_jpg_to_func(wr, &out, w, h, c, px, q)) return false; return fs::writeAtomic(path, out.data(), out.size()); }
+
+std::vector<u8> compressBC(const u8* px, int w, int h, int mode) {
+    int bw = maxv(1, (w + 3) / 4), bh = maxv(1, (h + 3) / 4), bs = mode == 1 ? 8 : 16; std::vector<u8> out((size_t)bw * bh * bs);
+    auto rows = [&](int a, int b) {
+        for (int by = a; by < b; by++) for (int bx = 0; bx < bw; bx++) {
+            u8 blk[64]; for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) memcpy(blk + (y * 4 + x) * 4, px + ((size_t)minv(by * 4 + y, h - 1) * w + minv(bx * 4 + x, w - 1)) * 4, 4);
+            u8* o = &out[((size_t)by * bw + bx) * bs];
+            if (mode == 5) { u8 rg[32]; for (int i = 0; i < 16; i++) { rg[i * 2] = blk[i * 4]; rg[i * 2 + 1] = blk[i * 4 + 1]; } stb_compress_bc5_block(o, rg); }
+            else stb_compress_dxt_block(o, blk, mode == 3, STB_DXT_NORMAL);
+        }
+    };
+    if (bh > 32) Jobs::get().parallelFor(bh, 16, rows); else rows(0, bh);
+    return out;
+}
+std::vector<u8> downsample2(const u8* s, int w, int h, bool srgb) {
+    static float lut[256]; static bool init = false; if (!init) { for (int i = 0; i < 256; i++) lut[i] = srgbToLin(i / 255.f); init = true; }
+    int W = maxv(1, w / 2), H = maxv(1, h / 2); std::vector<u8> o((size_t)W * H * 4);
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+        const u8* p[4] = {s + ((size_t)minv(y * 2, h - 1) * w + minv(x * 2, w - 1)) * 4, s + ((size_t)minv(y * 2, h - 1) * w + minv(x * 2 + 1, w - 1)) * 4, s + ((size_t)minv(y * 2 + 1, h - 1) * w + minv(x * 2, w - 1)) * 4, s + ((size_t)minv(y * 2 + 1, h - 1) * w + minv(x * 2 + 1, w - 1)) * 4};
+        u8* q = &o[((size_t)y * W + x) * 4];
+        for (int c = 0; c < 4; c++) {
+            if (srgb && c < 3) { float l = (lut[p[0][c]] + lut[p[1][c]] + lut[p[2][c]] + lut[p[3][c]]) * 0.25f; l = l <= 0.0031308f ? l * 12.92f : 1.055f * std::pow(l, 1 / 2.4f) - 0.055f; q[c] = (u8)(l * 255 + 0.5f); }
+            else q[c] = (u8)((p[0][c] + p[1][c] + p[2][c] + p[3][c] + 2) / 4);
+        }
+    }
+    return o;
+}
+std::vector<u8> normalDownsample2(const u8* s, int w, int h) {
+    int W = maxv(1, w / 2), H = maxv(1, h / 2); std::vector<u8> o((size_t)W * H * 4);
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+        vec3 n; for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { const u8* p = s + ((size_t)minv(y * 2 + j, h - 1) * w + minv(x * 2 + i, w - 1)) * 4; float a = p[0] / 127.5f - 1, b = p[1] / 127.5f - 1; n += vec3(a, b, std::sqrt(maxv(0.f, 1 - a * a - b * b))); }
+        n = normalize(n); u8* q = &o[((size_t)y * W + x) * 4]; q[0] = (u8)((n.x * 0.5f + 0.5f) * 255 + 0.5f); q[1] = (u8)((n.y * 0.5f + 0.5f) * 255 + 0.5f); q[2] = 255; q[3] = 255;
+    }
+    return o;
+}
+
+} // namespace ig

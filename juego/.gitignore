@@ -1,0 +1,8 @@
+build/
+build-*/
+dist/
+*.o
+*.blend1
+__pycache__/
+*.nbi
+*.nbc
