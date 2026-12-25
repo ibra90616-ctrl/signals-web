@@ -81,7 +81,7 @@ static std::string osName() {
     typedef const char*(CDECL * Wv)(); if (auto f = (Wv)(void*)GetProcAddress(nt, "wine_get_version")) s += strf(" sobre Wine %s", f()); return s;
 }
 static double ramGB() { MEMORYSTATUSEX m{}; m.dwLength = sizeof m; return GlobalMemoryStatusEx(&m) ? (double)m.ullTotalPhys / 1073741824. : 0; }
-void openPath(const std::string& p) { ShellExecuteW(nullptr, L"open", W(p).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
+void openPath(const std::string& p) { if (gQuiet) return; ShellExecuteW(nullptr, L"open", W(p).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 
 static void put(HANDLE f, const char* fmt, ...) { static char b[2048]; va_list a; va_start(a, fmt); int n = vsnprintf(b, sizeof b, fmt, a); va_end(a); DWORD w; if (n > 0) WriteFile(f, b, (DWORD)minv(n, (int)sizeof b - 1), &w, nullptr); }
 static const char* why(DWORD c) {
@@ -144,7 +144,7 @@ static std::string osName() {
     std::string t, r = "Linux"; if (fs::readText("/etc/os-release", t)) { size_t a = t.find("PRETTY_NAME=\""); if (a != std::string::npos) { a += 13; r = t.substr(a, t.find('"', a) - a); } } utsname u{}; if (!uname(&u)) r += strf(" (nucleo %s)", u.release); return r;
 }
 static double ramGB() { return (double)sysconf(_SC_PHYS_PAGES) * (double)sysconf(_SC_PAGESIZE) / 1073741824.; }
-void openPath(const std::string& p) { if (pid_t k = fork(); k == 0) { if (fork() == 0) { execlp("xdg-open", "xdg-open", p.c_str(), (char*)nullptr); _exit(1); } _exit(0); } else if (k > 0) waitpid(k, nullptr, 0); }
+void openPath(const std::string& p) { if (gQuiet) return; if (pid_t k = fork(); k == 0) { if (fork() == 0) { execlp("xdg-open", "xdg-open", p.c_str(), (char*)nullptr); _exit(1); } _exit(0); } else if (k > 0) waitpid(k, nullptr, 0); }
 
 static void put(int f, const char* fmt, ...) { static char b[2048]; va_list a; va_start(a, fmt); int n = vsnprintf(b, sizeof b, fmt, a); va_end(a); if (n > 0) { ssize_t w = write(f, b, (size_t)minv(n, (int)sizeof b - 1)); (void)w; } }
 struct Walk { int f, i; };

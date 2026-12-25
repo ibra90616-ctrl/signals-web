@@ -30,7 +30,7 @@ struct PartK { double movil = 0, torque = 0, hmax = 0, kw = 0, vmax = 0; double 
 struct VPart {
     const PartDef* def = nullptr; PartPhys ph; PartCfg cfg; Paint paint; int uid = 0, parent = -1, stage = 0, sym = 0; u16 groups = 0; Attach at; dvec3 pos; dquat rot; double D = 0, L = 0, D2 = 0; Geo g; int target = -1; dvec3 tpos;
     double m = 0, dry = 0, ox = 0, fu = 0; dvec3 com; int group = -1;                    // com en ejes del vehiculo
-    double T = 288, abl = 0, abl0 = 0, hurt = 0, load = 0, soot = 0, burn = 0; bool shield = false, active = false, dead = false, half = false, popped = false; int halfId = 0; int slow = 0;   // popped: punta suelta que cuelga del cordon
+    double T = 288, abl = 0, abl0 = 0, hurt = 0, load = 0, soot = 0, burn = 0; bool shield = false, active = false, dead = false, half = false, popped = false; int halfId = 0; int slow = 0; bool wet = false;   // popped: punta suelta que cuelga del cordon
     EngineSpec e; SolidSpec s; ES es = ES::Off; double thr = 0, ign = 0, tb = -1, thrust = 0, mdot = 0, tOn = 0; dvec2 gim; bool sep = false;
     double dep = 0, want = 0, hold = 0, boca = 0; dvec3 cdir; bool armed = false, torn = false;     // boca: del paracaidas hasta la punta abierta del tubo que lo guarda; despliegue: patas, paneles, paracaidas...
     double defl = 0; dvec3 hw; dvec2 tgt; PartK k;                                         // aletas moviles; momento de ruedas de reaccion; mando pedido (-1..1)

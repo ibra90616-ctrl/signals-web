@@ -48,7 +48,7 @@ add_executable(prueba_historia EXCLUDE_FROM_ALL src/tools/prueba_historia.cpp)
 target_link_libraries(prueba_historia PRIVATE ignis_motor)
 set_source_files_properties(src/gfx/device.cpp PROPERTIES COMPILE_OPTIONS "-Wno-unused-function;-Wno-missing-field-initializers")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-  target_link_options(delpatioamarte PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
+  target_link_options(delpatioamarte PRIVATE -static -static-libgcc -static-libstdc++ -mwindows -Wl,--stack,16777216)   # 16 MB de pila: Windows da 2 y los controladores de video usan bastante
   target_link_libraries(delpatioamarte PRIVATE dbghelp)
 else()
   target_link_options(delpatioamarte PRIVATE -static-libgcc -static-libstdc++ -Wl,-rpath,'$ORIGIN')

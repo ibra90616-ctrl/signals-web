@@ -35,20 +35,21 @@ int Editor::pick(const dvec3& ro, const dvec3& rd, double& t, dvec3& lp, int* il
 }
 
 // ---------- Llevar piezas en la mano ----------
-std::vector<int> Editor::sibs(const Craft& k, int i) const { std::vector<int> v; if (i < 0) return v; int s = k.parts[(size_t)i].sym; if (!s) return {i}; for (size_t a = 0; a < k.parts.size(); a++) if (k.parts[a].sym == s) v.push_back((int)a); return v; }
+std::vector<int> Editor::sibs(const Craft& k, int i) const { std::vector<int> v; if (i < 0 || i >= (int)k.parts.size()) return v; int s = k.parts[(size_t)i].sym; if (!s) return {i}; for (size_t a = 0; a < k.parts.size(); a++) if (k.parts[a].sym == s) v.push_back((int)a); return v; }
 static Craft extract(const Craft& c, int i) { // subarbol como cohete aparte; la raiz queda en el origen
     Craft h; h.parts.clear(); h.nextUid = c.nextUid; h.nextSym = c.nextSym; std::vector<int> s = c.subtree(i); std::unordered_map<int, int> m; for (size_t k = 0; k < s.size(); k++) m[s[k]] = (int)k; for (int k : s) { CraftPart p = c.parts[(size_t)k]; p.parent = k == i ? -1 : m[p.parent]; h.parts.push_back(p); } h.parts[0].at = Attach(); h.parts[0].sym = 0; h.layout(); return h;
 }
 void Editor::take(const PartDef& d) {
     if (S.on && !S.partOk(d)) { A.toast(S.partWhy(d), "lock", th::warn, 4); A.sound(Snd::UiError, .6f); return; }
-    held = Craft(); held.parts.clear(); held.add(d.id, -1, {}); held.parts[0].paint = brush; if (d.type == PT::Chute) held.parts[0].paint.c[2] = 0xe8641c; held.layout(); holding = fresh = true; dragging = true; moved = false; turn = dquat(); heldK = 1; sel = 0; painting = false; pressAt = Ui::get().mouse; hold = 0; A.sound(Snd::PartPick);
+    held = Craft(); held.parts.clear(); held.add(d.id, -1, {}); held.parts[0].paint = brush; if (d.type == PT::Chute) held.parts[0].paint.c[2] = 0xe8641c; held.layout(); holding = fresh = true; dragging = true; moved = false; snap = Snap(); turn = dquat(); heldK = 1; sel = 0; painting = false; pressAt = Ui::get().mouse; hold = 0; A.sound(Snd::PartPick);
 }
 void Editor::grab(int uid, bool copy) {
     int i = c.index(uid); if (i < 0) { for (size_t k = 0; k < loose.size(); k++) { int j = loose[k].index(uid); if (j < 0) continue; push(); held = extract(loose[k], j); if (!copy) { if (j == 0) loose.erase(loose.begin() + (long)k); else { loose[k].remove(j); loose[k].layout(); } } holding = true; fresh = copy; break; } if (!holding) return; }
     else {
         push(); held = extract(c, i); if (!copy) { auto s = sibs(c, i); std::vector<int> u; int n = 0; for (int k : s) { u.push_back(c.parts[(size_t)k].uid); if (c.parts[(size_t)k].parent == c.parts[(size_t)i].parent) n++; } if (c.parts[(size_t)i].at.kind == AK::Surface) symN = maxv(1, n); for (int k : u) { int j = c.index(k); if (j >= 0) c.remove(j); } changed(); } holding = true; fresh = false;
     }
-    dragging = true; moved = true; turn = dquat(); heldK = 1; sel = 0; pressAt = Ui::get().mouse; hold = 0; if (copy) for (auto& p : held.parts) p.sym = p.sym ? p.sym : 0; A.sound(Snd::PartPick);
+    dragging = true; moved = true; snap = Snap();   // el encastre de la vez anterior apunta a piezas que quiza ya no estan
+    turn = dquat(); heldK = 1; sel = 0; pressAt = Ui::get().mouse; hold = 0; if (copy) for (auto& p : held.parts) p.sym = p.sym ? p.sym : 0; A.sound(Snd::PartPick);
 }
 void Editor::cancel() { bool f = fresh; holding = false; if (!f) doUndo(false); if (!redo_.empty() && !f) redo_.pop_back(); A.sound(Snd::UiBack); }
 void Editor::removePart(int uid) { int i = c.index(uid); if (i < 0) { for (size_t k = 0; k < loose.size(); k++) if (int j = loose[k].index(uid); j >= 0) { push(); if (j == 0) loose.erase(loose.begin() + (long)k); else { loose[k].remove(j); loose[k].layout(); } } return; } push(); std::vector<int> u; for (int k : sibs(c, i)) u.push_back(c.parts[(size_t)k].uid); for (int k : u) { int j = c.index(k); if (j >= 0) c.remove(j); } sel = hov = 0; changed(); A.sound(Snd::PartDelete); }
@@ -82,14 +83,14 @@ Snap Editor::findSnap(const dvec3& ro, const dvec3& rd, vec2 m) {
     return q;
 }
 void Editor::merge(Craft& t, const Craft& h0, const Snap& s, std::vector<int>* added) const {
-    Craft h = h0; Attach at = s.at; if (s.target < 0) { h.parts[0].at = Attach(); h.parts[0].at.turn = turn; h.parts[0].parent = -1; } else if (std::fabs(turn.w) < 1 - 1e-9) at.turn = turn;
+    if (h0.parts.empty() || s.target >= (int)t.parts.size()) return; Craft h = h0; Attach at = s.at; if (s.target < 0) { h.parts[0].at = Attach(); h.parts[0].at.turn = turn; h.parts[0].parent = -1; } else if (std::fabs(turn.w) < 1 - 1e-9) at.turn = turn;
     if (s.wrap) { const PartDef* d = Catalog::get().find("separador_radial"); double R = s.D / 2, k = clampv(R / 1.85, .15, 3.); Craft w; w.nextUid = h.nextUid; w.parts.clear(); w.add(d->id, -1, {}, clampv(d->d[2] * k, d->d[0], d->d[1]), clampv(d->l[2] * k, d->l[0], d->l[1])); w.parts[0].paint = h.parts[0].paint; for (auto p : h.parts) { p.parent = p.parent < 0 ? 0 : p.parent + 1; w.parts.push_back(p); } Attach a; a.kind = AK::Side; a.pn = 2; a.frac = clampv(.32, 0., 1.); w.parts[1].at = a; h = w; }
     std::vector<Attach> as; if (s.target < 0) as.push_back(h.parts[0].at); else if (!s.slots.empty()) for (int k : s.slots) { at.pn = k; as.push_back(at); } else if (at.kind == AK::Surface && !t.parts[(size_t)s.target].ph.lateral && symN > 1) { for (int k = 0; k < symN; k++) { Attach q = at; if (mirror && symN == 2) q.az = k ? -at.az : at.az; else q.az = at.az + TAU * k / symN; as.push_back(q); } } else as.push_back(at);
     std::vector<int> ps = s.target < 0 ? std::vector<int>{-1} : sibs(t, s.target); size_t copies = as.size() * ps.size(); std::unordered_map<int, int> gs; t.nextUid = maxv(t.nextUid, h.nextUid); t.nextSym = maxv(t.nextSym, h.nextSym);
     for (int par : ps) for (size_t k = 0; k < as.size(); k++) { int base = (int)t.parts.size(); for (size_t j = 0; j < h.parts.size(); j++) { CraftPart p = h.parts[j]; p.uid = t.nextUid++; p.parent = j ? p.parent + base : par; if (!j) { p.at = as[k]; if (s.target < 0) p.at = h.parts[0].at; if (mirror && symN == 2 && k == 1) p.mirror = !p.mirror; } int g = p.sym ? p.sym : copies > 1 ? -(int)j - 1 : 0; if (g) { auto it = gs.find(g); if (it == gs.end()) it = gs.emplace(g, t.nextSym++).first; p.sym = it->second; } p.target = -1; t.parts.push_back(p); if (added) added->push_back(base + (int)j); } }
 }
 void Editor::drop() {
-    bool keep = Ui::get().in->shift() && fresh; if (snap.ok) { if (fresh) push(); Craft h = sized(snap); std::vector<int> ad; merge(c, h, snap, &ad); int first = ad.empty() ? 0 : c.parts[(size_t)ad[0]].uid; if (!autoSt) { Craft k = c; k.layout(); k.autoStage(); for (int i : ad) c.parts[(size_t)i].stage = k.parts[(size_t)i].stage; } changed(); { dvec3 lo, hi; c.bounds(lo, hi); double need = fitDist(lo, hi); if (c.parts.size() == ad.size() || need > maxv(camD, distW) * 1.04) fit(); } sel = first; A.sound(Snd::PartSnap); }
+    bool keep = Ui::get().in->shift() && fresh; if (snap.ok && snap.target < (int)c.parts.size() && (snap.target >= 0 || c.parts.empty())) { if (fresh) push(); Craft h = sized(snap); std::vector<int> ad; merge(c, h, snap, &ad); int first = ad.empty() ? 0 : c.parts[(size_t)ad[0]].uid; if (!autoSt) { Craft k = c; k.layout(); k.autoStage(); for (int i : ad) c.parts[(size_t)i].stage = k.parts[(size_t)i].stage; } changed(); { dvec3 lo, hi; c.bounds(lo, hi); double need = fitDist(lo, hi); if (c.parts.size() == ad.size() || need > maxv(camD, distW) * 1.04) fit(); } sel = first; A.sound(Snd::PartSnap); }
     else { if (fresh) push(); Craft h = sized(snap); h.parts[0].at.off = tgtDrop(); h.parts[0].at.turn = turn; h.layout(); for (auto& p : h.parts) p.uid = c.nextUid++; loose.push_back(h); A.sound(Snd::PartDrop); }
     if (keep) { hold = 0; dragging = false; } else holding = false;
 }

@@ -14,7 +14,8 @@ static float gMaxAniso = 1;
 static void APIENTRY dbg(GLenum src, GLenum type, GLuint id, GLenum sev, GLsizei, const GLchar* msg, const void*) {
     (void)src; (void)id; if (sev == GL_DEBUG_SEVERITY_NOTIFICATION) return;
     if (type == GL_DEBUG_TYPE_PERFORMANCE && sev != GL_DEBUG_SEVERITY_HIGH) return;
-    static std::map<std::string, int> seen; if (++seen[msg] > 3) return;
+    // el controlador de video puede llamar desde hilos propios y hasta despues del cierre: con candado y sin destruir nunca la lista
+    static std::mutex& mx = *new std::mutex; static auto& seen = *new std::map<std::string, int>; { std::lock_guard<std::mutex> g(mx); if (seen.size() > 200 || ++seen[msg] > 3) return; }
     logf(type == GL_DEBUG_TYPE_ERROR ? LogLevel::Error : LogLevel::Warn, "GL: %s", msg);
 }
 void initDevice() {
