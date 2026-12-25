@@ -39,7 +39,7 @@ public:
     void render(const FrameDesc& f, int screenW, int screenH);            // dibuja y deja la imagen en el framebuffer 0
     void captureProbe(const FrameDesc& f, const dvec3& pos);              // sonda de ambiente de un interior
     // Miniatura de una malla con sus partes: dibuja en la capa 'x,y' del atlas dado.
-    void thumb(const std::vector<MeshDraw>& ds, const View& v, Texture& atlas, int x, int y, int size, float aspect = 1);
+    void thumb(const std::vector<MeshDraw>& ds, const View& v, Texture& atlas, int x, int y, int size, float soft = 0);
     bool screenshot(const std::string& path, int w, int h);
     TerrainView terrain; ScatterView scatter; float exposure = 0.05f; float gpuMs = 0; int drawnInst = 0; size_t drawnTris = 0;
     vec3 sunAt(const FrameDesc& f, const dvec3& p) const;                  // color del sol en un punto (transmitancia aproximada en CPU)

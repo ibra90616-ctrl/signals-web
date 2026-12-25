@@ -64,8 +64,9 @@ bool Story::buy(const SUp& u) { if (have.count(u.id) || !upOk(u) || money < u.co
 bool Story::grow(const SFirm& f) { int l = firmLevel(f.id); if (f.chap > chap || l >= (int)f.cost.size() || money < f.cost[(size_t)l]) return false; double c = f.cost[(size_t)l]; money -= c; lvl[f.id] = l + 1; note((l ? "Ampliación: " : "Se fundó: ") + firmName(f), (l ? "Expansion: " : "Founded: ") + firmName(f), -c); App::get().sound(l ? Snd::Cash : Snd::Achievement, .8f); days(l ? 14 : 7); save(); return true; }
 void Story::borrow(double x) { x = minv(x, credit()); if (x <= 0) return; money += x; debt += x; note("Préstamo", "Loan", x); App::get().sound(Snd::Cash, .7f); save(); }
 void Story::repay() { double x = minv(money, debt); if (x <= 0) return; money -= x; debt -= x; note("Devolución del préstamo", "Loan repayment", -x); save(); }
-void Story::days(double n) {
+void Story::days(double n, bool jump) {   // jump: anios que se saltean entre capitulos. La empresa se mantiene sola con trabajos chicos: no se cobran sueldos de mas
     World& w = App::get().world; if (n <= 0) return; if (weekT <= 0) weekT = w.t; w.focus = 0; w.jump(w.t + n * 86400); w.events.clear(); int k = 0; double a = 0, b = 0; while (w.t - weekT >= 7 * 86400) { double i, o; weekly(&i, &o); a += i; b += o; weekT += 7 * 86400; if (++k > 2000) { weekT = w.t; break; } }
+    if (jump && (chap <= 3 || a < b)) a = b = 0;
     if (a > 0 || b > 0) { money += a - b; note(strf("Cuentas de %d semana%s: entró %s, salió %s", k, k == 1 ? "" : "s", cash(a).c_str(), cash(b).c_str()), strf("%d week%s of accounts: %s in, %s out", k, k == 1 ? "" : "s", cash(a).c_str(), cash(b).c_str()), a - b); if (money < 0) { debt += -money; money = 0; } }
     if (w.t - boardT > 28 * 86400 || board.size() < 2) refill();
 }
@@ -83,7 +84,7 @@ void Story::finishJob() {
 }
 void Story::nextChapter() {
     const SChapter& c = chapter(); if (chap + 1 >= (int)chapters.size()) return; bool any = false, all = true; for (auto& j : jobs) if (j.chap == chap && j.final) { any = true; if (!done.count(j.id)) all = false; for (auto& r : j.finalReq) if (!done.count(r)) all = false; } if (!any || !all) return;
-    for (auto& l : c.fin) talk.push_back(l); chap++; const SChapter& n = chapter(); { World& w = App::get().world; w.focus = 0; w.vessels.erase(std::remove_if(w.vessels.begin(), w.vessels.end(), [](auto& v) { return !v || v->debris; }), w.vessels.end()); } double keepWk = weekT; days(n.jump * 365.25); (void)keepWk; if (n.money > 0) { money += n.money; note("Capítulo nuevo: " + n.name[0], "New chapter: " + n.name[1], n.money); } SLine card; card.txt[0] = n.name[0]; card.txt[1] = n.name[1]; talk.push_back(card); for (auto& l : n.intro) talk.push_back(l); board.clear(); boardT = 0; refill(); if (chap == 3) lvl["taller"] = 1; if (n.id == "abierto") ended = true;
+    for (auto& l : c.fin) talk.push_back(l); chap++; const SChapter& n = chapter(); { World& w = App::get().world; w.focus = 0; w.vessels.erase(std::remove_if(w.vessels.begin(), w.vessels.end(), [](auto& v) { return !v || v->debris; }), w.vessels.end()); } days(n.jump * 365.25, true); if (n.money > 0) { money += n.money; note("Capítulo nuevo: " + n.name[0], "New chapter: " + n.name[1], n.money); } SLine card; card.txt[0] = n.name[0]; card.txt[1] = n.name[1]; talk.push_back(card); for (auto& l : n.intro) talk.push_back(l); board.clear(); boardT = 0; refill(); if (chap == 3) lvl["taller"] = 1; if (n.id == "abierto") ended = true;
 }
 
 // ---------- Vuelo ----------

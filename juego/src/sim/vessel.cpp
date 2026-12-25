@@ -51,7 +51,7 @@ void Vessel::rebuild() {
     for (size_t i = 0; i < n; i++) if (parts[i].is(PT::Feed) && parts[i].target >= 0 && parts[i].parent >= 0) for (size_t k = 0; k < n; k++) if (parts[k].uid == parts[i].target) { int a = parts[(size_t)parts[i].parent].group, b = parts[k].group; if (a != b) groups[(size_t)b].feeders.push_back(a); }
     // Control a chorro
     rcs.clear(); for (size_t i = 0; i < n; i++) {
-        const VPart& p = parts[i]; const PartDef& d = *p.def; bool cap = p.is(PT::Capsule); if (!(p.is(PT::Rcs) || cap) || d.noz.empty()) continue; double k = p.D / d.d[2], kz = p.L / d.l[2]; Thruster t; t.part = (int)i; t.prop = propId(d.x["prop"].str()); t.F = (cap ? d.xn("rcs") : d.xn("F")) * 1000 * k * k; t.isp = d.xn("isp", t.prop == P_H2O2 ? 160 : 285); if (t.F <= 0) continue;
+        const VPart& p = parts[i]; const PartDef& d = *p.def; bool cap = p.is(PT::Capsule); if (!(p.is(PT::Rcs) || cap || (p.is(PT::Tank) && d.xn("F") > 0)) || d.noz.empty()) continue; double k = p.D / d.d[2], kz = p.L / d.l[2]; Thruster t; t.part = (int)i; t.prop = propId(d.x["prop"].str()); t.F = (cap ? d.xn("rcs") : d.xn("F")) * 1000 * k * k; t.isp = d.xn("isp", t.prop == P_H2O2 ? 160 : 285); if (t.F <= 0) continue;
         for (size_t j = 0; j < d.noz.size(); j++) { t.p = p.at3(d.noz[j].p * dvec3(k, k, cap ? kz : k)); t.d = -(p.rot * d.noz[j].d); t.noz = (int)j; rcs.push_back(t); }
     }
     double old = chargeMax; chargeMax = 0; for (auto& p : parts) { double k = p.def->m > 0 ? partMassScaled(*p.def, p.D, p.L) / p.def->m : 1; chargeMax += (p.def->xn("kwh") + p.def->xn("bat")) * k; } if (old > 0) charge = minv(charge, chargeMax);

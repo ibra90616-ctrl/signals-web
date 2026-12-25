@@ -33,7 +33,7 @@ public:
     bool partOk(const PartDef& d) const; std::string partWhy(const PartDef& d) const; const SUp* partUp(const PartDef& d) const; std::vector<const PartDef*> missing(const Craft& c) const; bool placeOk(const Place& p, std::string* why = nullptr) const; bool lent(const PartDef& d) const;
     double partCost(const CraftPart& p) const; double propCost(const CraftPart& p) const; double cost(const Craft& c, double* prop = nullptr) const; double payOf(const SJob& j) const; int firmLevel(const std::string& id) const { auto i = lvl.find(id); return i == lvl.end() ? 0 : i->second; } double weekly(double* in = nullptr, double* out = nullptr) const; double credit() const; int staff() const; std::string firmName(const SFirm& f) const;
     // ---- acciones ----
-    void accept(const std::string& id); void drop(); bool buy(const SUp& u); bool grow(const SFirm& f); void borrow(double x); void repay(); void days(double n); void note(const std::string& es, const std::string& en, double sum = 0);
+    void accept(const std::string& id); void drop(); bool buy(const SUp& u); bool grow(const SFirm& f); void borrow(double x); void repay(); void days(double n, bool jump = false); void note(const std::string& es, const std::string& en, double sum = 0);
     // ---- vuelo ----
     void launch(const Craft& c, World& w, u32 id, u32 first); void follow(World& w, double dt); void land(World& w); void undo(const Json& before); Json state() const; void setState(const Json& j);   // launch cobra el cohete; follow mira los objetivos; land cierra el vuelo y recupera lo que quedo en la Tierra
     bool justDone = false; std::vector<double> tol;
