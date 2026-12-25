@@ -12,6 +12,12 @@ inline dvec3 pole(BodyId b, double t) { return normalize(bodyRot(b, t) * ZZ); }
 inline double rcsAxial(const Vessel& v) { double s = 0; for (auto& t : v.rcs) if (t.d.z > .3 && v.propLeft(t.part, t.prop) > 1e-3) s += t.F * t.d.z; return s; }   // empuje hacia adelante de los chorros
 // Giro mas rapido (rad/s) que se puede arrancar y frenar gastando a lo sumo la fraccion f del propelente de los chorros.
 inline double giroRcs(const Vessel& v, double f) { double J = 0, M = 0; int k = 0; for (auto& t : v.rcs) { double q = v.propLeft(t.part, t.prop); J = maxv(J, q * t.isp * G0); if (q > 1e-6) { M += std::fabs(t.p.z - v.com.z); k++; } } return k ? f * J * (M / k) / (2 * maxv(1., maxv(v.I.c[0].x, v.I.c[1].y))) : 0; }
+// Aceleracion que dan los chorros hacia cada lado de la nave.
+struct Lados { dvec3 mas, menos; double lado() const { return minv(minv(mas.x, menos.x), minv(mas.y, menos.y)); } double largo() const { return minv(mas.z, menos.z); } double peor() const { return minv(lado(), largo()); } };
+inline Lados lados(const Vessel& v) { Lados l; for (auto& t : v.rcs) { if (v.parts[(size_t)t.part].off || v.propLeft(t.part, t.prop) < 1e-3) continue; for (int a = 0; a < 3; a++) { const double f = t.d[a] * t.F / v.mass; (f > 0 ? l.mas : l.menos)[a] += std::fabs(f); } } return l; }
+inline double dvChorros(const Vessel& v) { double J = 0; for (auto& t : v.rcs) J = maxv(J, v.propLeft(t.part, t.prop) * t.isp * G0); return J / v.mass; }
+// Lleva la velocidad a la pedida con los chorros, sin cambiar la orientacion. dv: lo que falta, en el marco inercial; tau: en cuantos segundos corregirlo; zona: error que se deja pasar.
+inline void empujar(Vessel& v, const Lados& l, const dvec3& dv, double tau, double zona) { const dvec3 e = rotInv(v.q, dv); dvec3 u(0); for (int a = 0; a < 3; a++) { const double am = e[a] > 0 ? l.mas[a] : l.menos[a]; if (std::fabs(e[a]) > zona && am > 1e-6) u[a] = clampv(e[a] / (am * tau), -1., 1.); } v.ctl.trans = u; v.ctl.rcs = true; }
 // Segundos que aguanta la bateria con el mando prendido; infinito si algo la recarga o hay tripulacion.
 inline double aguante(const Vessel& v) { double kw = 0; for (auto& p : v.parts) { if (p.dead) continue; if (p.is(PT::Panel) || p.is(PT::Generator) || (p.is(PT::Capsule) && p.cfg.crew != 0)) return 1e30; if ((p.is(PT::Command) || p.is(PT::Sensor)) && !p.off) kw += p.k.w; else if (p.is(PT::Wheel) && !p.off) kw += p.k.w * .3; } return kw > 0 ? v.charge / kw * 3600 : 1e30; }
 

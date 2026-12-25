@@ -31,7 +31,7 @@ class Ui : NoCopy {
 public:
     static Ui& get(); bool init(); void begin(Input& in, int w, int h, float dt, float userScale); void end();
     float W = 1920, H = 1080, k = 1, time = 0, dt = 0; vec2 mouse, dmouse; Input* in = nullptr;
-    bool wantMouse = false, wantKeys = false; std::function<void(int)> sound;       // wantMouse: el raton esta sobre un panel. sound: 0 pasar, 1 apretar, 2 volver, 3 error, 4 abrir
+    bool wantMouse = false, wantKeys = false, dry = false; std::function<void(int)> sound;       // wantMouse: el raton esta sobre un panel. dry: hace todo menos dibujar (pruebas al azar). sound: 0 pasar, 1 apretar, 2 volver, 3 error, 4 abrir
     // ---- dibujo ----
     void rect(const Rect& r, vec4 c, float rad = 0); void grad(const Rect& r, vec4 a, vec4 b, bool horiz = false); void border(const Rect& r, vec4 c, float rad = 0, float th = 1); void shadow(const Rect& r, float rad, float blur, vec4 c); void line(vec2 a, vec2 b, vec4 c, float th = 1.5f); void line(const std::vector<vec2>& p, vec4 c, float th = 1.5f, bool close = false); void tri(vec2 a, vec2 b, vec2 c, vec4 col); void arc(vec2 c, float r, float th, float a0, float sweep, vec4 col); void circle(vec2 c, float r, vec4 col) { rect({c.x - r, c.y - r, 2 * r, 2 * r}, col, r); }
     void image(const Rect& r, GLuint tex, vec4 uv = {0, 0, 1, 1}, vec4 c = {1, 1, 1, 1}, float rad = 0); void icon(const Rect& r, const char* name, vec4 c, float th = 0);
