@@ -1,0 +1,17 @@
+DEL PATIO A MARTE
+
+Juego, motor, modelos, sonidos y física hechos para este proyecto.
+
+Con datos públicos de NASA y USGS (Luna, Marte, Mercurio y Venus).
+
+Color de la Tierra: © ESA WorldCover project 2021. Contiene datos modificados de Copernicus Sentinel (2021), procesados por el consorcio ESA WorldCover. CC BY 4.0. Reducido para el juego.
+
+Relieve de la Tierra: Terrain Tiles (Mapzen / Tilezen), con datos de USGS (3DEP, GMTED2010, SRTM), NOAA (ETOPO1), ArcticDEM (DigitalGlobe, National Science Foundation), Geoscience Australia, offene Daten Österreichs, gobierno de Canadá (Open Government Licence – Canada), Copernicus EU-DEM, INEGI, Land Information New Zealand, Kartverket y Environment Agency del Reino Unido.
+
+Estrellas: catálogo Hipparcos, a través de d3-celestial (© Olaf Frohn).
+
+Texturas CC0 de ambientCG, Poly Haven, TextureCan, cgbookcase, ShareTextures y MatSynth.
+
+Letras Barlow y B612 (SIL Open Font License). Íconos Lucide (ISC). Ventana, entrada y audio con SDL. Imágenes y letras con las bibliotecas stb.
+
+Las licencias completas están en la carpeta «creditos» del juego. Que un organismo figure acá quiere decir que se usaron sus datos públicos, no que apoye este juego.

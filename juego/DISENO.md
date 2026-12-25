@@ -10,13 +10,15 @@ Este documento es la referencia de arquitectura: si algo del código contradice 
 3. **Modo historia** y **modo libre** (armar cohetes cuando uno quiera).
 4. **Ultra realista**, modelos hechos en **Blender**.
 5. Sistema propio de **física, daño y mundo**.
-6. **Tres mundos completamente detallados**: Tierra, Luna y Marte.
+6. **Mundos completamente detallados**: Tierra, Luna y Marte; después se sumaron **Mercurio y Venus**.
 7. Para **Steam**, con **motor propio**, y que los cohetes puedan ser **gigantes**.
 8. **Más de 100 piezas distintas** para construir cohetes (meta: ~150), cada una con función real en la simulación.
 
 9. **Orden de entrega: V1 = modo libre. V2 = modo historia.** (decisión del dueño, reemplaza el orden anterior)
 10. El modo libre tiene un **área de construcción estilo Kerbal Space Program** y el cohete puede llevar **todo lo que
     lleva un cohete real**.
+11. **Estación Espacial Internacional**, acople, **reabastecer en el espacio** y **armar estaciones propias**; terreno con vida,
+    paracaídas de tela y animaciones.
 
 ## V1 — Modo libre (lo que se está construyendo ahora)
 
@@ -48,7 +50,7 @@ Este documento es la referencia de arquitectura: si algo del código contradice 
 con carga de propelente y secuencia real; vuelo con cámaras, telemetría, mapa orbital, nodos, autopiloto; fallas
 opcionales; caminar en primera persona por el centro espacial, la Luna y Marte; rovers y bases.
 
-**V2 — Modo historia.** Vecindario, trabajos, club, empresas y campaña (capítulos de abajo).
+**V2 — Modo historia.** Vecindario, trabajos, club, empresas y campaña (capítulos de abajo). Usa el mismo taller y el mismo vuelo.
 
 ## Convenciones
 
@@ -58,7 +60,7 @@ opcionales; caminar en primera persona por el centro espacial, la Luna y Marte; 
 - Todo lo posicional del mundo es `double`. Al GPU solo llegan `float` relativos a la cámara.
 - Marco de render = marco fijo al cuerpo enfocado. Profundidad invertida, 32F, plano lejano infinito.
 - Cubemaps con la convención de caras de OpenGL, muestreados con la dirección en el marco fijo al cuerpo.
-- Identificadores en inglés, comentarios y documentos en español. Textos del juego en ES y EN (`datos/textos.csv`).
+- Identificadores en inglés, comentarios y documentos en español. Textos del juego en español e inglés, escritos juntos en el código con `T("es", "en")` y de a pares `["es", "en"]` en los datos.
 
 ## Carpetas
 
@@ -99,6 +101,13 @@ opcionales; caminar en primera persona por el centro espacial, la Luna y Marte; 
 7. **La Luna** — sobrevuelo, órbita, alunizaje, base.
 8. **Marte** — ventana de transferencia, entrada, descenso, aterrizaje, ciudad. Después sigue abierto.
 
+**Cómo funciona.** Los datos están en `datos/historia/` (personajes, capítulos, trabajos, mejoras, empresas y contratos) y las reglas en
+`src/game/story.cpp`; las pantallas, en `storyui.cpp`. Un trabajo es una lista de objetivos medibles (`src/sim/goals.h`: altura, órbita, alunizaje,
+acople, trasvase, tripulación de vuelta...) que un `Tracker` va marcando durante el vuelo con los mismos datos de la física: no hay guiones
+que "hagan pasar" una misión. Cada pieza se compra o se desarrolla; cada vuelo cuesta lo que cuestan sus piezas y su propelente, y lo que
+vuelve entero se recupera. Hay deuda con límite, sueldos, reputación y contratos generados según lo que la empresa ya sabe hacer.
+Tres partidas (`partidas/historia1..3.json`), separadas del modo libre.
+
 La primera noche se ve un lanzamiento desde el patio; en el final, el propio cohete despega visto desde ese mismo patio.
 
 ## Catálogo de piezas (meta ~150)
@@ -124,6 +133,13 @@ Nada parece recién salido de fábrica, pero tampoco destruido ("usado, no destr
 `datos/sitios/*.json` dice qué malla va en qué lugar; lo escribe `herramientas/sitios.py` y lo dibuja `src/game/site.cpp`. Cada lugar trae el radio que se aplana del terreno, el punto donde apoya el cohete y la boca de la trinchera (por ahí sale el humo). Los papeles (`mesa`, `brazo`, `brazo_tripulacion`, `grua`, `valla`) le avisan al juego qué piezas se mueven.
 
 **Complejo 1** (cohetes de 1 a 5 m de diámetro, hasta unos 70 m de alto): cubierta a 7 m con trinchera de 10 × 23 m y deflector curvo, mesa de 5 m con cuatro mordazas y dos mástiles de servicio, torre de tramos de 10 m con ascensor, escalera y caños, tres brazos umbilicales y uno de tripulación, grúa giratoria, cuatro pararrayos de 122 m, cuatro torres de luces, diluvio, granja de tanques, torre de agua y cerco. La torre, los brazos y la mesa se acomodan solos al cohete: los tramos se apilan y la mesa se escala con el diámetro.
+
+## Estaciones, acople y reabastecimiento
+
+La estación es una nave más: un JSON en `datos/naves/iss.json` hecho con piezas `est_*` del catálogo, así que cualquiera puede armar la suya
+en el taller, subirla de a módulos y unirlos en órbita. El acople (`src/sim/acople.cpp`) mide distancia, velocidad y alineación de las bocas,
+hace captura y cierre, y a partir de ahí las dos naves son un solo cuerpo que se puede volver a separar. El propelente y la electricidad
+pasan entre tanques del mismo tipo. La Estación Espacial Internacional está en su órbita real (51,6°, unos 420 km).
 
 ## Extras pedidos (para más adelante)
 

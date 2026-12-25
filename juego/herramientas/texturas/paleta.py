@@ -232,7 +232,7 @@ iris_marron liso 4a2a16 1 .3 0 0 laca
 iris_claro liso 5f7f8c 1 .3 0 0 laca
 pelo_negro acero 1c1715 .25 1 0 1.2
 pelo_castano acero 4b2f1d .25 1 0 1.2
-pelo_rubio acero a67c48 .25 1 0 1.2
+algodon_celeste fibra_vidrio 93b3d1 .16 1.9 0 .8 tela
 pelo_canoso acero b8b3ab .25 1.1 0 1.2
 traje_blanco nylon ebe8e0 .2 1.35 0 .8 tela
 traje_gris nylon 8b8f94 .2 1.35 0 .8 tela

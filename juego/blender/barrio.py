@@ -473,6 +473,13 @@ def vereda(M):
         with M.uv(1, (M.rnd.random() * 4, M.rnd.random() * 4)): M.parche(a, b, c, d, m, 1.0, bd=.25)
         [M.cuad(p, q, (q[0], q[1], -.15), (p[0], p[1], -.15), m, n=nn, bd=.3) for p, q, nn in ((a, b, NF), (c, d, NA), (b, c, ND), (d, a, NI))] if M.q < 2 else [M.cuad(p, q, (q[0], q[1], -.15), (p[0], p[1], -.15), m, n=nn) for p, q, nn in ((a, b, NF), (c, d, NA))]
     z_ = lambda y: .128; grieta(M, (-3.2, -.75), (-2.3, .75), w=.018, f=lambda y: .112, vaiven=.1); grieta(M, (1.7, .7), (2.6, -.2), w=.018, f=lambda y: .112, vaiven=.1); [pastito(M, (-6.5 + i * w, -.75, .06), (-6.5 + i * w, .75, .06), 3, .1, .01) for i in (1, 3, 6)]; pastito(M, (-6.5, -.8, 0), (6.5, -.8, 0), 14, .15, .05); pastito(M, (-6.5, .8, 0), (6.5, .8, 0), 14, .15, .05); M.calco("humedad_0", (-1.0, .1, .11), (0, 0, 1), 1.0, sep=.006); M.calco("aceite_1", (4.0, 0, .11), (0, 0, 1), .5, sep=.006); M.calco("salpicadura_azul", (.5, -.3, .11), (0, 0, 1), .3, sep=.007)
+def vereda_esquina(M):
+    """Cuarto de vuelta de vereda (radio medio 2,55 m, centro en el origen, de +X a +Y) para unir dos veredas en una esquina."""
+    n = 4; k = 3 if M.q == 0 else 1; p = lambda r, t, z: (r * math.cos(t), r * math.sin(t), z)
+    for i in range(n):
+        a, b = [math.pi / 2 * (i + v) / n for v in (.012, .988)]; e = [M.rnd.uniform(0, .012) for _ in range(2)]
+        for j in range(k): t0, t1 = a + (b - a) * j / k, a + (b - a) * (j + 1) / k; q = [p(1.8, t0, .1 + e[0]), p(3.3, t0, .1 + e[1]), p(3.3, t1, .1 + e[1]), p(1.8, t1, .1 + e[0])]; M.cuad(*q, "hormigon", n=(0, 0, 1), uv=[(x + i * 1.3, y) for x, y, _ in q], bd=.25); [M.cuad(u, v, (v[0], v[1], -.15), (u[0], u[1], -.15), "hormigon", n=(s_ * math.cos(t0), s_ * math.sin(t0), 0), bd=.3) for u, v, s_ in ((q[0], q[3], -1), (q[1], q[2], 1))]
+    [pastito(M, p(r, .1 + i * .35, 0), p(r, .4 + i * .35, 0), 3, .14, .05) for r in (1.76, 3.36) for i in range(4)]
 def entrada_auto(M):
     """Entrada de auto de 5,2 m de ancho y 11 m de largo (de y = -11, en el cordon, a y = 0, en el garaje)."""
     n = 3; w = 2.6; h = 11 / 4
@@ -844,8 +851,8 @@ MODELOS = [
     Modelo("casa_f", lambda M: casa_c(M, "revestimiento_crema", "tejas", "madera_verde", "bloque_casa", 1430), 1.6, (.32, 1.3), muestras=40, semilla=22),
     Modelo("casa_g", lambda M: casa_d(M, "estuco_amarillo", "tejas_marrones", False, 1434), 1.6, (.32, 1.3), muestras=40, semilla=23),
     *[Modelo(n, f, .7, (.05, .25), muestras=32, semilla=31 + i) for i, (n, f) in enumerate((("cerco_tramo", cerco_tramo), ("cerco_tramo_b", cerco_tramo_b), ("cerco_poste", cerco_poste), ("cerco_puerta", cerco_puerta), ("cerco_largo", cerco_largo)))],
-    *[Modelo(n, f, .5, (.05, .4), muestras=24, semilla=41 + i) for i, (n, f) in enumerate((("calle_tramo", calle_tramo), ("calle_tramo_b", calle_tramo_b), ("calle_cruce", calle_cruce), ("calle_fondo", calle_fondo), ("vereda", vereda), ("entrada_auto", entrada_auto)))],
-    Modelo("galpon_chapa", galpon_chapa, .8, (.1, .4), muestras=32, semilla=51), Modelo("invernadero", invernadero, .8, (.1, .4), muestras=32, semilla=52),
+    *[Modelo(n, f, .5, (.05, .4), muestras=24, semilla=41 + i) for i, (n, f) in enumerate((("calle_tramo", calle_tramo), ("calle_tramo_b", calle_tramo_b), ("calle_cruce", calle_cruce), ("calle_fondo", calle_fondo), ("vereda", vereda), ("vereda_esquina", vereda_esquina), ("entrada_auto", entrada_auto)))],
+    Modelo("galpon_chapa", galpon_chapa, .8, (.1, .4), muestras=32, semilla=51), Modelo("invernadero_patio", invernadero, .8, (.1, .4), muestras=32, semilla=52),
     *[Modelo(n, f, .35, (.02, .12), muestras=32, semilla=61 + i) for i, (n, f) in enumerate((("parrilla", parrilla), ("mesa_picnic", mesa_picnic), ("silla_plegable", silla_plegable), ("silla_plegable_b", lambda M: silla_plegable(M, "plastico_viejo_naranja", "plastico_viejo_amarillo")), ("silla_jardin", lambda M: silla_jardin(M, (0, 0, 0))), ("tendedero", tendedero), ("manguera_rollo", manguera_rollo), ("tacho_basura", tacho_basura), ("tacho_basura_b", lambda M: tacho_basura(M, "plastico_viejo_gris")), ("bicicleta", bicicleta), ("cama_elastica", cama_elastica), ("pileta_inflable", pileta_inflable), ("cucha", cucha), ("buzon", buzon), ("buzon_b", lambda M: buzon(M, 1422, "pintura_blanca")), ("hidrante", hidrante), ("banco_exterior", banco_exterior), ("carretilla", carretilla), ("aro_basquet", aro_basquet), ("arco_futbol", arco_futbol), ("flamenco", flamenco), ("cartel_alto", cartel_alto), ("cartel_prohibido", cartel_prohibido), ("cartel_calle", cartel_calle)))],
     *[Modelo(n, f, .15, (.008, .05), muestras=32, semilla=91 + i, lod=1) for i, (n, f) in enumerate((("cubo_agua", cubo_agua), ("caja_herramientas", caja_herramientas), ("inflador", inflador), ("pelota", pelota), ("regador", regador)))],
     Modelo("pileta_casa", pileta_casa, .8, (.1, .4), muestras=24, semilla=101), Modelo("monticulo", monticulo, .8, (.1, .4), muestras=24, semilla=102),

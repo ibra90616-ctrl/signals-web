@@ -6,13 +6,14 @@ bool SiteDef::load(const std::string& n) {
     std::string txt, err; if (!fs::readText(fs::data("sitios/" + n + ".json"), txt)) { LOGW("falta el lugar %s", n.c_str()); return false; } Json j; if (!Json::parse(txt, j, &err)) { LOGE("sitios/%s.json: %s", n.c_str(), err.c_str()); return false; }
     id = j["id"].str(); for (int i = 0; i < 2; i++) name[i] = j["nombre"][i].str(); r1 = j["plano"][(size_t)0].num(100); r2 = j["plano"][1].num(250); stand = toVec3(j["apoyo"]); pit = toVec3(j["foso"]); pitYaw = j["foso"][3].num(-90) * DEG; pieces.clear();
     for (auto& k : j["piezas"].arr()) { SitePiece p; p.mesh = k[(size_t)0].str(); p.p = dvec3(k[1].num(), k[2].num(), k[3].num()); p.yaw = k[4].num() * DEG; p.role = k[5].str(); const Mesh* m = MeshLib::get().find(p.mesh); if (!m) { LOGW("%s: falta la malla %s", n.c_str(), p.mesh.c_str()); continue; } p.id = m->id; pieces.push_back(std::move(p)); }
-    people.clear(); for (auto& k : j["gente"].arr()) people.push_back({k[(size_t)0].num(), k[1].num(), k[2].num() * DEG}); return true;
+    people.clear(); for (auto& k : j["gente"].arr()) people.push_back({k[(size_t)0].num(), k[1].num(), k[2].num() * DEG});
+    soil.clear(); for (auto& k : j["suelo"].arr()) { std::string t = k[(size_t)0].str(); soil.push_back({t == "grava" ? 1 : t == "tierra" ? 2 : t == "regolito" ? 3 : 4, k[1].num(), k[2].num(), k[3].num(), k[4].num()}); } bare.clear(); for (auto& k : j["sin_pasto"].arr()) bare.push_back(vec4((float)k[(size_t)0].num(), (float)k[1].num(), (float)k[2].num(), (float)k[3].num())); return true;
 }
 SiteFrame siteFrame(BodyId b, double lat, double lon, double yaw, double flat1, double flat2) {
     auto& T = Terrain::get(); T.load(b); if (flat1 > 0) { struct F { BodyId b; double la, lo, r; }; static std::vector<F> hechos; bool ya = false; for (auto& k : hechos) ya |= k.b == b && std::fabs(k.la - lat) < 1e-9 && std::fabs(k.lo - lon) < 1e-9 && k.r >= flat1; if (!ya) { hechos.push_back({b, lat, lon, flat1}); T.addFlat(b, lat, lon, flat1, flat2); } } dvec3 d = geoDir(lat, lon); SiteFrame f; f.o = d * (body(b).radius + T.surfaceAlt(b, d)); dmat3 E = enuBasis(d); f.B = E * toMat3(dquat::axisAngle({0, 0, 1}, yaw)); f.q = fromMat3(f.B); return f;
 }
 void drawSite(Renderer& R, const SiteDef& s, const SiteFrame& f, const SiteState& st, u64 key0) {
-    auto& M = MeshLib::get(); size_t i = 0;
+    auto& M = MeshLib::get(); size_t i = 0; for (auto& g : s.soil) R.add(GroundMark{f.at({g.x, g.y, 0}), (float)g.r1, (float)g.r2, g.type});
     for (auto& p : s.pieces) {
         double yaw = p.yaw; if (p.role == "brazo") yaw += st.arms * 1.35; else if (p.role == "brazo_tripulacion") yaw += (st.crewArm - 1) * 1.5; else if (p.role == "grua") yaw += st.crane;
         dquat q = f.q * dquat::axisAngle({0, 0, 1}, yaw); const Mesh& me = M.at(p.id); MeshDraw d; d.mesh = p.id; d.pos = f.at(p.p); d.rot = quat(q); d.skin.wear = .5f; d.seed = (float)hash01(hash3((int)(p.p.x * 10), (int)(p.p.y * 10), (int)(p.p.z * 10))); d.key = key0 + 16 * i++; R.add(d); int kid = 0;

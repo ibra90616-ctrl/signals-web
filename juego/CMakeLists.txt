@@ -41,6 +41,9 @@ target_link_libraries(vistas PRIVATE ignis_motor)
 # Sonidos, temas y escenas a WAV sin placa de sonido, con mediciones
 add_executable(sonidos EXCLUDE_FROM_ALL src/tools/sonidos.cpp)
 target_link_libraries(sonidos PRIVATE ignis_motor)
+# La historia entera sin dibujar: piezas, plata y capitulos
+add_executable(prueba_historia EXCLUDE_FROM_ALL src/tools/prueba_historia.cpp)
+target_link_libraries(prueba_historia PRIVATE ignis_motor)
 set_source_files_properties(src/gfx/device.cpp PROPERTIES COMPILE_OPTIONS "-Wno-unused-function;-Wno-missing-field-initializers")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   target_link_options(delpatioamarte PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)

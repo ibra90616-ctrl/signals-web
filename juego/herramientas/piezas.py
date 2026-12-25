@@ -296,9 +296,31 @@ P("riel_lanzamiento", "Riel de lanzamiento", "Launch rail", A, "lanzador", 2, 1,
 P("abrazadera", "Brazo de sujeción con umbilical", "Hold-down clamp with umbilical", A, "abrazadera", 3, [.3, 8, 1.2], [1, 60, 6], 4000, 100000, 1500, 40, rad=1)
 P("mastil_umbilical", "Mástil umbilical", "Umbilical mast", A, "abrazadera", 3, [.5, 10, 2], [5, 150, 30], 40000, 900000, 1200, 40, rad=1, mastil=1)
 
+# ===== ESTACION ESPACIAL =====
+# caras = puertos laterales [altura m, azimut grados, radio m, diametro m] con las medidas por defecto; seis=1 da cuatro a media altura.
+A = "estacion"
+P("est_servicio", "Módulo de servicio", "Service module", A, "habitat", 5, [3.75, 4.55, 4.15], [11.8, 14.4, 13.1], 21500, 420000000, 550, 10, trip=3, dias=180, bat=60, caras=[[11.72, 0, 1.3, 1.5], [11.72, 180, 1.3, 1.5]])
+P("est_carga", "Módulo de carga", "Cargo block", A, "habitat", 4, [3.7, 4.5, 4.1], [11.3, 13.9, 12.6], 20500, 260000000, 550, 10, trip=0, dias=60, bat=30, caras=[[11.3, 0, 1.3, 1.5]])
+P("est_nodo", "Nodo de seis puertos", "Six-port node", A, "habitat", 5, [4.05, 4.95, 4.5], [5.4, 7.3, 6.7], 15500, 240000000, 500, 10, trip=4, dias=60, bat=20, seis=1)
+P("est_laboratorio", "Laboratorio orbital", "Orbital laboratory", A, "habitat", 5, [3.85, 4.75, 4.3], [6.8, 9.4, 8.5], 19500, 380000000, 500, 10, trip=2, dias=90, ciencia=1, bat=30)
+P("est_lab_grande", "Laboratorio grande con plataforma", "Large laboratory with porch", A, "habitat", 5, [3.95, 4.85, 4.4], [10.1, 12.3, 11.2], 22000, 520000000, 500, 10, trip=2, dias=90, ciencia=2, bat=40, caras=[[3.1, 0, 2.2, 2.2]])
+P("est_logistica", "Módulo logístico", "Logistics module", A, "habitat", 4, [3.95, 4.85, 4.4], [3.8, 7.1, 4.2], 7200, 110000000, 500, 10, trip=0, dias=120, bat=10)
+P("est_cupula", "Cúpula de siete ventanas", "Seven-window cupola", A, "habitat", 5, [2.65, 3.25, 2.95], [1.35, 1.65, 1.5], 1880, 70000000, 500, 9, rad=2, trip=1, dias=5)
+P("est_esclusa", "Esclusa de dos cámaras", "Two-chamber airlock", A, "esclusa", 5, [3.6, 4.4, 4], [4.95, 6.05, 5.5], 8900, 190000000, 500, 10)
+P("est_adaptador", "Adaptador presurizado", "Pressurized adapter", A, "estructura", 4, [2.15, 2.65, 2.4], [1.7, 2.1, 1.9], 1450, 40000000, 500, 11, d2=1.4)
+P("est_viga", "Viga de estación equipada", "Outfitted station truss", A, "estructura", 5, [4.1, 5.1, 4.6], [12.3, 15.1, 13.7], 13800, 300000000, 600, 12)
+P("est_viga_centro", "Viga central de estación", "Central station truss", A, "estructura", 5, [4.1, 5.1, 4.6], [12, 14.8, 13.4], 13900, 320000000, 600, 12)
+P("est_junta_solar", "Viga con junta solar y baterías", "Truss with solar joint and batteries", A, "estructura", 5, [4.1, 5.1, 4.6], [12.3, 15.1, 13.7], 16400, 390000000, 600, 12, bat=86)
+P("est_ala_solar", "Ala solar de estación", "Station solar wing", A, "panel", 5, [10.4, 12.8, 11.6], [.9, 1.1, 1], 1100, 90000000, 420, 6, rad=1, efi=.11, rollo=26, prof=.2)
+P("est_radiador", "Radiador de estación", "Station radiator", A, "radiador", 5, [2.6, 3.2, 2.9], [9.4, 11.4, 10.4], 3400, 60000000, 600, 6, rad=1, alas=8, prof=.45)
+P("est_brazo", "Brazo robótico de 17 m", "17 m robotic arm", A, "estructura", 5, [6.8, 8.4, 7.6], [.9, 1.1, 1], 1800, 250000000, 450, 10, rad=1, brazo=1, prof=.2)
+P("est_deposito", "Depósito orbital de propelente", "Orbital propellant depot", A, "tanque", 5, [3.8, 4.6, 4.2], [8.1, 9.9, 9], 0, 0, 480, 8, mat="al2219", domos="elipse", aislado=1)
+P("est_remolcador", "Remolcador de estación", "Station tug", A, "tanque", 5, [2.35, 2.85, 2.6], [2.9, 3.5, 3.2], 0, 0, 550, 10, mat="al2219", domos="elipse", prop="mmh_nto", diafragma=1, F=.49, isp=300, tob=16)
+P("est_plataforma", "Plataforma exterior con repuestos", "External spares platform", A, "estructura", 5, [3.05, 3.75, 3.4], [3.9, 4.7, 4.3], 5200, 60000000, 500, 10, rad=1, prof=.5)
+
 CAT = [("agua", "Agua y patio", "Water & backyard"), ("modelismo", "Modelismo", "Model rocketry"), ("potencia", "Alta potencia", "High power"), ("tripulacion", "Tripulación", "Crew"), ("avionica", "Aviónica", "Avionics"), ("tanques", "Tanques", "Tanks"), ("motores", "Motores", "Engines"),
        ("solidos", "Sólidos", "Solids"), ("narices", "Narices y cofias", "Noses & fairings"), ("estructura", "Estructura", "Structure"), ("separacion", "Separación", "Separation"), ("control", "Control", "Control"), ("energia", "Energía y calor", "Power & thermal"),
-       ("aterrizaje", "Recuperación", "Recovery"), ("cargas", "Cargas útiles", "Payloads"), ("tierra", "Tierra", "Ground")]
+       ("aterrizaje", "Recuperación", "Recovery"), ("cargas", "Cargas útiles", "Payloads"), ("tierra", "Tierra", "Ground"), ("estacion", "Estación espacial", "Space station")]
 if __name__ == "__main__":
     R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "datos"); cats = [c[0] for c in CAT]
     for e in L: assert e["cat"] in cats, e["id"]

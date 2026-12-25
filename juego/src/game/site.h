@@ -4,9 +4,11 @@
 namespace ig {
 
 struct SitePiece { std::string mesh, role; int id = -1; dvec3 p; double yaw = 0; };      // yaw en radianes; papel: mesa, brazo, grua, valla...
+struct SiteSoil { int type; double x, y, r1, r2; };                                       // mancha de suelo: 1 grava, 2 tierra, 3 regolito, 4 pasto; plena hasta r1 y se pierde en r2
 struct SiteDef {
     std::string id, name[2]; double r1 = 100, r2 = 250; dvec3 stand, pit; double pitYaw = 0;   // stand: donde apoya el cohete; pit: boca de la trinchera y rumbo de salida
     std::vector<SitePiece> pieces; std::vector<dvec3> people;                               // people: x, y y rumbo (radianes) donde se para la gente a mirar
+    std::vector<SiteSoil> soil; std::vector<vec4> bare;                                     // bare: rectangulos x0,y0,x1,y1 donde no crece nada
     bool load(const std::string& id);
 };
 // Marco de un lugar sobre un planeta (ejes X este, Y norte, Z arriba, girados 'yaw').

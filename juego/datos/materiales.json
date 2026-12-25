@@ -229,7 +229,7 @@
 "iris_claro":{"capa": "liso", "color": "5f7f8c", "tam": 1.0, "rug": 0.3, "metal": 0.0, "relieve": 0.0, "marcas": ["laca"]},
 "pelo_negro":{"capa": "acero", "color": "1c1715", "tam": 0.25, "rug": 1.0, "metal": 0.0, "relieve": 1.2},
 "pelo_castano":{"capa": "acero", "color": "4b2f1d", "tam": 0.25, "rug": 1.0, "metal": 0.0, "relieve": 1.2},
-"pelo_rubio":{"capa": "acero", "color": "a67c48", "tam": 0.25, "rug": 1.0, "metal": 0.0, "relieve": 1.2},
+"algodon_celeste":{"capa": "fibra_vidrio", "color": "93b3d1", "tam": 0.16, "rug": 1.9, "metal": 0.0, "relieve": 0.8, "marcas": ["tela"], "vejez": 6},
 "pelo_canoso":{"capa": "acero", "color": "b8b3ab", "tam": 0.25, "rug": 1.1, "metal": 0.0, "relieve": 1.2},
 "traje_blanco":{"capa": "nylon", "color": "ebe8e0", "tam": 0.2, "rug": 1.35, "metal": 0.0, "relieve": 0.8, "marcas": ["tela"], "vejez": 6},
 "traje_gris":{"capa": "nylon", "color": "8b8f94", "tam": 0.2, "rug": 1.35, "metal": 0.0, "relieve": 0.8, "marcas": ["tela"], "vejez": 6},
