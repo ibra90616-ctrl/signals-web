@@ -100,6 +100,7 @@ void MapView::Impl::exec() {
 void MapView::Impl::warpTo(double t) { if (std::isfinite(t) && t > W.t + 2) { nav.warpTo = t; W.paused = false; } }
 void MapView::Impl::quick(int k) {
     recalc(true); BodyId b; double t; dvec3 r, v, a, w; if (!canEdit() || !chain(b, t, r, v)) { A.sound(Snd::UiError, .5f); return; } double lead = ap.nodes.empty() ? 20 : 1; kepler(body(b).mu, r, v, lead, a, w); t += lead; Maneuver m;
+    if (k == 5) { std::vector<Maneuver> g; if (ap.nodes.size() > 7 || !planGeo(b, t, a, w, g) || g.size() < 2) { A.toast(T("Hace falta una órbita baja, cerrada y casi redonda", "It takes a low, closed and nearly round orbit"), "info", th::warn, 5); A.sound(Snd::UiError, .5f); return; } int s = addNode(g[0].t, g[0].dv); if (s >= 0) { addNode(g[1].t, g[1].dv); sel = s; } return; }
     if (k < 2) m = planCircularize(b, t, a, w, k == 0); else if (k == 2) { Aim g = aimNow(); dvec3 x, y; if (!g.k || g.c != b || !refState(g, t, x, y)) return; m = planMatchPlane(b, t, a, w, cross(x, y)); } else m = planChangeAlt(b, t, a, w, k == 4, qAlt); if (!std::isfinite(m.t + length2(m.dv))) { A.sound(Snd::UiError, .5f); return; } if (length(m.dv) < .02) { A.toast(T("No hace falta: ya está así", "Not needed: it's already like that"), "circle-check", th::ok); return; } addNode(m.t, m.dv);
 }
 
