@@ -13,19 +13,20 @@ public:
     void setBody(BodyId b);
     BodyId body() const { return body_; }
     // Elige los trozos visibles. wait: genera todo lo necesario antes de volver (capturas y cargas).
-    void update(const dvec3& cam, double kLod, bool wait);
+    // fwd y cono (rad): fuera de lo que mira la camara alcanza con menos detalle.
+    void update(const dvec3& cam, const dvec3& fwd, double cone, double kLod, bool wait);
     // Sube matrices/instancias y deja la lista lista para dibujar.
     void prepare(const dvec3& cam);
     void draw(const vec4 planes[6], int nPlanes) const;      // con el programa ya activo
     void bindColor(int unit) const; vec3 averageColor(const dvec3& dir) const;
     bool colorReady() const { return colorOk_; }
-    int visible() const { return (int)vis_.size(); } int pending() const { return inFlight_.load(); }
+    int visible() const { return (int)vis_.size(); } double fit() const { return fit_; } int freeSlots() const { return (int)freeSlots_.size(); } int pending() const { return inFlight_.load(); }
     void pollUploads(int maxN);
     static constexpr int N = 64, V = (N + 1) * (N + 1) + 4 * (N + 1);
     void destroy();
 private:
     struct Ready { int node; u32 gen; std::vector<TV> v; double hmin, hmax, radius; dvec3 center; double alt; };
-    BodyId body_ = NO_BODY; u32 gen_ = 0; std::vector<Node> nodes_; std::vector<int> freeSlots_; int maxLevel_ = 18, slots_ = 0; u64 frame_ = 0; double k_ = 1.6;
+    BodyId body_ = NO_BODY; u32 gen_ = 0; std::vector<Node> nodes_; std::vector<int> freeSlots_; int maxLevel_ = 18, slots_ = 0; u64 frame_ = 0; double k_ = 1.6, fit_ = 1, cone_ = PI; dvec3 fwd_; bool full_ = false;   // fit_: baja sola si no alcanzan los lugares
     Buffer vb_, ib_, inst_, ids_; mutable Buffer cmd_; GLuint vao_ = 0; int idxCount_ = 0; std::vector<int> vis_; std::mutex m_; std::vector<Ready> done_; std::atomic<int> inFlight_{0};
     Texture color_; std::atomic<int> colorState_{0}; bool colorOk_ = false; std::vector<std::vector<u8>> colorData_; std::vector<u8> avg_; int avgN_ = 0; std::vector<vec4> sph_;
     void request(int n); void select(int n, const dvec3& cam, std::vector<std::pair<double, int>>& want); void split(int n); static Ready build(BodyId b, Node nd, int id, u32 gen); void evict(); void loadColor(BodyId b);

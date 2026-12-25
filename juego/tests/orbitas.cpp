@@ -1,0 +1,21 @@
+#include "prueba.h"
+#include "sim/orbit.h"
+using namespace ig;
+PRUEBA(orbita_kepler) {
+    const double mu = body(EARTH).mu, R = body(EARTH).radius; dvec3 r(R + 420e3, 0, 0), v(0, circularV(mu, R + 420e3) * std::cos(.9), circularV(mu, R + 420e3) * std::sin(.9)); Elements o = elements(mu, r, v); INFO("420 km: periodo %.2f min, %.0f m/s", o.period / 60, length(v)); CERCA(o.period / 60, 92.8, .15); CERCA(length(v), 7660, 12);
+    CERCA(std::cbrt(mu * sqr(86164.0905 / TAU)) / 1000, 42164.2, .5); // geoestacionaria
+    Rng g(3); double er = 0, ev = 0, ee = 0; for (int i = 0; i < 400; i++) { dvec3 a = g.dir() * g.range(6.6e6, 4e8), b = g.dir() * (std::sqrt(2 * mu / length(a)) * g.range(.2, 1.9)); double dt = g.range(-3e5, 3e5); dvec3 c, d, e, f; SI(kepler(mu, a, b, dt, c, d)); SI(kepler(mu, c, d, -dt, e, f)); double k = length(e - a) / length(a), sens = 1 + length(a) / maxv(1., elements(mu, a, b).rp) * 1e-3; if (k / sens > er) er = k / sens; ev = maxv(ev, length(f - b) / length(b) / sens); double E0 = dot(b, b) / 2 - mu / length(a), E1 = dot(d, d) / 2 - mu / length(c); ee = maxv(ee, std::fabs(E1 - E0) / (mu / minv(length(a), length(c)))); }
+    INFO("ida y vuelta: posicion %.1e, velocidad %.1e, energia %.1e", er, ev, ee); SI(er < 1e-5); SI(ee < 1e-8);
+    for (int i = 0; i < 200; i++) { Elements q; q.e = i < 100 ? g.range(0, .95) : g.range(1.05, 4); q.a = q.e < 1 ? g.range(7e6, 1e8) : -g.range(7e6, 1e8); q.inc = g.range(.01, PI - .01); q.raan = g.range(0, TAU); q.argp = g.range(0, TAU); double lim = q.e < 1 ? PI : std::acos(-1 / q.e) * .95; q.nu = g.range(-lim, lim); dvec3 a, b; fromElements(mu, q, a, b); Elements z = elements(mu, a, b); if (std::fabs(z.a / q.a - 1) > 1e-6 || std::fabs(z.e - q.e) > 1e-6 || std::fabs(wrapPi(z.nu - q.nu)) > 1e-6 || std::fabs(wrapPi(z.raan - q.raan)) > 1e-6 || std::fabs(wrapPi(z.argp - q.argp)) > 1e-5) { gFallos++; printf("    FALLO elementos %d\n", i); break; } }
+    gChequeos++;
+}
+PRUEBA(orbita_lambert) {
+    const double mu = body(SUN).mu; dvec3 v1, v2, r2, w; Rng g(9); int n = 0; double er = 0; for (int i = 0; i < 300; i++) { dvec3 a = g.dir() * g.range(1e11, 3e11), b = g.dir() * g.range(1e11, 3e11), nn(0, 0, 1); double tof = g.range(60, 500) * 86400; if (!lambert(mu, a, b, tof, nn, v1, v2)) continue; n++; kepler(mu, a, v1, tof, r2, w); er = maxv(er, length(r2 - b) / length(b)); } INFO("Lambert: %d de 300 resueltos, error maximo %.1e", n, er); SI(n > 295); SI(er < 1e-6);
+    // Ventana a Marte de 2026: salida y llegada minimas conocidas (C3 ~ 9 a 12 km2/s2, ~ 280 a 320 dias)
+    double best = 1e9, bs = 0, bt = 0; for (int d = 0; d < 120; d += 4) for (int f = 180; f < 400; f += 8) { double t = dateToTime({2026, 9, 15, 0, 0, 0}) + d * 86400., T = f * 86400.; if (!lambert(mu, bodyPos(EARTH, t), bodyPos(MARS, t + T), T, {0, 0, 1}, v1, v2)) continue; double c3 = length2(v1 - bodyVel(EARTH, t)) / 1e6; if (c3 < best) best = c3, bs = t, bt = f; } INFO("Marte 2026: C3 %.1f km2/s2 saliendo %s, viaje de %.0f dias", best, dateStr(bs).c_str(), bt); SI(best > 7.5 && best < 13); Date dd = timeToDate(bs); SI(dd.y == 2026 && dd.mo >= 10 && dd.mo <= 12);
+}
+PRUEBA(orbita_luna) { // transferencia a la Luna: apogeo alto y encuentro
+    const double mu = body(EARTH).mu, r = body(EARTH).radius + 185e3; double t0 = dateToTime({2027, 5, 1, 0, 0, 0}), dv = std::sqrt(mu * (2 / r - 2 / (r + 3.9e8))) - circularV(mu, r); INFO("inyeccion translunar: %.0f m/s", dv); CERCA(dv, 3135, 25);
+    bool hit = false; for (int k = 0; k < 72 && !hit; k++) { dvec3 m, w; bodyRel(MOON, t0 + 3.1 * 86400, m, w); dvec3 n = normalize(cross(m, w)), u = normalize(m); double a = PI + (k - 36) * .01; dvec3 p = u * std::cos(a) + cross(n, u) * std::sin(a); auto L = predict(EARTH, t0, p * r, cross(n, p) * (circularV(mu, r) + dv + 8), {}, 6, 12 * 86400.); if (L[0].end == LegEnd::Encounter) { hit = true; INFO("encuentro con la Luna a los %.2f dias, %zu tramos", (L[0].t1 - t0) / 86400, L.size()); SI(L.size() >= 2 && L[1].body == MOON); CERCA((L[0].t1 - t0) / 86400, 2.6, 1.); } } SI(hit);
+    dvec3 a(1.2e7, 3e6, 1e6), b(1e3, 7e3, 2e2), c = a, d = b; rebase(EARTH, SUN, t0, c, d); SI(soiAt(SUN, t0, c) == EARTH); rebase(SUN, EARTH, t0, c, d); CERCA(length(c - a), 0, 1e-3);
+}
