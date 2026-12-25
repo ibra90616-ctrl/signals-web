@@ -9,7 +9,7 @@ enum class Mk : u8 { Ap, Pe, Air, Hit, Enter, Leave, An, Dn, Near };
 struct MarkX { Mk k = Mk::Ap; int leg = 0; double t = 0, nu = 0, alt = 0, v = 0, x = 0; BodyId to = NO_BODY; dvec3 p, q, dir; bool plan = false; };   // v: velocidad (Near: relativa); x: angulo entre planos o distancia; p: lugar respecto del astro del tramo; q: donde esta el objetivo; dir: lugar del choque en el marco fijo
 struct Aim { int k = 0; u32 ship = 0; BodyId b = NO_BODY, c = NO_BODY; double t = 0; dvec3 r, v; bool same(const Aim& o) const { return k == o.k && ship == o.ship && b == o.b && c == o.c; } };                      // objetivo; k: 1 astro b, 2 nave que gira alrededor de c
 struct Calc { u32 ship = 0; BodyId b = EARTH; double t = 0; dvec3 r, v; std::vector<Maneuver> mv; Aim aim; bool track = false; mapa::Course c; std::vector<MarkX> mk; std::vector<dvec3> path; };                  // lo que calcula el otro hilo; path: traza sobre el suelo (marco fijo)
-struct Trip { mapa::TripReq q; mapa::TripMap map; bool ok = false, planOk = false; std::atomic<bool> done{false}, stop{false}, planBusy{false}, planDone{false}; std::atomic<float> prog{0}; mapa::TripPlan plan; };
+struct Trip { mapa::TripReq q; mapa::TripMap map; bool ok = false, planOk = false; std::atomic<bool> done{false}, stop{false}, planBusy{false}, planDone{false}; std::atomic<float> prog{0}; mapa::TripPlan plan; bool solo = false; };
 struct Meeting { bool ok = false; std::atomic<bool> done{false}; mapa::Meet m; };
 
 enum class Pk : u8 { None, Orbit, Mark, Node, Ship, Body, Place, Ground };
@@ -30,7 +30,7 @@ struct MapView::Impl {
     // ---- maniobras ----
     int sel = -1, grab = 0, hotH = 0, step = 1; bool rot = false; vec2 grabM, grabD; dvec3 grabV; double grabT = 0, holdT = 0; bool canEdit() const; int addNode(double t, const dvec3& dv = dvec3(0)); void delNode(int i); void setTime(int i, double t); bool chain(BodyId& b, double& t, dvec3& r, dvec3& v) const; void exec(); void warpTo(double t); void quick(int k);
     // ---- viajes ----
-    std::shared_ptr<Trip> trip; bool tripOpen = false, brake = true, texOk = false, chainTrip = false, tFree = true; int ti = -1, tj = -1; double tAlt = 0; Texture tex; float cLo = 0, cHi = 1; void planTrip(BodyId to); void tripTex(); void tripMake(bool best); void tripPoll(); void fix(); void pickBest(bool soon);
+    std::shared_ptr<Trip> trip; bool tripOpen = false, brake = true, texOk = false, chainTrip = false, tFree = true; int ti = -1, tj = -1; double tAlt = 0; Texture tex; float cLo = 0, cHi = 1; void planTrip(BodyId to); void tripTex(); void tripMake(bool best, bool solo = false); void solo(); void tripPoll(); void fix(); void pickBest(bool soon);
     std::shared_ptr<Meeting> meetJob; bool hurry = false; void planMeet();
     // ---- dibujo y raton ----
     mapa::Spots spots; Pick hov, cand, menu; bool menuOn = false, press = false, moved = false, track = false; vec2 pressAt, menuAt, clickM; double clickT = -9, qAlt = 0, now_ = 0; BodyId qB = NO_BODY, nodeB = NO_BODY, homeB = NO_BODY; std::vector<mapa::Trace> tr; mapa::Trace tmp; std::vector<mapa::Ball> balls; BodyId big = NO_BODY;                                           // big: el astro grande de la vista, sobre el que se puede elegir un lugar

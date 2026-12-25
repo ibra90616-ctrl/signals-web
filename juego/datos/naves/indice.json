@@ -693,5 +693,329 @@
    "g": 4,
    "q": 30
   }
+ },
+ {
+  "id": "luna_sobrevuelo",
+  "name": ["Vuelta al Perro","Around the Block"],
+  "desc": ["Sale, mira y sigue de largo. La segunda etapa la empuja hasta la Luna con lo que le sobra; recién ahí soltá la sonda con la próxima etapa. Su motorcito es solo para corregir el rumbo.","Out for a stroll, one good look and off it goes. The second stage pushes it to the Moon with leftover propellant; only then release the probe with the next stage. Its little engine is just for trimming the course."],
+  "cat": "luna",
+  "lugar": "complejo",
+  "trabajos": ["cara"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "luna"
+  },
+  "medido": {
+   "masa": 547726.97160000005,
+   "largo": 69.200000000000003,
+   "piezas": 55,
+   "costo": 30747953,
+   "dv": 17039,
+   "orbita": 199,
+   "inc": 28.600000000000001,
+   "sobra": 24809,
+   "dvOrbita": 7869,
+   "subida": 472,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "luna_orbita",
+  "name": ["Calesita","Merry-Go-Round"],
+  "desc": ["Da vueltas y vueltas y no se marea nadie. Después de salir hacia la Luna soltá la sonda y abrile los paneles; al llegar, frena sola con su motor.","Round and round, and nobody gets dizzy. Once it is on its way to the Moon, release the probe and open its panels; on arrival it brakes with its own engine."],
+  "cat": "luna",
+  "lugar": "complejo",
+  "trabajos": ["vueltas"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "luna"
+  },
+  "medido": {
+   "masa": 548280.8835,
+   "largo": 70,
+   "piezas": 57,
+   "costo": 35806483,
+   "dv": 17160,
+   "orbita": 199,
+   "inc": 28.600000000000001,
+   "sobra": 24739,
+   "dvOrbita": 7997,
+   "subida": 473,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "luna_alunizador",
+  "name": ["Pie de Plomo","Tiptoe"],
+  "desc": ["Baja despacito y apoya las cuatro patas sin despertar a nadie. Los mismos cuatro motores frenan al llegar a la Luna y la sostienen hasta el suelo, y hay un solo tanque para todo: no lo gastes en paseos.","It tiptoes down and sets all four feet without waking anyone. The same four engines brake at the Moon and hold it up all the way to the ground, on a single tank: don't waste it on detours."],
+  "cat": "luna",
+  "lugar": "complejo",
+  "trabajos": ["posarse"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "luna"
+  },
+  "medido": {
+   "masa": 551444.47100000002,
+   "largo": 71.400000000000006,
+   "piezas": 67,
+   "costo": 51710571,
+   "dv": 17159,
+   "orbita": 200,
+   "inc": 28.600000000000001,
+   "sobra": 24432,
+   "dvOrbita": 7992,
+   "subida": 481,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "luna_tripulada",
+  "name": ["Medialuna","Croissant"],
+  "desc": ["Dos personas, una ventana y ningún acople: baja con todo puesto. Para volver, la próxima etapa deja las patas en la Luna y enciende el motor de arriba. Antes de entrar en la atmósfera soltá ese motor, poné el escudo adelante y armá los paracaídas.","Two people, one window and no docking: it lands with everything on. To come home, the next stage leaves the legs on the Moon and lights the upper engine. Before hitting the atmosphere, drop that engine, turn the shield forward and arm the parachutes."],
+  "cat": "luna",
+  "lugar": "gigantes",
+  "trabajos": ["pisar"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "luna"
+  },
+  "medido": {
+   "masa": 2902872.3838,
+   "largo": 94.799999999999997,
+   "piezas": 69,
+   "costo": 264704263,
+   "dv": 19609,
+   "orbita": 200,
+   "inc": 26,
+   "sobra": 111622,
+   "dvOrbita": 10291,
+   "subida": 605,
+   "g": 5.2000000000000002,
+   "q": 28
+  }
+ },
+ {
+  "id": "luna_rover",
+  "name": ["Remís","Minicab"],
+  "desc": ["El auto viaja colgado panza abajo entre las patas y lleva la computadora: maneja él desde antes de salir. Con todo quieto en el suelo, la última etapa lo suelta y sale rodando. Allá se pesa la sexta parte: esquivá los pozos, porque uno tomado a fondo te deja con las ruedas para arriba.","The car hangs between the legs and carries the computer, so it does the driving from before liftoff. With everything still on the ground, the last stage lets it go and off it rolls. Up there you weigh a sixth: steer around the potholes, because one taken flat out leaves you with your wheels in the air."],
+  "cat": "luna",
+  "lugar": "complejo",
+  "trabajos": ["pasear"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "luna"
+  },
+  "medido": {
+   "masa": 555022.80740000005,
+   "largo": 74,
+   "piezas": 67,
+   "costo": 106937372,
+   "dv": 16356,
+   "orbita": 199,
+   "inc": 28.600000000000001,
+   "sobra": 23593,
+   "dvOrbita": 7165,
+   "subida": 489,
+   "g": 4,
+   "q": 30
+  }
+ },
+ {
+  "id": "luna_base",
+  "name": ["Casa Quinta","Weekend House"],
+  "desc": ["Dos plantas, reactor en la terraza y vista al mar de la Tranquilidad. La gente viaja en la planta baja. Aluniza igual que la Medialuna, con los mismos dos motores, pero se queda: no lleva con qué volver. El reactor da luz toda la noche, que allá dura catorce días.","Two floors, a reactor on the roof and a view of the Sea of Tranquility. The crew rides on the ground floor. It lands just like the Croissant, on the same two engines, but it stays: there is nothing aboard to come home with. The reactor keeps the lights on all night, and nights up there last fourteen days."],
+  "cat": "luna",
+  "lugar": "gigantes",
+  "trabajos": ["baselunar"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "luna"
+  },
+  "medido": {
+   "masa": 2907736.6738,
+   "largo": 92.299999999999997,
+   "piezas": 66,
+   "costo": 417020633,
+   "dv": 16216,
+   "orbita": 200,
+   "inc": 26,
+   "sobra": 106087,
+   "dvOrbita": 6898,
+   "subida": 618,
+   "g": 5.0999999999999996,
+   "q": 28
+  }
+ },
+ {
+  "id": "marte_sonda",
+  "name": ["Chusma","Nosy Neighbor"],
+  "desc": ["Se asoma a la ventana del vecino y después cuenta todo. La fecha buena llega cada dos años: esperala en órbita con los paneles abiertos o dejá pasar los días en el libro de cuentas. Después de la salida tocá \"etapa\" para soltar el lanzador; al llegar, pedile al piloto que deje la órbita circular.","It peeks through the neighbor's window and then tells everything. The good date comes every two years: wait for it in orbit with the panels open, or let the days go by in the ledger. After the departure burn press \"stage\" to drop the launcher; on arrival, ask the autopilot to circularize the orbit."],
+  "cat": "marte",
+  "lugar": "complejo",
+  "trabajos": ["rojo2"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "marte"
+  },
+  "medido": {
+   "masa": 549936.7206,
+   "largo": 70.400000000000006,
+   "piezas": 63,
+   "costo": 50105637,
+   "dv": 17552,
+   "orbita": 199,
+   "inc": 28.600000000000001,
+   "sobra": 24800,
+   "dvOrbita": 8409,
+   "subida": 476,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "marte_aterrizador",
+  "name": ["Puntada","Stitch"],
+  "desc": ["La parte de abajo viaja y frena para quedar en órbita; la de arriba baja. Ya en órbita de Marte tocá \"etapa\": suelta la de abajo y deja armado el paracaídas, que se abre solo. Después pedí el aterrizaje automático y no toques nada: con el piloto alcanza.","The lower part travels and brakes into orbit; the upper one lands. Once in Mars orbit press \"stage\": it drops the lower part and arms the parachute, which opens by itself. Then ask for the automatic landing and hands off: the autopilot is enough."],
+  "cat": "marte",
+  "lugar": "complejo",
+  "trabajos": ["minutos"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "marte"
+  },
+  "medido": {
+   "masa": 554243.45730000001,
+   "largo": 75.400000000000006,
+   "piezas": 73,
+   "costo": 57409913,
+   "dv": 16745,
+   "orbita": 200,
+   "inc": 28.600000000000001,
+   "sobra": 23525,
+   "dvOrbita": 7580,
+   "subida": 486,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "marte_isru",
+  "name": ["Sifón","Soda Siphon"],
+  "desc": ["Saca combustible del hielo y del aire de Marte. La etapa de hidrógeno viaja y frena; ya en órbita, \"etapa\" la suelta y deja armado el paracaídas, y el piloto aterriza solo. En el suelo tocá 1: vuela la tapa, bajan las perforadoras y arranca la planta. Después abrí los paneles y tené paciencia: son unos veinte días de sol.","It makes fuel out of Martian ice and air. The hydrogen stage travels and brakes; once in orbit, \"stage\" drops it and arms the parachute, and the autopilot lands by itself. On the ground press 1: the cover flies off, the drills go down and the plant starts. Then open the panels and be patient: it takes about twenty days of sunshine."],
+  "cat": "marte",
+  "lugar": "gigantes",
+  "trabajos": ["aire"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "marte"
+  },
+  "medido": {
+   "masa": 2892102.9851000002,
+   "largo": 93.299999999999997,
+   "piezas": 90,
+   "costo": 375175952,
+   "dv": 18027,
+   "orbita": 200,
+   "inc": 26,
+   "sobra": 101603,
+   "dvOrbita": 8723,
+   "subida": 573,
+   "g": 5.2999999999999998,
+   "q": 28
+  }
+ },
+ {
+  "id": "marte_tripulada",
+  "name": ["La Nilda","The Nilda"],
+  "desc": ["Una casa para cuatro con cúpula para mirar para afuera, dos reactores chicos y aire que se recicla. Lleva el nombre de la abuela, que cosió la bandera. Se vuela igual que la sonda grande: el viaje más barato del mapa, órbita de unos 250 km al llegar, soltar la etapa fría y aterrizaje automático en un lugar bajo. Después salgan a caminar. No vuelve sola: para eso hay que juntar propelente allá.","A house for four with a cupola to look out of, two small reactors and recycled air. It is named after the grandmother who sewed the flag. It flies like the big probe: the cheapest trip on the map, an orbit of about 250 km on arrival, drop the cold stage and land automatically somewhere low. Then go for a walk. It cannot come back on its own: that takes making propellant over there."],
+  "cat": "marte",
+  "lugar": "gigantes",
+  "trabajos": ["humanos"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "marte"
+  },
+  "medido": {
+   "masa": 2922265.6924999999,
+   "largo": 94,
+   "piezas": 85,
+   "costo": 363022612,
+   "dv": 17671,
+   "orbita": 200,
+   "inc": 26,
+   "sobra": 107723,
+   "dvOrbita": 8305,
+   "subida": 660,
+   "g": 5.0999999999999996,
+   "q": 28
+  }
+ },
+ {
+  "id": "marte_base",
+  "name": ["Conventillo","Full House"],
+  "desc": ["Tres módulos pintados con lo que sobró, un reactor y seis personas compartiendo la cocina. Desde la órbita elegí en el mapa el viaje a Marte más barato y, al llegar, quedate a unos 250 km. Soltá la etapa fría y recién ahí pedí el aterrizaje automático, en un lugar bajo: arriba de una montaña no le alcanza el aire para frenar. La ciudad son seis módulos y diez personas, o sea dos vuelos al mismo barrio.","Three modules painted with leftover paint, a reactor and six people sharing one kitchen. From orbit pick the cheapest trip to Mars on the map and, once there, settle at about 250 km. Drop the cold stage and only then ask for the automatic landing, somewhere low: on top of a mountain there is not enough air to brake with. The city takes six modules and ten people, which means two flights to the same neighborhood."],
+  "cat": "marte",
+  "lugar": "gigantes",
+  "trabajos": ["ciudad"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "marte"
+  },
+  "medido": {
+   "masa": 2921848.5334999999,
+   "largo": 93.299999999999997,
+   "piezas": 81,
+   "costo": 344600452,
+   "dv": 17663,
+   "orbita": 200,
+   "inc": 26,
+   "sobra": 107715,
+   "dvOrbita": 8295,
+   "subida": 660,
+   "g": 5.0999999999999996,
+   "q": 28
+  }
+ },
+ {
+  "id": "venus_sonda",
+  "name": ["Olla a presión","Pressure Cooker"],
+  "desc": ["Venus derrite el plomo y aplasta los tanques, así que abajo llega sola una cápsula de acero con su escudo, y adentro un maniquí que lleva los controles: ninguna computadora aguanta 460 grados. En el mapa, viaje a Venus sin frenar, para pasar a 85 km. Después, reentrada automática: suelta la etapa de viaje, frena con el escudo, cae casi una hora por un aire espeso como agua y abre un paracaídas chiquito a 300 metros.","Venus melts lead and crushes tanks, so only a steel capsule and its heat shield reach the bottom, with a dummy at the controls: no computer survives 460 degrees. On the map, travel to Venus without braking, to pass at 85 km. Then use automatic reentry: it drops the cruise stage, brakes on the shield, sinks for almost an hour through air as thick as water and opens a tiny parachute at 300 metres."],
+  "cat": "abierto",
+  "lugar": "complejo",
+  "trabajos": ["horno"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "luego": "venus"
+  },
+  "medido": {
+   "masa": 549033.86780000001,
+   "largo": 71.599999999999994,
+   "piezas": 58,
+   "costo": 45692755,
+   "dv": 15423,
+   "orbita": 199,
+   "inc": 28.600000000000001,
+   "sobra": 23843,
+   "dvOrbita": 6260,
+   "subida": 475,
+   "g": 4,
+   "q": 31
+  }
  }
 ]

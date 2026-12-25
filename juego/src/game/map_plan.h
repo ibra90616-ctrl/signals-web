@@ -33,6 +33,8 @@ bool tripPlan(const TripReq& q, TripKind k, double date, double tof, double alt,
 bool tripNear(const TripReq& q, const TripMap& m, int i, int j, double alt, bool free, bool brake, TripPlan& o);
 // Retoque en pleno viaje: maniobra chica en 'tb' para pasar por 'to' (que gira alrededor de q.b) a la altura pedida, llegando mas o menos a la hora 'tA'.
 bool tripFix(const TripReq& q, double tb, double tA, double alt, TripPlan& o);
+// Lo mismo, eligiendo la hora de llegada que menos gasta alrededor de 'tA' (la gravedad del destino adelanta la llegada: pedir la hora justa sale caro).
+bool tripTrim(const TripReq& q, double tb, double tA, double alt, TripPlan& o);
 double parkAlt(BodyId b);                                                                          // altura de una orbita baja comoda
 double entryAlt(BodyId b);                                                                         // altura a la que hay que apuntar para frenar con el aire (o sobrevolar bajo, si no hay)
 

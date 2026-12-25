@@ -1,5 +1,6 @@
 // El piloto de viaje: lleva naves de serie desde una orbita baja hasta la Luna y los planetas sin que nadie toque nada, con el mismo manejo del tiempo que la escena de vuelo.
 #include "prueba.h"
+#include <chrono>
 #include "flota.h"
 #include "game/viaje.cpp"   // vive en el motor, que las pruebas no enlazan: se compila aca
 using namespace ig; using namespace ig::mapa;
@@ -32,6 +33,9 @@ struct Paseo {
 PRUEBA(viaje_bajo) { // el retoque que acomoda el punto mas bajo, llegando y en orbitas largas
     Rng g(4); int n = 0; double er = 0, mx = 0; for (int i = 0; i < 400; i++) { const BodyId b = i % 3 == 0 ? MOON : i % 3 == 1 ? MARS : EARTH; const Body& B = body(b); const double D = B.soi * g.range(.3, .95), vi = b == EARTH ? 0 : g.range(300, 5000); const dvec3 u = g.dir(), c = normalize(cross(u, g.dir())); const double V = b == EARTH ? std::sqrt(2 * B.mu / D) * g.range(.4, .97) : std::sqrt(vi * vi + 2 * B.mu / D); const dvec3 r = u * D, v = normalize(u * -1. + c * (g.range(.5, 12) * B.radius / D)) * V; Maneuver m; const double al = g.range(30e3, 900e3); if (!planLow(b, 5, r, v, 600, al, m)) continue; dvec3 a, w; kepler(B.mu, r, v, 600, a, w); w += orbitAxes(a, w) * m.dv; er = maxv(er, std::fabs(elements(B.mu, a, w).rp - B.radius - al)); mx = maxv(mx, length(m.dv)); n++; }
     INFO("%d retoques: error %.2g m, el mas caro %.0f m/s", n, er, mx); SI(n > 380); SI(er < 1);
+}
+PRUEBA(viaje_retoque) { // un rumbo que ya es bueno casi no se toca, y tarda poco en calcularse
+    TripReq q; q.b = EARTH; q.t = hora(); q.orbit = true; q.to = MOON; const double R = body(EARTH).radius + 2e5, V = circularV(body(EARTH).mu, R), inc = 28.6 * DEG; q.r = {R, 0, 0}; q.v = dvec3(0, std::cos(inc), std::sin(inc)) * V; TripMap m; SI(tripMap(q, m)); int i, j; SI(m.best(true, i, j)); TripPlan p; SI(tripNear(q, m, i, j, 1e5, true, true, p)); dvec3 r, v; kepler(body(EARTH).mu, q.r, q.v, p.mv.t - q.t, r, v); v += orbitAxes(r, v) * p.mv.dv; TripReq k = q; k.t = p.mv.t + 40000; kepler(body(EARTH).mu, r, v, 40000, k.r, k.v); TripPlan a, b; SI(tripFix(k, k.t + 600, p.tArr, 1e5, a)); const auto t0 = std::chrono::steady_clock::now(); SI(tripTrim(k, k.t + 600, p.tArr, 1e5, b)); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); INFO("retoque de un rumbo bueno: %.2f m/s con la hora justa, %.3f m/s con la mejor (%.0f ms)", length(a.mv.dv), length(b.mv.dv), ms); SI(length(b.mv.dv) < .5);
 }
 PRUEBA(viaje_luna) { listo({EARTH, MOON}); Paseo j("luna_orbita"); SI(j.sube()); SI(j.ida(MOON, 100e3, true, 45)); SI(j.roturas == 0); if (j.v()) { SI(j.v()->body == MOON); const Elements o = j.orb(); SI(o.e < .05); CERCA(o.rp - body(MOON).radius, 100e3, 25e3); } }
 PRUEBA(viaje_luna_paso) { listo({EARTH, MOON}); Paseo j("luna_sobrevuelo"); SI(j.sube()); SI(j.ida(MOON, 100e3, false, 45)); SI(j.roturas == 0); if (j.v()) { SI(j.v()->body == MOON); CERCA(j.orb().rp - body(MOON).radius, 100e3, 12e3); } }

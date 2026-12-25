@@ -18,4 +18,7 @@ private:
     struct Impl; std::unique_ptr<Impl> i_; friend struct Impl;
 };
 
+// Tarjeta del piloto de viaje, para el mapa y el tablero de vuelo: en que anda, cuanto falta, acelerar y detener. Corta de q lo que ocupa.
+void voyageCard(Rect& q, Nav& nav, World& w, Vessel& v, Autopilot& ap);
+
 } // namespace ig
