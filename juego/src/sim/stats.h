@@ -1,0 +1,21 @@
+// Ignis — cuentas de diseno: etapas con delta-v y empuje/peso, centros de masa, presion y empuje, avisos del ingeniero.
+#pragma once
+#include "sim/vessel.h"
+
+namespace ig {
+
+struct BurnSeg { double dt = 0, F = 0, loss = 0, mdot = 0, m0 = 0, thrMin = 1; int stage = 0; };       // F en vacio, loss: N por Pa de presion ambiente
+struct StageStat { int stage = 0; double m0 = 0, m1 = 0, F = 0, loss = 0, dv = 0, dvSl = 0, tb = 0, dropped = 0; double isp() const { return m0 > m1 && dv > 0 ? dv / (9.80665 * std::log(m0 / m1)) : 0; } };
+struct BurnPlan { std::vector<StageStat> st; std::vector<BurnSeg> seg; double dv() const { double s = 0; for (auto& a : st) s += a.dv; return s; } double time() const { double s = 0; for (auto& a : seg) s += a.dt; return s; } };
+// Quema simulada de lo que queda, etapa por etapa. Si el vehiculo ya vuela, arranca con los motores encendidos.
+BurnPlan burnPlan(const Vessel& v);
+
+struct Note { int level = 0; std::string es, en; int uid = 0; };                                    // 0 dato, 1 aviso, 2 grave
+struct CraftStats {
+    double mass = 0, dry = 0, cost = 0, len = 0, width = 0; dvec3 com, comDry, cop, cot, cotDir; double cna = 0, stab = 0, stabDry = 0; int parts = 0, level = 0; double cdA = 0; BurnPlan plan; double waterAlt = 0; std::vector<Note> notes; bool control = false, engines = false; // stab: margen estatico en calibres
+};
+CraftStats craftStats(const Craft& c, BodyId b = EARTH, double alt = 0);
+double dragArea(const Vessel& v, double mach, double alt = 5000);                                    // Cd*A de frente
+int mainPart(const Vessel& v);                                                                       // pieza que se queda con el mando en cada separacion
+
+} // namespace ig

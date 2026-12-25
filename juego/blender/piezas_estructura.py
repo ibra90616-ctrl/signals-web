@@ -120,8 +120,19 @@ def cc(n, R, ang, z, alto, t=0.0, giro=0.0, ancho=None, R2=None, z2=None, sep=No
 def cp(n, p, normal, alto, t=0.0, giro=0.0, ancho=None, sep=None): return Zc(calco(n, p, normal, alto, giro, ancho, sep), t)
 
 def extremos(L): return [("arriba", (0, 0, L)), ("abajo", (0, 0, 0))]
+EJE_X = ("puntal", "linea_alimentacion")
+def _zonas_eng(id, e, z0=0.0, largo=None):
+    """extra de una malla: zona exacta de cada enganche y como se estira. centrada=1: el origen esta a media altura, el estirado se reparte
+    (z' = z·s + (zona - 1/2)·dz); eje='x': se estira a lo largo de X (x' = x·s + zona·dz)."""
+    D, L = medidas(id); lado = pieza_cat(id).get("rad"); x = id in EJE_X; f = (lambda p: p[0] / L) if x else ((lambda p: p[2] / L + .5) if lado else (lambda p: p[2] / L)); d = dict(zonas={q[0]: round(min(1.0, max(0.0, 0.0 if largo == 0 else f(q[1]))), 4) for q in e}) if e else {}
+    if x: d["eje"] = "x"
+    elif lado and largo != 0: d["centrada"] = 1
+    return d
 def pieza(id, O, enganches=None, ao=None, **k):
-    D, L = medidas(id); return Pieza(id, lista(O), extremos(L) if enganches is None else enganches, ao=ao or .16 * D, largo=k.pop("largo", L), **k)
+    D, L = medidas(id); e = extremos(L) if enganches is None else enganches; la = k.pop("largo", L); return Pieza(id, lista(O), e, ao=ao or .16 * D, largo=la, extra=_zonas_eng(id, e, largo=la), **k)
+def sub(id, n, O, ao, largo=0.0, e=(), **x):
+    """Malla movil id__n con su eje en el origen."""
+    return Pieza(f"{id}__{n}", lista(O), list(e), ao=ao, largo=largo, extra=x)
 
 def canaleta(R, ang, z0, z1, w, h, m="librea", bandas=5, t0=0.0, t1=1.0, R1=None):
     """Conducto de cables carenado que recorre la pared, con zunchos (zona proporcional) y puntas aerodinamicas."""
@@ -294,8 +305,8 @@ def nodo_multiple():
     id = "nodo_multiple"; D, L = medidas(id); R = D / 2; c = Vector((0, 0, L / 2)); r0 = .505; O = []; dirs = [(X, "aluminio"), (Y, "imprimacion"), (-X, "pintura_roja"), (-Y, "aluminio_oro")]
     O += Zc([esfera("es", r0, "librea", tuple(c), 48)] + [poner(torno("co", [(r0 - .004, -.012), (r0 + .005, 0), (r0 - .004, .012)], "aluminio", 64), Matrix.Translation(c) @ Matrix.Rotation(gr(45), 4, "Z") @ (Matrix.Rotation(gr(90), 4, "X") if s else Matrix.Rotation(gr(90), 4, "Y"))) for s in (0, 1)], .5)
     for s, e in ((0, -Z), (1, Z)):  # bocas de la pila: brida de diametro exacto
-        z = L * s; k = 1 if s else -1; O += Zc([torno("bo", [(R - .1, z), (R, z), (R, z - k * .05), (R - .13, z - k * .05)][::-k], ["aluminio", "librea", "aluminio"][::1], 48, suave=25), torno("bp", [(R - .1, z), (R - .1, z - k * .02), (0, z - k * .02)][::k], "aluminio_cepillado", 48), tornillos((0, 0, z - k * .05), -e, R - .05, 24, .012, raros=(5,), faltan=(17,) if s else ()), tornillos((0, 0, z - k * .02), e, R - .17, 12, .012, h=.007)], s)
-        q = torno("cu", [(R - .16, z - k * .05), (R - .185, L / 2 + k * .3)][::-k], "aluminio", 48); O.append(Zf(q, lambda x, y, zz, s=s, k=k: s if abs(zz - L * s) < .1 else .5)); O += [Zf(nervios(12, [(R - .19, z - k * .05), (R - .045, z - k * .05), (R - .045, z - k * .07), (R - .17, z - k * .26)], .012, "aluminio", 15), lambda x, y, zz, s=s: s)[0]]
+        z = L * s; k = 1 if s else -1; O += Zc([torno("bo", [(R - .1, z), (R, z), (R, z - k * .05), (R - .165, z - k * .05)][::-k], ["aluminio", "librea", "aluminio"][::1], 48, suave=25), torno("bp", [(R - .1, z), (R - .1, z - k * .02), (0, z - k * .02)][::k], "aluminio_cepillado", 48), tornillos((0, 0, z - k * .05), -e, R - .05, 24, .012, raros=(5,), faltan=(17,) if s else ()), tornillos((0, 0, z - k * .02), e, R - .17, 12, .012, h=.007)], s)
+        q = torno("cu", [(R - .16, z - k * .05), (R - .185, L / 2 + k * .3)][::-k], "aluminio", 48); O.append(Zf(q, lambda x, y, zz, s=s, k=k: s if abs(zz - L * s) < .1 else .5)); O += [Zf(nervios(12, [(R - .19, z - k * .05), (R - .045, z - k * .05), (R - .045, z - k * .07), (R - .17, z - k * .26)], .012, "aluminio", 7.5), lambda x, y, zz, s=s: s)[0]]
     for i, (d, m) in enumerate(dirs):  # cuatro caras laterales con tapas ciegas distintas
         t = Z.cross(d); hd = .034 if i == 2 else .006; O += Zc([tp(c + d * .36, d, [(.36, 0), (.36, R - .36 - .045), (.45, R - .36 - .045), (.45, R - .36), (.35, R - .36), (.35, R - .36 - .04)], ["aluminio", "aluminio", "librea", "aluminio_cepillado", "aluminio"], 40, 25), tornillos(c + d * (R - .045), -d, .41, 20, .011, raros=(i * 3,)), tp(c + d * (R - hd), d, [(.35, 0), (0, 0)], m, 40), tornillos(c + d * (R - hd), d, .3, 16, .011, h=.008, raros=(7 + i,), faltan=(3,) if i == 1 else ())] + [bloque(c + d * .47 + (t * math.cos(gr(g)) + Z * math.sin(gr(g))) * .4, (.12, .012, .09), "aluminio", d, t * math.cos(gr(g)) + Z * math.sin(gr(g))) for g in range(22, 360, 45)], .5)
         if i == 2: O += Zc([barra("as", c + d * (R - .01) - t * .1, c + d * (R - .01) + t * .1, .008, "acero", 8)] + [barra("as", c + d * (R - .036) + t * .1 * s, c + d * (R - .01) + t * .1 * s, .008, "acero", 8) for s in (-1, 1)] + cp("retirar", c + d * (R - hd) + Z * .12, d, .09, .5, sep=.002), .5)
@@ -634,8 +645,12 @@ def toberita(p, d, re, rt, Ln, m="inconel", mi="hollin", labio_="titanio_quemado
     return O
 def tob(i, p, d, s): return (f"tob{i}", tuple(p), q_eje(d), s)
 
+def zonas_rcs(O, zc=0.0, fijas=2):
+    """Los propulsores no se deforman: la placa base (O[0]) y sus tornillos (O[1]) acompañan al largo; el racimo entero viaja en el centro."""
+    Zf(O[0], lambda x, y, z: float(z > zc)); v = max(abs(q.co.z - zc) for q in O[1].data.vertices); Zq(O[1], lambda x, y, z: 1.0 if z - zc > .4 * v else (0.0 if z - zc < -.4 * v else .5)); Zc(O[fijas:], .5)
+
 def rcs_frio():
-    id = "rcs_frio"; D, L = medidas(id); H = L / 2; O = []; T = []; zf = lambda x, y, z: z / L + .5
+    id = "rcs_frio"; D, L = medidas(id); H = L / 2; O = []; T = []
     # base atornillada y bloque colector mecanizado con las tres toberas a la vista
     O += [placa("ba", rr(H, H, .035), .012, "librea", "YZ"), fila_tornillos([(.006, y, z) for y in (-.105, 0, .105) for z in (-.105, .105)] + [(.006, s * .108, 0) for s in (-1, 1)], X, .0062, raros=(2,))]
     O.append(piel([[(x, y, z) for y, z in rr(w, h, .012)] for x, w, h in ((.004, .058, .075), (.010, .052, .069), (.074, .047, .062), (.079, .042, .057))], ["aluminio"] * 3, (False, True), 30)); O.append(fila_tornillos([(.079, y, z) for y in (-.034, .034) for z in (-.049, .049)], X, .0045, raros=(1,)))
@@ -644,12 +659,12 @@ def rcs_frio():
     # electrovalvulas de cada tobera, transductor, linea de nitrogeno escarchada
     for y, m in ((-.026, "aluminio_negro"), (0, "aluminio_negro"), (.026, "aluminio")): O += [cil((.045, y, -.058), -Z, .0105, .034, m, 16, .001), cil((.045, y, -.092), -Z, .0065, .006, "acero", 8), bloque((.045, y, -.066), (.024, .022, .006), "acero")] + cable([(.045, y, -.097), (.043, y * .9, -.107), (.022, y * .8, -.112), (.004, y * .7, -.116)], .0022, ("plastico_rojo", "plastico_negro", "plastico_azul")[int(y / .026) + 1], 6, 4)
     O += cano([(-.004, .086, -.07), (.030, .086, -.07), (.030, .055, -.045), (.030, .040, -.045)], .0085, "inox_pulido", 10, sold=False) + racor((.030, .066, -.054), (0, -.8, .65), .0085)[:1] + sensor((.055, -.047, -.03), -Y, .0055) + brida((.0085, .086, -.07), X, .0085, 4, R=.02, e=.0025, lados=16)
-    k = redondo([(-.004, .086, -.07), (.030, .086, -.07), (.030, .055, -.045)], .016)[0]; O.append(vendaje(k, .45, .8, .0088, "cinta_plata", 10)); Zf(O, zf)
-    O += cp("n2", (.0062, -.078, .070), X, .034, .78, sep=.0004) + cp("gas_comprimido", (.0062, .080, .072), X, .034, .78, sep=.0004) + cp("serie_1", (.0795, 0, -.030), X, .0125, .38, sep=.0004) + cp("rasponazo_1", (.0062, -.085, -.055), X, .018, .28, sep=.0004) + cp("saltado_0", (.0062, .100, .02), X, .035, .6, sep=.0004)
+    k = redondo([(-.004, .086, -.07), (.030, .086, -.07), (.030, .055, -.045)], .016)[0]; O.append(vendaje(k, .45, .8, .0088, "cinta_plata", 10)); zonas_rcs(O)
+    O += cp("n2", (.0062, -.078, .070), X, .034, .78, sep=.0004) + cp("gas_comprimido", (.0062, .080, .072), X, .034, .78, sep=.0004) + cp("serie_1", (.0795, 0, -.030), X, .0125, .5, sep=.0004) + cp("rasponazo_1", (.0062, -.085, -.055), X, .018, .28, sep=.0004) + cp("saltado_0", (.0062, .100, .02), X, .035, .6, sep=.0004)
     return [pieza(id, O, T, ao=.06)]
 
 def rcs_cuadruple():
-    id = "rcs_cuadruple"; D, L = medidas(id); H = L / 2; O = []; T = []; zf = lambda x, y, z: z / L + .5
+    id = "rcs_cuadruple"; D, L = medidas(id); H = L / 2; O = []; T = []
     # panel de montaje con manta termica y pedestal central en tronco de piramide
     O += [placa("ba", rr(H, H, .05), .014, "librea", "YZ"), fila_tornillos([(.007, H * .9 * math.cos(gr(a)) * (1.0 if a % 90 == 0 else 1.28), H * .9 * math.sin(gr(a)) * (1.0 if a % 90 == 0 else 1.28)) for a in range(0, 360, 45)], X, .0085, raros=(3,), faltan=(6,))]
     O.append(piel([[(x, y, z) for y, z in rr(w, w, e)] for x, w, e in ((.004, .118, .02), (.012, .112, .02), (.078, .075, .015), (.132, .062, .012), (.139, .054, .010))], ["aluminio", "mli_oro", "pintura_blanca", "aluminio"], (False, True), 30)); O.append(remaches([((.010, s * .114, v), (1, .5 * s, 0)) for s in (-1, 1) for v in (-.08, 0, .08)] + [((.010, v, s * .114), (1, 0, .5 * s)) for s in (-1, 1) for v in (-.08, 0, .08)], .006, "plastico_blanco"))
@@ -659,11 +674,11 @@ def rcs_cuadruple():
         O += [cil(c + w * s * .018 + X * .012, -d, .0115, .034, "aluminio_oro" if s > 0 else "aluminio", 12, .001) for s in (-1, 1)] + [bloque(c + d * .004, (.052, .062, .012), "acero", w, d, .002)] + [barra("sp", c + d * .02 + w * s * .03 - X * .005, X * .055 + d0 * .085 + w * s * .035, .0045, "acero", 6) for s in (-1, 1)]
         O += [q for s, mm in ((-1, "inox_pulido"), (1, "cobre")) for q in linea([c + w * s * .018 + X * .024 - d * .012, c + w * s * .018 + X * .042 - d * .012, X * .150 + w * s * .018 + d0 * .034, X * .139 + w * s * .014 + d0 * .030], .0036, mm, 6, 2.5, 2)[:1]]
     O += [bloque((.143, 0, 0), (.012, .05, .05), "aluminio", b=.002), fila_tornillos([(.149, y, z) for y in (-.018, .018) for z in (-.018, .018)], X, .0036)] + sensor((.149, 0, 0), X, .0045) + cable([(.139, .045, .045), (.10, .098, .098), (.03, .128, .128), (.006, .135, .150)], .0045, "plastico_negro", 6) + cable([(.139, -.045, .045), (.10, -.098, .098), (.03, -.128, .128), (.006, -.135, .150)], .0045, "goma", 6)
-    Zf(O, zf); O += cp("hipergolico", (.0072, -.150, -.158), X, .030, .12, sep=.0008) + cp("corrosivo", (.0072, .150, -.150), X, .058, .14, sep=.0008) + cp("serie_0", (.0072, .140, .182), X, .016, .93, sep=.0008) + cp("quemadura_0", (.0072, 0, .186), X, .05, .9, ancho=.10, sep=.0006) + cp("quemadura_1", (.0072, 0, -.186), X, .05, .1, ancho=.10, sep=.0006) + cp("rasponazo_1", (.0072, .185, .06), X, .03, .64, giro=1.4, sep=.0008)
+    zonas_rcs(O); O += cp("hipergolico", (.0072, -.150, -.158), X, .030, .12, sep=.0008) + cp("corrosivo", (.0072, .150, -.150), X, .058, .14, sep=.0008) + cp("serie_0", (.0072, .140, .182), X, .016, .93, sep=.0008) + cp("quemadura_0", (.0072, 0, .186), X, .05, .9, ancho=.10, sep=.0006) + cp("quemadura_1", (.0072, 0, -.186), X, .05, .1, ancho=.10, sep=.0006) + cp("rasponazo_1", (.0072, .185, .06), X, .03, .64, giro=1.4, sep=.0008)
     return [pieza(id, O, T, ao=.1)]
 
 def rcs_hidracina():
-    id = "rcs_hidracina"; D, L = medidas(id); H = L / 2; O = []; T = []; zf = lambda x, y, z: z / L + .5
+    id = "rcs_hidracina"; D, L = medidas(id); H = L / 2; O = []; T = []
     # placa base, escuadras de titanio y cuatro propulsores con lecho catalitico envuelto en calefactor
     O += [placa("ba", rr(H, H, .02), .008, "librea", "YZ"), fila_tornillos([(.004, sy * .086, sz * .086) for sy in (-1, 1) for sz in (-1, 1)] + [(.004, 0, s * .088) for s in (-1, 1)], X, .0052, raros=(1,))]
     O += [placa("mt", rr(.066, .066, .012), .003, "mli_oro", "YZ")]; mover(O[-1], (.0055, 0, 0)); O += [bloque((.030, 0, 0), (.05, .034, .034), "titanio", b=.002), fila_tornillos([(.055, y, z) for y in (-.011, .011) for z in (-.011, .011)], X, .0028)]
@@ -672,11 +687,11 @@ def rcs_hidracina():
         O += [cil(c, -d, .0112, .024, "cinta_plata" if i != 2 else "cobre", 16, .0012), tp(c - d * .003, -d, [(.0112, 0), (.0124, .001), (.0112, .002), (.0112, .008), (.0124, .009), (.0112, .010), (.0112, .016), (.0124, .017), (.0112, .018)], "laton", 14), cil(c - d * .024, -d, .0165, .003, "inox_usado", 18), tornillos(c - d * .024, d, .0135, 6, .0018)] + [barra("st", c - d * .0255 + w * s * .011, c - d * .0255 + w * s * .011 - d * .018, .0016, "titanio", 6) for s in (-1, 1)]
         O += cable([c - d * .012 + w * .0115, c + w * .020 - d * .02, X * .02 + w * .026 + d0 * .034, X * .008 + w * .035 + d0 * .045], .0011, ("plastico_blanco", "plastico_rojo", "plastico_blanco", "plastico_amarillo")[i], 5, 4) + linea([c - d * .046, X * .030 + d0 * .030 + X * .012, X * .030 + d0 * .016 + X * .012], .0019, "inox_pulido", 6, 2, 2, False)
     O += [cil((.055, 0, 0), X, .009, .022, "aluminio_oro", 16, .001), cil((.077, 0, 0), X, .0055, .006, "acero", 8)] + conector((.066, .008, 0), Y, .0036) + cano([(-.002, .056, -.056), (.018, .056, -.056), (.018, .012, -.018)], .0032, "inox_pulido", 8, sold=False) + racor((.0045, .056, -.056), X, .0032) + caja_e((.012, -.060, .058), (.030, .024, .014), "aluminio_negro", (0, 0, 1), (1, 0, 0), 1)
-    Zf(O, zf); O += cp("corrosivo", (.0045, .068, .060), X, .026, .8, sep=.0004) + cp("hipergolico", (.0045, -.062, -.068), X, .012, .15, sep=.0004) + cp("serie_8", (.0045, .050, -.088), X, .008, .05, sep=.0004) + cp("quemadura_0", (.0073, 0, .052), X, .022, .76, sep=.0004) + cp("rasponazo_2", (.0045, -.088, .02), X, .010, .6, giro=1.5, sep=.0004)
+    zonas_rcs(O); O += cp("corrosivo", (.0045, .068, .060), X, .026, .8, sep=.0004) + cp("hipergolico", (.0045, -.062, -.068), X, .012, .15, sep=.0004) + cp("serie_8", (.0045, .050, -.088), X, .008, .05, sep=.0004) + cp("quemadura_0", (.0073, 0, .052), X, .022, .76, sep=.0004) + cp("rasponazo_2", (.0045, -.088, .02), X, .010, .6, giro=1.5, sep=.0004)
     return [pieza(id, O, T, ao=.05)]
 
 def rcs_metano():
-    id = "rcs_metano"; D, L = medidas(id); H = L / 2; O = []; T = []; zf = lambda x, y, z: z / L + .5
+    id = "rcs_metano"; D, L = medidas(id); H = L / 2; O = []; T = []
     # barquilla facetada de acero inoxidable: dos toberas tangenciales y una hacia afuera, con collares abulonados
     c = lambda x, w, z0, z1, e: [(x, y, z + (z0 + z1) / 2) for y, z in rr(w, (z1 - z0) / 2, e, 4)]; O.append(piel([c(-.02, .385, -.30, .385, .10), c(.02, .385, -.30, .385, .10), c(.20, .285, -.215, .295, .08), c(.245, .245, -.178, .255, .07), c(.255, .220, -.155, .232, .06)], ["inox_usado"] + ["librea_inox"] * 3, (True, True), 32)); casco = O[0]
     O += [placa("pi", [(y, z + .02) for y, z in rr(H, .378, .11, 4)], .014, "inox_usado", "YZ")]; PB = [(.007, s * .372, z) for s in (-1, 1) for z in (-.22, -.12, -.02, .08, .18, .28)] + [(.007, y, z) for y in (-.24, -.12, 0, .12, .24) for z in (-.337, .383)]; O.append(fila_tornillos(PB, X, .0095, raros=(3, 14), faltan=(8,)))
@@ -690,7 +705,10 @@ def rcs_metano():
     # encendedores y sensor con mazo corto en caño corrugado, tapa de servicio sobre la cara de arriba y punto de izaje
     for y, a in ((.125, .17), (-.125, .17)): O += [cil((.255, y, a), X, .016, .04, "laton", 12), hexa((.255, y, a), X, .023, .012, "acero")] + cable([(.295, y, a), (.312, y, a + .012), (.300, y * 1.05, a + .062), (.256, y * 1.1, a + .083), (.215, y * 1.12, a + .098), (.208, y * 1.12, a + .092)], .0065, "goma", 7)
     v = Vector((.18, 0, -.090)).normalized(); w = Vector((.090, 0, .18)).normalized(); q = Vector((.115, 0, .3375)); O += [bloque(q, (.10, .24, .012), "inox_usado", v, w, b=.003), fila_tornillos([q + v * a + Y * b + w * .006 for a in (-.038, .038) for b in (-.105, 0, .105)], w, .007, raros=(1,))] + orejas(q + v * .0 + Y * .19, Y, w, .05, .04, .010, .02, "acero")
-    Zf(O, zf); t = Vector((.10, 1, 0)); O += cp("cuidado_caliente", (.255, 0, -.105), X, .034, .35, sep=.0015) + cp("ch4", (.110, .335, -.135), (.55, 1, 0), .042, .3, sep=.0035) + cp("lox", (.110, -.335, -.135), (.55, -1, 0), .042, .3, sep=.0035) + cp("hollin_0", (.110, .335, .215), (.55, 1, 0), .10, .8, sep=.0035) + cp("quemadura_0", (.110, -.335, .225), (.55, -1, 0), .11, .8, sep=.0035) + cp("inflamable", (.255, .135, -.09), X, .055, .35, sep=.0015) + cp("rasponazo_1", (.255, -.12, -.09), X, .035, .35, sep=.0015)
+    # estirado: toberas y encendedores rigidos en el centro, la barquilla se alarga arriba y abajo de los agujeros
+    en_ = lambda d, r: .98 * r < d < 1.012 * r; O = lista(O); Zf(casco, lambda x, y, z: .5 if en_(math.hypot(x - .15, z - .05), .125) and abs(y) > .1 or en_(math.hypot(y, z - .05), .13125) and x > .1 else float(z > .05)); Zf(O[1], lambda x, y, z: float(z > .02)); Zq(O[2], lambda x, y, z: min(1, max(0, (z + .22) / .50)))
+    for o in O[3:]: h = sum(v.co.z for v in o.data.vertices) / len(o.data.vertices); Zc(o, 0 if h < -.15 else (1 if h > .3 else .5))
+    O += cp("cuidado_caliente", (.255, 0, -.105), X, .034, .35, sep=.0015) + cp("ch4", (.110, .335, -.135), (.55, 1, 0), .042, .3, sep=.0035) + cp("lox", (.110, -.335, -.135), (.55, -1, 0), .042, .3, sep=.0035) + cp("hollin_0", (.110, .335, .215), (.55, 1, 0), .10, .8, sep=.0035) + cp("quemadura_0", (.110, -.335, .225), (.55, -1, 0), .11, .8, sep=.0035) + cp("inflamable", (.255, .135, -.09), X, .055, .35, sep=.0015) + cp("rasponazo_1", (.255, -.12, -.09), X, .035, .35, sep=.0015)
     return [pieza(id, O, T, ao=.18)]
 
 # ================================================================ control: superficies
@@ -706,18 +724,20 @@ def recta_poligono(P, n, c):
         else: a = max(a, num / den)
     return (a, b) if b - a > 1e-6 else None
 
-def panel_rejilla(P, paso, esp, alto, be, m, mb, mf, fest=0.0, fila_=.02, z=None, off=0.0, otras=()):
+def panel_rejilla(P, paso, esp, alto, be, m, mb, mf, fest=0.0, fila_=.02, off=0.0, otras=(), nivel=0):
     """Rejilla de vuelo: marco sobre el poligono P (convexo, antihorario, plano XY) y celdas en diagonal con filos agudos.
-    m = alma, mb = borde de ataque (abajo: la etapa cae de cola), mf = marco. fest: cuanto se angosta la chapa entre cruces (borde festoneado)."""
+    m = alma, mb = borde de ataque (abajo: la etapa cae de cola), mf = marco. fest: cuanto se angosta la chapa entre cruces (borde festoneado). nivel 1 y 2 = versiones livianas para lejos."""
     k = math.sqrt(.5); O = []; h = alto / 2; toca = []; cen = (sum(p[0] for p in P) / len(P), sum(p[1] for p in P) / len(P)); vs, fs, ms = [], [], []; cuenta = 0
     def tira(pts):
         """pts = [(x, y, factor de alto)] : chapa con seccion de cuchilla."""
+        if nivel == 2: pts = [pts[0], pts[-1]]
         nonlocal vs, fs, ms, cuenta
         t = Vector((pts[-1][0] - pts[0][0], pts[-1][1] - pts[0][1])).normalized(); n = (-t.y, t.x); b = len(vs); mm = otras[cuenta] if cuenta in otras else m
         for x, y, q in pts:
-            for u, w in ((0, -h * q), (esp / 2, -h * q + fila_), (esp / 2, h * q - fila_ * .7), (0, h * q), (-esp / 2, h * q - fila_ * .7), (-esp / 2, -h * q + fila_)): vs.append((x + n[0] * u, y + n[1] * u, w))
+            for u, w in (((0, -h * q), (esp / 2, -h * q + fila_), (esp / 2, h * q - fila_ * .7), (0, h * q), (-esp / 2, h * q - fila_ * .7), (-esp / 2, -h * q + fila_)) if not nivel else ((-esp / 2, -h * q), (esp / 2, -h * q), (esp / 2, h * q), (-esp / 2, h * q))): vs.append((x + n[0] * u, y + n[1] * u, w))
+        e = 4 if nivel else 6
         for i in range(len(pts) - 1):
-            for j in range(6): fs.append((b + i * 6 + j, b + (i + 1) * 6 + j, b + (i + 1) * 6 + (j + 1) % 6, b + i * 6 + (j + 1) % 6)); ms.append(mb if j in (0, 5) else mm)
+            for j in range(e): fs.append((b + i * e + j, b + (i + 1) * e + j, b + (i + 1) * e + (j + 1) % e, b + i * e + (j + 1) % e)); ms.append(mb if j in ((0,) if nivel else (0, 5)) else mm)
         cuenta += 1
     for fam, n in enumerate(((k, k), (k, -k))):
         t = (-n[1], n[0]); s_ = -1 if fam == 0 else 1; cs = [n[0] * p[0] + n[1] * p[1] for p in P]; c0 = n[0] * cen[0] + n[1] * cen[1]
@@ -732,11 +752,11 @@ def panel_rejilla(P, paso, esp, alto, be, m, mb, mf, fest=0.0, fila_=.02, z=None
     # marco: recorre el perimetro pasando por cada toque de celda
     F = []
     for i in range(len(P)):
-        p, q = Vector(P[i]), Vector(P[(i + 1) % len(P)]); l = (q - p).length; u = (q - p) / l; T = sorted({round((Vector(x) - p).dot(u), 4) for x in toca if abs((Vector(x) - p).cross(u)) < 1e-4 and .02 < (Vector(x) - p).dot(u) < l - .02}); T = [0.0] + T + [l]
+        p, q = Vector(P[i]), Vector(P[(i + 1) % len(P)]); l = (q - p).length; u = (q - p) / l; T = [] if nivel == 2 else sorted({round((Vector(x) - p).dot(u), 4) for x in toca if abs((Vector(x) - p).cross(u)) < 1e-4 and .02 < (Vector(x) - p).dot(u) < l - .02}); T = [0.0] + T + [l]
         n0 = Vector((u.y, -u.x)); pv = Vector(P[i - 1]); w = (p - pv).normalized(); n1 = Vector((w.y, -w.x)); mi = (n0 + n1) / (1 + n0.dot(n1))
         for j, (a, b) in enumerate(zip(T, T[1:])):
             F.append((p + u * a, mi if j == 0 else n0, 1.0))
-            if fest > 0 and b - a > paso * .4: F.append((p + u * (a + b) / 2, n0, 1 - fest * .9))
+            if fest > 0 and nivel < 2 and b - a > paso * .4: F.append((p + u * (a + b) / 2, n0, 1 - fest * .9))
     vs, fs, ms = [], [], []; sec = [(-.5, -h + fila_ * .8), (.0, -h), (.5, -h + fila_ * .8), (.5, h - fila_ * .5), (.0, h), (-.5, h - fila_ * .5)]; N = len(F)
     for p, n, q in F:
         for u, w in sec: vs.append((p.x + n.x * u * be, p.y + n.y * u * be, w * q))
@@ -771,19 +791,19 @@ def rejilla_aluminio():
     for x, y, g in ((e, a, 45), (e, -a, -45), (.42, a, 112), (.42, -a, -112)): u = pol(1, g); q = Vector((x, y, 0)) + u * .012 * (1.4 if abs(g) == 45 else 1.0); M += [bloque(q + u * .003, (.006, .07 if abs(g) == 45 else .09, .11), "aluminio" if g != -45 else "acero", u)] + [fila_tornillos([q + u * .006 + pol(t, g + 90, z) for t in ((-.02, .02) if abs(g) == 45 else (-.03, .03)) for z in (-.035, .035)], u, .0065, "acero_oscuro", raros=(1,) if g == 45 else ())]
     M += [remaches([((x, s * (a + .0122), z), (0, s, 0)) for x in (.52, .62, .72, .82, .92, 1.02) for z in (-.05, .05) for s in (-1, 1)] + [((e + .0122, y, z), X) for y in (-.45, -.3, -.15, 0, .15, .3, .45) for z in (-.05, .05)], .0065, "aluminio", faltan=(9, 30), raros=(16,))]
     M += cp("serie_3", (.77, a + .0125, 0), Y, .05, 0, sep=.0012) + cp("no_pisar", (.77, -a - .0125, 0), -Y, .06, 0, sep=.0012) + cp("hollin_1", (e + .0125, -.2, 0), X, .14, 0, sep=.0012) + cp("rasponazo_1", (e + .0125, .22, .01), X, .05, 0, sep=.0012); Zf(M, zx)
-    return [pieza(id, F, [("rejilla", (xb, 0, 0))], ao=.18, largo=0), Pieza(id + "__rejilla", lista(M), [], ao=.16, largo=Lp)]
+    return [pieza(id, F, [("rejilla", (xb, 0, 0))], ao=.18, largo=0), sub(id, "rejilla", M, .16, Lp, eje="x")]
 
 def rejilla_titanio():
     id = "rejilla_titanio"; D, L = medidas(id); W = D; xb = .22; Lp = L - xb; a = W / 2 - .017; zx = lambda x, y, z: min(1, max(0, x / Lp)); e = Lp - .017
     F = _base_rejilla(id, xb, .58, .74, "acero", True); P = [(.24, -.20), (.47, -a), (e - .10, -a), (e, -a + .10), (e, a - .10), (e - .10, a), (.47, a), (.24, .20)]
     # fundida de una pieza: marco festoneado, filos vivos y azulados por la reentrada
-    M = panel_rejilla(P, .19, .013, .24, .034, "titanio", "titanio_quemado", "titanio", .26, .024)
+    M = panel_rejilla(P, .19, .013, .24, .034, "titanio", "titanio_quemado", "titanio", .26, .024); N = [panel_rejilla(P, .19, .013, .24, .034, "titanio", "titanio_quemado", "titanio", .26, .024, nivel=i) for i in (1, 2)]
     M += [tp((0, 0, 0), X, [(.085, 0), (.085, .025), (.135, .032), (.135, .08), (.115, .10), (.105, .26)], ["inox_usado", "titanio", "titanio", "titanio", "titanio"], 32, 40), tornillos((.08, 0, 0), X, .110, 12, .0105, raros=(7,), faltan=(2,))]
     for s in (-1, 1):  # brazos fundidos hasta el marco
         M += [barrido([(.09, s * .045, 0), (.17, s * .10, 0), (.27, s * .185, 0)], [(.030, .085), (.024, .092), (.018, .10)], "titanio", ref=lambda p: Vector((1, 0, 0)), lados=12, tapas=True), barrido([(.12, 0, s * .07), (.20, 0, s * .085), (.26, 0, s * .09)], [(.016, .10), (.014, .13), (.012, .19)], "titanio", ref=lambda p: Z, lados=10, tapas=True)]
-    M += [bloque((.255, 0, 0), (.034, .40, .2), "titanio", b=.006)]
+    M += [bloque((.255, 0, 0), (.034, .40, .2), "titanio", b=.006)]; N[0] += [copia(o) for o in M[2:] if len(o.data.polygons) > 20]; N[1] += [cil((0, 0, 0), X, .12, .26, "titanio", 10), bloque((.24, 0, 0), (.05, .40, .2), "titanio")]; N = [unir(lista(Zf(n, zx)), f"n{i}") for i, n in enumerate(N)]
     M += cp("serie_2", (.95, a + .0175, .01), Y, .055, 0, sep=.0014) + cp("quemadura_0", (.72, a + .0175, 0), Y, .15, 0, sep=.0012) + cp("quemadura_1", (1.2, -a - .0175, 0), -Y, .14, 0, sep=.0012) + cp("hollin_0", (e + .0175, .3, 0), X, .17, 0, sep=.0012) + cp("rasponazo_0", (e + .0175, -.25, .01), X, .07, 0, sep=.0012); Zf(M, zx)
-    return [pieza(id, F, [("rejilla", (xb, 0, 0))], ao=.24, largo=0), Pieza(id + "__rejilla", lista(M), [], ao=.22, largo=Lp)]
+    p = sub(id, "rejilla", M, .22, Lp, eje="x"); p.lod_obj = N; return [pieza(id, F, [("rejilla", (xb, 0, 0))], ao=.24, largo=0), p]
 
 def alabe(xs, sec, m, tapas=(False, True), suave=1.6, mt=None):
     """Ala por secciones a lo largo de X: sec(x) -> contorno cerrado [(z, y)]; m = material por tramo del contorno, o funcion m(k, i)."""
@@ -796,15 +816,15 @@ def alabe(xs, sec, m, tapas=(False, True), suave=1.6, mt=None):
 def ysup(sec, x, z):
     """Semiespesor del ala en (x, z), interpolado sobre la cara +Y de la seccion."""
     P = [(zz, y) for zz, y in sec(x) if y > 0]; P.sort(); return float(np.interp(z, [p[0] for p in P], [p[1] for p in P]))
-def sobre(sec, s, C, d, m, e=.0015):
-    """Chapa pegada sobre la cara s (+1/-1) del ala siguiendo su superficie: C = contorno convexo [(x, z)], d = altura."""
-    if s > 0: C = C[::-1]
-    a = [(x, s * (ysup(sec, x, z) + d), z) for x, z in C]; b = [(x, s * (ysup(sec, x, z) - e), z) for x, z in C]; n = len(C); o = obj("so", a + b, [tuple(range(n))] + [(n + i, n + (i + 1) % n, (i + 1) % n, i) for i in range(n)], m, suave=25); arreglar_normales(o)
-    if o.data.polygons[0].normal.y * s < 0: o.data.flip_normals()
-    return o
-def rem_ala(sec, L, pts, r, m="aluminio", faltan=(), raros=(), d=0.0):
+def zfl_(L, fl):
+    """Zona de un ala en flecha: el borde de ataque conserva su angulo (la flecha depende de la envergadura) y solo se estira la cuerda."""
+    return lambda x, y, z: min(1.0, max(0.0, (z + fl * max(0, x)) / L + .5))
+def Zq(o, f, k=12):
+    """Zona constante por grupo de k vertices (cada tornillo o remache viaja entero): f(x, y, z) del centro del grupo."""
+    v = np.array([q.co for q in o.data.vertices]); c = v.reshape(-1, k, 3).mean(1); ignis_bl._attr(o.data, "zona", [f(*q) for q in c for _ in range(k)]); return o
+def rem_ala(sec, L, pts, r, m="aluminio", faltan=(), raros=(), d=0.0, f=None):
     """Remaches en ambas caras, con zona propia."""
-    return [Zp(remaches([((x, s * (ysup(sec, x, z) + d), z), (0, s, 0)) for x, z in pts], r, m, faltan=faltan if s > 0 else (), raros=raros if s < 0 else ()), lambda z: z / L + .5, 7) for s in (-1, 1)]
+    return [Zq(remaches([((x, s * (ysup(sec, x, z) + d), z), (0, s, 0)) for x, z in pts], r, m, faltan=faltan if s > 0 else (), raros=raros if s < 0 else ()), f or zl_(L), 7) for s in (-1, 1)]
 def raiz_ala(sec, L, z0, z1, alto, ancho, n, r, m="librea", raros=()):
     """Union a la etapa: filete carenado y ala abulonada a cada lado de la raiz."""
     O = []; f = zl_(L); N = 12; Zs = [mezcla(z0, z1, i / N) for i in range(N + 1)]; kk = lambda i: math.sin(math.pi * min(1, max(0, min(i, N - i) / 2.2)) / 2) if i not in (0, N) else .12
@@ -815,20 +835,20 @@ def raiz_ala(sec, L, z0, z1, alto, ancho, n, r, m="librea", raros=()):
     return O
 
 def aleta_grande():
-    id = "aleta_grande"; D, L = medidas(id); x = pieza_cat(id)["x"]; H = L / 2; te = lambda q: mezcla(-H, H - x["flecha"] * D - L * x["punta"], q / D); le = lambda q: H - x["flecha"] * q; e = lambda q: mezcla(x["esp"], x["esp"] * .58, q / D); f = zl_(L)
+    id = "aleta_grande"; D, L = medidas(id); x = pieza_cat(id)["x"]; H = L / 2; te = lambda q: mezcla(-H, H - x["flecha"] * D - L * x["punta"], q / D); le = lambda q: H - x["flecha"] * q; e = lambda q: mezcla(x["esp"], x["esp"] * .58, q / D); f = zfl_(L, x["flecha"])
     def sec(q):
         a, b, g = le(q), te(q), e(max(0, q)) / 2; c = a - b; k = 1 if q < D - .004 else .35; bl, bt = .24 * c, .34 * c; d = .007; y1 = d + (g - d) * .30; P = [(a, d), (a - bl * .3, y1), (a - bl, g), (b + bt, g), (b, .005)]; return [(z, y * k) for z, y in P] + [(z, -y * k) for z, y in P[::-1]]
     xs = [-.02, .001, .4, .8, 1.2, D - .035, D]; O = Zf(alabe(xs, sec, ["inox_usado", "librea", "librea", "librea", "aluminio", "librea", "librea", "librea", "inox_usado", "inox_usado"], mt="aluminio"), f)
     # punta metalica atornillada, costillas y largueros marcados por sus remaches
     for s in (-1, 1): O += Zf(sobre(sec, s, [(D - .11, te(D - .11) + .03), (D - .012, te(D) + .035), (D - .012, le(D) - .03), (D - .11, le(D - .11) - .03)][::1], .0022, "aluminio"), f)
-    R = [(q, z) for q, n in ((.17, 27), (.52, 23), (.87, 19), (1.22, 15)) for z in [mezcla(te(q) + .06, le(q) - .22 * (le(q) - te(q)) * .3 - .02, i / (n - 1)) for i in range(n)]] + [(q, mezcla(te(q), le(q), w)) for w in (.36, .74) for q in [.24 + .085 * i for i in range(15)]]; O += rem_ala(sec, L, R, .0072, faltan=(5, 41, 42), raros=(20, 66)); O += rem_ala(sec, L, [(D - .06, mezcla(te(D - .06) + .07, le(D - .06) - .07, i / 6)) for i in range(7)], .0085, "acero_oscuro", d=.0022, raros=(2,))
+    R = [(q, z) for q, n in ((.17, 27), (.52, 23), (.87, 19), (1.22, 15)) for z in [mezcla(te(q) + .06, le(q) - .22 * (le(q) - te(q)) * .3 - .02, i / (n - 1)) for i in range(n)]] + [(q, mezcla(te(q), le(q), w)) for w in (.36, .74) for q in [.24 + .085 * i for i in range(15)]]; O += rem_ala(sec, L, R, .0072, faltan=(5, 41, 42), raros=(20, 66), f=f); O += rem_ala(sec, L, [(D - .06, mezcla(te(D - .06) + .07, le(D - .06) - .07, i / 6)) for i in range(7)], .0085, "acero_oscuro", d=.0022, raros=(2,), f=f)
     # registro del herraje, remiendos, descargadores de estatica en el borde de fuga
-    for s in (-1, 1): O += Zc(sobre(sec, s, [(.27, -.42), (.45, -.42), (.45, -.08), (.27, -.08)], .003, "librea" if s > 0 else "pintura_vieja"), .41) + Zc(fila_tornillos([(q, s * (ysup(sec, q, z) + .003), z) for q in (.29, .43) for z in (-.40, -.25, -.10)], (0, s, 0), .0065, h=.003, raros=(1,)), .41)
-    O += Zc(sobre(sec, 1, [(.98, -.55), (1.18, -.58), (1.17, -.33), (.99, -.30)], .0022, "aluminio"), .34) + Zc(remaches([((q, ysup(sec, q, z) + .0022, z), Y) for q in (1.005, 1.08, 1.155) for z in (-.535, -.44, -.335)], .0055, faltan=(4,)), .34) + Zc(sobre(sec, -1, [(.60, .28), (.74, .26), (.74, .42), (.60, .44)], .0022, "imprimacion"), .62)
-    for q in (.95, 1.2, 1.45): O += Zc([cil((q, 0, te(q) + .01), (.12, 0, -1), .0035, .15, "plastico_negro", 6), cil((q, 0, te(q) + .015), (.12, 0, -1), .0075, .035, "aluminio", 8)], f(0, 0, te(q)))
+    for s in (-1, 1): O += Zc(sobre(sec, s, [(.27, -.42), (.45, -.42), (.45, -.08), (.27, -.08)], .003, "librea" if s > 0 else "pintura_vieja"), f(.36, 0, -.25)) + Zc(fila_tornillos([(q, s * (ysup(sec, q, z) + .003), z) for q in (.29, .43) for z in (-.40, -.25, -.10)], (0, s, 0), .0065, h=.003, raros=(1,)), f(.36, 0, -.25))
+    O += Zc(sobre(sec, 1, [(.98, -.55), (1.18, -.58), (1.17, -.33), (.99, -.30)], .0022, "aluminio"), f(1.08, 0, -.44)) + Zc(remaches([((q, ysup(sec, q, z) + .0022, z), Y) for q in (1.005, 1.08, 1.155) for z in (-.535, -.44, -.335)], .0055, faltan=(4,)), f(1.08, 0, -.44)) + Zc(sobre(sec, -1, [(.60, .28), (.72, .27), (.72, .40), (.60, .41)], .0022, "imprimacion"), f(.66, 0, .34)) + Zc(remaches([((q, -ysup(sec, q, z) - .0022, z), -Y) for q in (.615, .66, .705) for z in (.295, .34, .385)], .005, faltan=(6,)), f(.66, 0, .34))
+    for q in (.95, 1.2, 1.45): O += Zc([cil((q, 0, te(q) + .01), (.12, 0, -1), .0035, .15, "plastico_negro", 6), cil((q, 0, te(q) + .015), (.12, 0, -1), .0075, .035, "aluminio", 8)], f(q, 0, te(q)))
     O += raiz_ala(sec, L, -H + .01, H - .03, .12, .13, 14, .0145, raros=(3, 10)); n = lambda s: (.012, s, 0)
-    for s in (-1, 1): O += cp("num_2" if s > 0 else "num_2", (.80, s * (ysup(sec, .8, -.13) + .0005), -.02), n(s), .44, f(0, 0, -.02), sep=.0018)
-    O += cp("no_pisar", (.60, ysup(sec, .6, -.95) + .001, -.92), Y, .12, .17, sep=.004) + cp("serie_5", (.62, -ysup(sec, .62, -.75), -.74), -Y, .06, .24, sep=.0022) + cp("saltado_1", (.95, ysup(sec, .95, .30), .28), (0, 1, .06), .26, .6, sep=.004) + cp("rasponazo_1", (1.25, -ysup(sec, 1.25, -.5), -.5), -Y, .11, .32, giro=.5, sep=.002) + cp("negro_chorreado_0", (.36, ysup(sec, .36, -.6), -.60), Y, .32, .29, sep=.002) + cp("oxido_chorreado_1", (.30, -ysup(sec, .3, -.6), -.58), -Y, .26, .29, sep=.002)
+    for s in (-1, 1): O += cp("num_2", (.80, s * (ysup(sec, .8, -.13) + .0005), -.02), n(s), .44, f(.8, 0, -.02), sep=.0018)
+    O += cp("no_pisar", (.60, ysup(sec, .6, -.95) + .001, -.92), Y, .12, f(.6, 0, -.92), sep=.004) + cp("serie_5", (.62, -ysup(sec, .62, -.75), -.74), -Y, .06, f(.62, 0, -.74), sep=.0022) + cp("saltado_1", (.95, ysup(sec, .95, .30), .28), (0, 1, .06), .26, f(.95, 0, .28), sep=.004) + cp("rasponazo_1", (1.25, -ysup(sec, 1.25, -.5), -.5), -Y, .11, f(1.25, 0, -.5), giro=.5, sep=.002) + cp("negro_chorreado_0", (.36, ysup(sec, .36, -.6), -.60), Y, .32, f(.36, 0, -.6), sep=.002) + cp("oxido_chorreado_1", (.30, -ysup(sec, .3, -.6), -.58), -Y, .26, f(.3, 0, -.58), sep=.002)
     return [pieza(id, O, [], ao=.2)]
 
 def aleta_movil():
@@ -845,7 +865,7 @@ def aleta_movil():
     O += Zc(sobre(sec, 1, [(.34, .06), (.56, .04), (.56, .27), (.34, .29)], .0025, "pintura_vieja"), .57) + Zc(fila_tornillos([(q, ysup(sec, q, z) + .0025, z) for q in (.355, .545) for z in (.08, .165, .25)], Y, .006, h=.003, raros=(4,)), .57) + Zc(sobre(sec, -1, [(.95, -.20), (1.12, -.22), (1.12, -.04), (.95, -.02)], .0022, "aluminio"), .45) + Zc(remaches([((q, -ysup(sec, q, z) - .0022, z), -Y) for q in (.97, 1.035, 1.10) for z in (-.19, -.12, -.05)], .005, faltan=(2,)), .45)
     O += raiz_ala(s0, L, zh + .30, H - .03, .11, .125, 10, .0135, raros=(2,)) + raiz_ala(s0, L, -H + .01, zh - .24, .05, .11, 3, .0135)
     for s in (-1, 1): O += cp("num_4", (.74, s * ysup(sec, .74, -.1), -.10), (.016, s, 0), .34, f(0, 0, -.1), sep=.0018)
-    O += cp("serie_8", (.42, -ysup(sec, .42, .42), .42), -Y, .05, .67, sep=.0022) + cp("rasponazo_2", (1.12, ysup(sec, 1.12, -.36), -.33), Y, .10, .36, giro=-.4, sep=.002) + cp("saltado_2", (1.05, -ysup(sec, 1.05, .28), .27), (0, -1, .05), .22, .61, sep=.004) + cp("no_pisar", (.33, ysup(sec, .33, .62), .62), (0, 1, .04), .08, .76, sep=.004)
+    O += cp("serie_8", (.42, -ysup(sec, .42, .27), .27), -Y, .05, .61, sep=.0026) + cp("rasponazo_2", (1.12, ysup(sec, 1.12, -.36), -.33), Y, .10, .36, giro=-.4, sep=.002) + cp("saltado_2", (1.05, -ysup(sec, 1.05, .28), .27), (0, -1, .05), .22, .61, sep=.004) + cp("no_pisar", (.33, ysup(sec, .33, .62), .62), (0, 1, .04), .08, .76, sep=.004)
     # timon: nariz redonda en el eje, perfil en cuña, contrapeso en la punta
     def st(q):
         g = e(q) / 2; b = te(q) - zh; k = 1 if q < D - .004 else .4; A = [(g * .96 * math.cos(gr(t)), g * .96 * math.sin(gr(t))) for t in (25, 60, 90)]; P = A + [(b * .36, g * .97), (b, .005)]; return [(z, y * k) for z, y in P] + [(z, -y * k) for z, y in P[::-1]]
@@ -853,7 +873,7 @@ def aleta_movil():
     T += [Zp(remaches([((q, s * yt(q, z), z), (0, s, 0)) for q in (.24, .56, .90, 1.24, 1.42) for z in [mezcla(-.05, te(q) - zh + .05, i / 4) for i in range(5)]] + [((q, s * yt(q, -.07), -.07), (0, s, 0)) for q in [.2 + .1 * i for i in range(13)]], .006, "aluminio", faltan=(8,) if s > 0 else (), raros=(21,) if s < 0 else ()), lambda z: z / L + .5, 7) for s in (-1, 1)]
     for q in (.6, 1.0): T += Zc([cil((q, 0, te(q) - zh + .008), (.1, 0, -1), .0033, .13, "plastico_negro", 6), cil((q, 0, te(q) - zh + .012), (.1, 0, -1), .007, .03, "aluminio", 8)], fm(0, 0, te(q) - zh))
     T += cp("no_tocar", (.42, yt(.42, -.25), -.24), Y, .05, .4, sep=.003) + cp("flecha_roja", (.72, -yt(.72, -.2), -.21), -Y, .08, .41, giro=gr(90), sep=.003) + cp("rasponazo_0", (1.1, yt(1.1, -.2), -.20), Y, .06, .42, sep=.003) + cp("saltado_0", (1.3, -yt(1.3, -.2), -.18), -Y, .12, .42, sep=.003)
-    return [pieza(id, O, [("timon", (0, 0, zh))], ao=.18), Pieza(id + "__timon", lista(T), [], ao=.12, largo=L)]
+    return [pieza(id, O, [("timon", (0, 0, zh))], ao=.18), sub(id, "timon", T, .12, L, centrada=1)]
 
 def canard():
     id = "canard"; D, L = medidas(id); x = pieza_cat(id)["x"]; H = L / 2; xb = .055; zh = -.06; le = lambda q: H - x["flecha"] * q; tp1 = H - x["flecha"] * D - L * x["punta"]; te = lambda q: mezcla(-H, tp1, q / D); e = lambda q: mezcla(x["esp"], x["esp"] * .5, max(0, q) / D); f = zl_(L)
@@ -865,10 +885,128 @@ def canard():
     le2, te2 = (lambda q: le(q + xb) - zh), (lambda q: te(q + xb) - zh); D2 = D - xb
     def st(q):
         a, b, g = le2(q), te2(q), e(q + xb) / 2; k = 1 if q < D2 - .003 else .35; cu = a - b; d = .0022; P = [(a, d), (a - cu * .05, d + (g - d) * .32), (a - cu * .20, g), (b + cu * .32, g), (b, .0016)]; return [(z, y * k) for z, y in P] + [(z, -y * k) for z, y in P[::-1]]
-    T = Zf(alabe([0, .015, .2, .38, D2 - .014, D2], st, ["titanio_quemado", "titanio", "librea", "titanio", "titanio", "titanio", "librea", "titanio", "titanio_quemado", "titanio_quemado"], (True, True), 1.6, mt="titanio"), f)
-    T += Zc([tp((0, 0, 0), X, [(.034, -.001), (.034, .004), (.026, .014), (.017, .05)], ["titanio"] * 3, 24, 40)], .5) + [Zp(fila_tornillos([(q, s * ysup(st, q, z), z) for q, z in ((.03, .16), (.03, .05), (.03, -.06), (.03, -.15), (.12, .06), (.12, -.10), (.30, -.10), (.30, -.24), (.46, -.27), (.46, -.36))], (0, s, 0), .0036, "titanio_quemado", h=.0014, raros=(4,) if s > 0 else (), otro="acero"), lambda z: z / L + .5) for s in (-1, 1)]
-    T += cp("num_7", (.21, ysup(st, .21, -.08), -.085), Y, .12, .33, sep=.0009) + cp("num_7", (.21, -ysup(st, .21, -.08), -.085), -Y, .12, .33, sep=.0009) + cp("no_pisar", (.33, ysup(st, .33, -.2), -.195), Y, .028, .1, sep=.0009) + cp("rasponazo_1", (.36, -ysup(st, .36, -.2), -.20), -Y, .04, .1, giro=.6, sep=.0009) + cp("saltado_0", (.12, ysup(st, .12, .03), .035), Y, .06, .57, sep=.0009)
-    return [pieza(id, O, [("timon", (xb, 0, zh))], ao=.06), Pieza(id + "__timon", lista(T), [], ao=.05, largo=L)]
+    f = zfl_(L, x["flecha"]); T = Zf(alabe([0, .015, .2, .38, D2 - .014, D2], st, ["titanio_quemado", "titanio", "librea", "titanio", "titanio", "titanio", "librea", "titanio", "titanio_quemado", "titanio_quemado"], (True, True), 1.6, mt="titanio"), f)
+    T += Zc([tp((0, 0, 0), X, [(.034, -.001), (.034, .004), (.026, .014), (.017, .05)], ["titanio"] * 3, 24, 40)], .5) + [Zq(fila_tornillos([(q, s * ysup(st, q, z), z) for q, z in ((.03, .16), (.03, .05), (.03, -.06), (.03, -.15), (.12, .06), (.12, -.10), (.30, -.10), (.30, -.24), (.46, -.27), (.46, -.36))], (0, s, 0), .0036, "titanio_quemado", h=.0014, raros=(4,) if s > 0 else (), otro="acero"), f) for s in (-1, 1)]
+    T += cp("num_7", (.21, ysup(st, .21, -.08), -.085), Y, .12, f(.21, 0, -.085), sep=.0009) + cp("num_7", (.21, -ysup(st, .21, -.08), -.085), -Y, .12, f(.21, 0, -.085), sep=.0009) + cp("no_pisar", (.33, ysup(st, .33, -.2), -.195), Y, .028, f(.33, 0, -.195), sep=.0009) + cp("rasponazo_1", (.36, -ysup(st, .36, -.2), -.20), -Y, .04, f(.36, 0, -.2), giro=.6, sep=.0009) + cp("saltado_0", (.12, ysup(st, .12, .03), .035), Y, .06, f(.12, 0, .035), sep=.0009)
+    return [pieza(id, O, [("timon", (xb, 0, zh))], ao=.06), sub(id, "timon", T, .05, L, centrada=1)]
+
+def sobre(sec, s, C, d, m, e=.0015):
+    """Chapa pegada sobre la cara s (+1/-1) del ala siguiendo su superficie. C = cuatro esquinas (x, z): abajo-raiz, abajo-punta, arriba-punta, arriba-raiz; d = altura."""
+    a, b, c, f = C; nz = max(1, math.ceil(max(abs(f[1] - a[1]), abs(c[1] - b[1])) / .09)); nx = max(1, math.ceil(max(abs(b[0] - a[0]), abs(c[0] - f[0])) / .35)); G = []
+    for i in range(nz + 1):
+        t = i / nz
+        for j in range(nx + 1): u = j / nx; G.append((mezcla(mezcla(a[0], b[0], u), mezcla(f[0], c[0], u), t), mezcla(mezcla(a[1], b[1], u), mezcla(f[1], c[1], u), t)))
+    k = nx + 1; fs = [(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for i in range(nz) for j in range(nx)]; B = list(range(k)) + [i * k + nx for i in range(1, nz + 1)] + [nz * k + j for j in range(nx - 1, -1, -1)] + [i * k for i in range(nz - 1, 0, -1)]
+    vs = [(x, s * (ysup(sec, x, z) + d), z) for x, z in G] + [(G[i][0], s * (ysup(sec, *G[i]) - e), G[i][1]) for i in B]; n = len(B); fs += [(B[i], len(G) + i, len(G) + (i + 1) % n, B[(i + 1) % n]) for i in range(n)]
+    o = obj("so", vs, fs, m, suave=20); arreglar_normales(o)
+    if o.data.polygons[0].normal.y * s < 0: o.data.flip_normals()
+    caja_uv(o); sombreado(o, 20); return o
+
+def hexas(C, y, s, d, m, r=.97, b=.01):
+    """Losetas hexagonales sueltas (misma grilla que la textura 'losetas') sobre la cara s; C = centros (x, z), y(x, z) = superficie."""
+    vs, fs = [], []
+    for cx, cz in C:
+        k = len(vs)
+        for q, h in ((r, -.003), (r, d - b * .5), (r - b / .15, d)): vs += [(cx + px * q, s * (y(cx + px * q, cz + pz * q) + h), cz + pz * q) for px, pz in ((.15, .08), (0, .16), (-.15, .08), (-.15, -.08), (0, -.16), (.15, -.08))]
+        f = [tuple(range(k + 12, k + 18))] + [(k + a * 6 + i, k + a * 6 + (i + 1) % 6, k + a * 6 + 6 + (i + 1) % 6, k + a * 6 + 6 + i) for a in (0, 1) for i in range(6)]; fs += f if s < 0 else [q[::-1] for q in f]
+    o = obj("he", vs, fs, m, suave=20); caja_uv(o); sombreado(o, 20); return o
+def grilla_hex(x0, x1, z0, z1, dentro):
+    """Centros de la grilla de losetas (0.30 x 0.24 m, filas corridas) que cumplen dentro(x, z)."""
+    return [(x, z) for j in range(math.floor(z0 / .24), math.ceil(z1 / .24) + 1) for i in range(math.floor(x0 / .3) - 1, math.ceil(x1 / .3) + 1) for x, z in [(.3 * i + .15 * (j % 2), .24 * j)] if dentro(x, z)]
+
+def _flap(id, x0, g0, g1, W, zr, zp, nar, col, nud, cost, num, serie, rotas, blancas):
+    """Flap de la nave: carenado de bisagra (malla fija) y panel (__flap) que gira sobre Z. -Y = vientre con losetas; +Y = chapa con refuerzos.
+    zr/zp = (abajo, arriba) del panel en la raiz y en la punta; nar/col = largo de la punta y la cola del carenado; nud = nudillos; cost = refuerzos."""
+    D, L = medidas(id); H = L / 2; X1 = D - x0; f = zl_(L); O = []; e = .055; r = g0
+    # ---- panel movil
+    g = lambda x: mezcla(g0, g1, max(0, x) / X1); zb = lambda x: mezcla(zr[0], zp[0], min(1, max(0, x) / X1)); zt = lambda x: mezcla(zr[1], zp[1], min(1, max(0, x) / X1)); ba = .20; nz = 6
+    def sec(x):
+        y = g(x); k = math.sin(math.acos(min(1, -x / g0))) if x < 0 else 1.0; c = X1 - x; k *= 1 if c > .9 * g1 else (.22 + .78 * math.sqrt(max(0, 1 - (1 - c / (.9 * g1)) ** 2))); ro = max(.07, y * .9); a, b = zb(x), zt(x); q = b - ro - ba; S = [mezcla(q, a + ro, i / nz) for i in range(nz + 1)]
+        P = [(b - ro, y)] + [(z, y) for z in S] + [(a + ro * .3, y * .72), (a, 0), (a + ro * .3, -y * .72)] + [(z, -y) for z in S[::-1]] + [(b - ro, -y), (b - ro * .3, -y * .72), (b, 0), (b - ro * .3, y * .72)]; return [(z, v * k) for z, v in P]
+    xs = [-g0 * .995, -g0 * .87, -g0 * .5, 0, .10] + [mezcla(.10, X1 - ba - .06, i / 4) for i in range(1, 5)] + [X1 - .9 * g1, X1 - .45 * g1, X1 - .12 * g1, X1]; nb = nz + 1
+    def mat(k, i):
+        if i < 4: return "inox_usado"
+        if k == 0 or i >= 8: return "losetas"
+        return "librea_inox" if k <= nb else ("inox_usado" if k == nb + 1 else "losetas")
+    P = Zf(alabe(xs, sec, mat, (True, True), 30, mt="inox_usado"), f); yf = lambda x, z: g(x); lim = X1 - ba - .06
+    # borde de losetas que da la vuelta sobre la cara de chapa: hexagonos enteros, borde irregular
+    d1 = lambda x, z: zt(x) - max(.07, g(x) * .9) - ba - z; azar = lambda x, z: math.sin(x * 12.9898 + z * 78.233) * 43758.5453 % 1
+    borde_ = grilla_hex(.2, X1, zb(X1), zr[1], lambda x, z: .26 < x < X1 - .22 and z > zb(x) + .30 and ((-.10 < d1(x, z) < .10 + .20 * (azar(x, z) > .55)) or (-.14 < lim - x < .10 + .24 * (azar(z, x) > .6) and d1(x, z) > -.1)))
+    P += [Zp(hexas([c for i, c in enumerate(borde_) if i % 11 != 4], yf, 1, .014, "losetas"), lambda z: z / L + .5, 18), Zp(hexas([c for i, c in enumerate(borde_) if i % 22 == 4], yf, 1, .014, "losetas_blancas"), lambda z: z / L + .5, 18)]
+    # vientre: losetas cambiadas (claras), faltantes con su fieltro y sus tres pernos, y una con cinta
+    al = lambda c: (round(c[1] / .24) % 2 * .15 + .3 * round((c[0] - round(c[1] / .24) % 2 * .15) / .3), .24 * round(c[1] / .24)); P.append(Zp(hexas([al(c) for c in blancas], yf, -1, .005, "losetas_blancas", .965), lambda z: z / L + .5, 18))
+    for i, c in enumerate(rotas): c = al(c); P += Zc([hexas([c], yf, -1, .0015, "hollin", .985, .002), hexas([c], yf, -1, .0024, "manta" if i % 2 == 0 else "inox_usado", .90, .002), remaches([((c[0] + .055 * math.cos(gr(a)), -g(c[0]) - .0024, c[1] + .055 * math.sin(gr(a))), -Y) for a in (90, 210, 330)], .009, "acero", h=.012)], f(0, 0, c[1]))
+    # cara de chapa: refuerzos, costuras de soldadura, puntos y registros
+    xe = lambda z: min(lim - .10, next((x for x in [lim - .05 * i for i in range(200)] if d1(x, z) > .34), 0))
+    for i, z in enumerate(cost):
+        a, b = .16, xe(z)
+        if b - a < .35: continue
+        h, w = .040, .034; P += Zc([barrido([(a, g(a) - .004, z), (a + .10, g(a + .1), z), (b - .12, g(b - .12), z), (b, g(b) - .004, z)], [(.004, w), (h, w), (h * .8, w * .9), (.004, w * .8)], "inox_usado" if i % 4 != 2 else "aluminio", ref=lambda p: Y, lados=8, tapas=True, suave=25)], f(0, 0, z)); n = max(3, int((b - a) / .13)); P.append(Zc(remaches([((mezcla(a + .06, b - .06, j / (n - 1)), g(mezcla(a + .06, b - .06, j / (n - 1))), z + s * .058), Y) for j in range(n) for s in (-1, 1)], .0085, "inox_pulido", faltan=(3,) if i == 1 else (), raros=(5,) if i % 3 == 0 else ()), f(0, 0, z))[0])
+    for q in (.36, .70):
+        x = X1 * q; zz = [zb(x) + .16, zt(x) - max(.07, g(x) * .9) - ba - .14]; Q = [mezcla(zz[0], zz[1], i / 6) for i in range(7)]; P += Zf(barrido([(x, g(x) + .001, z) for z in Q], [(.0045, .010)] * 7, "inox_pulido", ref=lambda p: Y, lados=4, suave=50), f)
+    cen = (zr[0] + zr[1]) / 2; hh = min(abs(b - a) for a, b in zip(cost, cost[1:])) * .5
+    for z, mt in ((cost[1] + hh, "librea_inox"), (cost[-3] + hh, "aluminio")): P += Zc([sobre(sec, 1, [(.17, z - .13), (.47, z - .13), (.47, z + .13), (.17, z + .13)], .006, mt), fila_tornillos([(a, g(a) + .006, z + b) for a in (.20, .32, .44) for b in (-.10, .10)], Y, .009, "inox_usado", raros=(4,), faltan=(1,) if mt == "aluminio" else ())], f(0, 0, z))
+    xp, zq = X1 * .55, cost[2] + hh; P += Zc([sobre(sec, 1, [(xp - .16, zq - .11), (xp + .17, zq - .12), (xp + .16, zq + .12), (xp - .17, zq + .10)], .004, "pintura_vieja"), remaches([((xp + a, g(xp + a) + .004, zq + b), Y) for a in (-.13, 0, .13) for b in (-.085, .085)], .0085, "aluminio", faltan=(4,))], f(0, 0, zq))
+    # ---- carenado fijo: dos cascaras (vientre de losetas, dorso de chapa), puntas cerradas, nudillos y ala abulonada
+    XL = x0 + .10; kap = lambda z: math.sin(math.pi / 2 * min(1, max(0, (H - z) / nar if z > 0 else (H + z) / col)))
+    def cont(z, s, medio):
+        k = kap(z); a = XL * (.06 + .94 * k); w = W * (.45 + .55 * k); l = (r + .035) if medio else 0.0; T = [gr(90 * i / 7) for i in range(8)]; c = [(-.05, s * w, z)] + [(a * math.sin(t) ** 1.1, s * (l + (w - l) * math.cos(t) ** .75), z) for t in T]; return c + ([(a - .03, s * (l - .022), z), (a - .16, s * (l - .022), z)] if medio else [])
+    zu, zd = zr[1] + e, zr[0] - e; Zm = [mezcla(zd, zu, i / 6) for i in range(7)]; Zu = [mezcla(zu, H, t) for t in (0, .3, .55, .75, .9, .98, 1)]; Zd = [mezcla(-H, zd, t) for t in (0, .02, .1, .25, .45, .7, 1)]
+    for s, m in ((-1, "losetas"), (1, "librea_inox")):
+        O += Zf(piel([cont(z, s, True) for z in Zm], m, (False, False), 45, cerrado=False), f)
+        for Q in (Zu, Zd): O += Zf(piel([cont(z, s, False) for z in Q], m, (Q is Zd, Q is Zu), 45, cerrado=False), f)
+    for z, d in ((zu, 1), (zd, -1)):  # tabiques con el cojinete del eje
+        c = [(x, y) for x, y, _ in cont(z, 1, False)] + [(x, y) for x, y, _ in cont(z, -1, False)[::-1]][1:]; pl = placa("ta", c[::-1], .016, "inox_usado", "XY"); mover(pl, (0, 0, z)); O += Zc([pl, tp((x0, 0, z - d * .02), Z * -d, [(r * .82, -.02), (r * .82, .012), (r * .5, .016), (r * .5, .03)], ["acero", "acero", "inox_pulido"], 28, 25)], f(0, 0, z))
+    for i, z in enumerate(nud):
+        h = .30; O += Zc([tp((x0, 0, z - h / 2), Z, [(r * .9, 0), (r + .012, .006), (r + .020, .02), (r + .020, h - .02), (r + .012, h - .006), (r * .9, h)], "inox_usado" if i != 1 else "aluminio", 32, 30), bloque((x0 * .45, 0, z), (x0 * .9, r * 1.7, h * .8), "acero", b=.01)] + [tornillos((x0, 0, z + s * (h / 2 - .002)), Z * s, r * 1.0, 10, .010, raros=(i,)) for s in (-1, 1)] + [fila_tornillos([(x0 + (r + .02) * math.cos(gr(a)), s * (r + .02) * math.sin(gr(a)), z + t) for t in (-.08, .08)], (math.cos(gr(a)), s * math.sin(gr(a)), 0), .011, raros=(0,) if i == 2 else ()) for a in (62,) for s in (-1, 1)], f(0, 0, z))
+    for s in (-1, 1):  # ala abulonada contra el fuselaje
+        N = 22; Q = [mezcla(-H + .02, H - .02, i / N) for i in range(N + 1)]; w = lambda z: W * (.45 + .55 * kap(z)); O += Zf(piel([[(-.01, s * (w(z) - .02), z), (.012, s * (w(z) - .02), z), (.012, s * (w(z) + .075), z), (-.01, s * (w(z) + .08), z)] for z in Q], "inox_usado", (True, True), 25), f); O.append(Zp(fila_tornillos([(.012, s * (w(z) + .042), z) for z in [mezcla(-H + .12, H - .12, i / 21) for i in range(22)]], X, .0125, raros=(4 + 3 * s,), faltan=(13 + s,)), lambda z: z / L + .5))
+    # dorso del carenado: puntos, tapa del motor electrico y conductos
+    def yc(x, z, s):
+        C = cont(z, s, zd < z < zu)[:9]; return float(np.interp(x, [p[0] for p in C], [abs(p[1]) for p in C]))
+    nc = lambda x, z, s: Vector((yc(x - .01, z, s) - yc(x + .01, z, s), s * .02, 0)).normalized()
+    O.append(Zp(remaches([((x, yc(x, z, 1), z), nc(x, z, 1)) for x in (x0 * .16, x0 * .74) for z in [mezcla(zd + .06, zu - .06, i / 26) for i in range(27)]], .009, "inox_pulido", faltan=(9, 40), raros=(17,)), lambda z: z / L + .5, 7))
+    for i, z in enumerate((cen - .35 * (zr[1] - zr[0]) / 2, cen + .45 * (zr[1] - zr[0]) / 2)):
+        x = x0 * .44; n = nc(x, z, 1); p = Vector((x, yc(x, z, 1), z)); u = Z.cross(n); O += Zc([bloque(p, (.26, x0 * .62, .014), "librea_inox" if i else "pintura_vieja", Z, n, b=.003), fila_tornillos([p + n * .007 + Z * a + u * b * x0 for a in (-.11, 0, .11) for b in (-.25, .25)], n, .0095, raros=(2 + i,), faltan=(5,) if i else ())], f(0, 0, z))
+    zk = nud[1]; x = x0 * .40; n = nc(x, zk, 1); O += Zc([barrido([(x, yc(x, zk + a, 1) - .01 + b, zk + a) for a, b in ((-.42, -.03), (-.34, .035), (-.15, .062), (.15, .062), (.34, .035), (.42, -.03))], [(.02, .03), (.05, .07), (.062, .085), (.062, .085), (.05, .07), (.02, .03)], "librea_inox", ref=lambda p: n, lados=14, tapas=True)], f(0, 0, zk))
+    # ---- calcomanias
+    yp = lambda x, z, s: (x, s * g(x), z); O += [_calco_piel("peligro", x0 * .46, cen - .02, .085, yc, nc, 1, f), _calco_piel("no_pisar", x0 * .46, zr[1] - .30, .10, yc, nc, 1, f), _calco_piel("aceite_1", x0 * .5, zd + .35, .16, yc, nc, 1, f), _calco_piel("negro_chorreado_1", x0 * .5, nud[1] - .62, .34, yc, nc, 1, f)]
+    n1 = lambda s: (g0 - g1, s * X1, 0); z1, z2 = cost[len(cost) // 2] + hh, cost[1] + hh
+    P += cp(num, yp(X1 * .52, 0, 1)[:2] + (z1,), n1(1), hh * 1.25, f(0, 0, z1), sep=.003) + cp(serie, yp(X1 * .60, 0, 1)[:2] + (z2,), n1(1), hh * .42, f(0, 0, z2), sep=.003) + cp("no_pisar", yp(X1 * .30, 0, 1)[:2] + (cost[-3] + hh,), n1(1), hh * .36, f(0, 0, cost[-3]), sep=.003) + cp("quemadura_1", yp(X1 * .66, 0, 1)[:2] + (cost[-4] + hh,), n1(1), hh * 1.2, f(0, 0, cost[-4]), sep=.003) + cp("rasponazo_0", yp(X1 * .30, 0, 1)[:2] + (z1 - .05,), n1(1), hh * .5, f(0, 0, z1), sep=.003)
+    q = al((X1 * .55, z1)); q2 = al((X1 * .35, z2 + .5)); q3 = al((X1 * .72, z2 + .3)); P += cp("aprobado", yp(q[0], 0, -1)[:2] + (q[1],), n1(-1), .13, f(0, 0, q[1]), sep=.003) + cp("cinta_2", yp(q2[0], 0, -1)[:2] + (q2[1],), n1(-1), .05, f(0, 0, q2[1]), giro=.4, sep=.003) + cp("marcador_1", yp(q3[0], 0, -1)[:2] + (q3[1],), n1(-1), .12, f(0, 0, q3[1]), sep=.003) + cp("saltado_1", yp(X1 * .8, 0, -1)[:2] + (z1 - .2,), n1(-1), .30, f(0, 0, z1), sep=.003)
+    return [pieza(id, O, [("flap", (x0, 0, 0))], ao=.35), sub(id, "flap", P, .25, L, centrada=1)]
+def _calco_piel(n, x, z, alto, yc, nc, s, f):
+    """Calcomania sobre la cascara del carenado (tangente en x, z)."""
+    return cp(n, (x, s * yc(x, z, s), z), nc(x, z, s), alto, f(0, 0, z), sep=.005)
+
+def flap_delantero():
+    return _flap("flap_delantero", .24, .13, .06, .46, (-2.28, 2.18), (-2.05, .95), .62, .50, (-1.45, .05, 1.45), (-1.75, -1.25, -.75, -.25, .25, .75, 1.25), "num_1", "serie_7", ((1.35, -1.2), (.6, .72), (1.95, -.24)), ((.9, -.48), (1.5, .24), (.45, -1.68), (1.8, -1.44), (1.05, 1.2)))
+def flap_trasero():
+    return _flap("flap_trasero", .34, .18, .08, .66, (-3.62, 3.45), (-3.45, 1.35), .85, .70, (-2.45, .0, 2.35), (-2.95, -2.25, -1.55, -.85, -.15, .55, 1.25, 1.95), "num_3", "serie_9", ((2.1, -1.92), (.9, 1.2), (3.0, -.48), (1.35, -2.88)), ((1.5, -.72), (2.4, .48), (.6, -2.4), (2.85, -2.64), (1.65, 1.92), (3.15, .24)))
+
+def timon_gases():
+    id = "timon_gases"; D, L = medidas(id); R = D / 2; O = []; ri = .392; h = .042; zl = lambda x, y, z: (z - h) / (L - 2 * h)
+    # dos anillos de union, piel en cuatro paños y revestimiento interior quemado
+    for s in (0, 1): k = 1 - 2 * s; z = lambda q: L * s + k * q; P = [(ri + .012, z(0)), (R, z(0)), (R, z(h)), (R - .010, z(h)), (R - .010, z(.012)), (ri + .012, z(.012))]; m = ["aluminio", "librea", "aluminio", "aluminio", "aluminio"]; O += Zc([torno("ar", P if s == 0 else P[::-1], m if s == 0 else m[::-1], 48, suave=25), tornillos((0, 0, z(.012)), Z * k, R - .034, 32, .0062, raros=(5 + 9 * s,), faltan=(14,) if s else ()), remaches(corona(R, z(h * .5), 40), .005, "aluminio", raros=(9,), faltan=(23,))], s)
+    O += Zf(torno("li", [(ri - .010, L), (ri - .022, L - .03), (ri - .022, .05), (ri - .004, .0)][::-1], ["ablativo_quemado", "ablativo", "ablativo_quemado"], 48, suave=50), lambda x, y, z: z / L); O[-1].data.flip_normals(); O += Zc([torno("lb", [(ri - .004, 0), (ri + .012, 0)], "hollin", 48)], 0) + Zc([torno("lt", [(ri + .012, L), (ri - .010, L)], "hollin", 48)], 1) + Zf(torno("lx", [(ri + .010, .010), (ri + .010, L - .010)], "inox_usado", 48), zl)
+    for k in range(4):
+        g = 90 * k; a0, a1 = gr(g + 21), gr(g + 69)
+        O += Zf(torno("pi", [(R - .004, h), (R - .004, L - h)], "librea", 12, zonas=[0, 1], ang=(a0, a1)), zl) + Zf(torno("pj", [(R - .012, L - h), (R - .012, h)], "imprimacion", 12, zonas=[1, 0], ang=(a0, a1)), zl) + [Zl(bloque(pol(R - .016, g + s * 21, L / 2), (.026, .020, L - 2 * h + .02), "aluminio", pol(1, g + s * 21)), h, L - h)[0] for s in (-1, 1)]
+        O += Zf(remaches([(pol(R - .004, g + a, z), pol(1, g + a)) for a in (24, 34.5, 45, 55.5, 66) for z in (h + .018, L - h - .018)] + [(pol(R - .004, g + a, L / 2), pol(1, g + a)) for a in (24, 66)], .0045, "aluminio", faltan=(3,) if k == 1 else (), raros=(6,) if k == 2 else ()), zl)
+        # nicho: cojinete del eje, palanca, biela y servo hidraulico
+        u, v = pol(1, g), pol(1, g + 90); c = pol(0, 0, L / 2); q = u * (R - .036) + c; O += Zc([tp(u * (ri + .006) + c, u, [(.052, 0), (.052, .014), (.036, .020), (.036, .044), (.030, .048)], ["inox_usado", "inox_usado", "aluminio", "acero"], 24, 25), tornillos(u * (ri + .020) + c, u, .044, 8, .0042, raros=(k,)), cil(u * (ri + .04) + c, u, .013, .032, "inox_pulido", 14), hexa(u * (R - .024) + c, u, .017, .008, "acero")], .5)
+        ar_ = u * (R - .030) + c; e_ = ar_ + v * .062 + Z * .040; O += Zc([barrido([ar_, ar_ + v * .034 + Z * .022, e_], [(.006, .017), (.005, .012), (.005, .010)], "acero", ref=lambda p, u=u: u, lados=8, tapas=True), cil(e_ - u * .008, u, .0055, .018, "acero", 8)], .5)
+        b_ = u * (R - .045) + v * .098 + c; sv = b_ - Z * .062; O += Zc([bloque(sv, (.055, .062, .10), "aluminio_negro" if k != 3 else "aluminio_oro", u, b=.004), fila_tornillos([sv + u * .0275 + v * a + Z * b for a in (-.024, .024) for b in (-.042, .042)], u, .004, raros=(2,)), cil(sv + Z * .05, Z, .017, .022, "aluminio", 14), barra("vs", sv + Z * .070, e_ + u * .004, .0055, "inox_pulido", 8)] + conector(sv - v * .031 - Z * .02, -v, .009) + [bloque(sv + u * .028, (.001, .036, .024), "etiqueta", u)], .5)
+        O += Zc(cable([sv - v * .055 - Z * .02, sv - v * .10 - Z * .035, u * (R - .035) - v * .10 + Z * (h + .02), u * (R - .040) - v * .155 + Z * (h + .012)], .0045, "plastico_negro" if k % 2 else "goma_roja", 6), .4)
+    O += Zc([bloque(pol(R - .003, 45, L / 2), (.005, .16, .12), "aluminio", pol(1, 45), b=.002), fila_tornillos([pol(R - .0005, 45, L / 2) + pol(y, 135, z) for y in (-.066, .066) for z in (-.046, .046)], pol(1, 45), .0052, raros=(3,))], .5)
+    O += cc("caliente", R - .004, 135, L / 2 + .01, .085, .5, sep=.0015) + cc("serie_2", R - .004, -58, L / 2 + .05, .026, .5, sep=.0015) + cc("no_tocar", R - .004, -45, L / 2 - .05, .026, .5, sep=.0015) + cc("quemadura_0", R - .004, 215, h + .055, .10, .1, sep=.0015) + cc("inspeccion", R - .004, 232, L / 2 + .03, .06, .5, sep=.0015) + cp("placa_motor", pol(R + .0001, 45, L / 2), pol(1, 45), .055, .5, sep=.0008)
+    # pala de grafito: borde de ataque arriba, comido por el chorro; grampa metalica en la raiz
+    x1 = .295; le = lambda x: .092 - .085 * x - .006 * math.sin(x * 61 + .6) * (x > .05) - .004 * math.sin(x * 143) * (x > .05) - .6 * max(0, x - .20) ** 1.5; te = lambda x: -.150 + .10 * x + .003 * math.sin(x * 97)
+    def st(x): a, b = le(x), te(x); g_ = mezcla(.021, .015, x / x1) * (1 if x < x1 - .002 else .5); return [(a, .30 * g_), (a - .010, .72 * g_), (a - .035, g_), (mezcla(a, b, .62), g_ * .92), (b, .003), (b, -.003), (mezcla(a, b, .62), -g_ * .92), (a - .035, -g_), (a - .010, -.72 * g_), (a, -.30 * g_)]
+    xs = [.012, .05] + [.05 + .0245 * i for i in range(1, 10)] + [x1 - .006, x1]; V = [alabe(xs, st, lambda k, i: "ablativo_quemado" if k in (0, 8, 9) and i > 2 else "grafito", (True, True), 45, mt="grafito")]
+    V += [cil((-.030, 0, 0), X, .0125, .05, "inox_pulido", 16), tp((.004, 0, 0), X, [(.050, 0), (.050, .006), (.030, .010)], ["inox_usado", "titanio_quemado"], 24, 25)] + [bloque((.030, s * .0225, -.025), (.050, .007, .15), "inox_usado", b=.002) for s in (-1, 1)] + [fila_tornillos([(.030, s * .026, z) for z in (-.085, -.05, .0, .035)], (0, s, 0), .0062, "acero", raros=(1,) if s > 0 else ()) for s in (-1, 1)]
+    V += cp("rasponazo_1", (.17, ysup(st, .17, -.02), -.02), Y, .03, .5, sep=.0012) + cp("polvo_gris", (.20, -ysup(st, .2, -.05), -.05), -Y, .07, 0, sep=.0012); Zc(V, 0)
+    return [pieza(id, O, [("arriba", (0, 0, L)), ("abajo", (0, 0, 0))] + [(f"timon{k}", tuple(pol(ri, 90 * k, L / 2)), Euler((0, 0, gr(90 * k + 180))).to_quaternion()) for k in range(4)], ao=.12), sub(id, "timon", V, .08)]
 
 # ================================================================ vista y exportacion
 HECHOS = {i: globals()[i] for i in IDS if i in globals()}
@@ -876,4 +1014,4 @@ HECHOS = {i: globals()[i] for i in IDS if i in globals()}
 if __name__ == "__main__":
     pm.TMP = TMP; ar = sys.argv[1:]; op = dict(a.split("=") for a in ar if "=" in a); ar = [a for a in ar if "=" not in a]; limpiar()
     if ar and ar[0] == "ver": ver(ar[1:] or IDS, op, HECHOS)
-    else: ps = [p for i in IDS for p in HECHOS[i]()]; exportar("estructura", ps, blend="estructura", ao_muestras=int(os.environ.get("AO", "32")))
+    else: a = int(os.environ.get("AO", "22")); exportar("estructura", niveles(solo_piezas([p for i in IDS for p in HECHOS[i]()]), a), blend="estructura", ao_muestras=a)

@@ -8,6 +8,8 @@ static const Body B[BODY_COUNT] = {
     {EARTH, "tierra", {"Tierra", "Earth"}, SUN, 3.986004418e14, 6371000.0, 9.246e8, 86164.0905, 1.08263e-3, 140000.0, {.25f, .5f, .95f}},
     {MOON, "luna", {"Luna", "Moon"}, EARTH, 4.9048695e12, 1737400.0, 6.61e7, 2360591.5, 2.03e-4, 0, {.72f, .72f, .72f}},
     {MARS, "marte", {"Marte", "Mars"}, SUN, 4.282837e13, 3389500.0, 5.77e8, 88642.6632, 1.9605e-3, 125000.0, {.9f, .42f, .22f}},
+    {MERCURY, "mercurio", {"Mercurio", "Mercury"}, SUN, 2.2031868551e13, 2439400.0, 1.12e8, 5067031.68, 5.03e-5, 0, {.62f, .58f, .54f}},
+    {VENUS, "venus", {"Venus", "Venus"}, SUN, 3.24858592e14, 6051800.0, 6.16e8, -20996798.4, 4.4e-6, 250000.0, {.93f, .80f, .52f}},
 };
 const Body& body(BodyId b) { return B[clampv((int)b, 0, BODY_COUNT - 1)]; }
 
@@ -51,6 +53,8 @@ dvec3 bodyPos(BodyId b, double t) {
         case EARTH: return planetPos(2, t) - moonGeo(t) * MOON_MASS_FRAC;
         case MOON: return bodyPos(EARTH, t) + moonGeo(t);
         case MARS: return planetPos(3, t);
+        case MERCURY: return planetPos(0, t);
+        case VENUS: return planetPos(1, t);
         default: return {};
     }
 }
@@ -72,6 +76,8 @@ dquat bodyRot(BodyId b, double t) {
             double ra = 269.9949 + 0.0031 * T - 3.8787 * std::sin(E1) - 0.1204 * std::sin(E2) + 0.0700 * std::sin(E3) - 0.0172 * std::sin(E4), de = 66.5392 + 0.0130 * T + 1.5419 * std::cos(E1) + 0.0239 * std::cos(E2) - 0.0278 * std::cos(E3) + 0.0068 * std::cos(E4);
             double W = 38.3213 + std::fmod(13.17635815 * d, 360.0) + 3.5610 * std::sin(E1) + 0.1208 * std::sin(E2) - 0.0642 * std::sin(E3) + 0.0158 * std::sin(E4) + 0.0252 * std::sin(E5); return iau(ra * DEG, de * DEG, W * DEG); }
         case MARS: return iau((317.68143 - 0.1061 * T) * DEG, (52.88650 - 0.0609 * T) * DEG, (176.630 + std::fmod(350.89198226 * d, 360.0)) * DEG);
+        case MERCURY: return iau((281.0103 - 0.0328 * T) * DEG, (61.4155 - 0.0049 * T) * DEG, (329.5988 + std::fmod(6.1385108 * d, 360.0)) * DEG);
+        case VENUS: return iau(272.76 * DEG, 67.16 * DEG, (160.20 - std::fmod(1.4813688 * d, 360.0)) * DEG);
         case SUN: return iau(286.13 * DEG, 63.87 * DEG, (84.176 + std::fmod(14.1844 * d, 360.0)) * DEG);
         default: return {};
     }
@@ -107,9 +113,16 @@ static AirState airMars(double z) {
     double k = maxv(z / 1000, -9.0); int i = 0; while (i < 11 && k > Z[i + 1]) i++; double f = (k - Z[i]) / (Z[i + 1] - Z[i]); s.T = mixd(Tt[i], Tt[i + 1], f); s.p = std::exp(mixd(Lp[i], Lp[i + 1], f)); s.rho = s.p / (s.R * s.T);
     s.a = std::sqrt(s.g * s.R * s.T); s.mu = 1.37e-5 * std::pow(s.T / 273.0, 1.5) * (273.0 + 222.0) / (s.T + 222.0); return s;
 }
-AirState airAt(BodyId b, double alt) { return b == EARTH ? airEarth(alt) : b == MARS ? airMars(alt) : AirState{}; }
+// Venus: atmosfera de referencia internacional (VIRA) hasta 100 km; por encima, caida exponencial ajustada. CO2 con 3.5 % de N2.
+static AirState airVenus(double z) {
+    AirState s; s.R = 191.4; s.g = 1.26; if (z > 250000) return s; static const double Z[] = {-3, 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 120, 150, 250}, Tt[] = {758, 735, 697, 658, 621, 580, 537, 495, 453, 416, 383, 348, 300, 263, 243, 230, 197, 169, 175, 200, 260, 290}, Pb[] = {110.3, 92.1, 66.65, 47.39, 33.04, 22.52, 14.93, 9.851, 5.917, 3.501, 1.979, 1.066, .5314, .2357, .09765, .0369, .00476, 3.736e-4, 2.66e-5, 3.0e-7, 2.0e-9, 2.0e-12};
+    double k = maxv(z / 1000, -3.0); int i = 0; while (i < 20 && k > Z[i + 1]) i++; double f = (k - Z[i]) / (Z[i + 1] - Z[i]); s.T = mixd(Tt[i], Tt[i + 1], f); s.p = 1e5 * std::exp(mixd(std::log(Pb[i]), std::log(Pb[i + 1]), f)); s.rho = s.p / (s.R * s.T);
+    s.g = remap(s.T, 170., 750., 1.36, 1.19); s.a = std::sqrt(s.g * s.R * s.T); s.mu = 1.37e-5 * std::pow(s.T / 273.0, 1.5) * (273.0 + 222.0) / (s.T + 222.0); return s;
+}
+AirState airAt(BodyId b, double alt) { return b == EARTH ? airEarth(alt) : b == MARS ? airMars(alt) : b == VENUS ? airVenus(alt) : AirState{}; }
 double airDensity(BodyId b, double alt) { return airAt(b, alt).rho; }
 dvec3 windAt(BodyId b, double alt, double t, double clima, double dir) {
+    if (b == VENUS) { if (alt > 120000) return {}; double z = maxv(alt, 1.), V = .6 + 1.2 * clima + 98 * smoothstep(4000., 66000., z) * (1 - smoothstep(75000., 110000., z)); double gg = (.05 + .1 * clima) * V, L = 60 + z * .1, a = noise2(t * V / L * .7, z / L, 11), c = noise2(t * V / L * .8 + 50, z / L, 14); return {-V + gg * a, gg * c * .8, gg * noise2(t * V / L + 90, z / L, 16) * .5 * saturate(z / 60.)}; } // superrotacion hacia el oeste
     if (b != EARTH && b != MARS) return {}; double top = b == EARTH ? 60000 : 70000; if (alt > top) return {};
     double z = maxv(alt, 0.5), ref = b == EARTH ? 1.0 + 11.0 * clima : 3.0 + 18.0 * clima; // a 10 m
     double cl = z < 400 ? std::pow(maxv(z, 0.4) / 10.0, 0.16) : std::pow(40.0, 0.16) * (1 + (z - 400) / 9000.0); double jet = b == EARTH ? (14 + 26 * clima) * std::exp(-std::pow((z - 11500) / 4200, 2)) : (20 + 30 * clima) * std::exp(-std::pow((z - 45000) / 16000, 2));

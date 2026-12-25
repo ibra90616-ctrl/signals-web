@@ -9,7 +9,7 @@
 
 namespace ig {
 
-enum class Ev : u8 { Ignite, Cutoff, Flameout, StartFail, EngineDamage, Separate, Chute, ChuteTorn, Break, Crush, Explode, Burst, Melt, Touch, Splash, Stage, Liftoff, Deploy, Eject, Info };
+enum class Ev : u8 { Ignite, Cutoff, Flameout, StartFail, EngineDamage, Separate, Chute, ChuteTorn, Break, Crush, Explode, Burst, Melt, Touch, Splash, Stage, Liftoff, Deploy, Eject, Info, Dock, Undock };
 struct SimEvent { Ev type; u32 vessel = 0; int uid = 0; BodyId body = EARTH; dvec3 pos, vel; double size = 0; double t = 0; std::string text; };   // pos y vel en el marco fijo del cuerpo
 
 // Caja solida fija al cuerpo (mesas, torres, edificios).
@@ -19,7 +19,7 @@ struct Weather { double wind = .15, dir = .6; };             // 0 calmo .. 1 tor
 enum class ES : u8 { Off, Start, Run, Stop, Dead };
 struct Geo {                                                 // geometria aerodinamica ya resuelta
     u8 kind = 0;                                             // 0 nada, 1 cuerpo de revolucion, 2 aleta, 3 rejilla, 4 flap, 5 bulto
-    double A = 0, fine = 1, dA = 0, th = 0, Et = 0, Eb = 0, zp = 0, Ap = 0, Sw = 0, AR = 1, cs = 1, S = 0, Kb = 1, tc = .02, le = 0, slot = 0; dvec3 cp; bool nose = false, blunt = false; double rn = 1, rough = 1e-5;
+    double A = 0, fine = 1, dA = 0, th = 0, Et = 0, Eb = 0, zp = 0, Ap = 0, Sw = 0, AR = 1, cs = 1, S = 0, Kb = 1, tc = .02, le = 0, slot = 0; dvec3 cp; bool nose = false, blunt = false, nobase = false; double rn = 1, rough = 1e-5; dvec3 cda;   // cda: bultos, area de arrastre por eje
 };
 struct Contact { int part = 0; dvec3 lp; u8 kind = 0; bool on = false; dvec3 anchor; double press = 0, spin = 0; };   // kind: 0 punto, 1 pata, 2 rueda, 3 airbag
 struct Thruster { int part = 0; dvec3 p, d; double F = 0, isp = 1; int prop = P_NONE; double on = 0; int noz = 0; };        // d: sentido de la fuerza, ejes del vehiculo
@@ -27,7 +27,7 @@ struct Thruster { int part = 0; dvec3 p, d; double F = 0, isp = 1; int prop = P_
 struct VPart {
     const PartDef* def = nullptr; PartPhys ph; PartCfg cfg; Paint paint; int uid = 0, parent = -1, stage = 0, sym = 0; u16 groups = 0; Attach at; dvec3 pos; dquat rot; double D = 0, L = 0, D2 = 0; Geo g; int target = -1; dvec3 tpos;
     double m = 0, dry = 0, ox = 0, fu = 0; dvec3 com; int group = -1;                    // com en ejes del vehiculo
-    double T = 288, abl = 0, abl0 = 0, hurt = 0, load = 0, soot = 0, burn = 0; bool shield = false, active = false, dead = false, half = false; int halfId = 0;
+    double T = 288, abl = 0, abl0 = 0, hurt = 0, load = 0, soot = 0, burn = 0; bool shield = false, active = false, dead = false, half = false, popped = false; int halfId = 0; int slow = 0;   // popped: punta suelta que cuelga del cordon
     EngineSpec e; SolidSpec s; ES es = ES::Off; double thr = 0, ign = 0, tb = -1, thrust = 0, mdot = 0, tOn = 0; dvec2 gim; bool sep = false;
     double dep = 0, want = 0, hold = 0; dvec3 cdir; bool armed = false, torn = false;     // despliegue: patas, paneles, paracaidas...
     double defl = 0; dvec3 hw;                                                            // aletas moviles; momento de ruedas de reaccion
@@ -38,13 +38,14 @@ struct VPart {
 };
 
 enum class Sas : u8 { Off, Hold, Prograde, Retrograde, Normal, AntiNormal, RadialOut, RadialIn, Target, AntiTarget, Node, Direction };
-struct Controls { dvec3 rot, trans; double thr = 0; bool rcs = false, gear = false, brakes = false, lights = false, panels = false; Sas sas = Sas::Off; dvec3 dir; dquat att; double rollTo = NAN; bool abort = false; double maxRate = 0; };
+struct Controls { dvec3 rot, trans; double thr = 0; bool rcs = false, gear = false, brakes = false, lights = false, panels = false; Sas sas = Sas::Off; dvec3 dir; dquat att; double rollTo = NAN; bool abort = false; double maxRate = 0; double drive = 0, steer = 0; };   // drive, steer: rovers, -1..1
 
 struct WaterSys { bool on = false; double V = 0, mw = 0, mair = 0, P = 0, T = 293, A = 0, cd = .97, tube = 0; int nozzle = -1; std::vector<int> bottles; };
 struct FlowGroup { std::vector<int> tanks, feeders; };
+struct Effector { int part = 0; u8 kind = 0; dvec3 b; double u = 0; };   // kind: 0 y 1 cardan (x, y), 2 aleta, 3 verniers de giro, 4..6 rueda de reaccion, 7 paletas en el chorro, 8 rejilla
 
-struct Env {                                                 // lo que el mundo le presta al paso
-    double t = 0; dquat rot; dvec3 om; Weather wx; const std::vector<Collider>* boxes = nullptr; std::vector<SimEvent>* ev = nullptr; bool failures = true; int maxLoadsEvery = 1;
+struct Env {                                                 // lo que el mundo le presta al paso; t y rot corresponden al final del paso
+    double t = 0; dquat rot; dvec3 om; Weather wx; const std::vector<Collider>* boxes = nullptr; std::vector<SimEvent>* ev = nullptr; bool failures = true; dvec3 sun; double solar = 0;   // sun: direccion inercial (cero a la sombra), solar: W/m2
 };
 struct Flight {                                              // instrumentos
     double alt = 0, agl = 0, speed = 0, vs = 0, hs = 0, ospeed = 0, mach = 0, q = 0, aoa = 0, gload = 0, gmax = 0, qmax = 0, vmax = 0, altmax = 0, tmax = 0, twr = 0, thrust = 0, rho = 0, press = 0, heat = 0; bool ground = false, water = false; double lat = 0, lon = 0, pitch = 0, heading = 0, roll = 0; dvec3 up; double met = 0;
@@ -55,16 +56,18 @@ public:
     u32 id = 0; std::string name; BodyId body = EARTH; dvec3 r, v; dquat q; dvec3 w;       // w en ejes del vehiculo
     std::vector<VPart> parts; Controls ctl; Flight fl; int stage = 0, stages = 0; bool debris = false;
     double mass = 0; dvec3 com; dmat3 I, Iinv; double radius = 1, len = 1, t0 = -1;          // t0: hora del despegue
-    bool held = false, rail = false, rest = false, onRails = false; dvec3 pinP, railD, railO; dquat pinQ; double railL = 0; // sujeto a la plataforma (marco fijo) o a una guia
+    bool coast = false, held = false, release = false, rail = false, rest = false, onRails = false; dvec3 pinP, railD; dquat pinQ; double railL = 0, railS = 0, railV = 0; // sujeto a la plataforma (pinP, pinQ: origen y ejes en el marco fijo) o a una guia de largo railL
     WaterSys ws; std::vector<FlowGroup> groups; std::vector<Thruster> rcs; std::vector<Contact> touch; double charge = 0, chargeMax = 0;
     dvec3 authority;                                                                       // par maximo disponible por eje (N m)
-    std::vector<int> cuts, booms, crushed;                                                 // uniones que se cortan y piezas que estallan o se aplastan tras el paso
+    std::vector<int> cuts, booms, crushed; std::vector<std::string> why;                                                 // uniones que se cortan y piezas que estallan o se aplastan tras el paso
 
     static Vessel fromCraft(const Craft& c);
     void rebuild();                                          // tras cambiar el arbol: grupos de combustible, geometria, contactos
     void massProps(bool keepOrigin = true);
     double stepSize() const;                                 // paso de integracion que necesita ahora
     void step(Env& e, double h);
+    std::vector<int> sepJoints(int k) const;                 // uniones que corta un separador (indices de la pieza del lado de afuera)
+    void airForces(const AirState& A, const dvec3& u, dvec3& F, dvec3& M);   // aire solo, para calculos de diseno: fuerza y momento respecto del centro de masa
     Vessel split(int part);                                  // separa el subarbol en otro vehiculo
     void activate(int stage, Env& e); void fire(VPart& p, Env& e);
     void instruments(const Env& e);
@@ -79,9 +82,9 @@ public:
     dvec3 nodeDir;
     double maxThrust(double pa) const; double curThrust = 0; dvec3 acc, alp; dvec3 lastU, trim; double wAero = 0, settle = 1, tRest = 0, minGap = 1e9; int nStep = 0; double loadK = 1; dvec3 aFelt;   // aFelt: aceleracion sentida, ejes del vehiculo
     double cpZ = 0; // centro de presion instantaneo (z del vehiculo)
-    std::vector<dvec3> tmpF, tmpM;
+    std::vector<Effector> eff; double groundR = 0, groundT = -1e9; dvec3 groundN; double sleepT = 0, flatT = 0; int nTouch = 0; double thrW = 0;
 private:
-    void waterStep(Env& e, double pa, double h); void engines(Env& e, const AirState& a, double h); void aero(Env& e, const AirState& a, const dvec3& u, double h); void heatStep(Env& e, const AirState& a, const dvec3& u, double h);
+    void geometry(); void waterStep(Env& e, double pa, double h); void ignite(VPart& p, Env& e); void engines(Env& e, const AirState& a, double h); void aero(Env& e, const AirState& a, const dvec3& u, double h); void heatStep(Env& e, const AirState& a, const dvec3& u, double h);
     void control(Env& e, double h); void contacts(Env& e, double h); void loads(Env& e, double h); void chutes(Env& e, const AirState& a, const dvec3& u, double h); void deploys(Env& e, double h); void emit(Env& e, Ev t, int part, double size = 0, const std::string& s = "");
     friend class World;
 };

@@ -75,10 +75,11 @@ void rebase(BodyId from, BodyId to, double t, dvec3& r, dvec3& v) {
     if (from == to) return; if (from == MOON && to == EARTH) { dvec3 p, w; bodyRel(MOON, t, p, w); r += p; v += w; return; } if (from == EARTH && to == MOON) { dvec3 p, w; bodyRel(MOON, t, p, w); r -= p; v -= w; return; }
     r += bodyPos(from, t) - bodyPos(to, t); v += bodyVel(from, t) - bodyVel(to, t);
 }
+static const struct { BodyId b; double lo, hi; } PLAN[] = {{EARTH, 1.47e11, 1.522e11}, {MARS, 2.06e11, 2.5e11}, {MERCURY, 4.59e10, 6.99e10}, {VENUS, 1.074e11, 1.0895e11}};   // distancias minima y maxima al Sol
 BodyId soiAt(BodyId cur, double t, const dvec3& r) {
     dvec3 p, w; if (cur == MOON) { if (length(r) <= body(MOON).soi) return MOON; bodyRel(MOON, t, p, w); return soiAt(EARTH, t, r + p); }
-    if (cur == EARTH) { bodyRel(MOON, t, p, w); if (length(r - p) < body(MOON).soi) return MOON; if (length(r) <= body(EARTH).soi) return EARTH; return soiAt(SUN, t, r + bodyPos(EARTH, t)); } if (cur == MARS) return length(r) <= body(MARS).soi ? MARS : soiAt(SUN, t, r + bodyPos(MARS, t));
-    dvec3 e = r - bodyPos(EARTH, t); if (length(e) < body(EARTH).soi) { bodyRel(MOON, t, p, w); return length(e - p) < body(MOON).soi ? MOON : EARTH; } if (length(r - bodyPos(MARS, t)) < body(MARS).soi) return MARS; return SUN;
+    if (cur == EARTH) { bodyRel(MOON, t, p, w); if (length(r - p) < body(MOON).soi) return MOON; } if (cur != SUN) return length(r) <= body(cur).soi ? cur : soiAt(SUN, t, r + bodyPos(cur, t));
+    double R = length(r); for (auto& q : PLAN) { double S = body(q.b).soi; if (R < q.lo - S || R > q.hi + S) continue; dvec3 e = r - bodyPos(q.b, t); if (length(e) < S) { if (q.b != EARTH) return q.b; bodyRel(MOON, t, p, w); return length(e - p) < body(MOON).soi ? MOON : EARTH; } } return SUN;
 }
 dmat3 orbitAxes(const dvec3& r, const dvec3& v) { dvec3 p = normalize(v), n = normalize(cross(r, v)); return dmat3(p, n, cross(p, n)); }
 
@@ -90,10 +91,9 @@ std::vector<Leg> predict(BodyId b, double t, const dvec3& r0, const dvec3& v0, c
         if (o.rp < B.radius && length(r) > B.radius) { double d = timeToRadius(mu, r, v, B.radius, false); if (std::isfinite(d) && t + d < t1) { t1 = t + d; g.end = LegEnd::Impact; } }
         if (B.atmTop > 0 && o.rp < B.radius + B.atmTop && length(r) > B.radius + B.atmTop) { double d = timeToRadius(mu, r, v, B.radius + B.atmTop, false); if (std::isfinite(d)) g.tAir = t + d; }
         bool burn = im < mv.size() && mv[im].t < t1; if (burn) { t1 = mv[im].t; g.end = LegEnd::Burn; }
-        BodyId ch[2] = {NO_BODY, NO_BODY}; if (b == EARTH) ch[0] = MOON; else if (b == SUN) ch[0] = EARTH, ch[1] = MARS; // encuentro con un cuerpo hijo
-        for (BodyId c : ch) { if (c == NO_BODY) continue; double S = body(c).soi, Rc = b == EARTH ? 3.55e8 : c == EARTH ? 1.47e11 : 2.06e11, Rx = b == EARTH ? 4.07e8 : c == EARTH ? 1.522e11 : 2.5e11; if (o.ra < Rc - S || o.rp > Rx + S) continue;
+        for (int ci = 0; ci < (b == EARTH ? 1 : b == SUN ? 4 : 0); ci++) { BodyId c = b == EARTH ? MOON : PLAN[ci].b; double S = body(c).soi, Rc = b == EARTH ? 3.55e8 : PLAN[ci].lo, Rx = b == EARTH ? 4.07e8 : PLAN[ci].hi; if (o.ra < Rc - S || o.rp > Rx + S) continue;   // encuentro con un cuerpo hijo
             auto dist = [&](double tt) { dvec3 a, w, p, q; kepler(mu, r, v, tt - t, a, w); bodyRel(c, tt, p, q); return length(a - p) - S; }; double span = t1 - t; int n = clampv((int)(span / (b == EARTH ? 5400. : 86400. * 1.5)), 24, 900); double pa = t, da = dist(t), pp = t, dp = da; bool in = da < 0;
-            for (int i = 1; i <= n; i++) { double tt = t + span * i / n, d = dist(tt); double lo = 0, hi = 0; bool hit = false; if (!in && d < 0) { lo = pa; hi = tt; hit = true; } else if (!in && i > 1 && da < dp && da < d && da < S * 2) { double x0 = pp, x1 = tt; for (int k = 0; k < 40; k++) { double m1 = x0 + (x1 - x0) * .382, m2 = x0 + (x1 - x0) * .618; if (dist(m1) < dist(m2)) x1 = m2; else x0 = m1; } double m = (x0 + x1) / 2; if (dist(m) < 0) { lo = pp; hi = m; hit = true; } }
+            for (int i = 1; i <= n; i++) { double tt = t + span * i / n, d = dist(tt); double lo = 0, hi = 0; bool hit = false; if (!in && d < 0) { lo = pa; hi = tt; hit = true; } else if (!in && i > 1 && da < dp && da < d && da < S * 2 + maxv(dp, d) - da) { double x0 = pp, x1 = tt; for (int k = 0; k < 40; k++) { double m1 = x0 + (x1 - x0) * .382, m2 = x0 + (x1 - x0) * .618; if (dist(m1) < dist(m2)) x1 = m2; else x0 = m1; } double m = (x0 + x1) / 2; if (dist(m) < 0) { lo = pp; hi = m; hit = true; } }
                 if (hit) { for (int k = 0; k < 50; k++) { double m = (lo + hi) / 2; (dist(m) < 0 ? hi : lo) = m; } if (hi < t1) { t1 = hi; g.end = LegEnd::Encounter; g.next = c; burn = false; } break; } if (d > 0) in = false; pp = pa; dp = da; pa = tt; da = d; } }
         g.t1 = t1; L.push_back(g); if (g.end == LegEnd::Horizon || g.end == LegEnd::Closed || g.end == LegEnd::Impact) break; dvec3 a, w; kepler(mu, r, v, t1 - t, a, w); r = a; v = w; t = t1;
         if (g.end == LegEnd::Burn) { v += orbitAxes(r, v) * mv[im].dv; im++; } else { rebase(b, g.next, t, r, v); b = g.next; if (g.end == LegEnd::Escape) r *= 1 + 1e-9; }

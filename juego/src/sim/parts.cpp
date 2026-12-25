@@ -65,6 +65,7 @@ bool Catalog::load() {
         if (d.type == PT::SolidS) { auto& s = d.sol; auto& x = d.x; s.prop = x["prop"].num(); s.It = x["It"].num(); s.Fmax = x["Fmax"].num(); s.tb = x["tb"].num(1); s.delay = x["retardo"].num(-1); s.eject = x["eyeccion"].num(); std::string c = x["curva"].str(); s.curve = c == "modelo_bp" ? 0 : c == "modelo_ap" ? 5 : 1; s.isp = s.ispSl = s.It / (s.prop * 9.80665); s.de = d.d[2] * (s.curve == 0 ? .32 : .5); if (s.curve == 0) s.color = {1.f, .72f, .35f}; buildCurve(s); }
         by_[d.id] = d.idx; parts.push_back(std::move(d));
     }
+    Json h; if (fs::readText(fs::data("enganches.json"), s) && Json::parse(s, h, &err)) for (auto& d : parts) { const Json& o = h[d.id.c_str()]; if (o.isNull()) continue; auto v = [](const Json& a) { return dvec3(a[(size_t)0].num(), a[1].num(), a[2].num()); }; for (auto& t : o["tob"].arr()) d.noz.push_back({v(t), normalize(dvec3(t[3].num(), t[4].num(), t[5].num())), t[6].num()}); for (auto& t : o["bocas"].arr()) d.mouths.push_back(v(t)); for (auto& t : o["ruedas"].arr()) d.wheels.push_back(v(t)); d.wheelR = o["radio"].num(); d.legP = v(o["pata"]); d.legF = v(o["pie"]); d.hasCanopy = !o["copa"].isNull(); d.canopy = v(o["copa"]); } else LOGW("falta enganches.json");
     LOGI("catalogo: %zu piezas en %zu categorias", parts.size(), cats.size()); return !parts.empty();
 }
 

@@ -8,6 +8,7 @@ import sys, os, math, random, zlib, tempfile, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ignis_bl import *
 import ignis_bl as ib
+from mathutils.bvhtree import BVHTree
 
 pi = math.pi
 V3 = Vector
@@ -223,21 +224,49 @@ def abrazadera(x, y, z, r, m="acero", ancho=.02, e=.004, zn=0.0, pie=None, lados
     if pie: L.append(viga("pi", p - q * (r + e * .3), p - q * (r + pie), ancho * .9, r * 1.1, m))
     L.append(tubo("to", [p + q * (r + e) - t * r * .7, p + q * (r + e) + t * r * .7], ancho * .22, "acero_oscuro", 5)); return Zc(unir(L), zn)
 
-def cal(n, R, ang, z, alto, giro=0.0, zn=0.0, ancho=None, R2=None, z2=None, sep=None, paso=5.5):
+def cal(n, R, ang, z, alto, giro=0.0, zn=0.0, ancho=None, R2=None, z2=None, sep=None, paso=5.5, pegar=False):
     """calco_cil con la malla justa (la de la biblioteca subdivide mucho cuando hay giro). zn: numero, o f(z) si la pared es inclinada y se estira."""
     w = ancho or alto * ib._calco_uv(n)[4]; e = sep if sep is not None else max(.0003, R * .0022); c, q = math.cos(giro), math.sin(giro); d = R * math.radians(paso); nu = max(2, math.ceil((abs(w * c)) / d)) if abs(c) > .05 else 1; nv = max(1, math.ceil(abs(alto * q) / d));
     def f(a, b):
         x, y = (a - .5) * w, (b - .5) * alto; s, zz = x * c - y * q, z + x * q + y * c; r = R + ((R2 - R) * (zz - z) / (z2 - z) if R2 is not None and z2 is not None else 0) + e; t = ang + s / R; return (r * math.cos(t), r * math.sin(t), zz)
-    return (Zf if callable(zn) else Zc)(ib._calco_malla(n, nu, nv, f), zn)
+    o = (Zf if callable(zn) else Zc)(ib._calco_malla(n, nu, nv, f), zn); o["pegar"] = int(pegar); return o
 def cals(n, rf, ang, z, alto, giro=0.0, zn=0.0, ancho=None, sep=.0012, nu=6, nv=5):
     """Calco sobre cualquier superficie r = rf(z) (conos, ojivas, puntas corridas), siguiendo la pendiente."""
     w = ancho or alto * ib._calco_uv(n)[4]; c, q = math.cos(giro), math.sin(giro); p0, nr = _punto(rf, ang, 0, z); k = math.sqrt(max(.04, 1 - nr.z * nr.z))
     r0 = math.hypot(p0.x, p0.y); sep = max(sep, r0 * .0021); nu = max(nu if r0 < .6 else 4, math.ceil((abs(w * c) + abs(alto * q)) / max(1e-6, r0 * .11)))  # que no se hunda entre facetas
     def f(a, b): x, y = (a - .5) * w, (b - .5) * alto; return tuple(_punto(rf, ang, x * c - y * q, z + (x * q + y * c) * k, sep)[0])
     return (Zf if callable(zn) else Zc)(ib._calco_malla(n, nu, nv, f), zn)
-def calp(n, p, nr, alto, giro=0.0, zn=0.0, **k):
-    """Calco plano. zn: numero o f(x, y, z)."""
-    o = calco(n, p, nr, alto, giro, **k); return zona(o, zn) if callable(zn) else Zc(o, zn)
+def calp(n, p, nr, alto, giro=0.0, zn=0.0, pegar=False, **k):
+    """Calco plano. zn: numero o f(x, y, z). pegar: se amolda a la superficie que tiene debajo."""
+    o = calco(n, p, nr, alto, giro, **k); o["pegar"] = int(pegar); return zona(o, zn) if callable(zn) else Zc(o, zn)
+def asentar(L):
+    """Arrima cada calco a la malla real que tiene debajo: en piezas chicas el margen fijo de la biblioteca se ve flotando. Con pegar=True ademas lo subdivide y lo amolda (superficies de doble curva)."""
+    es = lambda o: o.name.startswith("calco_"); cs = [o for o in L if es(o)]; vs, fs = [], []
+    if not cs: return L
+    for o in L:
+        if not es(o): k = len(vs); vs += [v.co.copy() for v in o.data.vertices]; fs += [tuple(i + k for i in p.vertices) for p in o.data.polygons]
+    if not fs: return L
+    T = BVHTree.FromPolygons(vs, fs, epsilon=0); D = max(max(v[i] for v in vs) - min(v[i] for v in vs) for i in (0, 1)); g0 = min(max(.004 * D, .00008), .0003) if D < .5 else .0006 * D; q4 = (0, .25, .5, .75, 1)
+    for o in cs:
+        me = o.data; me.update()
+        if o.get("pegar"):
+            bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True); bm.to_mesh(me); bm.free(); me.update(); N = [v.normal.copy() for v in me.vertices]; h0 = .05 * D; G = []
+            for v, n in zip(me.vertices, N): h = T.ray_cast(v.co + n * h0, -n, 4 * h0); G.append(h[3] - h0 if h[0] is not None else None)
+            ok = [g for g in G if g is not None]; me_ = sorted(ok)[len(ok) // 2] if ok else 0
+            for v, n, g in zip(me.vertices, N, G): v.co -= n * ((me_ if g is None else g) - g0 * 1.6)
+            me.update(); continue
+        G = []
+        for f in me.polygons:
+            v = [me.vertices[i].co for i in f.vertices]
+            for a in q4:
+                for b in q4: h = T.ray_cast(v[0].lerp(v[1], a).lerp(v[-1].lerp(v[2], a), b), -f.normal, .2 * D); G += [h[3]] if h[0] is not None else []
+        if not G: print("calco sin apoyo:", o.name); continue
+        G.sort(); d = G[int(len(G) * .02)] - g0
+        if d > .15 * g0:
+            N = [v.normal.copy() for v in me.vertices]
+            for v, n in zip(me.vertices, N): v.co -= n * d
+            me.update()
+    return L
 def masc(o, v=1.0): mascara(o, v); return o
 def qdir(d, base=(0, 0, 1)):
     """Cuaternion que lleva 'base' a la direccion d."""
@@ -254,10 +283,15 @@ def pz(id, objs, eng=None, ao=None, base=True, **k):
     """Pieza con los enganches de pila y el largo si la medida es variable."""
     D, L = medidas(id); c = pieza_cat(id); var = c["d"][0] != c["d"][1] or c["l"][0] != c["l"][1]; r = c.get("rad", 0)
     e = [("abajo", (0, 0, 0)), ("arriba", (0, 0, L))] if base and r != 1 else []
-    return _fin(Pieza(id, plano(objs), e + list(eng or []), largo=L if var else 0.0, ao=ao or min(1.2, .35 * D), **k))
-def sub(nombre, objs, eng=None, ao=.05, largo=0.0, **k): return _fin(Pieza(nombre, plano(objs), eng or [], largo=largo, ao=ao, **k))
+    return _fin(Pieza(id, asentar(plano(objs)), e + list(eng or []), largo=L if var else 0.0, ao=ao or min(1.2, .35 * D), **k))
+def sub(nombre, objs, eng=None, ao=.05, largo=0.0, **k): return _fin(Pieza(nombre, asentar(plano(objs)), eng or [], largo=largo, ao=ao, **k))
+KMIN = {  # proporcion L / (Ldef D/Ddef) por debajo de la cual los herrajes se encimarian: conviene achatar la pieza en Z por k/kmin y recien despues estirar por zona
+    "tubo_carton": .15, "tubo_fibra": .15, "tubo_carbono": .25, "bahia_transparente": .65, "motor_hibrido": .6, "bahia_avionica": .55, "frenos_aire": .85, "separador_hp": .65, "acelerador_delgado": .35, "acelerador_monolitico": .55, "acelerador_segmentado": .6, "motor_estrella": 1.0,
+    "motor_separacion": .85, "motor_ulaje": .85, "retro_aterrizaje": .85, "nariz_roma": .4, "aguja_aerodinamica": .6, "cofia": .45, "cofia_ancha": .45, "tanque_aluminio": .35, "tanque_alli": .35, "tanque_inox": .35, "tanque_globo": .35, "tanque_criogenico": .65, "tanque_esferico": 1.0,
+    "tanque_toroidal": .8, "tanque_conico": .45, "tanque_descarte": .7, "tanque_cabecera": .95, "tanque_hidracina": 1.0, "tanque_xenon": .8, "copv_helio": .65, "botella_nitrogeno": .7}
 def _fin(p):
     if p.calcos: p.calcos.parent = p.o  # en el .blend se mueven juntos
+    if p.largo: p.x = {**p.x, "kmin": KMIN.get(p.n.split("__")[0], .3)}
     return p
 
 def armado(p, todas):
@@ -643,7 +677,7 @@ def capsula_huevo(id):
             t = -.95 + 1.9 * i / 14; r = .0236 * math.cos(t) ; z = zc + .0305 * math.sin(t); F[0].append((r * math.cos(a) - .0032 * -math.sin(a), r * math.sin(a) - .0032 * math.cos(a), z)); F[1].append((r * math.cos(a) + .0032 * -math.sin(a), r * math.sin(a) + .0032 * math.cos(a), z))
         O.append(sup([[F[0][i], F[1][i]] for i in range(15)], "cinta_plata", suave=80)); O.append(copia(O[-1])); O[-1].data.transform(Matrix.Rotation(pi, 4, "Z")); O[-1].data.update()
     O += [manga(R - .0002, -.024, .002, "cinta_plata"), clavos(aro(R, .0065, 6, .3), .0022, .0012, "acero", "rem", otro="laton", cada=[2], falta=[4], lados=8), clavos(aro(R, L - .0065, 6, .3), .0022, .0012, "acero", "rem", lados=8)]
-    O += [cal("fragil", R - .0008, .75, .1385, .020), cal("este_lado_arriba", R - .0008, 2.0, .036, .016), cal("marcador_3", R - .0008, .55, .0300, .0105, .05), cal("peg_sonrisa", .0222, .66, zc + .002, .0170, .15, sep=.0006)]
+    O += [cal("fragil", R - .0008, .75, .1385, .020), cal("este_lado_arriba", R - .0008, 2.0, .036, .016), cal("marcador_3", R - .0008, .55, .0300, .0105, .05), cal("peg_sonrisa", .0222, .66, zc + .002, .0170, .15, pegar=True)]
     return pz(id, O, ao=.03)
 @pieza("camara_mini")
 def camara_mini(id):
@@ -814,7 +848,7 @@ def aleta_balsa(id):
 def aleta_plastica(id):
     D, L, t, C = contorno_aleta(id); zf = za(L); O = perfil_aleta(id, naca(t * 1.5, 7), 4, "librea"); b = placa("ba", [(-.0008, -L / 2 - .001), (.0022, -L / 2 - .001), (.0022, L / 2 - .003), (.0008, L / 2 + .001), (-.0008, L / 2 + .001)], t * 2.6, "plastico_negro", "XZ", bisel=.0004); zona(b, zf); O.append(b)
     for z in (-.018, .000, .016): O.append(Zc(caja("pe", (.0042, t * 1.2, .0050), "plastico_negro", (-.0022, 0, z), .0004, 1), z / L + .5))
-    O += [clavos([(V3((x, s * t * .66, z)), V3((0, s, 0)), z / L + .5) for x, z in ((.010, -.012), (.022, -.018)) for s in (1, -1)], .0011, .00022, "librea", "tapa"), calp("num_7", (.020, -t * .78, -.012), (0, -1, 0), .015, 0, .3), calp("num_7", (.020, t * .78, -.012), (0, 1, 0), .015, 0, .3), calp("saltado_1", (.036, -t * .5, -.024), (0, -1, 0), .012, .4, za(L))]
+    O += [clavos([(V3((x, s * t * .66, z)), V3((0, s, 0)), z / L + .5) for x, z in ((.010, -.012), (.022, -.018)) for s in (1, -1)], .0011, .00022, "librea", "tapa"), calp("num_7", (.020, -t * .78, -.012), (0, -1, 0), .015, 0, .3, True), calp("num_7", (.020, t * .78, -.012), (0, 1, 0), .015, 0, .3, True), calp("saltado_1", (.034, -t * .5, -.019), (0, -1, 0), .012, .4, za(L), True)]
     q = tubo("rb", [(D - .0002, 0, C[1][1] + .005), (D + .0010, .0002, C[1][1] + .0052)], [.0008, .0005], "librea", 6); zona(q, zf); O.append(q)  # rebaba del molde
     return pz(id, O, ao=.01)
 @pieza("aleta_contrachapada")

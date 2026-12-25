@@ -6,7 +6,7 @@
 
 namespace ig {
 
-enum BodyId : int { SUN = 0, EARTH, MOON, MARS, BODY_COUNT, NO_BODY = -1 };
+enum BodyId : int { SUN = 0, EARTH, MOON, MARS, MERCURY, VENUS, BODY_COUNT, NO_BODY = -1 };
 
 struct AirState { double p = 0, rho = 0, T = 0, a = 0, mu = 0, g = 1.4, R = 287.05; }; // presion Pa, densidad, temperatura K, velocidad del sonido, viscosidad
 

@@ -35,6 +35,7 @@ struct SolidSpec { double prop = 0, It = 0, Fmax = 0, tb = 1, delay = -1; int cu
 
 struct PartDef {
     int idx = 0; std::string id, name[2]; int cat = 0; PT type = PT::Struct; std::string typeId; int level = 0; double d[3]{}, l[3]{}; double m = 0, me = 2.6, cost = 0, Tmax = 800, imp = 12; int rad = 0; Json x; std::string mat; Shape shape = Shape::Cyl; EngineSpec eng; SolidSpec sol; double d2 = 0; // d2: diametro superior por defecto (conos)
+    struct Noz { dvec3 p, d; double s; }; std::vector<Noz> noz; std::vector<dvec3> mouths, wheels; dvec3 legP, legF, canopy; double wheelR = 0; bool hasCanopy = false; // puntos sacados del modelo (enganches.json), en metros del tamano por defecto
     double xn(const char* k, double z = 0) const { return x[k].num(z); } bool stack() const { return rad != 1; } bool surf() const { return rad != 0; } bool cone() const { return d2 > 0; }
 };
 class Catalog : NoCopy {

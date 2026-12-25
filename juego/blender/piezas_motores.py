@@ -357,12 +357,18 @@ def recortar(objs, L):
         me.update()
     return [o for o in objs if len(o.data.polygons) or quitar(o)]
 
-def cerrar(id, F, M=None, zp=None, fuego=None, ao=None, extra_f=(), extra_m=(), lods=(.45, .16)):
-    """Arma las Piezas del motor. fuego: [(nombre, pos global, diametro)]; zp: altura del pivote."""
+def zona_motor(objs, zg):
+    """Estirado del motor a medida: solo se alarga la campana (0 en la salida, 1 de la garganta para arriba); lo chico viaja sin deformarse."""
+    for o in objs:
+        z = [v.co.z for v in o.data.vertices]; a, b = min(z), max(z); t = min(1.0, max(0.0, (a + b) / 2 / zg)); ignis_bl._attr(o.data, "zona", t if b - a < .16 else [min(1.0, max(0.0, q / zg)) for q in z])
+
+def cerrar(id, F, M=None, zp=None, fuego=None, ao=None, extra_f=(), extra_m=(), lods=(.45, .16), zg=None):
+    """Arma las Piezas del motor. fuego: [(nombre, pos global, diametro)]; zp: altura del pivote; zg: garganta (solo el motor de largo variable)."""
     D, L = medidas(id); x = pieza_cat(id)["x"]; fuego = fuego or [("fuego", (0, 0, 0), x["de"])]; ao = ao or max(.02, .22 * D); base = [("arriba", (0, 0, L)), ("abajo", (0, 0, 0))]; F = recortar(F, L)
     if M is None: return [Pieza(id, F, base + [(n, tuple(p), None, d) for n, p, d in fuego] + list(extra_f), ao=ao, lods=lods)]
-    poner(M, Matrix.Translation((0, 0, -zp))); a = Pieza(id, F, base + [("pivote", (0, 0, zp))] + list(extra_f), ao=ao, lods=lods)
-    b = Pieza(id + "__campana", M, [(n, (p[0], p[1], p[2] - zp), None, d) for n, p, d in fuego] + list(extra_m), ao=ao, lods=lods); return [a, b]
+    if zg: zona_motor(F, zg); zona_motor(M, zg)
+    k = dict(largo=L if zg else 0.0); poner(M, Matrix.Translation((0, 0, -zp))); a = Pieza(id, F, base + [("pivote", (0, 0, zp))] + list(extra_f), ao=ao, lods=lods, extra=dict(zonas=dict(arriba=1, abajo=0, pivote=0)) if zg else None, **k)
+    b = Pieza(id + "__campana", M, [(n, (p[0], p[1], p[2] - zp), None, d) for n, p, d in fuego] + list(extra_m), ao=ao, lods=lods, extra=dict(zonas={n: 0 for n, *_ in fuego}) if zg else None, **k); return [a, b]
 
 def por_pared(T, az, z0, z1, sep, n=8, giro=0):
     """Puntos que bajan (o suben) pegados a la campana: radio de la pared + sep, con giro opcional en grados."""
@@ -1341,7 +1347,7 @@ def motor_propio():
     M += rodeo(.26, (100, 1.72), (215, 1.72), 1.68, .008, "inox_pulido", .2, grapas=3) + rodeo(.28, (290, 1.7), (60, 1.68), 1.62, .007, "cobre", .2)
     for k, z in ((90, 1.52), (270, 1.52)): M += sensor(pol(T.rc + .035, k, z), pol(1, k), .009)
     M += [calco_t(T, "hollin_1", 30, .17, .32, e), calco_t(T, "hollin_0", 190, .16, .3, e), calco_t(T, "serie_4", 215, .255, .06, e), calco_t(T, "saltado_1", 140, .78, .14, .018), calco_t(T, "rasponazo_0", 300, .7, .14, .018), calco("placa_motor", pol(.3706, 180, 1.4), pol(1, 180), .05), calco_t(T, "cuidado_caliente", 330, .255, .05, e), poner(calco_cil("ch4", .1405, gr(20), 1.47, .045), Matrix.Translation((bx, 0, 0)))] + tarjeta(pol(.58, 40, 1.22), .045, "plastico_rojo", pol(1, 40))
-    return cerrar(id, F, M, zp)
+    return cerrar(id, F, M, zp, zg=T.zg)
 
 def loft(S, m, lados=20, suave=50):
     """Conducto que cambia de seccion: S = [(z, semieje x, semieje y, exponente)] (2 = elipse, 8 = rectangulo redondeado). m puede ser lista por tramo."""
@@ -1439,8 +1445,64 @@ PAQUETES = {
     "motores": ["motor_pavesa", "motor_geiser", "motor_ascua", "motor_ascua_v", "motor_brasa", "motor_forja", "motor_forja_v", "motor_coloso", "motor_boyero", "motor_gemelo", "motor_cuarteto", "motor_vernier", "motor_guardian"],
     "motores2": ["motor_centella", "motor_centella_v", "motor_helios", "motor_baguala", "motor_nevada", "motor_boreal", "motor_alba", "motor_seda", "motor_despegue_lunar", "motor_gota", "motor_gota_xl", "motor_suspiro", "motor_nucleo", "motor_aeropua", "motor_propio"]}
 
+def solo_piezas(ps):
+    """Borra de la escena los objetos sueltos que no quedaron en ninguna pieza (para que el .blend salga limpio)."""
+    usados = {o.name for p in ps for o in [p.o, p.calcos] + (p.lod_obj or []) if o}; quitar(*[o for o in list(bpy.data.objects) if o.name not in usados]); return ps
+
+def promediar_ao(o):
+    """El horneado sortea rayos en cada esquina por separado: se promedian las que comparten vertice y normal (menos grano y menos vertices repetidos)."""
+    me = o.data; ca = me.color_attributes["AO"]; n = len(me.loops); a = np.empty(n * 4, np.float32); ca.data.foreach_get("color", a); a = a.reshape(-1, 4); vi = np.empty(n, np.int32); me.loops.foreach_get("vertex_index", vi); cn = np.empty(n * 3, np.float32); me.corner_normals.foreach_get("vector", cn)
+    q = np.rint(cn.reshape(-1, 3) * 60).astype(np.int64) + 64; k = ((vi.astype(np.int64) << 24) | (q[:, 0] << 16) | (q[:, 1] << 8) | q[:, 2]); _, g = np.unique(k, return_inverse=True); g = g.ravel(); m = np.bincount(g, a[:, 0]) / np.bincount(g); a[:, :3] = m[g][:, None]; ca.data.foreach_set("color", a.ravel().astype(np.float32))
+
+def _partes(me):
+    """Partes sueltas de una malla: (etiqueta por vertice, diagonal, triangulos, espesor medio 2V/A de cada parte)."""
+    nv = len(me.vertices); e = np.empty(len(me.edges) * 2, np.int32); me.edges.foreach_get("vertices", e); a, b = e[::2], e[1::2]; l = np.arange(nv)
+    while True:
+        m = np.minimum(l[a], l[b]); q = l.copy(); np.minimum.at(q, a, m); np.minimum.at(q, b, m); q = q[q]
+        if (q == l).all(): break
+        l = q
+    _, l = np.unique(l, return_inverse=True); l = l.ravel(); k = int(l.max()) + 1; co = np.empty(nv * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3).astype(np.float64); lo = np.full((k, 3), 1e9); hi = -lo; np.minimum.at(lo, l, co); np.maximum.at(hi, l, co)
+    me.calc_loop_triangles(); tv = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", tv); tv = tv.reshape(-1, 3); g = l[tv[:, 0]]; c = ((lo + hi) / 2)[g]; p, q, r = (co[tv[:, i]] - c for i in range(3)); n = np.cross(q - p, r - p)
+    V = np.abs(np.bincount(g, np.einsum("ij,ij->i", p, n) / 6, k)); A = np.bincount(g, np.linalg.norm(n, axis=1) / 2, k); return l, np.linalg.norm(hi - lo, axis=1), np.bincount(g, minlength=k), 2 * V / np.maximum(A, 1e-12)
+def _solo(o, quedan):
+    """Copia de o con los vertices marcados."""
+    c = copia(o); bm = bmesh.new(); bm.from_mesh(c.data); bmesh.ops.delete(bm, geom=[v for v, q in zip(bm.verts, quedan) if not q], context="VERTS"); bm.to_mesh(c.data); bm.free(); c.data.update(); return c
+def _decimar(c, r):
+    if r < .95: m = c.modifiers.new("d", "DECIMATE"); m.ratio = r; m.use_collapse_triangulate = True; aplicar(c); sombreado(c, 42)
+    return c
+def aligerar(o, S, corte, meta, rmin, lejos=False, fino=44):
+    """Version para lejos: se van las partes mas chicas que 'corte' (tornillos, remaches); las paredes y las chapas pegadas quedan intactas
+    (decimadas se clavarian unas en otras) y el resto se decima hasta llegar a 'meta' triangulos."""
+    l, d, t, h = _partes(o.data); viva = d >= corte; pared = viva & (d > .5 * S) & (t <= (3000 if lejos else 1300)); chapa = viva & ~pared & (h < .0035 * S) & (t <= 400) & ((d > .1 * S) | (fino > 12)); simple = viva & ~pared & ~chapa & (t <= fino); resto = viva & ~(pared | chapa | simple); R = []; n = 0
+    for q, r in ((pared & (t <= 300), .5 if lejos else 1), (pared & (t > 300), .3 if lejos else 1), (chapa | simple, 1)):
+        if q.any(): R.append(_decimar(_solo(o, q[l]), r)); n += r * t[q].sum()
+    if resto.any(): R.append(_decimar(_solo(o, resto[l]), max(rmin, (meta - n) / t[resto].sum())))
+    return unir(R, "lod") if R else copia(o)
+
+def niveles(ps, muestras):
+    """Oclusion y niveles de detalle propios (300 y 110 pixeles de pantalla). Las copias no quedan en el .blend."""
+    for p in ps:
+        propios = p.lod_obj
+        if p.ao > 0:
+            for o in [p.o] + (propios or []): hornear_ao(o, p.ao, muestras); promediar_ao(o)
+            p.ao = 0
+        n = previo = triangulos(p); L = list(propios or []); S = max(p.o.dimensions) if n else 0
+        if not propios and n >= 200 and p.lods:
+            for nivel, intentos in enumerate((((.008, .38, False, 44), (.018, .38, False, 12), (.03, .38, False, 12)), ((.04, .12, True, 12),))):
+                for corte, rmin, lejos, fino in intentos:  # si sacando solo lo diminuto casi no baja, se prueba con un corte mayor
+                    c = aligerar(p.o, S, corte * S, p.lods[min(nivel, len(p.lods) - 1)] * n, rmin, lejos, fino); k = sum(len(f.vertices) - 2 for f in c.data.polygons)
+                    if 12 <= k <= .8 * previo: L.append(c); previo = k; break
+                    quitar(c)
+                if nivel == 0 and not L and n <= 3000: L.append(copia(p.o))  # tan liviana que a media distancia va entera
+        if L and p.calcos:
+            d = copia(p.calcos); q = d.data.color_attributes.get("AO") or d.data.color_attributes.new("AO", "FLOAT_COLOR", "CORNER"); q.data.foreach_set("color", [1.0] * (4 * len(d.data.loops))); L[0] = unir([L[0], d], "lod")
+        for c in L:
+            for k in list(c.users_collection): k.objects.unlink(c)
+        p.lod_obj = L or None; p.lods = p.lods if L else ()
+    return ps
+
 def paquete(n):
-    ps = [p for i in PAQUETES[n] for p in HECHOS[i]()]; exportar(n, ps, blend=n, ao_muestras=int(os.environ.get("AO", "32")))
+    a = int(os.environ.get("AO", "22")); exportar(n, niveles(solo_piezas([p for i in PAQUETES[n] for p in HECHOS[i]()]), a), blend=n, ao_muestras=a)
 
 if __name__ == "__main__":
     ar = sys.argv[1:]; op = dict(a.split("=") for a in ar if "=" in a); ar = [a for a in ar if "=" not in a]; limpiar()
