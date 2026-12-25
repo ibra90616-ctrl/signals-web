@@ -11,8 +11,8 @@ struct MeshDraw {
     int mesh = 0; dvec3 pos; quat rot; float scale = 1, dz = 0, taper = 1, coneK = 0, zk = 1; Skin skin; float heat = 290, seed = 0, diam = 1; bool planar = false; float mirror = 1; u8 mark = 0; u64 key = 0; bool shadow = true;
 }; // zk: achatado en Z; coneK: correccion de la normal en conos; mark: 0 nada, 1 al pasar el raton, 2 seleccionado, 3 invalido, 4 fantasma
 struct LightDef { dvec3 pos; float radius = 10; vec3 color; bool spot = false; vec3 dir{0, 0, -1}; float cosAng = 0.7f; };          // color: intensidad en kcd
-struct PlumeDef { dvec3 pos; vec3 dir; float re = 0.1f, len = 3, rmax = 1, pr = 1, diam = 0; vec3 c1, c2; float bright = 10, opac = 0.2f, speed = 60, expo = 1.5f, seed = 0; };
-struct ParticleDef { vec3 pos; float size; vec3 color; float alpha; vec3 emit; float rot; vec3 stretch; float type; };                 // pos relativa a la camara
+struct PlumeDef { dvec3 pos; vec3 dir; float re = 0.1f, len = 3, rmax = 1, pr = 1, diam = 0; vec3 c1, c2; float bright = 10, opac = 0.2f, speed = 60, expo = 1.5f, seed = 0; float soot = 0, scat = 0, back = .1f, spread = .045f; int mode = 0; };   // soot: hollin; scat: vapor que dispersa la luz del sol; back: cuanto empieza antes de la salida (en radios); spread: cuanto se abre por metro; mode: 0 llama, 1 plasma de reentrada, 2 cono de vapor, 3 haz de iones
+struct ParticleDef { vec3 pos; float size; vec3 color; float alpha; vec3 emit; float rot; vec3 stretch; float type; vec3 axis; float heat = 0; };   // pos relativa a la camara; type: 0 humo, 1 chispa, 2 gota, 3 fuego, 4 mancha en el piso (+ semilla 0..0.99); axis: semieje si es alargada; heat: calor del fuego 0..1, radio interior de la mancha o suavidad del humo (0 bochas, 1 niebla)
 struct SkyBody { BodyId id; dvec3 dir; double ang; dmat3 toFixed; float dist = 1; };                                              // astros lejanos
 struct GroundMark { dvec3 pos; float r1, r2; int type; };
 

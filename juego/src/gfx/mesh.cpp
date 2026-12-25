@@ -14,7 +14,7 @@ static bool unpackStream(const u8*& p, const u8* end, std::vector<u8>& out, size
 static vec3 jv3(const Json& j) { return {(float)j[(size_t)0].num(), (float)j[1].num(), (float)j[2].num()}; }
 
 bool MeshLib::loadPack(const std::string& file) {
-    std::vector<u8> b; std::string path = !file.empty() && file[0] == '/' ? file : fs::data("modelos/" + file);
+    std::vector<u8> b; std::string path = !file.empty() && (file[0] == '/' || file.find(':') == 1) ? file : fs::data("modelos/" + file);
     if (!fs::read(path, b) || b.size() < 16 || memcmp(b.data(), "IGMP", 4)) { LOGW("paquete de modelos no disponible: %s", file.c_str()); return false; }
     u32 ver, jl, jc; memcpy(&ver, &b[4], 4); memcpy(&jl, &b[8], 4); memcpy(&jc, &b[12], 4);
     std::string js(jl, 0); if (!inflateZlib(&b[16], jc, (u8*)js.data(), jl)) { LOGE("%s: cabecera danada", file.c_str()); return false; }

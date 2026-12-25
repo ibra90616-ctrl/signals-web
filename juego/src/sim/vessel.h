@@ -22,7 +22,10 @@ struct Geo {                                                 // geometria aerodi
     double A = 0, fine = 1, dA = 0, th = 0, Et = 0, Eb = 0, zp = 0, Ap = 0, Sw = 0, AR = 1, cs = 1, S = 0, Kb = 1, tc = .02, le = 0, slot = 0; dvec3 cp; bool nose = false, blunt = false, nobase = false; double rn = 1, rough = 1e-5; dvec3 cda;   // cda: bultos, area de arrastre por eje
 };
 struct Contact { int part = 0; dvec3 lp; u8 kind = 0; bool on = false; dvec3 anchor; double press = 0, spin = 0; };   // kind: 0 punto, 1 pata, 2 rueda, 3 airbag
-struct Thruster { int part = 0; dvec3 p, d; double F = 0, isp = 1; int prop = P_NONE; double on = 0; int noz = 0; };        // d: sentido de la fuerza, ejes del vehiculo
+struct Thruster { int part = 0; dvec3 p, d; double F = 0, isp = 1; int prop = P_NONE; double on = 0; int noz = 0; dvec3 a, b; double n2 = 0; };        // d: sentido de la fuerza, ejes del vehiculo; a, b, n2: uso interno del reparto
+
+// Datos del catalogo que se usan en cada paso, ya convertidos y escalados al tamano de la pieza.
+struct PartK { double movil = 0, torque = 0, hmax = 0, kw = 0, vmax = 0; };   // kw, vmax: ruedas de suelo, potencia por rueda y velocidad maxima
 
 struct VPart {
     const PartDef* def = nullptr; PartPhys ph; PartCfg cfg; Paint paint; int uid = 0, parent = -1, stage = 0, sym = 0; u16 groups = 0; Attach at; dvec3 pos; dquat rot; double D = 0, L = 0, D2 = 0; Geo g; int target = -1; dvec3 tpos;
@@ -30,9 +33,9 @@ struct VPart {
     double T = 288, abl = 0, abl0 = 0, hurt = 0, load = 0, soot = 0, burn = 0; bool shield = false, active = false, dead = false, half = false, popped = false; int halfId = 0; int slow = 0;   // popped: punta suelta que cuelga del cordon
     EngineSpec e; SolidSpec s; ES es = ES::Off; double thr = 0, ign = 0, tb = -1, thrust = 0, mdot = 0, tOn = 0; dvec2 gim; bool sep = false;
     double dep = 0, want = 0, hold = 0; dvec3 cdir; bool armed = false, torn = false;     // despliegue: patas, paneles, paracaidas...
-    double defl = 0; dvec3 hw;                                                            // aletas moviles; momento de ruedas de reaccion
+    double defl = 0; dvec3 hw; dvec2 tgt; PartK k;                                         // aletas moviles; momento de ruedas de reaccion; mando pedido (-1..1)
     dvec3 F, M;                                                                           // fuerza y momento externos de este paso (respecto del com propio), ejes del vehiculo
-    double Ja = 0, Jm = 0, Jt = 0; dvec3 Jp, Jn; bool jside = false;                      // union con el padre: resistencia, lugar y normal hacia afuera del padre
+    double Ja = 0, Jm = 0, Jt = 0, JaU = 0, JaL = 0; int Ju = -1; dvec3 Jp, Jn; bool jside = false;                      // union con el padre: resistencia, lugar y normal hacia afuera del padre; Ju, JaU, JaL: pieza de arriba y compresion que aguanta cada lado
     bool is(PT t) const { return def->type == t; } double propMass() const { return ox + fu; }
     dvec3 at3(const dvec3& l) const { return pos + rot * l; }
 };
@@ -42,7 +45,7 @@ struct Controls { dvec3 rot, trans; double thr = 0; bool rcs = false, gear = fal
 
 struct WaterSys { bool on = false; double V = 0, mw = 0, mair = 0, P = 0, T = 293, A = 0, cd = .97, tube = 0; int nozzle = -1; std::vector<int> bottles; };
 struct FlowGroup { std::vector<int> tanks, feeders; };
-struct Effector { int part = 0; u8 kind = 0; dvec3 b; double u = 0; };   // kind: 0 y 1 cardan (x, y), 2 aleta, 3 verniers de giro, 4..6 rueda de reaccion, 7 paletas en el chorro, 8 rejilla
+struct Effector { int part = 0; u8 kind = 0; dvec3 b; double u = 0, lo = -1, hi = 1; };   // kind: 0 y 1 cardan (x, y), 2 aleta, 3 verniers de giro, 4..6 rueda de reaccion, 7 paletas en el chorro, 8 rejilla
 
 struct Env {                                                 // lo que el mundo le presta al paso; t y rot corresponden al final del paso
     double t = 0; dquat rot; dvec3 om; Weather wx; const std::vector<Collider>* boxes = nullptr; std::vector<SimEvent>* ev = nullptr; bool failures = true; dvec3 sun; double solar = 0;   // sun: direccion inercial (cero a la sombra), solar: W/m2
@@ -80,7 +83,7 @@ public:
     dvec3 sasDir(const Env& e, bool& ok) const;              // direccion inercial que pide el piloto automatico simple
     dvec3 target; bool hasTarget = false;                    // posicion inercial relativa al cuerpo del objetivo elegido
     dvec3 nodeDir;
-    double maxThrust(double pa) const; double curThrust = 0; dvec3 acc, alp; dvec3 lastU, trim; double wAero = 0, settle = 1, tRest = 0, minGap = 1e9; int nStep = 0; double loadK = 1; dvec3 aFelt;   // aFelt: aceleracion sentida, ejes del vehiculo
+    double maxThrust(double pa) const; double curThrust = 0; dvec3 acc, alp; dvec3 lastU, trim, mctl; double wAero = 0, settle = 1, tRest = 0, minGap = 1e9; int nStep = 0; double loadK = 1; dvec3 aFelt, aInst;   // aFelt: aceleracion sentida, ejes del vehiculo; aInst: lo que marca el acelerometro (filtro de 30 ms)
     double cpZ = 0; // centro de presion instantaneo (z del vehiculo)
     std::vector<Effector> eff; double groundR = 0, groundT = -1e9; dvec3 groundN; double sleepT = 0, flatT = 0; int nTouch = 0; double thrW = 0;
 private:

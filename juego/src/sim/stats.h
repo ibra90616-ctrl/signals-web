@@ -4,11 +4,15 @@
 
 namespace ig {
 
-struct BurnSeg { double dt = 0, F = 0, loss = 0, mdot = 0, m0 = 0, thrMin = 1; int stage = 0; };       // F en vacio, loss: N por Pa de presion ambiente
+struct BurnSeg { double dt = 0, F = 0, loss = 0, mdot = 0, m0 = 0, thrMin = 1; int stage = 0; double fix = 0; };       // F en vacio, loss: N por Pa de presion ambiente, fix: fraccion del empuje que no se regula (solidos)
 struct StageStat { int stage = 0; double m0 = 0, m1 = 0, F = 0, loss = 0, dv = 0, dvSl = 0, tb = 0, dropped = 0; double isp() const { return m0 > m1 && dv > 0 ? dv / (9.80665 * std::log(m0 / m1)) : 0; } };
 struct BurnPlan { std::vector<StageStat> st; std::vector<BurnSeg> seg; double dv() const { double s = 0; for (auto& a : st) s += a.dv; return s; } double time() const { double s = 0; for (auto& a : seg) s += a.dt; return s; } };
 // Quema simulada de lo que queda, etapa por etapa. Si el vehiculo ya vuela, arranca con los motores encendidos.
 BurnPlan burnPlan(const Vessel& v);
+
+// Que pasa si se activa la etapa siguiente. drops: suelta algo; solo: nada mas que cofia o torre de escape; alive: lo que se suelta todavia empuja; spent: lo que se suelta ya gasto sus motores o tanques; ignites: enciende algun motor.
+struct NextStage { int stage = 0; bool drops = false, solo = false, alive = false, spent = false, ignites = false; double mass = 0, prop = 0; bool due() const { return stage && drops && !alive && (solo || (spent && prop < .012 * mass)); } };
+NextStage nextStage(const Vessel& v);
 
 struct Note { int level = 0; std::string es, en; int uid = 0; };                                    // 0 dato, 1 aviso, 2 grave
 struct CraftStats {

@@ -2,16 +2,19 @@
 // Solo escribe en Vessel::ctl y pide etapas a World; nunca toca la fisica.
 #pragma once
 #include "sim/world.h"
+#include "sim/stats.h"
 
 namespace ig {
 
 enum class AP : u8 { Off, Ascent, Circularize, Node, Land, Return, Hover, Entry, Rendezvous, Dock, Drive };
 struct ApParams {
-    double alt = 200e3, inc = NAN, lan = NAN, roll = NAN;       // ascenso: altura de la orbita (m), inclinacion (rad, NAN = la minima posible desde ahi) y nodo (NAN = libre; si no, espera la ventana)
+    double alt = 200e3, inc = NAN, lan = NAN, roll = NAN;       // ascenso: altura de la orbita (m), inclinacion sobre el ecuador del cuerpo (rad, NAN = la minima posible desde ahi) y nodo ascendente medido desde el equinoccio (NAN = libre; si no, espera la ventana)
     double gLimit = 4, qLimit = 35e3; bool autoStage = true, circularize = true;
     dvec3 site; bool hasSite = false;                            // aterrizaje y regreso: lugar elegido (direccion unitaria en el marco fijo del cuerpo); sin lugar, baja donde caiga
     u32 target = 0; int port = -1, ownPort = -1;                 // encuentro y acople: vehiculo y boca (pieza) de destino y propia; -1 = la mejor
     double speed = 4;                                            // manejo de rovers: m/s hasta 'site'
+    double reserve = 0;                                          // ascenso: fraccion de propelente que la primera etapa guarda para volver
+    int engines = 0;                                             // regreso y aterrizaje: cuantos motores usar al tocar el suelo (0 = elige solo)
 };
 class Autopilot {
 public:
@@ -22,6 +25,10 @@ public:
     double warpHint(const World& w, const Vessel& v) const;      // cuanto se puede acelerar el tiempo sin perderse la proxima accion
 private:
     int ph_ = 0; double t0_ = 0, tm_ = 0, a_ = 0, b_ = 0, best_ = 1e30; dvec3 x_, y_; std::vector<double> mem_;
+    int sub_ = 0; double tp_ = -1, ts_ = 0, tg_ = 0, tq_ = 0, az_ = 0, thr_ = 1, tst_ = -1e9, ch_ = 0; dvec3 n_, vp_, rp_; std::vector<dvec3> ref_; std::vector<double> cda_; NextStage nx_; double goalR_ = 0, goalV_ = 0, goalH_ = 0; std::vector<int> eng_; bool relight_ = false;
+    void say(const std::string& es, const std::string& en); void fail(Vessel& v, const std::string& es, const std::string& en); void finish(Vessel& v, const std::string& es, const std::string& en);
+    bool planAscent(World& w, Vessel& v); void ascent(World& w, Vessel& v, double dt); bool staging(World& w, Vessel& v, bool fairing); bool execNode(World& w, Vessel& v, double dt); bool ullage(World& w, Vessel& v);
+    void land(World& w, Vessel& v, double dt); void returnTo(World& w, Vessel& v, double dt); void entry(World& w, Vessel& v, double dt); void hover(World& w, Vessel& v, double dt); void rendezvous(World& w, Vessel& v, double dt); void dockTo(World& w, Vessel& v, double dt); void drive(World& w, Vessel& v, double dt);
 };
 // Calculos de planificacion que tambien usa el mapa.
 Maneuver planCircularize(BodyId b, double t, const dvec3& r, const dvec3& v, bool apo);

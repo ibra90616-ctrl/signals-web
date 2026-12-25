@@ -15,9 +15,11 @@ vec3 copa(float u, float v, float g, float Ll, float t) {
 }
 void main() {
     uint k = aInst + uBase; Inst I = inst[k]; float z = float(aMat.y) / 255.; vec3 p = aPos * I.par.x; vec3 n = octD(aNrm); float w = mix(1., I.par.z, z); if ((aMat.z & 4u) != 0u) p.x += z * I.par.y; else { p.xy *= w; p.z += z * I.par.y; }
+    float k2 = I.m0.z * I.m0.z + I.m1.z * I.m1.z + I.m2.z * I.m2.z; n.z /= max(k2, 1e-4); // achatado: la normal va al reves que la forma
     if (I.par.w != 0.) n = normalize(vec3(n.xy, n.z + I.par.w * length(n.xy))); // conos estirados
     if ((aMat.z & 8u) != 0u) { // tela y cuerdas de paracaidas
-        float g = I.par.y, L = I.par.z, t = uT.x + I.ext.w * 17.; if (aPos.z < .5) { p = copa(aPos.x, aPos.y, g, L, t); vec3 e1 = copa(aPos.x + .004, aPos.y, g, L, t) - p, e2 = copa(aPos.x, aPos.y + .02, g, L, t) - p; n = normalize(cross(e2, e1) + vec3(0, 0, 1e-6)); if (dot(n, vec3(p.xy, p.z - sqrt(max(L * L - .1, .01)) + .05)) < 0.) n = -n; p *= I.par.x; }
+        float g = I.par.y, L = I.par.z, t = uT.x + I.ext.w * 17.; if (aPos.z > 4.) { float h = aPos.y, w1 = sin(h * 9. - t * 11.) * .10 * h + sin(h * 23. - t * 19.) * .03 * h; p = vec3((aPos.x - .5) * .09, w1, h) * vec3(1); float th = sin(h * 5. - t * 4.) * .8 * h; p.xy = mat2(cos(th), -sin(th), sin(th), cos(th)) * p.xy; p *= I.par.x * L; n = normalize(vec3(sin(th), cos(th), .3)); }
+        else if (aPos.z < .5) { p = copa(aPos.x, aPos.y, g, L, t); vec3 e1 = copa(aPos.x + .004, aPos.y, g, L, t) - p, e2 = copa(aPos.x, aPos.y + .02, g, L, t) - p; n = normalize(cross(e2, e1) + vec3(0, 0, 1e-6)); if (dot(n, vec3(p.xy, p.z - sqrt(max(L * L - .1, .01)) + .05)) < 0.) n = -n; p *= I.par.x; }
         else { vec3 s = copa(aPos.x, 1., g, L, t); float h = aPos.y - 1.; p = s * (1. - h); p.xy += .006 * sin(h * 3.1416) * vec2(sin(t * 5. + aPos.x * 40.), cos(t * 4. + aPos.x * 31.)); p *= I.par.x; float di = length(vec3(dot(I.m0, vec4(p, 1)), dot(I.m1, vec4(p, 1)), dot(I.m2, vec4(p, 1)))), q = (aPos.z - 1.) * 6.2831853; n = vec3(cos(q), sin(q), 0); p += n * max(.00045 * I.par.x, di * .00042); }
     }
 #ifdef CAPA
@@ -25,7 +27,6 @@ void main() {
 #endif
     vec4 q = vec4(p, 1); vec3 P = vec3(dot(I.m0, q), dot(I.m1, q), dot(I.m2, q));
 #ifdef ABOMBA
-    P += vec3(dot(I.m0.xyz, n), dot(I.m1.xyz, n), dot(I.m2.xyz, n)) * I.ext2.w;
 #endif
 #ifdef SOMBRA
     vUv = aUv * I.par.x; vMat = aMat.x; gl_Position = uLuz * vec4(P, 1);

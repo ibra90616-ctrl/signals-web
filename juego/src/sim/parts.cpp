@@ -108,7 +108,7 @@ PartPhys partPhys(const PartDef& d, double D, double L, double D2, const PartCfg
     case PT::WaterNozzle: p.rb = d.xn("garganta") / 2; break;
     case PT::Ballast: p.dry = c.mass > 0 ? c.mass : p.dry; if (d.id != "lastre_arcilla" && c.mass <= 0) p.dry = partMassScaled(d, D, L); break;
     case PT::Engine: { EngineSpec e = engineSpec(d, D, c); if (d.x["propio"].b()) { p.dry = e.mass; p.cost = 40000 + 260 * std::pow(e.F / 1000, .85) * 1000 * (.6 + .4 * (int)e.cycle / 4.); p.rt = D * .32; } p.rb = e.de * std::sqrt((double)e.nc) / 2; if (e.nc > 1 || e.spike) p.rb = D / 2; p.rt = minv(p.rt, D / 2); fixedStr = e.F * 3.5; break; }
-    case PT::Capsule: if (d.id == "capsula_mono") p.rt = R * .42; else if (d.shape == Shape::Ogive) p.rt = 0; else if (d.id == "cabina_alunizaje") p.rt = R * .30; else p.rt = R * .42; p.prop = d.xn("pm") * std::pow(sc, 2.6); p.propId = propId(d.x["prop"].str()); p.com.z = L * .36; break;
+    case PT::Capsule: if (d.id == "capsula_mono") p.rt = R * .42; else if (d.shape == Shape::Ogive) p.rt = 0; else if (d.id == "cabina_alunizaje") p.rt = R * .30; else p.rt = R * .42; p.prop = d.xn("pm") * std::pow(sc, 2.6); p.propId = propId(d.x["prop"].str()); p.com = {d.id == "capsula_trio" || d.id == "capsula_siete" ? .042 * D : 0, 0, L * .36}; break;   // el centro de masa corrido da la sustentacion de reentrada
     case PT::Satellite: if (d.x["prop"].type() == Json::Str) { p.prop = d.xn("pm") * std::pow(sc, 2.6); p.propId = propId(d.x["prop"].str()); p.dry = maxv(p.dry * .2, p.dry - p.prop); } break;
     default: break;
     }

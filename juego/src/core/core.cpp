@@ -6,15 +6,19 @@
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
 #include "stb/stb_image.h"
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 namespace ig {
 
 // ---------- Registro ----------
 static std::mutex gLogM; static FILE* gLogF = nullptr;
-void setLogFile(const std::string& p) { gLogF = fopen(p.c_str(), "w"); }
+void setLogFile(const std::string& p) {
+#ifdef _WIN32
+    gLogF = _wfopen(std::filesystem::path(std::u8string(p.begin(), p.end())).c_str(), L"w");   // rutas con acentos
+#else
+    gLogF = fopen(p.c_str(), "w");
+#endif
+}
+void (*gOnFatal)(const char*) = nullptr;   // lo pone sys::install (plat/system.cpp): ventana de aviso e informe
 void logf(LogLevel l, const char* fmt, ...) {
     char b[2048]; va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
     const char* t = l == LogLevel::Info ? "[i]" : l == LogLevel::Warn ? "[!]" : "[X]";
@@ -25,9 +29,7 @@ void logf(LogLevel l, const char* fmt, ...) {
 void fatal(const char* fmt, ...) {
     char b[2048]; va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
     LOGE("FATAL: %s", b);
-#ifdef _WIN32
-    if (!getenv("IGNIS_SIN_VENTANAS")) MessageBoxA(nullptr, b, "Del Patio a Marte", MB_ICONERROR);
-#endif
+    if (gOnFatal) gOnFatal(b);
     std::fflush(nullptr); std::_Exit(3);
 }
 std::string strf(const char* fmt, ...) {

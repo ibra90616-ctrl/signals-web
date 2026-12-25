@@ -41,26 +41,67 @@ bool Terrain::load(BodyId b) {
 static inline void crw(double f, double* w) { double f2 = f * f, f3 = f2 * f; w[0] = -0.5 * f3 + f2 - 0.5 * f; w[1] = 1.5 * f3 - 2.5 * f2 + 1; w[2] = -1.5 * f3 + 2 * f2 + 0.5 * f; w[3] = 0.5 * f3 - 0.5 * f2; }
 double Terrain::base(const Data& D, int f, double s, double t, double* rel) const {
     double x = (s + 1) * 0.5 * D.n - 0.5 + D.border, y = (t + 1) * 0.5 * D.n - 0.5 + D.border; int ix = clampv((int)std::floor(x), 1, D.m - 3), iy = clampv((int)std::floor(y), 1, D.m - 3);
-    double wx[4], wy[4]; crw(x - ix, wx); crw(y - iy, wy); double h = 0, mn = 1e9, mx = -1e9; const u16* F = D.f[f].data() + (size_t)(iy - 1) * D.m + (ix - 1);
-    for (int j = 0; j < 4; j++, F += D.m) { h += wy[j] * (wx[0] * F[0] + wx[1] * F[1] + wx[2] * F[2] + wx[3] * F[3]); for (int i = 0; i < 4; i++) { double v = F[i]; mn = v < mn ? v : mn; mx = v > mx ? v : mx; } }
-    if (rel) *rel = (mx - mn) * D.step; return D.lo + h * D.step;
+    double wx[4], wy[4]; crw(x - ix, wx); crw(y - iy, wy); double h = 0; const u16* F = D.f[f].data() + (size_t)(iy - 1) * D.m + (ix - 1);
+    for (int j = 0; j < 4; j++) { const u16* r = F + (size_t)j * D.m; h += wy[j] * (wx[0] * r[0] + wx[1] * r[1] + wx[2] * r[2] + wx[3] * r[3]); }
+    if (rel) { // aspereza local: desnivel en 3x3 alrededor de cada uno de los cuatro nodos vecinos, interpolado. Tiene que ser continua: multiplica al detalle, y un salto entre pixeles seria un escalon en el suelo.
+        double fx = saturate(x - ix), fy = saturate(y - iy), q[4]; for (int k = 0; k < 4; k++) { const u16* r = F + (size_t)(k >> 1) * D.m + (k & 1); int mn = 65535, mx = 0; for (int j = 0; j < 3; j++, r += D.m) for (int i = 0; i < 3; i++) { int v = r[i]; mn = v < mn ? v : mn; mx = v > mx ? v : mx; } q[k] = mx - mn; }
+        *rel = 1.5 * D.step * mixd(mixd(q[0], q[1], fx), mixd(q[2], q[3], fx), fy); }
+    return D.lo + h * D.step;
 }
 double Terrain::water(const dvec3& dir) const {
     if (w_.empty()) return 0; double s, t; int f = face(dir, s, t); double x = (s + 1) * 0.5 * wn_ - 0.5, y = (t + 1) * 0.5 * wn_ - 0.5; int ix = clampv((int)std::floor(x), 0, wn_ - 2), iy = clampv((int)std::floor(y), 0, wn_ - 2); double fx = saturate(x - ix), fy = saturate(y - iy);
     const u8* p = &w_[((size_t)f * wn_ + iy) * wn_ + ix]; return (mixd(mixd(p[0], p[1], fx), mixd(p[wn_], p[wn_ + 1], fx), fy)) / 255.0;
 }
 // Crateres: una celda por escala y dos capas desplazadas. El centro se elige para que el crater entero quepa en la celda.
-static double craters(const dvec3& dir, double R, double size, double dens, double degr, u32 seed) {
-    double s, t; int f = Terrain::face(dir, s, t); double arc = R * PI / 2; double h = 0; double as = std::atan(s) * (4 / PI), at = std::atan(t) * (4 / PI);
+// dd: profundidad respecto del radio; al: estiramiento a lo largo de 'eje' (los secundarios caen rasantes y quedan alargados).
+// Las celdas del cubo miden menos que en el centro de la cara (hasta 0.71): 'metrica' da el ancho y el alto utiles en ese punto, para que nada se corte en el borde de su celda.
+static void metrica(double s, double t, double& ms, double& mt) { double a = 1 + s * s, b = 1 + t * t, n = a + t * t, sn = std::sqrt(maxv(0.0, 1 - s * s * t * t / (a * b))); ms = a * std::sqrt(b) / n * sn; mt = b * std::sqrt(a) / n * sn; }
+static double craters(const dvec3& dir, double R, double size, double dens, double degr, u32 seed, double dd = 0.40, double al = 1, const dvec3& eje = {}) {
+    double s, t; int f = Terrain::face(dir, s, t); double arc = R * PI / 2; double h = 0; double as = std::atan(s) * (4 / PI), at = std::atan(t) * (4 / PI), ms, mt; metrica(s, t, ms, mt);
     for (int L = 0; L < 2; L++) {
         double k = std::floor(arc / (size * 3.0)); if (k < 1) k = 1; double off = L ? 0.5 : 0.0; double gx = (as * 0.5 + 0.5) * k + off, gy = (at * 0.5 + 0.5) * k + off; double cx = std::floor(gx), cy = std::floor(gy);
         u32 q = hash3((i32)cx, (i32)cy, f * 2 + L, seed); if (hash01(q) > dens) continue; double r1 = hash01(q * 2654435761u), r2 = hash01(q * 1597334677u + 77u), r3 = hash01((q ^ 0x5bd1e995u) * 3266489917u), r4 = hash01((q ^ 0x1b873593u) * 668265263u);
-        double rad = size * 0.5 * (0.35 + 0.65 * r3 * r3), m = minv(0.45, rad * 1.9 / (size * 3.0)); double px = cx + m + (1 - 2 * m) * r1, py = cy + m + (1 - 2 * m) * r2;
-        double a = ((px - off) / k * 2 - 1), b = ((py - off) / k * 2 - 1); if (std::fabs(a) > 1.02 || std::fabs(b) > 1.02) continue; dvec3 c = Terrain::dirOf(f, std::tan(a * PI / 4), std::tan(b * PI / 4)); double x = length(dir - c) * R / rad; if (x > 1.9) continue;
-        double fr = 1 - degr * r4, dep = rad * 0.40 * fr, rim = rad * 0.075 * fr; double in = (x * x - 1) * dep + rim; double fl = -dep * (0.62 + 0.2 * r1) + rim; in = maxv(in, fl); // piso plano
+        double rad = minv(size * 0.5 * (0.35 + 0.65 * r3 * r3), 0.45 * 3 * size * minv(ms, mt) / (1.9 * al)), m = rad * 1.9 * al / (size * 3.0); double px = cx + m / ms + (1 - 2 * m / ms) * r1, py = cy + m / mt + (1 - 2 * m / mt) * r2;
+        double a = ((px - off) / k * 2 - 1), b = ((py - off) / k * 2 - 1); if (std::fabs(a) > 1.02 || std::fabs(b) > 1.02) continue; dvec3 c = Terrain::dirOf(f, std::tan(a * PI / 4), std::tan(b * PI / 4)); dvec3 dq = dir - c; if (al > 1) { double e = dot(dq, eje); dq -= eje * (e * (1 - 1 / al)); } double x = length(dq) * R / rad; if (x > 1.9) continue;
+        double fr = 1 - degr * r4, dep = rad * dd * fr, rim = dep * 0.1875; double in = (x * x - 1) * dep + rim; double fl = -dep * (0.62 + 0.2 * r1) + rim; in = maxv(in, fl); // piso plano
         double ou = rim / (x * x * x * x) * (1 - smoothstep(1.35, 1.9, x)); double w = smoothstep(0.90, 1.12, x); h += in * (1 - w) + ou * w;
     }
     return h;
+}
+// Losas de basalto (Venera): celdas de Voronoi de 2 m sobre las coordenadas de la cara, con periodo de 1024 m igual que en terreno.fs.glsl.
+// Devuelve la altura de la placa (-0.5 .. 0.5) con los bordes redondeados y, en gr, la distancia al borde en metros.
+static double slabs(const dvec3& dir, double R, double& gr) {
+    double s, t; Terrain::face(dir, s, t); double u = (std::atan(s) * (4 / PI) + 1) * R * PI / 4 * .5, v = (std::atan(t) * (4 / PI) + 1) * R * PI / 4 * .5, fu = std::floor(u), fv = std::floor(v); double d1 = 9, d2 = 9, h1 = 0, h2 = 0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        i32 X = (i32)((i64)(fu + i) & 511), Y = (i32)((i64)(fv + j) & 511); u32 q = hash3(X, Y, 7, 4242); double ox = .1 + .8 * ((q & 1023) / 1023.), oy = .1 + .8 * ((q >> 10 & 1023) / 1023.), px = fu + i + ox - u, py = fv + j + oy - v, d = std::sqrt(px * px + py * py);
+        u32 k = hash3(Y, X, 11, 4242); double h = (k & 1023) / 1023. - .5 - (px * ((k >> 10 & 1023) / 1023. - .5) + py * ((k >> 20 & 1023) / 1023. - .5)) * .55; if (d < d1) { d2 = d1; h2 = h1; d1 = d; h1 = h; } else if (d < d2) { d2 = d; h2 = h; }
+    }
+    gr = (d2 - d1) * 2; return mixd(h1, h2, .5 * (1 - smoothstep(0., .42, gr)));
+}
+// Mercurio: regolito viejo y muy golpeado. Mas crateres que la Luna y muchos secundarios: bajitos, alargados y en manchones; los chicos, gastados.
+static double mercuryDetail(const dvec3& dir, const dvec3& p, double R, double rel, double tex, double lambda) {
+    double out = 0, wl = tex, a = 6 + rel * 0.034; for (int o = 0; o < 12 && wl > lambda * 1.6; o++, wl *= 0.5) { out += a * noise3(p / wl, 1300u + (u32)o) * smoothstep(lambda * 1.6, lambda * 3.2, wl); a *= 0.45; }
+    static const double S[] = {4600, 2300, 1150, 600, 310, 158, 80, 40, 20, 10.2, 5.1, 2.6, 1.3}, DD[] = {.36, .35, .33, .31, .28, .25, .22, .19, .165, .15, .14, .13, .12}; for (int i = 0; i < 13; i++) if (S[i] > lambda * 2.2) out += craters(dir, R, S[i], i < 3 ? 0.44 : i < 7 ? 0.52 : 0.55, 0.92, 5100u + (u32)i, DD[i]) * (i < 2 ? 0.8 : 0.72) * smoothstep(lambda * 2.2, lambda * 4.4, S[i]);
+    if (lambda < 450) { // campos de secundarios
+        double m = noise3(p / 14000.0, 1391) + .45 * noise3(p / 4300.0, 1392), k = smoothstep(-.02, .42, m); if (k > 0) {
+            dvec3 g(noise3(p / 60000.0, 1393), noise3(p / 60000.0, 1394), noise3(p / 60000.0, 1395)), e = g - dir * dot(g, dir); double gl = length(e), al = 1 + .4 * smoothstep(.02, .22, gl); e = e / maxv(gl, 1e-9); // donde el campo se anula no hay alargamiento: el eje no puede girar de golpe
+            static const double Q[] = {980, 520, 270, 140, 72, 37}; for (int i = 0; i < 6; i++) if (Q[i] > lambda * 2.2) out += craters(dir, R, Q[i], .80, 0.80, 5300u + (u32)i, .19, al, e) * k * .85 * smoothstep(lambda * 2.2, lambda * 4.4, Q[i]); } }
+    if (lambda < 12) out += .10 * noise3(p / 11.0, 1396) + (lambda < 2 ? .022 * noise3(p / 1.9, 1397) : 0); return out;
+}
+// Venus: llanuras de basalto con arrugas, coladas escalonadas, escudos bajos, teselas en los macizos y losas partidas. No hay crateres chicos: el aire frena todo lo que mide menos de unos 30 m.
+static double venusDetail(const dvec3& dir, const dvec3& p, double R, double rel, double h, double tex, double lambda) {
+    double k = smoothstep(260.0, 1100.0, rel), out = 0, wl = tex * 1.05, a = 9 + rel * 0.055, prev = 1; // k: 0 llanura, 1 macizo de teselas
+    for (int o = 0; o < 14 && wl > lambda * 1.6; o++, wl *= 0.5) { double n = noise3(p / wl, 2100u + (u32)o * 7u), r = 1 - std::fabs(n) * 1.8; r = r * r * prev; double v = mixd(n * 0.75, r - 0.42, k); prev = clampv(mixd(1.0, r * 1.5, k), 0.25, 1.1); out += a * v * smoothstep(lambda * 1.6, lambda * 3.2, wl); a *= k > 0.4 ? 0.46 : 0.40; }
+    if (lambda < 900 && k < 1) { double w = noise3(p / 31000.0 + dvec3(noise3(p / 47000.0, 2201), noise3(p / 47000.0, 2202), 0) * .9, 2203), c = 1 - std::fabs(w) * 9; if (c > 0) out += (1 - k) * 62 * c * c * (3 - 2 * c) * (.45 + .55 * noise3(p / 9000.0, 2204)) * smoothstep(900.0, 350.0, lambda); } // arrugas de compresion: 1 a 2 km de ancho
+    if (lambda < 160) { // coladas: escalones lobulados de 2 a 11 m
+        double f = noise3(p / 12500.0, 2210) + .5 * noise3(p / 4700.0, 2211) + .24 * noise3(p / 1500.0, 2212) + .11 * noise3(p / 480.0, 2213) + (lambda < 60 ? .05 * noise3(p / 150.0, 2214) + .012 * noise3(p / 47.0, 2215) : 0); double q = f * 2.7, i = std::floor(q), e = q - i, an = clampv(.075 + lambda * .0016, .075, .4), H = 2 + 9 * hash01(hash3((i32)i, 3, 5, 2216)); double t = saturate(e / an); out += (1 - .8 * k) * (H * t * t * (3 - 2 * t) - H * e) * smoothstep(160.0, 60.0, lambda); }
+    if (lambda < 700) { // escudos volcanicos bajos, algunos con boca en la cima
+        if (k < 1) { static const double Q[] = {9000, 4200, 1900}; double s, t, ms, mt; int f = Terrain::face(dir, s, t); metrica(s, t, ms, mt); double as = std::atan(s) * (4 / PI), at = std::atan(t) * (4 / PI), arc = R * PI / 2; for (int i = 0; i < 3; i++) {
+            double n = std::floor(arc / (Q[i] * 2.4)), gx = (as * .5 + .5) * n, gy = (at * .5 + .5) * n, cx = std::floor(gx), cy = std::floor(gy); u32 q = hash3((i32)cx, (i32)cy, f, 2230u + (u32)i); if (hash01(q) > .5) continue; double r1 = hash01(q * 2654435761u), r2 = hash01(q * 1597334677u + 77u), rad = Q[i] * .5 * (.45 + .55 * hash01(q * 668265263u)), b0 = rad / (Q[i] * 2.4 * ms), b1 = rad / (Q[i] * 2.4 * mt); dvec3 c = Terrain::dirOf(f, std::tan(((cx + b0 + (1 - 2 * b0) * r1) / n * 2 - 1) * PI / 4), std::tan(((cy + b1 + (1 - 2 * b1) * r2) / n * 2 - 1) * PI / 4));
+            double x = length(dir - c) * R / rad; if (x >= 1 || hash01(q) > .5 * smoothstep(-.05, .35, noise3(c * R / 90000.0, 2220))) continue; double y = 1 - x * x, H = rad * (.045 + .05 * r1) * (1 - k); out += H * y * y; double pit = rad * .11, w = length(dir - c) * R / pit; if (r2 > .4 && w < 1.6) out -= H * .55 * (1 - smoothstep(.45, 1.15, w)); } } }
+    if (lambda < 14) { // superficie tipo Venera: losas apenas inclinadas, con parches de tierra oscura entre medio
+        double m = smoothstep(-.22, .12, noise3(p / 74.0, 2240) + .5 * noise3(p / 23.0, 2241)); out += .16 * noise3(p / 13.0, 2242) * smoothstep(14.0, 5.0, lambda); if (lambda < 1.4 && m > 0) { double gr, q = slabs(dir, R, gr); out += .20 * q * m * smoothstep(1.4, .75, lambda); } }
+    return out;
 }
 double Terrain::detail(BodyId b, const dvec3& dir, double rel, double h, double lambda) const {
     double R = body(b).radius, tex = R * PI / 2 / 2048; dvec3 p = dir * R; double out = 0;
@@ -75,6 +116,8 @@ double Terrain::detail(BodyId b, const dvec3& dir, double rel, double h, double 
         static const double S[] = {2600, 1250, 640, 330, 160, 82, 41, 20, 10.5, 5.2, 2.6, 1.3}; for (int i = 0; i < 12; i++) if (S[i] > lambda * 2.2) out += craters(dir, R, S[i], i < 3 ? 0.34 : i < 7 ? 0.42 : 0.5, 0.88, 1700u + (u32)i) * (i < 2 ? 0.8 : 0.72) * smoothstep(lambda * 2.2, lambda * 4.4, S[i]);
         return out;
     }
+    if (b == MERCURY) return mercuryDetail(dir, p, R, rel, tex, lambda);
+    if (b == VENUS) return venusDetail(dir, p, R, rel, h, tex, lambda);
     double k = clampv(rel / 700.0, 0.0, 1.3), wl = tex, a = 5 + rel * 0.065, prev = 1; // Marte
     for (int o = 0; o < 13 && wl > lambda * 1.6; o++, wl *= 0.5) { double n = noise3(p / wl, 500u + (u32)o * 7u), r = 1 - std::fabs(n) * 1.8; r = r * r * prev; double v = mixd(n * 0.8, r - 0.42, saturate(k)); prev = clampv(mixd(1.0, r * 1.5, saturate(k)), 0.25, 1.1); out += a * v * smoothstep(lambda * 1.6, lambda * 3.2, wl); a *= 0.45; }
     static const double S[] = {3100, 1500, 720, 340, 150, 60, 24, 9, 4}; for (int i = 0; i < 9; i++) if (S[i] > lambda * 2.2) out += craters(dir, R, S[i], i < 4 ? 0.16 : 0.10, 0.93, 2700u + (u32)i) * 0.6 * smoothstep(lambda * 2.2, lambda * 4.4, S[i]);

@@ -34,6 +34,7 @@ void Platform::shutdown() {
     if (ctx_) SDL_GL_DestroyContext((SDL_GLContext)ctx_); if (win_) SDL_DestroyWindow((SDL_Window*)win_); ctx_ = win_ = nullptr; SDL_Quit();
 }
 void Platform::swap() { SDL_GL_SwapWindow((SDL_Window*)win_); }
+void Platform::show() { SDL_ShowWindow((SDL_Window*)win_); SDL_SyncWindow((SDL_Window*)win_); SDL_GetWindowSizeInPixels((SDL_Window*)win_, &w, &h); scale = SDL_GetWindowDisplayScale((SDL_Window*)win_); }
 void Platform::capture(bool on) { SDL_SetWindowRelativeMouseMode((SDL_Window*)win_, on); }
 void Platform::setFullscreen(bool on) { SDL_SetWindowFullscreen((SDL_Window*)win_, on); }
 void Platform::setVsync(int v) { if (!SDL_GL_SetSwapInterval(v ? -1 : 0)) SDL_GL_SetSwapInterval(v ? 1 : 0); }

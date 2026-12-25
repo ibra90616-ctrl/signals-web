@@ -18,7 +18,7 @@ public:
     // Sube matrices/instancias y deja la lista lista para dibujar.
     void prepare(const dvec3& cam);
     void draw(const vec4 planes[6], int nPlanes) const;      // con el programa ya activo
-    void bindColor(int unit) const; vec3 averageColor(const dvec3& dir) const;
+    void bindColor(int unit) const; void setLayers(Shader& s) const; vec3 averageColor(const dvec3& dir) const;
     bool colorReady() const { return colorOk_; }
     int visible() const { return (int)vis_.size(); } double fit() const { return fit_; } int freeSlots() const { return (int)freeSlots_.size(); } int pending() const { return inFlight_.load(); }
     void pollUploads(int maxN);

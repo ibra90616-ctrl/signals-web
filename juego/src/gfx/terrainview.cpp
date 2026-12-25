@@ -1,4 +1,5 @@
 #include "gfx/terrainview.h"
+#include "gfx/mesh.h"
 
 namespace ig {
 
@@ -97,13 +98,19 @@ void TerrainView::draw(const vec4* pl, int np) const {
     if (vis_.empty()) return; struct Cmd { u32 c, i, f; i32 bv; u32 bi; }; std::vector<Cmd> cm; for (size_t i = 0; i < vis_.size(); i++) { bool in = true; for (int k = 0; k < np && in; k++) if (dot(pl[k].xyz(), sph_[i].xyz()) + pl[k].w < -sph_[i].w) in = false; if (in) cm.push_back({(u32)idxCount_, 1, 0, nodes_[(size_t)vis_[i]].slot * V, (u32)i}); } if (cm.empty()) return;
     cmd_.stream(cm.data(), cm.size() * sizeof(Cmd)); glBindVertexArray(vao_); inst_.bindBase(GL_SHADER_STORAGE_BUFFER, 0); glBindBuffer(GL_DRAW_INDIRECT_BUFFER, cmd_.id); glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, nullptr, (GLsizei)cm.size(), 0);
 }
+void TerrainView::setLayers(Shader& s) const { // numeros de las capas de suelo dentro de la textura de materiales
+    static const char* N[16] = {"roca", "regolito", "marte_piedra", "marte_suelo", "arena", "grava", "laterita", "nieve", "pasto", "pasto_seco", "pasto_tierra", "acantilado", "playa", "roca_basalto", "", ""}; static float L[16]; static size_t cnt = 0; auto& l = MeshLib::get().layers;
+    if (cnt != l.size()) { cnt = l.size(); for (int i = 0; i < 16; i++) { L[i] = 0; bool ok = !*N[i]; for (size_t k = 0; k < l.size(); k++) if (l[k] == N[i]) { L[i] = (float)k; ok = true; } if (!ok) LOGW("falta la capa de suelo %s", N[i]); } }
+    vec4 v[4]; for (int i = 0; i < 4; i++) v[i] = {L[i * 4], L[i * 4 + 1], L[i * 4 + 2], L[i * 4 + 3]}; s.set("uCapas", v, 4);
+}
 void TerrainView::bindColor(int unit) const { if (colorOk_) color_.bind(unit); }
 void TerrainView::loadColor(BodyId b) {
     while (colorState_ == 1) std::this_thread::sleep_for(std::chrono::milliseconds(2)); colorState_ = 1; colorData_.assign(6, {}); avg_.assign(6 * 64 * 64 * 3, 128); avgN_ = 64; auto left = std::make_shared<std::atomic<int>>(6); std::string key = ig::body(b).key;
     for (int f = 0; f < 6; f++) Jobs::get().push([this, f, key, left] {
-        const int S = 4096; int lv = Texture::mips(S) - 2; size_t want = 0; for (int m = 0, w = S; m < lv; m++, w /= 2) want += (size_t)maxv(1, w / 4) * maxv(1, w / 4) * 8; auto& o = colorData_[(size_t)f]; std::string src = fs::data(strf("planetas/%s_c%d.jpg", key.c_str(), f)), cf = fs::userDir().empty() ? "" : fs::userDir() + strf("cache/%s_c%d_v1.bc", key.c_str(), f); size_t an = 64 * 64 * 3;
-        if (!cf.empty() && fs::read(cf, o) && o.size() == want + an) { memcpy(&avg_[(size_t)f * an], &o[want], an); }
-        else { o.clear(); Image im; if (!loadImage(src, im, 4) || im.w != S) { LOGE("falta %s", src.c_str()); im.w = im.h = S; im.px.assign((size_t)S * S * 4, 110); } int w = S; for (int m = 0; m < lv; m++) { if (w == 64) for (int i = 0; i < 64 * 64; i++) for (int c = 0; c < 3; c++) avg_[(size_t)f * an + (size_t)i * 3 + c] = im.px[(size_t)i * 4 + c]; auto bc = compressBC(im.px.data(), w, w, 1); o.insert(o.end(), bc.begin(), bc.end()); if (m + 1 < lv) { im.px = downsample2(im.px.data(), w, w, true); w /= 2; } } o.insert(o.end(), avg_.begin() + (long)((size_t)f * an), avg_.begin() + (long)((size_t)(f + 1) * an)); if (!cf.empty()) fs::writeAtomic(cf, o.data(), o.size()); }
+        const int S = 4096; int lv = Texture::mips(S) - 2; size_t want = 0; for (int m = 0, w = S; m < lv; m++, w /= 2) want += (size_t)maxv(1, w / 4) * maxv(1, w / 4) * 8; auto& o = colorData_[(size_t)f]; std::string src = fs::data(strf("planetas/%s_c%d.jpg", key.c_str(), f)), cf = fs::userDir().empty() ? "" : fs::userDir() + strf("cache/%s_c%d_v2.bc", key.c_str(), f); size_t an = 64 * 64 * 3;
+        u64 fir = 14695981039346656037ull; { std::vector<u8> j; if (fs::read(src, j)) for (u8 v : j) fir = (fir ^ v) * 1099511628211ull; } // huella del JPG: si el mapa cambia, la copia comprimida se rehace sola
+        if (!cf.empty() && fs::read(cf, o) && o.size() == want + an + 8 && !memcmp(&o[want + an], &fir, 8)) { memcpy(&avg_[(size_t)f * an], &o[want], an); }
+        else { o.clear(); Image im; if (!loadImage(src, im, 4) || im.w != S) { LOGE("falta %s", src.c_str()); im.w = im.h = S; im.px.assign((size_t)S * S * 4, 110); } int w = S; for (int m = 0; m < lv; m++) { if (w == 64) for (int i = 0; i < 64 * 64; i++) for (int c = 0; c < 3; c++) avg_[(size_t)f * an + (size_t)i * 3 + c] = im.px[(size_t)i * 4 + c]; auto bc = compressBC(im.px.data(), w, w, 1); o.insert(o.end(), bc.begin(), bc.end()); if (m + 1 < lv) { im.px = downsample2(im.px.data(), w, w, true); w /= 2; } } o.insert(o.end(), avg_.begin() + (long)((size_t)f * an), avg_.begin() + (long)((size_t)(f + 1) * an)); for (int i = 0; i < 8; i++) o.push_back((u8)(fir >> (8 * i))); if (!cf.empty()) { fs::writeAtomic(cf, o.data(), o.size()); std::string old = fs::userDir() + strf("cache/%s_c%d_v1.bc", key.c_str(), f); if (fs::exists(old)) fs::remove(old); } }
         if (--*left == 0) colorState_ = 2; });
 }
 vec3 TerrainView::averageColor(const dvec3& dir) const { if (avg_.empty() || !avgN_) return vec3(0.2f); double s, t; int f = Terrain::face(dir, s, t); int x = clampv((int)((s * 0.5 + 0.5) * avgN_), 0, avgN_ - 1), y = clampv((int)((t * 0.5 + 0.5) * avgN_), 0, avgN_ - 1); const u8* p = &avg_[(((size_t)f * avgN_ + y) * avgN_ + x) * 3]; return {srgbToLin(p[0] / 255.f), srgbToLin(p[1] / 255.f), srgbToLin(p[2] / 255.f)}; }

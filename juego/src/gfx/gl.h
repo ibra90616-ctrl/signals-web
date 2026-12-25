@@ -2,6 +2,9 @@
 #pragma once
 #include "core/base.h"
 #define GL_GLEXT_PROTOTYPES_NO
+#if defined(_WIN32) && !defined(APIENTRY)
+#define APIENTRY __stdcall   // asi glcorearb.h no arrastra windows.h, que pisa nombres como near y far
+#endif
 #include "GL/glcorearb.h"
 
 #define IG_GL_FUNCS(X) \

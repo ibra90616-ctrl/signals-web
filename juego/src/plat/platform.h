@@ -31,7 +31,7 @@ public:
     bool init(const WindowCfg& c);
     void shutdown();
     bool pump(Input& in);                 // falso si hay que cerrar
-    void swap();
+    void swap(); void show();
     void capture(bool on);
     void setFullscreen(bool on); void setVsync(int v); void setSize(int w, int h);
     void startText(bool on);
