@@ -124,6 +124,7 @@ luz_fria liso e6f1ff 1 1 0 0 emisivo {"emision":60}
 luz_calida liso ffd29a 1 1 0 0 emisivo {"emision":30}
 pantalla liso 5fc6ff 1 1 0 0 emisivo {"emision":2.5}
 rejilla rejilla ffffff 1.2 1 1 1 recorte,doble
+calco liso ffffff 1 1.1 0 0 calco
 chapa_diamante chapa_diamante b8bcc0 1 1.4 1 1
 chapa_blanca chapa_corrugada eceef0 2 1.2 0 1 pintura
 chapa_gris chapa_corrugada 9aa2a8 2 1.2 0 1
@@ -170,12 +171,27 @@ tierra laterita b9a07e 2 1.1 0 1 . {"brillo":1.8}
 piel liso d9a07c 1 1.1 0 0
 hielo nieve e8f3fa 1.5 .5 0 .8
 """
+# Como envejece cada material (lo usa el sombreador): 1 pintura sobre metal, 2 metal que no se oxida, 3 hierro/acero, 4 plastico y goma,
+# 5 papel/carton/madera, 6 tela, 7 mineral, 8 compuesto, 9 proteccion termica, 0 no envejece
+def vejez(n, capa, marcas):
+    if any(m in marcas for m in ("emisivo", "vidrio", "follaje", "calco")) or n.startswith(("vidrio", "espejo", "piel", "hielo", "hollin", "regolito", "marte_suelo", "arena", "grava", "tierra", "roca", "corteza", "cultivo", "agua")): return 0
+    if n in ("papel", "carton", "carton_pintado", "balsa", "contrachapado", "osb", "etiqueta") or n.startswith(("madera", "terraza", "cerca", "piso_madera", "revestimiento")): return 5
+    if n.startswith(("acero_estructura", "acero_rojo", "librea", "pintura", "imprimacion", "chapa_blanca", "chapa_gris", "chapa_azul", "linea_", "epoxi")): return 7 if n.startswith("epoxi") else 2 if n == "librea_inox" else 1
+    if n.startswith(("aluminio", "isorejilla", "inox", "titanio", "inconel", "niobio", "cobre", "laton", "tobera", "galvanizado", "circuito")): return 2
+    if n.startswith(("acero", "hierro", "oxid", "chapa_diamante", "rejilla")): return 3
+    if n.startswith(("carbono", "fibra", "grafito", "panel_solar")): return 8
+    if n.startswith(("espuma", "corcho", "mli", "losetas", "ablativo", "manta", "poliestireno")): return 9
+    if n.startswith(("nylon", "tela", "acolchado", "cuerda", "kevlar", "tenis")): return 6
+    if n.startswith(("hormigon", "ladrillo", "bloque", "estuco", "asfalto", "tejas", "azulejo", "yeso", "marte_hormigon")): return 7
+    return 4
 D = {}; capas = []
 for l in P.strip().splitlines():
     c = l.split(None, 8); n, capa, col, tam, rug, met, rel = c[:7]; mk = c[7] if len(c) > 7 else "."; ex = json.loads(c[8]) if len(c) > 8 else {}
     if mk.startswith("{"): ex = json.loads(" ".join(c[7:])); mk = "."
     d = dict(capa=capa, color=col, tam=float(tam), rug=float(rug), metal=float(met), relieve=float(rel)); 
     if mk != ".": d["marcas"] = mk.split(",")
+    q = vejez(n, capa, d.get("marcas", []));
+    if q: d["vejez"] = q
     d.update(ex); D[n] = d; capa in capas or capas.append(capa)
 for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon".split(): c in capas or capas.append(c)
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "datos")

@@ -19,6 +19,35 @@ def limpiar():
     s.render.engine = "CYCLES"; s.cycles.device = "CPU"; s.render.threads_mode = "FIXED"; s.render.threads = int(os.environ.get("HILOS", "3"))
     s.world = bpy.data.worlds.new("m")
 
+VEJEZ = float(os.environ.get("VEJEZ", "0.55"))  # desgaste de la vista previa (el del juego lo hace el sombreador)
+def _envejecer(nt, b, clase):
+    """Aproximacion del desgaste del motor para los renders de revision: mugre, manchas y aristas peladas."""
+    N, K = nt.nodes, nt.links; co = b.inputs["Base Color"]; ru = b.inputs["Roughness"]
+    tc = N.new("ShaderNodeTexCoord"); mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1, 1, .45); K.new(tc.outputs["Generated"], mp.inputs["Vector"])
+    def ruido(esc, det):
+        n = N.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = esc; n.inputs["Detail"].default_value = det; n.inputs["Roughness"].default_value = .68; K.new(mp.outputs["Vector"], n.inputs["Vector"]); return next(o for o in n.outputs if o.name in ("Fac", "Factor", "Value") or o.type == "VALUE")
+    def rango(v, a, c, m=1.0): r = N.new("ShaderNodeMapRange"); K.new(v, r.inputs["Value"]); r.inputs["From Min"].default_value = a; r.inputs["From Max"].default_value = c; r.inputs["To Max"].default_value = m; return next(o for o in r.outputs if o.enabled)
+    def mezclar(f, color, modo="MIX"):
+        x = N.new("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = modo; K.new(f, x.inputs["Factor"]); a = next(i for i in x.inputs if i.name == "A" and i.type == "RGBA"); c = next(i for i in x.inputs if i.name == "B" and i.type == "RGBA"); c.default_value = (*color, 1)
+        if co.links: K.new(co.links[0].from_socket, a)
+        else: a.default_value = co.default_value
+        K.new(next(o for o in x.outputs if o.type == "RGBA"), co)
+    v = VEJEZ; n1, n2 = ruido(5, 9), ruido(22, 6)
+    mezclar(rango(n1, .47, .74, .85 * v), {2: (.42, .38, .33), 3: (.30, .15, .07), 6: (.55, .50, .44), 5: (.45, .34, .22), 9: (.45, .38, .30)}.get(clase, (.30, .26, .21)), "MULTIPLY")
+    if clase in (1, 3, 4, 5, 8):
+        g = N.new("ShaderNodeNewGeometry"); bv = N.new("ShaderNodeBevel"); bv.samples = 3; bv.name = "borde"; bv.inputs["Radius"].default_value = .012; dt = N.new("ShaderNodeVectorMath"); dt.operation = "DOT_PRODUCT"; K.new(bv.outputs["Normal"], dt.inputs[0]); K.new(g.outputs["Normal"], dt.inputs[1])
+        iv = N.new("ShaderNodeMath"); iv.operation = "SUBTRACT"; iv.inputs[0].default_value = 1; K.new(dt.outputs["Value"], iv.inputs[1]); m = N.new("ShaderNodeMath"); m.operation = "MULTIPLY"; K.new(iv.outputs[0], m.inputs[0]); K.new(rango(n2, .36, .66), m.inputs[1])
+        mezclar(rango(m.outputs[0], .015, .05, min(1, 1.6 * v)), {1: (.36, .35, .33), 3: (.24, .11, .05), 4: (.62, .61, .58), 5: (.62, .52, .38), 8: (.30, .30, .31)}[clase])
+    a = N.new("ShaderNodeMath"); a.operation = "MULTIPLY_ADD"; a.use_clamp = True; K.new(rango(n1, .4, .75, .35 * v), a.inputs[0]); a.inputs[1].default_value = 1
+    if ru.links: K.new(ru.links[0].from_socket, a.inputs[2])
+    else: a.inputs[2].default_value = ru.default_value
+    K.new(a.outputs[0], ru)
+
+def _radio_borde(r):
+    for m in _mats.values():
+        q = m.node_tree.nodes.get("borde")
+        if q: q.inputs["Radius"].default_value = r
+
 def _defs():
     if not hasattr(_defs, "d"):
         _defs.d = json.load(open(os.path.join(RAIZ, "datos", "materiales.json"), encoding="utf8"))
@@ -51,6 +80,11 @@ def mat(nombre):
         nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = d.get("relieve", 1.0); nt.links.new(tn.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     else:
         b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = min(1, d.get("rug", 0.6)); b.inputs["Metallic"].default_value = max(0, d.get("metal", 0))
+    if "calco" in d.get("marcas", []):
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(RAIZ, "datos", "texturas", "calcos.png"), check_existing=True); uvn = nt.nodes.new("ShaderNodeUVMap"); nt.links.new(uvn.outputs["UV"], t.inputs["Vector"])
+        for l in list(b.inputs["Base Color"].links): nt.links.remove(l)
+        nt.links.new(t.outputs["Color"], b.inputs["Base Color"]); nt.links.new(t.outputs["Alpha"], b.inputs["Alpha"])
+    if d.get("vejez") and VEJEZ > 0: _envejecer(nt, b, d["vejez"])
     if "vidrio" in d.get("marcas", []): b.inputs["Transmission Weight"].default_value = 0.9; b.inputs["Roughness"].default_value = 0.05
     if d.get("emision", 0) > 0: b.inputs["Emission Color"].default_value = (*rgb, 1); b.inputs["Emission Strength"].default_value = d["emision"]
     m.diffuse_color = (*rgb, 1); _mats[nombre] = m
@@ -78,6 +112,29 @@ def obj(nombre, verts, caras, material, uvs=None, zona=None, mascara=None, suave
 def _attr(me, n, v):
     a = me.attributes.get(n) or me.attributes.new(n, "FLOAT", "POINT")
     v = np.broadcast_to(np.asarray(v, np.float32), (len(me.vertices),)); a.data.foreach_set("value", v.copy())
+
+_calcos = None
+def _calco_uv(n):
+    global _calcos
+    if _calcos is None: _calcos = json.load(open(os.path.join(RAIZ, "datos", "calcos.json"), encoding="utf8"))
+    if n not in _calcos: raise KeyError(f"calcomania desconocida: {n} (ver datos/calcos.json)")
+    return _calcos[n]
+def _calco_malla(n, nu, nv, f):
+    u0, v0, u1, v1, _ = _calco_uv(n); vs = [f(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]; m = nu + 1; fs, uv = [], []
+    for j in range(nv):
+        for i in range(nu):
+            fs.append((j * m + i, j * m + i + 1, (j + 1) * m + i + 1, (j + 1) * m + i)); uv.append([(u0 + (u1 - u0) * a / nu, v0 + (v1 - v0) * b / nv) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))])
+    return obj("calco_" + n, vs, fs, "calco", uv)
+def calco(n, pos, normal, alto, giro=0.0, ancho=None, sep=None):
+    """Calcomania plana centrada en pos, mirando hacia 'normal'; alto en metros (ancho sale de la proporcion). giro en radianes. En superficies horizontales 'arriba' es +Y."""
+    w = ancho or alto * _calco_uv(n)[4]; k = Vector(normal).normalized(); up = Vector((0, 0, 1)) if abs(k.z) < .95 else Vector((0, 1, 0)); x = up.cross(k).normalized(); y = k.cross(x); c, s_ = math.cos(giro), math.sin(giro); X, Y_ = x * c + y * s_, y * c - x * s_
+    o = Vector(pos) + k * (sep if sep is not None else max(.0004, alto * .004)); return _calco_malla(n, 1, 1, lambda a, b: o + X * ((a - .5) * w) + Y_ * ((b - .5) * alto))
+def calco_cil(n, R, angulo, z, alto, giro=0.0, ancho=None, R2=None, z2=None, sep=None):
+    """Calcomania pegada a un cilindro de radio R alrededor de Z, centrada en (angulo, z). Con R2 y z2 se adapta a un cono: el radio va de R (en z) a R2 (en z2)."""
+    w = ancho or alto * _calco_uv(n)[4]; e = sep if sep is not None else max(.0004, R * .0016); c, s_ = math.cos(giro), math.sin(giro); ex = abs(w * c) + abs(alto * s_); nu = max(2, math.ceil(ex / R / math.radians(3)))
+    def f(a, b):
+        x, y = (a - .5) * w, (b - .5) * alto; q, zz = x * c - y * s_, z + x * s_ + y * c; r = R + ((R2 - R) * (zz - z) / (z2 - z) if R2 is not None and z2 is not None else 0) + e; t = angulo + q / R; return (r * math.cos(t), r * math.sin(t), zz)
+    return _calco_malla(n, nu, nu if giro else (4 if R2 is not None else 1), f)
 
 def zona(o, f):
     """f(x,y,z)->0..1 : asigna la zona de estirado."""
@@ -288,7 +345,16 @@ def mezcla(a, b, t): return a + (b - a) * t
 class Pieza:
     """Una malla exportable con enganches, casco de contacto y colisionadores."""
     def __init__(s, nombre, objs, enganches=None, casco=None, largo=0.0, lods=(0.45, 0.16), cajas=None, ao=0.6, extra=None, lod_obj=None):
-        s.n = nombre; s.o = unir(list(objs), nombre); s.e = enganches or []; s.casco = casco; s.largo = largo; s.lods = lods; s.cajas = cajas or []; s.ao = ao; s.x = extra or {}; s.lod_obj = lod_obj
+        s.n = nombre; s.o = unir(list(objs), nombre); s.calcos = _separar_calcos(s.o); s.e = enganches or []; s.casco = casco; s.largo = largo; s.lods = lods; s.cajas = cajas or []; s.ao = ao; s.x = extra or {}; s.lod_obj = lod_obj
+
+def _separar_calcos(o):
+    """Saca las caras con material 'calco' a un objeto propio: no participan de la oclusion ni de la decimacion."""
+    k = [i for i, m in enumerate(o.data.materials) if m and m.name.split(".")[0] == "calco"]
+    if not k: return None
+    c = copia(o); c.name = o.name + "_calcos"
+    for q, dentro in ((c, True), (o, False)):
+        bm = bmesh.new(); bm.from_mesh(q.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index in k) != dentro], context="FACES"); bm.to_mesh(q.data); bm.free(); q.data.update()
+    return c if len(c.data.polygons) else None
 
 def hornear_ao(o, dist, muestras=48, suelo=False):
     me = o.data; ca = me.color_attributes.get("AO") or me.color_attributes.new("AO", "FLOAT_COLOR", "CORNER"); me.color_attributes.active_color = ca; me.color_attributes.render_color_index = list(me.color_attributes).index(ca)
@@ -395,12 +461,14 @@ def exportar(archivo, piezas, blend=None, ao_muestras=48):
         for p in piezas: p.o.location = (0, 0, 0)
     for p in piezas:
         o = p.o; o.data.validate(clean_customdata=False); hornear_ao(o, p.ao, ao_muestras, p.x.pop("_suelo", False)) if p.ao > 0 else None
-        L = []; W, I = _malla(o, mi); L.append((W, I, 0.0)); casco = p.casco if p.casco is not None else _casco(o)
-        for r in p.lods:
+        CW, CI = _malla(p.calcos, mi) if p.calcos else (np.zeros(0, VT), np.zeros(0, np.uint32)); con = lambda w, i: (np.concatenate([w, CW]), np.concatenate([i, CI + len(w)]).astype(np.uint32)) if len(CI) else (w, i)
+        L = []; W, I = _malla(o, mi); L.append((*con(W, I), 0.0)); casco = p.casco if p.casco is not None else _casco(o)
+        for k, c in enumerate(p.lod_obj or []): w2, i2 = _malla(c, mi, None); L.append((w2, i2, .4 / (k + 1))); quitar(c)
+        for r in ([] if p.lod_obj else p.lods):
             if len(I) < 600: break
             c = copia(o); m = c.modifiers.new("d", "DECIMATE"); m.ratio = r; m.use_collapse_triangulate = True; aplicar(c); w2, i2 = _malla(c, mi); quitar(c)
             if len(i2) < 36 or len(i2) > len(L[-1][1]) * .8: continue
-            L.append((w2, i2, r))
+            L.append((*(con(w2, i2) if len(L) == 1 else (w2, i2)), r))
         J.append(dict(n=p.n, largo=p.largo, lod=[dict(v=len(w), i=len(i), e=e) for w, i, e in L], enganches=[dict(n=e[0], p=[round(c, 5) for c in e[1]], **({"r": [e[2].x, e[2].y, e[2].z, e[2].w]} if len(e) > 2 and e[2] is not None else {}), **({"s": e[3]} if len(e) > 3 else {})) for e in p.e], casco=casco, cajas=[[list(a), list(b)] for a, b in p.cajas], x=p.x))
         for w, i, _ in L: blob += [_flujo(w, VT.itemsize), _flujo(i, 4)]
         tot += len(W)
@@ -411,12 +479,45 @@ def exportar(archivo, piezas, blend=None, ao_muestras=48):
 
 def vista_previa(objs, archivo, dist=2.2, az=35, el=18, res=(900, 900), muestras=24, fondo=(.55, .62, .7), centro=None, sol=4.0):
     """Render rapido con Cycles para revisar el modelo."""
-    s = bpy.context.scene; objs = [o.o if isinstance(o, Pieza) else o for o in (objs if isinstance(objs, (list, tuple)) else [objs])]
+    s = bpy.context.scene; objs = [q for o in (objs if isinstance(objs, (list, tuple)) else [objs]) for q in ((o.o, o.calcos) if isinstance(o, Pieza) else (o,)) if q]
     for q in bpy.data.objects: q.hide_render = q not in objs
-    P = np.array([o.matrix_world @ v.co for o in objs for v in o.data.vertices]); lo, hi = P.min(0), P.max(0); c = Vector(centro) if centro else Vector((lo + hi) / 2); R = float(np.linalg.norm(hi - lo)) / 2
+    P = np.array([o.matrix_world @ v.co for o in objs for v in o.data.vertices]); lo, hi = P.min(0), P.max(0); c = Vector(centro) if centro else Vector((lo + hi) / 2); R = float(np.linalg.norm(hi - lo)) / 2; _radio_borde(R * .012)
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); s.collection.objects.link(cam); a, e = math.radians(az), math.radians(el); d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))); cam.location = c + d * R * dist * 1.35; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); cam.data.lens = 50; cam.data.clip_end = R * 100 + 100; cam.data.clip_start = R * .01; s.camera = cam
     li = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN")); li.data.energy = sol; li.data.angle = .02; li.rotation_euler = (math.radians(48), 0, math.radians(az + 60)); s.collection.objects.link(li)
     w = s.world; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND"); bg.inputs[0].default_value = (*fondo, 1); bg.inputs[1].default_value = .9
     s.render.resolution_x, s.render.resolution_y = res; s.cycles.samples = muestras; s.cycles.use_denoising = True; s.view_settings.view_transform = "AgX"; s.render.filepath = archivo; s.render.image_settings.file_format = "PNG" if archivo.endswith("png") else "JPEG"
     bpy.ops.render.render(write_still=True); bpy.data.objects.remove(cam); bpy.data.objects.remove(li)
     for q in bpy.data.objects: q.hide_render = False
+
+def hoja(piezas, archivo, cols=6, celda=300, muestras=12, az=35, el=16, fondo=(.42, .47, .53)):
+    """Hoja de contacto: cada elemento es una Pieza, o (titulo, [Pieza | (Pieza, (x,y,z)) | (Pieza, (x,y,z), (rx,ry,rz))]) para ver un conjunto armado."""
+    from PIL import Image, ImageDraw
+    _radio_borde(.012); s = bpy.context.scene; tmp = []; tit = []; n = len(piezas); filas = -(-n // cols)
+    for q in bpy.data.objects: q.hide_render = True
+    for i, it in enumerate(piezas):
+        t, partes = (it.n, [it]) if isinstance(it, Pieza) else it; g = []; tit.append(t)
+        for p in partes:
+            p = p if isinstance(p, tuple) else (p, (0, 0, 0)); c = unir([copia(q) for q in ((p[0].o, p[0].calcos) if isinstance(p[0], Pieza) else (p[0],)) if q]); c.hide_render = False
+            c.data.transform(Matrix.Translation(p[1]) @ (Euler(p[2]).to_matrix().to_4x4() if len(p) > 2 else Matrix())); g.append(c)
+        R = Matrix.Rotation(math.radians(el), 4, "X") @ Matrix.Rotation(math.radians(-90 + az), 4, "Z")
+        for c in g: c.data.transform(R)
+        co = np.concatenate([np.array([v.co[:] for v in c.data.vertices], np.float32) for c in g]); lo, hi = co.min(0), co.max(0); k = .88 / max(hi[0] - lo[0], hi[2] - lo[2], 1e-6); m = (lo + hi) / 2
+        M = Matrix.Translation((i % cols + .5, 0, -(i // cols) - .5)) @ Matrix.Scale(k, 4) @ Matrix.Translation(-Vector(m))
+        for c in g: c.data.transform(M); c.data.update(); tmp.append(c)
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); s.collection.objects.link(cam); cam.data.type = "ORTHO"; cam.data.ortho_scale = max(cols, filas); cam.location = (cols / 2, -20, -filas / 2); cam.rotation_euler = (math.pi / 2, 0, 0); s.camera = cam
+    li = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN")); li.data.energy = 4; li.data.angle = .03; li.rotation_euler = (math.radians(50), math.radians(-28), 0); s.collection.objects.link(li)
+    w = s.world; w.use_nodes = True; bg = next(q for q in w.node_tree.nodes if q.type == "BACKGROUND"); bg.inputs[0].default_value = (*fondo, 1); bg.inputs[1].default_value = .9
+    s.render.resolution_x, s.render.resolution_y = cols * celda, filas * celda; s.cycles.samples = muestras; s.cycles.use_denoising = True; s.view_settings.view_transform = "AgX"; s.render.filepath = archivo; s.render.image_settings.file_format = "JPEG"
+    bpy.ops.render.render(write_still=True); bpy.data.objects.remove(cam); bpy.data.objects.remove(li); quitar(*tmp)
+    im = Image.open(archivo); d = ImageDraw.Draw(im)
+    for i, t in enumerate(tit): d.text((i % cols * celda + 6, i // cols * celda + 4), t, fill=(255, 255, 160))
+    im.save(archivo, quality=88)
+    for q in bpy.data.objects: q.hide_render = False
+
+_cat = None
+def pieza_cat(id):
+    """Ficha del catalogo (datos/piezas.json): d y l por defecto = medidas con que se modela."""
+    global _cat
+    if _cat is None: _cat = {e["id"]: e for e in json.load(open(os.path.join(RAIZ, "datos", "piezas.json"), encoding="utf8"))["piezas"]}
+    return _cat[id]
+def medidas(id): e = pieza_cat(id); return e["d"][2], e["l"][2]

@@ -11,7 +11,7 @@ Image.MAX_IMAGE_PIXELS = None
 N = 1024
 # capa: (origen, neutro?, contraste)  neutro = gris claro para tenir con cualquier color
 CAPAS = {
- "aluminio": ("acg_metal_011", 1), "acero": ("acg_metal_009", 1), "acero_liso": ("acg_metal_032", 1), "galvanizado": ("acg_sheet_metal_002", 1), "placas": ("acg_metal_plates_009", 1),
+ "aluminio": ("acg_metal_011", 1), "acero": ("acg_metal_009", 1), "acero_liso": ("acg_metal_032", 1), "galvanizado": ("cgbc_galvanized_steel_001", 1),
  "metal_rayado": ("acg_metal_003", 1), "metal_usado": ("acg_metal_010", 1), "oxidado": ("acg_metal_022", 0), "oxido": ("acg_rust_003", 0), "pintura": ("tc_plastic_008", 1), "pintura_vieja": ("acg_painted_metal_012", 1),
  "plastico": ("acg_plastic_010", 1), "plastico_usado": ("acg_plastic_007", 1), "goma": ("tc_plastic_007", 1), "chapa_diamante": ("acg_diamond_plate_001", 1), "chapa_corrugada": ("acg_corrugated_steel_005", 1),
  "rejilla": ("acg_metal_walkway_001", 0), "panel_solar": ("acg_solar_panel_003", 0), "titanio": ("st_titanium_old_000", 1), "cobre": ("acg_metal_008", 0), "hierro": ("acg_metal_036", 1),

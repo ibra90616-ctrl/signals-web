@@ -86,6 +86,11 @@ def nylon(o):
 def canales(o):
     """Pared de tobera con canales de refrigeracion (verticales)."""
     p = 16; c = np.abs(np.cos(X / p * math.pi)); h = c ** .5 * 3.2; guardar(o, "canales", var("cfcfd2", (c - .6) * 1.2 + espectro(1.8, 105) * .5, .07), h, .45, .34 + .05 * espectro(1.6, 106), 1.0, .55 + .45 * c)
+def placas(o):
+    """Acero inoxidable en anillos soldados: 2 anillos por textura (4 m), chapa apenas ondulada."""
+    r = N // 2; j = Y // r; sx = np.where(j == 0, X, (X + N // 2) % N); dh = np.minimum(Y % r, r - Y % r); dv = np.minimum(sx, N - sx); so = np.exp(-(dh / 2.2) ** 2) + np.exp(-(dv / 1.8) ** 2); zona = np.exp(-(np.minimum(dh, dv) / 11) ** 2)
+    cep = ndi.uniform_filter1d(np.random.default_rng(130).standard_normal((N, N)), 90, axis=1, mode="wrap"); cep = std(cep); h = espectro(3.2, 131, 2, 14) * 5.5 + np.cos(Y / r * 2 * math.pi) * .8 + so * .9 + cep * .05
+    guardar(o, "placas", var("dcdddf", cep * .35 + espectro(2, 132) * .5 - zona * 1.1 + so * .6, .045), h, .32, np.clip(.34 + .04 * cep + .05 * espectro(2.2, 133) + .16 * zona, .15, .8), 1.0, np.clip(1 - so * .12, 0, 1))
 def azulejo(o): g = np.minimum(np.minimum(X % 128, 127 - X % 128), np.minimum(Y % 128, 127 - Y % 128)); m = np.clip((g - 2) / 3, 0, 1); guardar(o, "azulejo", np.repeat((.66 + .26 * m)[..., None], 3, 2), m * 2.5 + espectro(2.4, 110) * .1, .5, .85 - .7 * m)
 def acolchado_blanco(o):
     """Manta termica flexible / tela de traje: puntadas cada 1/8."""
@@ -93,7 +98,7 @@ def acolchado_blanco(o):
 def cultivo(o):
     """Bandejas de invernadero: hojas."""
     d, i = voronoi(900, 120); t = np.random.default_rng(5).random(900)[i[..., 0]]; h = np.clip(1 - d[..., 0] / 26, 0, 1) * 8 + t * 4; guardar(o, "cultivo", np.stack([.18 + .2 * t, .38 + .28 * t, .1 + .06 * t], 2) * (.35 + .65 * np.clip(h / 8, 0, 1))[..., None], h, .5, .6)
-T = dict(liso=liso, regolito=regolito, marte_suelo=marte_suelo, marte_piedra=marte_piedra, playa=playa, nieve=nieve, fibra_carbono=fibra_carbono, fibra_vidrio=fibra_vidrio, mli=mli, espuma=espuma, losetas=losetas, ablativo=ablativo, nylon=nylon, canales=canales, azulejo=azulejo, manta=acolchado_blanco, cultivo=cultivo)
+T = dict(liso=liso, regolito=regolito, marte_suelo=marte_suelo, marte_piedra=marte_piedra, playa=playa, nieve=nieve, fibra_carbono=fibra_carbono, fibra_vidrio=fibra_vidrio, mli=mli, espuma=espuma, losetas=losetas, ablativo=ablativo, nylon=nylon, canales=canales, placas=placas, azulejo=azulejo, manta=acolchado_blanco, cultivo=cultivo)
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
     for k in (sys.argv[2:] or T): T[k](sys.argv[1])
