@@ -30,7 +30,7 @@ bool MeshLib::loadPack(const std::string& file) {
             if (m->lods >= 4) continue;
             MeshLod& L = m->lod[m->lods++]; L.baseVertex = (u32)v_.size(); L.firstIndex = (u32)i_.size(); L.count = ni; L.verts = nv; L.err = (float)l["e"].num();
             size_t a = v_.size(); v_.resize(a + nv); memcpy((void*)&v_[a], vb8.data(), vb8.size()); size_t c = i_.size(); i_.resize(c + ni); memcpy(&i_[c], ib8.data(), ib8.size());
-            for (size_t k = a; k < v_.size(); k++) { Vertex& q = v_[k]; q.mat = (u8)(q.mat < mm.size() ? mm[q.mat] : 0); if (m->lods == 1) m->box.add(q.pos); if (mats[q.mat].flags & MF_GLASS) m->blend = true; }
+            for (size_t k = a; k < v_.size(); k++) { Vertex& q = v_[k]; q.mat = (u8)(q.mat < mm.size() ? mm[q.mat] : 0); if (m->lods == 1) m->box.add(q.pos); u32 fl = mats[q.mat].flags; if (fl & (MF_GLASS | MF_WATER)) m->blend = true; if (fl & MF_DECAL) m->decal = true; if (fl & MF_PAINT) m->paintable = true; }
         }
         m->center = m->box.center(); m->radius = length(m->box.ext());
         for (auto& s : jm["enganches"].arr()) { Socket k; k.name = s["n"].str(); k.pos = jv3(s["p"]); auto& r = s["r"]; if (r.size() == 4) k.rot = quat((float)r[(size_t)0].num(), (float)r[1].num(), (float)r[2].num(), (float)r[3].num()); k.size = (float)s["s"].num(); m->sockets.push_back(k); }
@@ -69,7 +69,7 @@ int MeshLib::addDynamic(const std::string& name, const std::vector<Vertex>& v, c
         vb.destroy(); ib.destroy(); vb = a; ib = b; vCap_ = nv; iCap_ = ni; setupVao();
     }
     auto m = std::make_unique<Mesh>(); m->name = name; m->id = (int)meshes_.size(); m->lods = 1; m->lod[0] = {(u32)vUsed_, (u32)iUsed_, (u32)idx.size(), (u32)v.size(), 0};
-    for (auto& q : v) { m->box.add(q.pos); if (mats[q.mat].flags & MF_GLASS) m->blend = true; } m->center = m->box.center(); m->radius = length(m->box.ext());
+    for (auto& q : v) { m->box.add(q.pos); if (mats[q.mat].flags & (MF_GLASS | MF_WATER)) m->blend = true; } m->center = m->box.center(); m->radius = length(m->box.ext());
     vb.update(vUsed_ * sizeof(Vertex), v.size() * sizeof(Vertex), v.data()); ib.update(iUsed_ * 4, idx.size() * 4, idx.data()); vUsed_ += v.size(); iUsed_ += idx.size();
     if (!name.empty()) byName_[name] = m->id; int id = m->id; meshes_.push_back(std::move(m)); return id;
 }
@@ -77,35 +77,56 @@ int MeshLib::addDynamic(const std::string& name, const std::vector<Vertex>& v, c
 // ---------- Materiales ----------
 void MeshLib::uploadMats() {
     struct G { float tint[4]; float p[4]; float q[4]; }; std::vector<G> g(mats.size());
-    for (size_t i = 0; i < mats.size(); i++) { auto& m = mats[i]; g[i] = {{m.tint.x, m.tint.y, m.tint.z, (float)m.layer}, {m.rough, m.metal, m.uvScale, m.normal}, {m.emissive, m.aux, 0, 0}}; memcpy(&g[i].q[2], &m.flags, 4); }
+    for (size_t i = 0; i < mats.size(); i++) { auto& m = mats[i]; g[i] = {{m.tint.x, m.tint.y, m.tint.z, (float)m.layer}, {m.rough, m.metal, m.uvScale, m.normal}, {m.emissive, m.aux, 0, (float)m.wear}}; memcpy(&g[i].q[2], &m.flags, 4); }
     matBuf.create(g.size() * sizeof(G), g.data());
 }
 void MeshLib::loadMaterials() {
     std::string s, err; Json j; if (!fs::readText(fs::data("materiales.json"), s) || !Json::parse(s, j, &err)) fatal("materiales.json: %s", err.c_str());
     layers.clear(); for (auto& l : j["capas"].arr()) layers.push_back(l.str());
     auto layerOf = [&](const std::string& n) { for (size_t i = 0; i < layers.size(); i++) if (layers[i] == n) return (int)i; LOGW("capa desconocida %s", n.c_str()); return 0; };
-    static const std::pair<const char*, u32> F[] = {{"pintura", MF_PAINT}, {"vidrio", MF_GLASS}, {"follaje", MF_FOLIAGE}, {"recorte", MF_CUTOUT}, {"emisivo", MF_EMISSIVE}, {"doble", MF_TWOSIDED}, {"laca", MF_CLEARCOAT}, {"agua", MF_WATER}, {"tela", MF_FABRIC}};
+    static const std::pair<const char*, u32> F[] = {{"pintura", MF_PAINT}, {"vidrio", MF_GLASS}, {"follaje", MF_FOLIAGE}, {"recorte", MF_CUTOUT}, {"emisivo", MF_EMISSIVE}, {"doble", MF_TWOSIDED}, {"laca", MF_CLEARCOAT}, {"agua", MF_WATER}, {"tela", MF_FABRIC}, {"calco", MF_DECAL}};
     for (auto& p : j["materiales"].items()) {
         const Json& m = p.second; Material a; a.name = p.first; a.layer = layerOf(m["capa"].str("liso")); if (m["color"].type() == Json::Str) a.tint = srgb((u32)strtoul(m["color"].str().c_str(), nullptr, 16));
-        a.tint = a.tint * (float)m["brillo"].num(1); a.rough = (float)m["rug"].num(1); a.metal = (float)m["metal"].num(-1); a.uvScale = 1.f / (float)m["tam"].num(1); a.normal = (float)m["relieve"].num(1); a.emissive = (float)m["emision"].num(0); a.aux = (float)m["aux"].num(0);
+        a.tint = a.tint * (float)m["brillo"].num(1); a.rough = (float)m["rug"].num(1); a.metal = (float)m["metal"].num(-1); a.uvScale = 1.f / (float)m["tam"].num(1); a.normal = (float)m["relieve"].num(1); a.emissive = (float)m["emision"].num(0); a.aux = (float)m["aux"].num(0); a.wear = m["vejez"].i(0);
         for (auto& f : m["marcas"].arr()) for (auto& q : F) if (f.str() == q.first) a.flags |= q.second; mats.push_back(a);
     }
     if (mats.size() > 255) fatal("demasiados materiales (%zu)", mats.size());
     int n = (int)layers.size(), S = texSize, lv = Texture::mips(S) - 2;
     tAlb.createArray(S, S, n, GL_COMPRESSED_SRGB_S3TC_DXT1_EXT, lv); tNrm.createArray(S, S, n, GL_COMPRESSED_RG_RGTC2, lv); tOrm.createArray(S, S, n, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, lv);
     for (Texture* t : {&tAlb, &tNrm, &tOrm}) t->aniso(8);
-    struct Out { std::vector<std::vector<u8>> mip; }; std::vector<Out> out((size_t)n * 3); double t0 = nowSeconds();
+    std::vector<std::vector<u8>> out((size_t)n * 3); double t0 = nowSeconds(); std::string cdir = fs::userDir().empty() ? "" : fs::userDir() + "cache/"; if (!cdir.empty()) fs::makeDirs(cdir);
+    size_t full = 0; for (int m = 0, w = S; m < lv; m++, w /= 2) full += (size_t)maxv(1, w / 4) * maxv(1, w / 4);
+    std::atomic<int> made{0};
     Jobs::get().parallelFor(n * 3, 1, [&](int a, int b) {
         for (int k = a; k < b; k++) {
-            int l = k / 3, c = k % 3; const char* suf[] = {"_c.jpg", "_n.jpg", "_m.jpg"}; Image im; std::string f = fs::data("texturas/mat/" + layers[(size_t)l] + suf[c]);
-            if (!loadImage(f, im, 4)) { u8 d[3][4] = {{188, 188, 188, 255}, {128, 128, 255, 255}, {160, 0, 255, 255}}; im.w = im.h = 4; im.px.resize(64); for (int i = 0; i < 16; i++) memcpy(&im.px[(size_t)i * 4], d[c], 4); }
+            int l = k / 3, c = k % 3; const char* suf[] = {"_c.jpg", "_n.jpg", "_m.jpg"}; std::string f = fs::data("texturas/mat/" + layers[(size_t)l] + suf[c]); std::vector<u8> raw; fs::read(f, raw); auto& o = out[(size_t)k]; size_t want = full * (c == 1 ? 16 : 8);
+            u64 hh = 1469598103934665603ull + (u64)S * 31 + 5; for (size_t i = 0; i < raw.size(); i += 7) { hh ^= raw[i]; hh *= 1099511628211ull; } std::string cf = cdir.empty() ? "" : cdir + strf("%016llx.bc", (unsigned long long)hh); if (!cf.empty() && fs::read(cf, o) && o.size() == want) continue; o.clear(); made++;
+            Image im; if (raw.empty() || !decodeImage(raw.data(), raw.size(), im, 4)) { u8 d[3][4] = {{188, 188, 188, 255}, {128, 128, 255, 255}, {160, 0, 255, 255}}; im.w = im.h = 4; im.px.resize(64); for (int i = 0; i < 16; i++) memcpy(&im.px[(size_t)i * 4], d[c], 4); }
+            else { size_t rb = (size_t)im.w * 4; std::vector<u8> t(rb); for (int y = 0; y < im.h / 2; y++) { u8 *p = &im.px[(size_t)y * rb], *q = &im.px[(size_t)(im.h - 1 - y) * rb]; memcpy(t.data(), p, rb); memcpy(p, q, rb); memcpy(q, t.data(), rb); } } // v = 0 abajo
             while (im.w > S) { im.px = c == 1 ? normalDownsample2(im.px.data(), im.w, im.h) : downsample2(im.px.data(), im.w, im.h, c == 0); im.w /= 2; im.h /= 2; }
             if (im.w < S) { std::vector<u8> q((size_t)S * S * 4); for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) memcpy(&q[((size_t)y * S + x) * 4], &im.px[((size_t)(y * im.h / S) * im.w + x * im.w / S) * 4], 4); im.px.swap(q); im.w = im.h = S; }
-            int w = S; for (int m = 0; m < lv; m++) { out[(size_t)k].mip.push_back(compressBC(im.px.data(), w, w, c == 1 ? 5 : 1)); if (m + 1 < lv) { im.px = c == 1 ? normalDownsample2(im.px.data(), w, w) : downsample2(im.px.data(), w, w, c == 0); w /= 2; } }
+            int w = S; for (int m = 0; m < lv; m++) { auto bc = compressBC(im.px.data(), w, w, c == 1 ? 5 : 1); o.insert(o.end(), bc.begin(), bc.end()); if (m + 1 < lv) { im.px = c == 1 ? normalDownsample2(im.px.data(), w, w) : downsample2(im.px.data(), w, w, c == 0); w /= 2; } }
+            if (!cf.empty()) fs::writeAtomic(cf, o.data(), o.size());
         }
     });
-    for (int k = 0; k < n * 3; k++) { Texture* t = k % 3 == 0 ? &tAlb : k % 3 == 1 ? &tNrm : &tOrm; int w = S; for (int m = 0; m < lv; m++) { auto& d = out[(size_t)k].mip[(size_t)m]; glCompressedTextureSubImage3D(t->id, m, 0, 0, k / 3, w, w, 1, t->fmt, (GLsizei)d.size(), d.data()); w = maxv(1, w / 2); } }
+    for (int k = 0; k < n * 3; k++) { Texture* t = k % 3 == 0 ? &tAlb : k % 3 == 1 ? &tNrm : &tOrm; size_t off = 0; for (int m = 0, w = S; m < lv; m++) { size_t sz = (size_t)maxv(1, w / 4) * maxv(1, w / 4) * (k % 3 == 1 ? 16 : 8); glCompressedTextureSubImage3D(t->id, m, 0, 0, k / 3, w, w, 1, t->fmt, (GLsizei)sz, &out[(size_t)k][off]); off += sz; w = maxv(1, w / 2); } }
+    if (made) LOGI("texturas comprimidas y guardadas en cache: %d", made.load());
     uploadMats(); LOGI("materiales: %zu en %d capas de %d px (%.1f s)", mats.size(), n, S, nowSeconds() - t0);
+}
+
+static void flipRows(Image& im) { size_t rb = (size_t)im.w * im.n; std::vector<u8> t(rb); for (int y = 0; y < im.h / 2; y++) { u8 *p = &im.px[(size_t)y * rb], *q = &im.px[(size_t)(im.h - 1 - y) * rb]; memcpy(t.data(), p, rb); memcpy(p, q, rb); memcpy(q, t.data(), rb); } }
+void MeshLib::loadSkins() {
+    std::string s; Json j; double t0 = nowSeconds(); designs.clear(); if (fs::readText(fs::data("disenos.json"), s) && Json::parse(s, j)) for (auto& d : j.arr()) { Design q; q.id = d["id"].str(); q.name[0] = d["n"][(size_t)0].str(); q.name[1] = d["n"][1].str(); std::string m = d["modo"].str(); q.mode = m == "rep" ? 1 : m == "base" ? 2 : m == "tope" ? 3 : 0; q.per = (float)d["per"].num(1); designs.push_back(q); }
+    int n = maxv(1, (int)designs.size()), S = 512, lv = Texture::mips(S) - 2; tDes.createArray(S, S, n, GL_COMPRESSED_RG_RGTC2, lv); tDes.aniso(8); std::vector<std::vector<std::vector<u8>>> out((size_t)n);
+    Jobs::get().parallelFor(n, 1, [&](int a, int b) { for (int i = a; i < b; i++) { Image im; if (i >= (int)designs.size() || !loadImage(fs::data("texturas/disenos/" + designs[(size_t)i].id + ".png"), im, 4) || im.w != S || im.h != S) { im.w = im.h = S; im.n = 4; im.px.assign((size_t)S * S * 4, 0); } flipRows(im); int w = S; for (int m = 0; m < lv; m++) { out[(size_t)i].push_back(compressBC(im.px.data(), w, w, 5)); if (m + 1 < lv) { im.px = downsample2(im.px.data(), w, w, false); w /= 2; } } } });
+    for (int i = 0; i < n; i++) { int w = S; for (int m = 0; m < lv; m++) { auto& d = out[(size_t)i][(size_t)m]; glCompressedTextureSubImage3D(tDes.id, m, 0, 0, i, w, w, 1, tDes.fmt, (GLsizei)d.size(), d.data()); w /= 2; } }
+    glTextureParameteri(tDes.id, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    auto load = [&](Texture& t, const char* f, int mode, GLenum fmt, bool srgb, bool rep) {
+        Image im; if (!loadImage(fs::data(f), im, 4)) { LOGE("falta %s", f); im.w = im.h = 4; im.n = 4; im.px.assign(64, 128); } flipRows(im); if (mode == 3) for (int it = 0; it < 6; it++) { // sangra el color hacia lo transparente para que no aparezcan bordes negros
+            std::vector<u8> q = im.px; bool ch = false; for (int y = 0; y < im.h; y++) for (int x = 0; x < im.w; x++) { u8* p = &q[((size_t)y * im.w + x) * 4]; if (p[3] || (p[0] | p[1] | p[2])) continue; int r = 0, g = 0, b = 0, c = 0; for (int k = 0; k < 4; k++) { int X = x + (k == 0) - (k == 1), Y = y + (k == 2) - (k == 3); if (X < 0 || Y < 0 || X >= im.w || Y >= im.h) continue; const u8* o = &im.px[((size_t)Y * im.w + X) * 4]; if (o[3] || (o[0] | o[1] | o[2])) { r += o[0]; g += o[1]; b += o[2]; c++; } } if (c) { p[0] = (u8)maxv(1, r / c); p[1] = (u8)(g / c); p[2] = (u8)(b / c); ch = true; } } im.px.swap(q); if (!ch) break; }
+        int L = Texture::mips(im.w) - 2, w = im.w, h = im.h; t.create2D(w, h, fmt, maxv(1, L)); t.aniso(8); if (rep) t.wrap(GL_REPEAT); for (int m = 0; m < maxv(1, L); m++) { auto d = compressBC(im.px.data(), w, h, mode); glCompressedTextureSubImage2D(t.id, m, 0, 0, w, h, fmt, (GLsizei)d.size(), d.data()); if (m + 1 < L) { im.px = downsample2(im.px.data(), w, h, srgb); w = maxv(1, w / 2); h = maxv(1, h / 2); } } };
+    load(tDecal, "texturas/calcos.png", 3, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT, true, false); load(tWearA, "texturas/desgaste_a.jpg", 1, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, false, true); load(tWearB, "texturas/desgaste_b.jpg", 1, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, false, true);
+    LOGI("disenos: %zu, calcomanias %d px (%.1f s)", designs.size(), tDecal.w, nowSeconds() - t0);
 }
 
 } // namespace ig

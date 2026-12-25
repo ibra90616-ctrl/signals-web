@@ -32,6 +32,7 @@ struct Fbo {
     GLuint id = 0; int w = 0, h = 0;
     void create(std::initializer_list<const Texture*> color, const Texture* depth = nullptr);
     void attachLayer(GLenum att, const Texture& t, int level, int layer);
+    void attachLayer2D(const Texture& t, int level) { if (!id) glCreateFramebuffers(1, &id); glNamedFramebufferTexture(id, GL_COLOR_ATTACHMENT0, t.id, level); glNamedFramebufferDrawBuffer(id, GL_COLOR_ATTACHMENT0); w = maxv(1, t.w >> level); h = maxv(1, t.h >> level); }
     void bind() const { glBindFramebuffer(GL_FRAMEBUFFER, id); glViewport(0, 0, w, h); }
     void destroy() { if (id) glDeleteFramebuffers(1, &id); id = 0; }
 };

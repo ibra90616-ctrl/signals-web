@@ -1,0 +1,1 @@
+layout(location = 0) in vec2 aP; layout(location = 1) in vec2 aUv; layout(location = 2) in vec4 aC; layout(location = 3) in vec4 aR; layout(location = 4) in vec4 aK; uniform vec4 uPant; out vec2 vUv, vP; out vec4 vC; flat out vec4 vR, vK; void main() { vUv = aUv; vC = aC; vR = aR; vK = aK; vP = aP; gl_Position = vec4(aP * uPant.xy + uPant.zw, 0, 1); }

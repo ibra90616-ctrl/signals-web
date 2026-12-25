@@ -18,21 +18,27 @@ struct Mesh {
     AABB box; vec3 center; float radius = 0;
     std::vector<Socket> sockets; std::vector<vec3> hull;   // puntos para contacto con el suelo
     std::vector<AABB> boxes;                               // colisionadores (cajas) en coordenadas del modelo
-    float baseLen = 0; bool blend = false; Json extra;     // blend: contiene materiales transparentes
+    float baseLen = 0; bool blend = false, decal = false, paintable = false; Json extra;     // blend: contiene materiales transparentes
     const Socket* socket(const char* n) const { for (auto& s : sockets) if (s.name == n) return &s; return nullptr; }
     // Copia en CPU del LOD de fragmentacion (triangulos sueltos) para el sistema de dano.
     std::vector<vec3> tris;
 };
 
+// Diseno de pintura (mascara de dos canales en tDes).
+struct Design { std::string id, name[2]; int mode = 0; float per = 1; }; // modo: 0 estirado, 1 repetido, 2 desde la base, 3 desde el tope
+
 struct Material {
-    std::string name; int layer = 0; vec3 tint{1, 1, 1}; float rough = 1, metal = -1, uvScale = 1, normal = 1, emissive = 0; u32 flags = 0; float aux = 0;
+    std::string name; int layer = 0; vec3 tint{1, 1, 1}; float rough = 1, metal = -1, uvScale = 1, normal = 1, emissive = 0; u32 flags = 0; float aux = 0; int wear = 0;
 };
-enum MatFlags : u32 { MF_PAINT = 1, MF_GLASS = 2, MF_FOLIAGE = 4, MF_CUTOUT = 8, MF_EMISSIVE = 16, MF_TWOSIDED = 32, MF_CLEARCOAT = 64, MF_WATER = 128, MF_FABRIC = 256 };
+enum MatFlags : u32 { MF_PAINT = 1, MF_GLASS = 2, MF_FOLIAGE = 4, MF_CUTOUT = 8, MF_EMISSIVE = 16, MF_TWOSIDED = 32, MF_CLEARCOAT = 64, MF_WATER = 128, MF_FABRIC = 256, MF_DECAL = 512 };
 
 class MeshLib : NoCopy {
 public:
     static MeshLib& get();
-    void loadMaterials();                             // datos/materiales.json + texturas
+    void loadMaterials();                             // datos/materiales.json + texturas (con cache comprimida en la carpeta del usuario)
+    void loadSkins();                                 // disenos, calcomanias y desgaste
+    int designId(const std::string& id) const { for (size_t i = 0; i < designs.size(); i++) if (designs[i].id == id) return (int)i; return -1; }
+    std::vector<Design> designs; Texture tDes, tDecal, tWearA, tWearB;
     bool loadPack(const std::string& file);           // datos/modelos/x.imp
     void finish();                                    // sube a GPU
     const Mesh* find(const std::string& n) const;     // nullptr si no existe

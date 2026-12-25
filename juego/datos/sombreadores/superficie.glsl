@@ -1,0 +1,55 @@
+// Evalua la superficie de una pieza: material, pintura, diseno, desgaste, hollin y calor.
+struct Sup { vec3 alb; vec3 n; float rug, met, ao; vec3 emi; float marca; float laca; float alfa; };
+in vec3 vPos, vN, vT, vLoc, vNl; in vec2 vUv; in vec4 vCol, vCl, vPr; flat in uvec2 vMat; flat in uint vI; flat in float vSg;
+float suave(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
+Sup superficie(bool frente) {
+    Inst I = inst[vI]; Mat M = mats[vMat.x]; uint fl = floatBitsToUint(M.e.z); Sup S; int vj = int(M.e.w + .5); float D = max(I.ext2.x, .02), sem = I.ext.w; vec2 um = vUv * I.par.x; // metros
+    vec2 uv = um * M.p.z + vec2(sem * 7.31, sem * 3.17); float cap = M.t.w; vec4 A = texture(tAlb, vec3(uv, cap)); vec3 O = texture(tOrm, vec3(uv, cap)).rgb; vec2 nm = texture(tNrm, vec3(uv, cap)).rg * 2. - 1.; S.alfa = 1.;
+    if ((fl & 8u) != 0u) { S.alfa = O.b; O.b = 1.; }
+    S.alb = A.rgb * M.t.rgb; S.rug = clamp(O.r * M.p.x, .04, 1.); S.met = M.p.y >= 0. ? M.p.y : O.g; float ao = vCol.r; S.emi = vec3(0); S.laca = (fl & 64u) != 0u ? 1. : 0.;
+    bool pint = (fl & 1u) != 0u; float dif = I.ext2.y;
+    if (pint) { // color del jugador + diseno
+        vec3 c = mix(I.c1.rgb, I.c2.rgb, suave(.45, .55, vCol.b));
+        if (I.c1.w >= 0.) {
+            vec2 q; vec2 dx, dy; float v = I.c2.w + vLoc.z * I.c3.w;
+            if (dif < .5) { float an = atan(vLoc.y, vLoc.x) * .15915494; float a2 = fract(an + 1.) ; q = vec2(an, v); float d1 = fwidth(an), d2 = fwidth(a2); vec2 g = d2 < d1 ? vec2(dFdx(a2), dFdy(a2)) : vec2(dFdx(an), dFdy(an)); dx = vec2(g.x, dFdx(v)); dy = vec2(g.y, dFdy(v)); }
+            else { q = vec2(vLoc.x * I.c3.w * .5, v); dx = dFdx(q); dy = dFdy(q); }
+            vec2 d = textureGrad(tDis, vec3(q, I.c1.w), dx, dy).rg; vec2 w = clamp(fwidth(d) * .7, .004, .4); vec2 k = smoothstep(.5 - w, .5 + w, d); c = mix(mix(c, I.c2.rgb, k.x), I.c3.rgb, k.y);
+        }
+        S.alb *= c;
+    }
+    // ---------- Desgaste ----------
+    float W = I.ext.x; vec3 oxi = vec3(0); float relieve = M.p.w;
+    if (vj > 0 && W > .001) {
+        float es = clamp(D * .8, .16, 4.); vec2 q = um / es + vec2(sem * 5.13, sem * 1.71); vec3 a = texture(tDesA, q).rgb, b = texture(tDesB, q * .73 + .31).rgb, a2 = texture(tDesA, q * 2.7 + .17).rgb;
+        float bor = suave(.25, .95, vCol.g) , cav = 1. - suave(.35, .95, ao), mug = clamp(a.g * .75 + cav * .9 - .28, 0., 1.), cho = b.r, man = b.g, pol = b.b; float hor = clamp(vNl.z, 0., 1.);
+        vec3 tierra = uAtm.z > 2.5 ? vec3(.34, .17, .085) : uAtm.z > 1.5 ? vec3(.13, .125, .12) : vec3(.15, .12, .085);
+        if (vj == 1) {
+            S.alb = mix(S.alb, vec3(luma(S.alb)) * 1.04 + .012, .22 * W * suave(.35, .8, man)); // sol
+            S.alb *= 1. - .34 * W * mug; S.alb = mix(S.alb, S.alb * vec3(.78, .70, .58), .55 * W * suave(.5, .95, cho) * (1. - hor));
+            float um1 = 1.03 - .30 * W - bor * (.34 + .42 * W) - .10 * W * suave(.55, .9, man); float ch = suave(um1, um1 + .05, a.b * .82 + a2.b * .18), im = suave(um1 - .05, um1, a.b * .82 + a2.b * .18) - ch; ch *= step(.02, W);
+            S.alb = mix(S.alb, vec3(.30, .32, .27), im * .75); S.alb = mix(S.alb, vec3(.42, .42, .41) * (1. - .35 * mug), ch); S.met = mix(S.met, .85, ch); S.rug = mix(S.rug, .46, ch); S.laca *= 1. - ch;
+            float ra = suave(.62, .95, a.r) * W; S.alb = mix(S.alb, min(S.alb * 1.18 + .02, vec3(.8)), ra * .35); S.rug = clamp(S.rug + .22 * W * (man - .3) + ra * .12, .06, 1.); S.laca *= 1. - .6 * W;
+        } else if (vj == 2) {
+            S.alb *= 1. - .30 * W * mug; S.alb = mix(S.alb, S.alb * vec3(.80, .72, .60), .5 * W * suave(.55, .95, cho)); float ra = suave(.55, .95, a.r) * W; S.rug = clamp(S.rug + W * (.16 * man + .16 * mug + .10 * ra), .08, 1.); S.met = mix(S.met, S.met * .72, W * mug); S.alb = mix(S.alb, vec3(.62), ra * .12);
+        } else if (vj == 3) {
+            float ox = suave(.80 - .42 * W, 1.02 - .30 * W, a.b * .45 + mug * .30 + bor * .28 + man * .22 + cho * .18); oxi = mix(vec3(.24, .085, .028), vec3(.40, .17, .06), a2.b); S.alb = mix(S.alb * (1. - .25 * W * mug), oxi, ox * .92); S.met = mix(S.met, 0., ox); S.rug = mix(S.rug, .92, ox); relieve = mix(relieve, 1.2, ox);
+            S.alb = mix(S.alb, oxi * .9, .45 * W * suave(.6, .95, cho));
+        } else if (vj == 4) {
+            S.alb = mix(S.alb, S.alb * vec3(1.03, .97, .84), .55 * W * man); S.alb *= 1. - .26 * W * mug; float ra = suave(.6, .95, a.r) * W; S.alb = mix(S.alb, S.alb + .10, ra * .45 + bor * W * .28); S.rug = clamp(S.rug + W * (.14 * man + .20 * ra + .1 * bor), .05, 1.);
+        } else if (vj == 5) {
+            S.alb *= mix(vec3(1), vec3(.80, .69, .52), W * suave(.45, .85, man) * .6); S.alb *= 1. - .28 * W * mug; S.alb = mix(S.alb, vec3(.46, .37, .26), bor * W * .55); S.rug = clamp(S.rug + .1 * W, 0., 1.);
+        } else if (vj == 6) { S.alb *= mix(vec3(1), vec3(.74, .68, .58), W * suave(.35, .9, mug * .6 + man * .5) * .7); S.alb = mix(S.alb, vec3(luma(S.alb)) * 1.05, .2 * W);
+        } else if (vj == 7) { S.alb *= 1. - W * (.30 * suave(.5, .9, cho) + .25 * mug + .18 * man); S.rug = clamp(S.rug + .05, 0., 1.);
+        } else if (vj == 8) { float ra = suave(.55, .95, a.r) * W; S.alb = mix(S.alb, vec3(.20), ra * .22 + bor * W * .30); S.alb = mix(S.alb, tierra, W * .20 * mug); S.rug = clamp(S.rug + W * (.22 * man + .12 * ra), .1, 1.); S.laca *= 1. - .7 * W * man;
+        } else { S.alb = mix(S.alb, vec3(.62, .60, .56), W * .35 * suave(.55, .95, cho)); S.alb *= 1. - W * .35 * man; }
+        float pv = W * (.10 + .34 * hor) * suave(.30, .85, pol * .7 + mug * .5); S.alb = mix(S.alb, tierra * 1.7, pv * .55); S.rug = mix(S.rug, .95, pv * .5); S.met *= 1. - pv * .45;
+        nm += (texture(tDesA, q + vec2(.002, 0)).b - a.b) * vec2(0.); // reservado
+        ao *= 1. - .18 * W * mug;
+    }
+    float ho = I.ext.y; if (ho > .001) { vec3 q3 = vLoc / D * 3. + sem; float r = fbm(q3) + .35 * texture(tDesB, um / clamp(D, .2, 4.) + .5).r; float h = clamp(ho * 1.6 * r + ho * .35, 0., .96); S.alb = mix(S.alb, vec3(.018, .017, .016), h); S.rug = mix(S.rug, .97, h); S.met *= 1. - h; S.laca *= 1. - h; }
+    float T = I.ext.z; if (T > 420.) { float t = T * (.93 + .10 * fbm(vLoc / D * 5. + 3.)); if (S.met > .5) S.alb = mix(S.alb, S.alb * vec3(.62, .52, .70), suave(480., 720., t) * .7); if (t > 760.) S.emi += negro(t) * 5.6e-3 * pow(t / 1000., 10.) * 18.; S.alb = mix(S.alb, vec3(.03), suave(900., 1500., t) * (1. - S.met)); }
+    // ---------- Normal ----------
+    vec3 n = normalize(vN), t = normalize(vT - n * dot(n, vT)), bt = cross(n, t) * vSg; if (!frente) { n = -n; } nm *= relieve; S.n = normalize(t * nm.x + bt * nm.y + n * sqrt(max(1. - dot(nm, nm), .05)));
+    S.ao = ao * mix(1., O.b, .8); if (M.e.x > 0.) S.emi += A.rgb * M.t.rgb * M.e.x * max(vCol.a, (fl & 16u) != 0u ? 1. : 0.) * 12.; S.marca = float((fl & 4u) != 0u ? 1u : (fl & 256u) != 0u ? 2u : S.laca > .3 ? 3u : 0u); return S;
+}

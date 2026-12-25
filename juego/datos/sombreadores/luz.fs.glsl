@@ -1,0 +1,26 @@
+// Pasada de luz: sol + sombras + ambiente + luces locales + cielo + perspectiva aerea.
+#include "comun.glsl"
+#include "atm.glsl"
+#include "pbr.glsl"
+#include "astros.glsl"
+layout(binding = 8) uniform sampler2D g0; layout(binding = 9) uniform sampler2D g1; layout(binding = 10) uniform sampler2D g2; layout(binding = 11) uniform sampler2D g3; layout(binding = 12) uniform sampler2D gz; layout(binding = 13) uniform sampler2D tAO;
+layout(binding = 14) uniform samplerCube tClima;
+in vec2 vUv; out vec4 o;
+float sombraNubes(vec3 pk) { // pk: km respecto del centro
+    if (uAtm.z > 1.5 || uAtm.w < .02 || uAtm.y < .5) return 1.; float r = length(pk); if (r > RB + 3.) return 1.; vec2 e = esfera(pk, uSol.xyz, RB + 2.6); if (e.y < 0.) return 1.; vec3 q = normalize(pk + uSol.xyz * e.y); float c = texture(tClima, q).r; float th = 1. - uAtm.w; return 1. - .72 * smoothstep(th, th + .22, c);
+}
+void main() {
+    float z = texture(gz, vUv).r; vec3 d = rayo(vUv), ck = uCam.xyz; bool atm = uAtm.y > .5; vec3 E = uSolE.rgb; vec3 c;
+    if (z <= 0.) {
+        if (uAmb.y > .5) { o = vec4(textureLod(tAmb, d, 1.).rgb * uAmb.x, 0); return; }
+        vec3 T = vec3(1), L = vec3(0); if (atm) { if (length(ck) < RT - 1.) { vec4 s = texture(tCielo, uvCielo(normalize(ck), d, uSol.xyz, length(ck))); L = s.rgb; vec2 g = esfera(ck, d, RB); T = g.x > 0. ? vec3(0) : vec3(s.a); } else { float t0 = 0., t1 = 1e9; vec2 g = esfera(ck, d, RB); if (g.x > 0.) t1 = g.x; if (tramo(ck, d, t0, t1)) L = marchar(ck, d, t0, t1, 28, uSol.xyz, ignT(gl_FragCoord.xy), T); if (g.x > 0.) T = vec3(0); } } else if (esfera(ck, d, RB).x > 0.) T = vec3(0);
+        c = L * E + astros(d, T); o = vec4(min(c, vec3(6e4)), 0); return;
+    }
+    vec4 a = texture(g0, vUv), m = texture(g2, vUv); vec3 alb = a.rgb * a.rgb, n = octD(texture(g1, vUv).rg), P = posDe(vUv, z), v = -d; float ao = a.a * texture(tAO, vUv).r, r = m.r, met = m.g; int mk = int(m.b * 8. + .5); vec3 f0 = mix(vec3(mk == 4 ? .02 : .04), alb, met), dif = alb * (1. - met); vec3 pk = ck + P * .001;
+    vec3 s = uSol.xyz, sun = E; float sh = 1.; if (uAmb.y < .5) { sun *= atm ? transSol(pk, s) : vec3(smoothstep(-.004, .004, dot(normalize(pk), s) + sqrt(max(0., 1. - RB * RB / dot(pk, pk))))); sun *= sombraNubes(pk); }
+    float nl = dot(n, s); vec3 dir = vec3(0); if (luma(sun) > 0. && (nl > 0. || mk == 1 || mk == 2)) { sh = sombra(P, mk == 1 ? s : n, gl_FragCoord.xy); dir = brdf(n, v, s, dif, f0, r); if (mk == 1) dir += dif * vec3(.9, 1.05, .45) * max(-nl * .55 + .12, 0.) / PI; if (mk == 2) dir += dif * max(-nl * .35, 0.) / PI; if (m.a > .05 && nl > 0.) { vec3 h = normalize(v + s); float F = .04 + .96 * pow(1. - max(dot(v, h), 0.), 5.); dir += D_ggx(max(dot(n, h), 0.), .012) * V_smith(max(dot(n, v), 1e-3), nl, .012) * F * nl * m.a * .25; } }
+    c = texture(g3, vUv).rgb + dir * sun * sh; c += ambiente(n, v, dif, f0, r, ao); if (m.a > .05) { float F = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.); c += textureLod(tAmb, reflect(-v, n), .4).rgb * F * m.a * ao * uAmb.x; }
+    if (uLuces.x > .5) c += lucesLocales(P, n, v, dif, f0, r) * (.35 + .65 * ao);
+    if (atm && uAmb.y < .5) { float t1 = length(P) * .001, t0 = 0.; if (t1 > .03 && tramo(ck, d, t0, t1)) { vec3 T; vec3 L = marchar(ck, d, t0, t1, t1 - t0 < 4. ? 5 : t1 - t0 < 60. ? 9 : 14, s, ignT(gl_FragCoord.xy), T); c = c * T + L * E; } }
+    o = vec4(min(c, vec3(6e4)), 1);
+}

@@ -1,0 +1,34 @@
+// Modelo de reflexion: GGX + Lambert, sombras en cascada, luces locales y ambiente por sonda.
+layout(binding = 16) uniform sampler2DArrayShadow tSombra;
+layout(binding = 17) uniform samplerCube tAmb;    // prefiltrado GGX por nivel
+layout(binding = 18) uniform samplerCube tIrr;    // irradiancia / pi
+struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo(0 punto,1 foco), direccion+cos
+layout(std430, binding = 3) readonly buffer Luces { LuzG luces[]; };
+float D_ggx(float nh, float a) { float a2 = a * a, f = (nh * a2 - nh) * nh + 1.; return a2 / (PI * f * f); }
+float V_smith(float nv, float nl, float a) { float a2 = a * a; return .5 / max(nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2), 1e-5); }
+vec3 F_sch(vec3 f0, float vh) { float f = pow(1. - vh, 5.); return f0 + (vec3(1) - f0) * f; }
+vec3 brdf(vec3 n, vec3 v, vec3 l, vec3 dif, vec3 f0, float r) { // ya multiplicado por n.l
+    float nl = dot(n, l); if (nl <= 0.) return vec3(0); vec3 h = normalize(v + l); float nv = max(abs(dot(n, v)), 1e-4), nh = clamp(dot(n, h), 0., 1.), vh = clamp(dot(v, h), 0., 1.), a = max(r * r, .002);
+    vec3 F = F_sch(f0, vh); return (dif * (1. - F) / PI + F * D_ggx(nh, a) * V_smith(nv, nl, a)) * nl;
+}
+vec3 envBRDF(vec3 f0, float r, float nv) { vec4 c0 = vec4(-1, -.0275, -.572, .022), c1 = vec4(1, .0425, 1.04, -.04), q = r * c0 + c1; float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a + q.zw; return f0 * ab.x + ab.y; }
+vec3 ambiente(vec3 n, vec3 v, vec3 dif, vec3 f0, float r, float ao) {
+    float nv = max(dot(n, v), 1e-3); vec3 R = reflect(-v, n); vec3 irr = texture(tIrr, n).rgb, esp = textureLod(tAmb, R, r * 5.).rgb; vec3 e = envBRDF(f0, r, nv);
+    float aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return (irr * dif * ao + esp * e * aoE) * uAmb.x;
+}
+const vec2 VOG[12] = vec2[](vec2(-.326, -.406), vec2(-.840, -.074), vec2(-.696, .457), vec2(-.203, .621), vec2(.962, -.195), vec2(.473, -.480), vec2(.519, .767), vec2(.185, -.893), vec2(.507, .064), vec2(.896, .412), vec2(-.322, -.933), vec2(-.792, -.598));
+float sombra(vec3 p, vec3 n, vec2 px) { // p relativo a la camara
+    if (uLuces.y < .5) return 1.; float nl = clamp(dot(n, uSol.xyz), 0., 1.);
+    for (int c = 0; c < 4; c++) {
+        if (uSombK[c].y <= 0.) continue; float tx = uSombK[c].x; vec3 q = p + n * tx * (1.2 + 2.2 * (1. - nl)) + uSol.xyz * tx * .6; vec4 s = uSomb[c] * vec4(q, 1.); vec3 u = s.xyz; u.xy = u.xy * .5 + .5; vec2 m = abs(u.xy - .5);
+        if (max(m.x, m.y) > .49 || u.z < 0. || u.z > 1.) continue;
+        float a = ignT(px) * 6.2832, ca = cos(a), sa = sin(a); mat2 R = mat2(ca, sa, -sa, ca); float rad = (c == 0 ? 1.8 : 1.4) / float(textureSize(tSombra, 0).x); float acc = 0.; int N = uLuces.z > .5 ? 12 : 5;
+        for (int i = 0; i < N; i++) acc += texture(tSombra, vec4(u.xy + R * VOG[i] * rad, float(c), u.z)); float f = acc / float(N); if (c == 3 || uSombK[min(c + 1, 3)].y <= 0.) f = mix(f, 1., smoothstep(.40, .49, max(m.x, m.y))); return f;
+    }
+    return 1.;
+}
+vec3 lucesLocales(vec3 p, vec3 n, vec3 v, vec3 dif, vec3 f0, float r) {
+    vec3 s = vec3(0); int N = int(uLuces.x);
+    for (int i = 0; i < N; i++) { LuzG L = luces[i]; vec3 d = L.p.xyz - p; float d2 = dot(d, d), R = L.p.w; if (d2 > R * R) continue; float dist = sqrt(d2); vec3 l = d / dist; float w = 1. - (d2 * d2) / (R * R * R * R); float at = w * w / max(d2, .01); if (L.c.w > .5) { float c = dot(-l, L.d.xyz); at *= smoothstep(L.d.w, mix(L.d.w, 1., .35), c); } if (at <= 0.) continue; s += brdf(n, v, l, dif, f0, max(r, .08)) * L.c.rgb * at; }
+    return s * uT.w;
+}
