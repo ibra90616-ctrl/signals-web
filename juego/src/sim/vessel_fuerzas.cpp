@@ -209,7 +209,9 @@ void Vessel::deploys(Env& e, double h) {
     for (size_t i = 0; i < parts.size(); i++) {
         VPart& p = parts[i]; const PartDef& d = *p.def; double sp = .3; bool calla = false; switch (d.type) {
         case PT::Leg: perilla(p, 1); sp = d.level >= 4 ? .4 : .55; break; case PT::GridFin: if (giro & 3) p.want = ahora & 3 ? 1 : 0; sp = .5; break; case PT::AirBrake: perilla(p, 2); sp = 1.5; break; case PT::Panel: case PT::Radiator: perilla(p, 4); sp = .12; break; case PT::Antenna: perilla(p, 4); sp = .2; break; case PT::Airbag: sp = 1.2; break; case PT::Flap: sp = 0; break; case PT::Light: perilla(p, 8); sp = 12; calla = true; break; case PT::RoverWheel: sp = 0; break; case PT::Struct: sp = d.xn("brazo") > 0 ? .04 : 0; break;
-        case PT::Shield: if (p.want > .5 && p.dep < 1 && d.x["clase"].str() == "inflable") sp = .1; break; case PT::Chute: continue;
+        case PT::Shield: if (p.want > .5 && p.dep < 1 && d.x["clase"].str() == "inflable") sp = .1; break; case PT::Habitat: sp = d.xn("infla") > 0 ? .02 : 0; break;
+        case PT::Satellite: sp = .05; if (p.want < .5 && !p.armed && p.parent < 0 && !p.dead && fl.press < 20 && (p.hold += h) > 5) { p.armed = true; p.want = 1; } if (e.solar > 0) gen += p.k.w * p.dep * e.solar / 1361; break;   // suelto en el espacio, abre los paneles solo
+        case PT::Chute: continue;
         case PT::Timer: if (t0 >= 0 && !p.armed && e.t - t0 >= (p.cfg.delay >= 0 ? p.cfg.delay : 4)) { p.armed = true; for (auto& c : parts) if (c.is(PT::Chute) && c.want < .5 && !c.dead) c.want = 1; emit(e, Ev::Info, (int)i, 0, "temporizador"); } break;
         case PT::Sensor: if (d.xn("dispara") > 0 && t0 >= 0 && e.t - t0 > 1) { for (auto& c : parts) if (c.is(PT::Chute) && c.want < .5 && !c.dead) { bool main = c.cfg.deployAlt > 0; if (!main && fl.vs < -.5) c.want = 1; if (main && fl.vs < 0 && fl.agl < c.cfg.deployAlt) c.want = 1; } } break; default: break; }
         if (sp > 0 && p.dep != p.want) { double a = p.dep; p.dep = p.want > p.dep ? minv(p.want, p.dep + sp * h) : maxv(p.want, p.dep - sp * h); if (!calla && (a == 0 || p.dep == p.want)) emit(e, Ev::Deploy, (int)i, p.D); }

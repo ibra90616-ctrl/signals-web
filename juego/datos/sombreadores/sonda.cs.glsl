@@ -12,7 +12,7 @@ void main() {
 #if MODO == 0
     vec3 o = uCam.xyz, s = VENUS ? uSolReal.xyz : uSol.xyz; float r = length(o); vec3 up = o / r; float Rs = VENUS ? RB + aAbs.w + aOz.x : RB; vec2 g = esfera(o, d, Rs); bool su = g.x > 0. || (r <= Rs && dot(d, up) < 0.); float tg = su ? max(g.x, .001) : 1e7; bool atm = uAtm.y > .5;
     vec3 T = vec3(1); if (atm) { float t0 = 0., t1 = min(tg, 1e6); if (r < RT - 1.) { if (!su) c = texture(tCielo, uvCielo(up, d, s, r)).rgb; else if (tramo(o, d, t0, t1)) c = marchar(o, d, t0, t1, 8, s, .5, T); } else if (tramo(o, d, t0, t1)) c = marchar(o, d, t0, t1, 10, s, .5, T); }
-    if (su) { vec3 p = r <= Rs + .002 ? up * Rs : o + d * tg; vec3 n = normalize(p); vec3 al = uCam.w < 3000. ? uSuelo.rgb : textureLod(tColor, n, 6.).rgb; float nl = max(dot(n, s), 0.); vec3 sol = atm ? transSol(n * (Rs + .01), s) : vec3(1); vec3 amb = atm ? multi(n * (Rs + .01), s) * .9 + sol * .06 : vec3(0); c += T * al * (nl * sol / PI + amb); }
+    if (su) { vec3 p = r <= Rs + .002 ? up * Rs : o + d * tg; vec3 n = normalize(p); vec3 al = uCam.w < 3000. ? uSuelo.rgb : textureLod(tColor, n, 6.).rgb; if (atm && uAtm.z < 1.5 && r > RB + 6.) al = mix(al, vec3(.55, .56, .58), clamp(uAtm.w * 1.5, 0., .8) * smoothstep(6., 20., r - RB)); /* desde arriba, la mitad de lo que devuelve la Tierra son nubes */ float nl = max(dot(n, s), 0.); vec3 sol = atm ? transSol(n * (Rs + .01), s) : vec3(1); vec3 amb = atm ? multi(n * (Rs + .01), s) * .9 + sol * .06 : vec3(0); c += T * al * (nl * sol / PI + amb); }
     c += vec3(uSuelo.w); // luz minima de la noche
     float cov = uAtm.w; if (atm && uAtm.z < 1.5 && !su && r < RB + 2.) c = mix(c, vec3(luma(c)) * 1.15 + .012 * max(dot(up, s), 0.), cov * .6);
 #elif MODO == 1

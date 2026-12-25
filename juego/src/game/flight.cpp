@@ -1,5 +1,6 @@
 // Ignis — vuelo: tiempo, mandos, camaras, avisos, sonido y lo que pasa en la plataforma. El tablero esta en flight_ui.cpp.
 #include "game/flight.h"
+#include "sim/llegada.h"
 
 namespace ig {
 
@@ -64,7 +65,7 @@ void FlightScene::begin() {
     const Place* p = A.place(st.place); if (!p) p = A.place("desierto"); if (!p && !A.places.empty()) p = &A.places[0]; if (!p) { A.go(makeMenu()); return; } launchPlace = p->id; map.exit = [this] { mapOn = false; map.close(); }; if (S.on) sBefore_ = S.state(); W.wx = st.wx; A.fxClouds = st.clouds; { Json j = W.save(); before_ = j.size() ? j.dump(0) : ""; } for (auto& v : W.vessels) firstId = maxv(firstId, v->id);
     bool others = false; for (auto& v : W.vessels) if (v && !v->debris) others = true; if (!p->orbit && st.hour >= 0) { double t2 = timeForHour(p->body, p->lon, W.t + 60, st.hour); if (others) W.jump(t2); else { W.vessels.clear(); W.t = t2; } }
     loadSites(p->body); br = bodyRot(p->body, W.t); W.focus = 0;
-    if (p->orbit) { putInOrbit(*p, Vessel::fromCraft(st.craft)); ph = Ph::Fly; launched = true; }
+    if (p->orbit) { putInOrbit(*p, p->body == EARTH ? comoLlega(st.craft, 9150 + p->alt * 7.e-4, !p->near.empty()) : Vessel::fromCraft(st.craft)); ph = Ph::Fly; launched = true; }
     else {
         LaunchSite ls; ls.body = p->body; ls.lat = p->lat; ls.lon = p->lon; ls.yaw = p->yaw; const SiteI* s = home >= 0 ? &sites[(size_t)home] : nullptr; if (p->mode == 3 && !(s && s->ok)) flatSpot(ls); if (s && s->ok) { dvec3 q = s->fr.at(s->def.stand); dirGeo(q, ls.lat, ls.lon); ls.alt = length(q) - body(p->body).radius; if (p->mode == 0) ls.alt = NAN; } dvec3 pad = geoDir(ls.lat, ls.lon) * (body(p->body).radius + (std::isfinite(ls.alt) ? ls.alt : Terrain::get().surfaceAlt(p->body, geoDir(ls.lat, ls.lon))));
         dvec3 lo, hi; st.craft.bounds(lo, hi); double R = maxv(3., 1.3 * maxv(hi.z - lo.z, maxv(hi.x - lo.x, hi.y - lo.y))); bool moved = false; for (size_t i = 0; i < W.vessels.size();) { Vessel& o = *W.vessels[i]; if (o.body == p->body && length(rotInv(br, o.r) - pad) < R) { moved |= !o.debris; W.vessels.erase(W.vessels.begin() + (long)i); } else i++; } if (moved) A.toast(T("Lo que estaba en la plataforma volvió al taller", "What was on the pad went back to the workshop"), "wrench", th::blue);
@@ -73,11 +74,12 @@ void FlightScene::begin() {
         { Json j = W.save(); revert_ = j.size() ? j.dump(0) : ""; }
     }
     Vessel* v = V(); if (!v) return; big = v->len > 12; apInit = false; startB = v->body; launchT = W.t; padFix = fix(*v); soiB = v->body; best = Flight(); armT = crewT = clampT = deluge = 0; camSet = false; cd = cdS = maxv(v->len * (big ? 1.7 : 2.4), .45); cy = home >= 0 && sites[(size_t)home].ok && big ? 2.5 : 2.2; cp = big ? .06 : .16; view.fov = A.set.fov * DEG; cam = Cam::Chase; side = S.on && S.job() ? 5 : -1; music();
+    if (p->orbit) if (Vessel* o = W.find(nav.ship)) { const dmat3 E = enuBasis(normalize(padFix)); const dvec3 u = normalize(fix(*o) - padFix); cy = std::atan2(-dot(u, E * dvec3(1, 0, 0)), -dot(u, E * dvec3(0, 1, 0))) + .3; cp = .1; cd = cdS = maxv(v->len * 2.1, 4.); } else { const dmat3 E = enuBasis(normalize(padFix)); const dvec3 s = sunDirFixed(p->body, W.t); cy = std::atan2(dot(s, E * dvec3(1, 0, 0)), dot(s, E * dvec3(0, 1, 0))) + .7; cp = .22; }   // de entrada se ve adonde hay que ir
 }
 void FlightScene::putInOrbit(const Place& p, Vessel&& v) {
-    const Body& B = body(p.body); auto state = [&](double alt, double inc, double lead, dvec3& r, dvec3& vel) { // orbita circular; arranca de dia, un rato despues del amanecer
+    const Body& B = body(p.body); auto state = [&](double alt, double inc, double lead, dvec3& r, dvec3& vel) { // orbita circular; arranca pasado el mediodia, con el sol de atras: lo que hay adelante se ve iluminado y quedan unos veinte minutos de luz
         dquat Q = bodyRot(p.body, W.t); dvec3 pole = Q * Z0, sun = Q * sunDirFixed(p.body, W.t), nod = normalize(cross(pole, sun)); double best_ = -2; dvec3 n; for (int k = 0; k < 72; k++) { dvec3 a = dquat::axisAngle(pole, k * 5 * DEG) * nod, h = normalize(dquat::axisAngle(a, inc) * pole); double s = 1 - std::fabs(std::fabs(dot(h, sun)) - .45); if (s > best_) { best_ = s; n = h; } }
-        dvec3 u = normalize(sun - n * dot(sun, n)), w = cross(n, u); double th = -50 * DEG + lead, R = B.radius + alt; dvec3 d = u * std::cos(th) + w * std::sin(th), f = w * std::cos(th) - u * std::sin(th); r = d * R; vel = f * std::sqrt(B.mu / R); };
+        dvec3 u = normalize(sun - n * dot(sun, n)), w = cross(n, u); double th = 22 * DEG + lead, R = B.radius + alt; dvec3 d = u * std::cos(th) + w * std::sin(th), f = w * std::cos(th) - u * std::sin(th); r = d * R; vel = f * std::sqrt(B.mu / R); };
     auto att = [](const dvec3& r, const dvec3& f) { dvec3 up = normalize(r), z = normalize(f), y = -normalize(up - z * dot(up, z)); return fromMat3(dmat3(cross(y, z), y, z)); }; dvec3 r, vv; Vessel* st0 = nullptr;
     if (!p.near.empty()) {
         for (auto& o : W.vessels) if (o && !o->debris && o->body == p.body && o->name.rfind(p.near == "iss" ? T("Estación Espacial", "International Space") : p.near, 0) == 0) st0 = o.get();
@@ -131,7 +133,9 @@ const char* partVerb(const World&, const Vessel& v, int i) {
     const VPart& p = v.parts[(size_t)i]; bool out = p.want > .5; switch (p.def->type) {
     case PT::Engine: return p.active ? T("Apagar motor", "Shut down") : T("Encender motor", "Ignite"); case PT::SolidS: case PT::SolidL: case PT::Hybrid: return p.tb < 0 ? T("Encender", "Ignite") : nullptr; case PT::Escape: return p.tb < 0 ? T("Disparar torre de escape", "Fire escape tower") : nullptr;
     case PT::Decoupler: return T("Separar", "Separate"); case PT::Fairing: return T("Soltar la cofia", "Jettison fairing"); case PT::Chute: return p.torn ? nullptr : p.dep > .02 ? T("Cortar el paracaídas", "Cut the parachute") : T("Abrir el paracaídas", "Deploy parachute"); case PT::Leg: case PT::Panel: case PT::Antenna: case PT::Radiator: case PT::AirBrake: case PT::GridFin: case PT::Airbag: return out ? T("Recoger", "Retract") : T("Desplegar", "Deploy"); case PT::Shield: return p.def->x["clase"].str() == "inflable" ? T("Inflar", "Inflate") : nullptr;
-    case PT::Fts: return T("Autodestruir", "Self-destruct"); case PT::Drill: case PT::Isru: return out || p.active ? T("Detener", "Stop") : T("Poner en marcha", "Start"); case PT::Light: return T("Prender o apagar", "Toggle"); case PT::Struct: return p.def->xn("brazo") > 0 ? out ? T("Plegar el brazo", "Stow the arm") : T("Extender el brazo", "Extend the arm") : nullptr; default: return nullptr; }
+    case PT::Fts: return T("Autodestruir", "Self-destruct"); case PT::Drill: case PT::Isru: return out || p.active ? T("Detener", "Stop") : T("Poner en marcha", "Start"); case PT::Light: return T("Prender o apagar", "Toggle"); case PT::Struct: return p.def->xn("brazo") > 0 ? out ? T("Plegar el brazo", "Stow the arm") : T("Extender el brazo", "Extend the arm") : nullptr;
+    case PT::Satellite: return p.shield ? nullptr : out ? T("Plegar los paneles", "Fold the panels") : T("Abrir los paneles", "Open the panels"); case PT::Habitat: return p.shield || out || !(p.def->xn("infla") > 0) ? nullptr : T("Inflar el módulo", "Inflate the module"); case PT::Dispenser: for (auto& c : v.parts) if (c.parent == i) return T("Soltar los satélites", "Release the satellites"); return nullptr;
+    case PT::Bay: case PT::Ladder: return out ? T("Cerrar", "Close") : T("Abrir", "Open"); case PT::Science: return out ? T("Dejar de medir", "Stop measuring") : T("Ponerse a medir", "Start measuring"); case PT::RoverWheel: return out ? T("Soltar el freno", "Release the brake") : T("Frenar", "Brake"); case PT::Rcs: case PT::Wheel: case PT::Generator: return p.off ? T("Prender", "Turn on") : T("Apagar", "Turn off"); default: return nullptr; }
 }
 void FlightScene::lift() {   // el momento del despegue
     Vessel* v = V(); if (!v) return; ph = Ph::Fly; phT = 0; cnt = 0; launched = true; launchT = W.t; bool held = v->held; if (v->stage < 1) W.stage(*v); if (held || v->rail) v->release = true; Audio::get().play(Snd::BeepHigh, .5f); Audio::get().intensity(-1); twrTold = false; if (apWait_) { apWait_ = false; ap.start(AP::Ascent, apQ_, W, *v); }

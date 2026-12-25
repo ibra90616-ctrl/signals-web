@@ -34,7 +34,8 @@ void placePart(const PartRef& r, const Pose& s, std::vector<Piece>& out) {
     auto& M = MeshLib::get(); const PartDef& d = *r.def; const Mesh* m = M.find(d.id); if (!m) m = M.find("cubesat"); if (!m) return;
     const float S = (float)(r.D / d.d[2]); auto fit = [&](Piece& p, double L, double Ld) { double w = Ld * S; if (Ld <= 0) return; p.zk = 1; if (p.m->kmin > 0 && L < w * p.m->kmin && L > 0) p.zk = (float)(L / (w * p.m->kmin)); p.dz = (float)(L - w * p.zk); };
     Piece b; b.m = m; b.p = r.pos; b.q = r.rot; b.s = S; b.main = true; b.mirror = r.mirror ? -1.f : 1.f; if (m->baseLen > 0) fit(b, r.L, m->baseLen);
-    if (m->centered) b.p = b.p - b.q * dvec3(0, 0, b.dz * .5); if (d.cone() && r.D2 > 0) { b.taper = (float)((r.D2 / r.D) / (d.d2 / d.d[2])); b.coneK = (float)((d.d2 - d.d[2]) / (2 * maxv(1e-6, d.l[2])) - (r.D2 - r.D) / (2 * maxv(1e-6, r.L))); }
+    if (m->centered) b.p = b.p - b.q * dvec3(0, 0, b.dz * .5); else if (const double an = m->extra["ancla"].num(0); an > 0) b.p = b.p - b.q * dvec3(0, 0, b.dz * an);   /* brazos que se agarran de arriba y crecen hacia el suelo */
+    if (d.cone() && r.D2 > 0) { b.taper = (float)((r.D2 / r.D) / (d.d2 / d.d[2])); b.coneK = (float)((d.d2 - d.d[2]) / (2 * maxv(1e-6, d.l[2])) - (r.D2 - r.D) / (2 * maxv(1e-6, r.L))); }
     if (d.type == PT::Fairing && s.half >= 0) b.hide = true; size_t ib = out.size(); out.push_back(b);
     const double dep = clampv((double)s.dep, 0., 1.), ease = dep * dep * (3 - 2 * dep); static thread_local std::string nm; auto child = [&](const Socket& k, const char* suf) { nm = m->name; nm += "__"; nm += suf; const Mesh* c = M.find(nm); return c; };
     auto add = [&](const Mesh* c, const dvec3& p, const dquat& q, int sub) -> Piece& { Piece x; x.m = c; x.p = p; x.q = q; x.s = S; x.sub = sub; out.push_back(x); return out.back(); };
@@ -57,7 +58,7 @@ void placePart(const PartRef& r, const Pose& s, std::vector<Piece>& out) {
         else if (base == "rueda") { double st = rover ? s.steer * (k.pos.x > .2 * m->box.hi.x ? 1 : k.pos.x < -.2 * m->box.hi.x ? -1 : 0) : 0; bool inv = (dquat(k.rot) * Y0).y < 0; add(c, p, B.q * AX(Z0, st) * dquat(k.rot) * AX(Y0, inv ? -s.spin : s.spin), sub); }
         else if (base == "plato") { Piece& x = add(c, p, q, sub); if (d.x["abre"].num(0) > 0) x.s = (float)(S * mixd(.35, 1, ease)); }
         else if (base == "tapa") add(c, p, q * AX(X0, m->extra["cierra"].num(0) * DEG * (1 - ease)), sub);
-        else if (base == "broca") add(c, p - B.q * dvec3(0, 0, m->extra["baja"].num(0) * S * ease), q * AX(Z0, s.spin), sub);
+        else if (base == "broca") { Piece& x = add(c, p - B.q * dvec3(0, 0, m->extra["baja"].num(0) * S * ease), q * AX(Z0, s.spin), sub); if (c->baseLen > 0) fit(x, r.L, c->baseLen); }
         else if (base == "panel") {
             const Socket* nx = c->socket("sig"); double al = d.xn("alas"); int n = al > 0 ? (int)al : m->extra["gajos"].num(0) > 0 ? (int)m->extra["gajos"].num() : maxv(1, (int)m->extra["tramos"].num(1));
             if (m->extra["gajos"].num(0) > 0) { for (int g = 0; g < n; g++) { Piece& x = add(c, p + q * dvec3(0, 0, g * .002 * S), q * AX(Z0, TAU / n * g * ease), sub + g); if (g && dep < .02) { out.pop_back(); break; } (void)x; } continue; }
