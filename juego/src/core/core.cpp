@@ -84,7 +84,7 @@ bool exists(const std::string& p) { std::error_code e; return sf::exists(P(p), e
 void init(const std::string& exeDir) {
     std::vector<std::string> c = {exeDir + "datos/", exeDir + "../datos/", exeDir + "../../datos/", exeDir + "../juego/datos/", "datos/", "juego/datos/"};
     if (const char* e = getenv("IGNIS_DATOS")) c.insert(c.begin(), std::string(e) + "/");
-    for (auto& p : c) if (exists(p + "sombreadores") || exists(p + "textos.csv")) { gData = p; LOGI("datos: %s", p.c_str()); return; }
+    for (auto& p : c) if (exists(p + "piezas.json")) { gData = p; LOGI("datos: %s", p.c_str()); return; }
     fatal("No se encontro la carpeta 'datos' junto al ejecutable.");
 }
 const std::string& dataDir() { return gData; }

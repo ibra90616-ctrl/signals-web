@@ -102,7 +102,7 @@ def cordon(p, d, r, m="acero_oscuro", lados=12, e=.1):
     """Cordon de soldadura alrededor de un tubo de radio r."""
     w = r * e * 1.5; return tp(p, d, [(r * .99, -w), (r * (1 + e), 0), (r * .99, w)], m, lados, 80)
 
-def brida(p, eje, r, n=8, m="acero", mp="acero_oscuro", R=None, e=None, lados=None, raros=(), fase=0, dos=False):
+def brida(p, eje, r, n=8, m="inox_usado", mp="acero_oscuro", R=None, e=None, lados=None, raros=(), fase=0, dos=False):
     """Par de bridas atornilladas en la union de un tubo de radio r; el plano de junta pasa por p."""
     R = R or r * 1.5 + .003; e = e or max(.16 * r, .0025); g = e * .16; lados = lados or (24 if R > .06 else 16); rb = min((R - r) * .3, r * .22 + .001)
     O = Grupo([tp(p, eje, [(r * .97, -e), (R, -e), (R, -g), (R - 2.5 * g, 0), (R, g), (R, e), (r * .97, e)], m, lados, 30)])
@@ -110,7 +110,7 @@ def brida(p, eje, r, n=8, m="acero", mp="acero_oscuro", R=None, e=None, lados=No
     if dos: O.append(tornillos(Vector(p) - Vector(eje).normalized() * e, -Vector(eje), (R + r) / 2, n, rb, mp, fase=fase))
     return O
 
-def cano(P, r, m="inconel", lados=12, cod=2.0, seg=4, sold=True, bri="", n=8, mb="acero", mp="acero_oscuro", ms="acero_oscuro", tapas=False):
+def cano(P, r, m="inconel", lados=12, cod=2.0, seg=4, sold=True, bri="", n=8, mb="inox_usado", mp="acero_oscuro", ms="acero_oscuro", tapas=False):
     """Tubo rigido con codos de arco, cordones de soldadura en cada codo y bridas en los extremos ('a' inicio, 'z' final)."""
     Q, marcas = redondo(P, r * cod, seg); O = Grupo([tubo("t", Q, r, m, lados, tapas=tapas)]); O.Q = Q
     if sold: O += [cordon(p, d, r, ms, lados) for p, d in marcas]
@@ -332,3 +332,180 @@ def cerrar(id, F, M=None, zp=None, fuego=None, ao=None, extra_f=(), extra_m=(), 
     if M is None: return [Pieza(id, F, base + [(n, tuple(p), None, d) for n, p, d in fuego] + list(extra_f), ao=ao, lods=lods)]
     poner(M, Matrix.Translation((0, 0, -zp))); a = Pieza(id, F, base + [("pivote", (0, 0, zp))] + list(extra_f), ao=ao, lods=lods)
     b = Pieza(id + "__campana", M, [(n, (p[0], p[1], p[2] - zp), None, d) for n, p, d in fuego] + list(extra_m), ao=ao, lods=lods); return [a, b]
+
+def por_pared(T, az, z0, z1, sep, n=8, giro=0):
+    """Puntos que bajan (o suben) pegados a la campana: radio de la pared + sep, con giro opcional en grados."""
+    return [pol(T.r(mezcla(z0, z1, i / n)) + sep, az + giro * i / n, mezcla(z0, z1, i / n)) for i in range(n + 1)]
+
+def barrido(P, sec, m, ref=None, lados=16, tapas=False, suave=50):
+    """Tubo de seccion eliptica: sec = [(semieje hacia afuera, semieje tangencial)] por punto; ref = funcion(p) -> direccion 'afuera' (radial)."""
+    P = [Vector(p) for p in P]; n = len(P); vs, fs, uvs = [], [], []; ref = ref or (lambda p: Vector((p.x, p.y, 0))); s = _acum(P); U = TAU * max(max(q) for q in sec)
+    for i in range(n):
+        t = (P[min(i + 1, n - 1)] - P[max(i - 1, 0)]).normalized(); u = ref(P[i]); u = (u - t * u.dot(t)).normalized(); w = t.cross(u); a, b = sec[i]
+        for k in range(lados): q = TAU * k / lados; vs.append(P[i] + u * math.cos(q) * a + w * math.sin(q) * b)
+    for i in range(n - 1):
+        for k in range(lados): k2 = (k + 1) % lados; fs.append((i * lados + k, i * lados + k2, (i + 1) * lados + k2, (i + 1) * lados + k)); uvs.append(((s[i], U * k / lados), (s[i], U * (k + 1) / lados), (s[i + 1], U * (k + 1) / lados), (s[i + 1], U * k / lados)))
+    if isinstance(m, list): m = [m[i] for i in range(n - 1) for _ in range(lados)]
+    elif tapas:
+        for f in (tuple(range(lados))[::-1], tuple(range((n - 1) * lados, n * lados))): fs.append(f); uvs.append([(vs[j][0], vs[j][1]) for j in f])
+    return obj("br", vs, fs, m, uvs, suave=suave)
+
+def calco_t(T, n, ang, z, alto, sep=.0, giro=0.0, ancho=None):
+    """Calcomania sobre la campana (cono local). sep = espesor de la pared en ese lugar; ang en grados."""
+    r = lambda q: T.r(q) + sep; return calco_cil(n, r(z), gr(ang), z, alto, giro, ancho, R2=r(z + alto * .4), z2=z + alto * .4, sep=max(.0008, T.re * .003))
+
+def rodeo(R, a, b, zm, r=.008, m="inox_pulido", r0=None, paso=16, largo=False, lados=8, grapas=2, rac=True):
+    """Linea fina que sale de la pared en a=(rumbo, z), rodea el motor a la altura zm y entra en b=(rumbo, z).
+    R y r0 = radio de paso y radio de la pared (numero o funcion de z). largo: da la vuelta por el lado largo."""
+    f = R if callable(R) else (lambda z: R); g = (r0 if callable(r0) else (lambda z: r0)) if r0 is not None else (lambda z: f(z) - r * 5); d = (b[0] - a[0] + 180) % 360 - 180
+    if largo: d -= math.copysign(360, d)
+    sube = lambda k, z0, z1: [pol(f(mezcla(z0, z1, t)), k, mezcla(z0, z1, t)) for t in ((.33, .67) if callable(R) and abs(z1 - z0) > r * 20 else ())]; n = max(1, int(abs(d) / paso))
+    P = [pol(g(a[1]), *a), pol(f(a[1]), *a)] + sube(a[0], a[1], zm) + [pol(f(zm), a[0] + d * i / n, zm) for i in range(n + 1)] + sube(a[0] + d, zm, b[1]) + [pol(f(b[1]), *b), pol(g(b[1]), *b)]
+    P = [p for i, p in enumerate(P) if i == 0 or (p - P[i - 1]).length > r * 1.2]; O = linea(P, r, m, lados, rac=rac)
+    for i in range(grapas):
+        p, t = en(O.Q, (i + 1) / (grapas + 1)); u = Vector((p.x, p.y, 0)).normalized(); O.append(bloque(p - u * r * 1.2, (r * 3.4, r * 3.2, r * 2.4), "acero_oscuro", u, t))
+    return O
+
+def brida_iny(rc, z, w, h, n, r, m="inox_usado", mp="acero_oscuro", lados=48, m2=None, raros=()):
+    """Par de bridas grandes camara-inyector con esparragos arriba y abajo; el plano medio esta en z."""
+    g = h * .06; P = [(rc, z - h / 2), (rc + w - h * .05, z - h / 2), (rc + w, z - h * .44), (rc + w, z - g), (rc + w - g * 2, z - g), (rc + w - g * 2, z + g), (rc + w, z + g), (rc + w, z + h * .44), (rc + w - h * .05, z + h / 2), (rc, z + h / 2)]
+    return Grupo([torno("bi", P, [m] * 4 + [m2 or m] * 5, lados, suave=25), tornillos((0, 0, z + h / 2), (0, 0, 1), rc + w * .55, n, r, mp, r * 1.4, raros=raros), tornillos((0, 0, z - h / 2), (0, 0, -1), rc + w * .55, n, r, mp)])
+
+def serpentin(R, z0, z1, vueltas, r, m, lados=8, por=24):
+    """Tubo en helice alrededor de la camara. R: numero o funcion de z."""
+    f = R if callable(R) else (lambda z: R); n = int(vueltas * por); return tubo("s", [pol(f(mezcla(z0, z1, i / n)), 360 * vueltas * i / n, mezcla(z0, z1, i / n)) for i in range(n + 1)], r, m, lados)
+
+def entrada(F, M, p, zp, L, r, h=.12, m="aluminio", mb="inox_pulido", n=10, baja=.06, sube=.08, fijo=None):
+    """Linea de alimentacion que cruza el plano del cardan: arriba bridas y fuelle fijos, abajo la camisa movil que se desliza dentro del fuelle.
+    p = (x, y). La parte movil arranca en zp - baja; devuelve ese punto."""
+    x, y = p; Z = Vector((0, 0, 1)); q = r * 1.13; lados = 24 if r > .05 else 16
+    M += [tp((x, y, zp - baja), Z, [(r, 0), (r, baja + sube)], mb, lados)]
+    F += [fuelle((x, y, zp - r * .3), Z, q, h, max(4, int(h / r * 2.4)), mb, .12, lados), tp((x, y, zp - r * .3), Z, [(r * 1.01, 0), (r * 1.38, 0), (r * 1.38, r * .17), (q, r * .17)], "inox_usado", lados)]
+    if fijo is None: F += cano([(x, y, zp - r * .3 + h), (x, y, L - r * .1)], r, m, lados, bri="a", n=n); F += brida((x, y, L - r * .16), Z, r, n)
+    return Vector((x, y, zp - baja))
+
+def bastidor(z0, r0, L, R, r, m="acero_estructura", n=4, abre=22, w=.08, h=.05, fase=45, tor=24, tr=.009):
+    """Marco de empuje fijo: aro de montaje en z=L y pares de tubos hasta el asiento del cardan (z0, r0)."""
+    O = Grupo([torno("ba", [(R - w / 2, L - h), (R + w * .1, L - h), (R + w * .1, L - h * .45), (R + w / 2, L - h * .25), (R + w / 2, L), (R - w / 2, L), (R - w / 2, L - h)], m, 48, suave=25), tornillos((0, 0, L - h * .25), (0, 0, -1), R + w * .32, tor, tr, raros=(5, 6))])
+    for k in range(n):
+        for s in (-abre, abre): a, b = pol(r0, fase + 360 / n * k + s * .6, z0), pol(R - w * .2, fase + 360 / n * k + s, L - h * .6); O.append(barra("p", a, b, r, m, 10))
+    return O
+
+# ================================================================ motores
+X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+
+def _cabezal_forja(T, dz, F, M, zp, az_fuel=118, z_col=None, vacio=False):
+    """Camara, turbobomba de un eje, generador de gas y tuberia de la familia Forja. dz: desplazamiento respecto del motor de base."""
+    zc = T.zc; H = lambda z: z + dz; rc = T.rc
+    M += [torno("k", [(rc + .026, H(1.42)), (rc + .026, H(1.72))], "inconel", 48)] + brida_iny(rc + .015, H(1.765), .06, .09, 28, .0095, raros=(3, 4, 17))
+    M += [torno("d", [(rc + .03, H(1.81)), (rc + .02, H(1.86)), (rc - .03, H(1.93)), (.115, H(1.97)), (.1, H(2.02)), (.1, H(2.12)), (.13, H(2.13)), (0, H(2.13))], "aluminio", 48), nervios(8, [(.09, H(2.09)), (rc + .012, H(1.885)), (rc + .0, H(1.86)), (.09, H(1.94))], .012, "aluminio", 22)]
+    M += [cordon((0, 0, H(z)), Z, rc + .026, "titanio_quemado", 48, .02) for z in (1.44, 1.57)]
+    f, m = cardan((0, 0, zp), .2, arriba=.16, abajo=zp - H(2.13)); F += f; M += m
+    # turbobomba vertical en rumbo 0
+    bx = .372; zb = H(1.26); B = lambda z: Vector((bx, 0, zb + z))
+    M.append(tp(B(0), Z, [(.074, -.02), (.1, -.02), (.1, .0), (.128, .02), (.134, .05), (.134, .13), (.12, .155), (.078, .165), (.07, .2), (.07, .25), (.105, .262), (.112, .28), (.112, .4), (.1, .42), (.088, .43), (.088, .5), (.112, .51), (.118, .53), (.118, .68), (.104, .705), (.09, .76), (.08, .86), (.078, .93)],
+                ["acero_oscuro"] * 2 + ["inconel"] * 5 + ["inox_usado"] * 4 + ["aluminio"] * 11, 28))
+    M += [colector(.118, zb + .115, .03, .042, -90, "inconel", 28, 10, (bx, 0))]
+    v1 = voluta(B(.34), Z, .075, .02, .042, "aluminio", sale=112, sal=.12, n=20); v2 = voluta(B(.605), Z, .08, .024, .05, "aluminio", sale=172, sal=.05, n=20); M += v1 + v2
+    M += brida(B(.0), Z, .098, 14, e=.012, R=.122) + brida(B(.465), Z, .088, 14, "aluminio", R=.122, e=.012) + brida(B(.72), Z, .1, 14, "aluminio", R=.13, e=.011) + brida(B(.93), Z, .078, 12, R=.112, e=.013)
+    M.append(poner(nervios(8, [(.068, .165), (.112, .165), (.108, .26), (.068, .26)], .007, "inox_usado"), Matrix.Translation((bx, 0, zb))))
+    # LOX al domo con su valvula; RP-1 al colector de la campana
+    p = v2.p; M += cano([p, p + v2.d * .06, Vector((.11, p.y, p.z + .015)), Vector((.0, p.y * .6, H(1.93)))], .05, "inox_usado", 14, 1.3, bri="a", n=10) + valvula(p + v2.d * .1, v2.d, .046, (0, 1, .25), "aluminio", la=.17)
+    z_col = z_col or T.zg - .3; p = v1.p; g = [p, p + v1.d * .07, pol(.345, 78, H(1.52)), pol(.335, 100, H(1.34)), pol(.29, az_fuel - 4, H(1.12)), pol(T.r(z_col) + .075, az_fuel, z_col + .03)]; c1 = cano(g, .042, "inox_usado", 14, 1.8, bri="a", n=10)
+    M += c1 + valvula(pol(.3355, 97, H(1.37)), g[3] - g[2], .04, pol(1, 60, .2), "aluminio", la=.15) + [vendaje(c1.Q, .55, .72, .042, "cinta_plata")]
+    # generador de gas con sus dos lineas
+    gg = Vector((.27, -.265, H(1.36))); M += [tp(gg, Z, [(0, 0), (.03, .0), (.052, .03), (.055, .06), (.055, .2), (.075, .205), (.075, .235), (.05, .24), (.04, .275), (.018, .285), (0, .285)], ["titanio_quemado"] * 4 + ["inox_usado"] * 3 + ["inconel"] * 3, 20), tornillos(gg + Z * .235, Z, .065, 10, .006), cordon(gg + Z * .1, Z, .055, "acero_oscuro", 20, .05)]
+    M += cano([gg + Z * .02, gg - Z * .05, Vector((bx - .01, -.235, H(1.31))), Vector((bx, -.15, zb + .115))], .034, "titanio_quemado", 12, 1.4)
+    M += linea([gg + Vector((.02, 0, .28)), gg + Vector((.03, -.0, .36)), Vector((.38, -.21, H(1.78))), B(.6) + Vector((0, -.11, 0))], .012, "inox_pulido", 8) + linea([gg + Vector((-.045, -.03, .22)), gg + Vector((-.09, -.06, .24)), gg + Vector((-.06, -.07, .4)), B(.38) + Vector((-.02, -.11, 0))], .012, "laton", 8)
+    M += valvula(gg + Vector((.055, -.0, .40)), (.2, .1, 1), .011, (.3, -1, 0), "inox_usado", "aluminio_negro", .07, bri=False)
+    # soportes de la turbobomba a la camara
+    for z in (1.5, 1.74): M += [bloque(((bx + rc) / 2 - .02, s * .05, H(z)), (bx - rc - .05, .012, .05), "inox_usado", b=.003) for s in (-1, 1)]
+    # cableado, lineas finas y sensores
+    M += caja_e(pol(.27, 165, H(1.6)), (.13, .17, .06), "aluminio_negro", pol(1, 75), pol(1, 165), 3)
+    M += mazo([pol(.29, 150, H(1.55)), pol(.3, 130, H(1.45)), pol(.33, 105, H(1.62)), pol(.27, 70, H(1.88)), Vector((.18, .16, H(1.98)))], .007, 4, ("plastico_negro", "plastico_negro", "pintura_gris_osc")) + mazo([pol(.29, 185, H(1.68)), pol(.25, 215, H(1.9)), pol(.24, 265, H(1.95)), pol(.3, 300, H(1.86)), Vector((.24, -.28, H(1.7)))], .006, 3)
+    M += rodeo(rc + .07, (205, H(1.5)), (292, H(1.52)), H(1.66), .008, "cobre", rc + .02) + rodeo(rc + .055, (55, H(1.47)), (190, H(1.62)), H(1.52), .007, "inox_pulido", rc + .02) + rodeo(rc + .1, (30, H(1.66)), (310, H(1.6)), H(1.45), .0065, "inox_pulido", rc + .02, largo=True, grapas=4)
+    for k, z in ((60, 1.66), (250, 1.62), (335, 1.5), (140, 1.49)): M += sensor(pol(rc + .024, k, H(z)), pol(1, k), .009)
+    M += tarjeta(pol(.36, 100, H(1.25)), .035, "plastico_rojo", pol(1, 100)) + [calco_cil("placa_motor", rc + .026, gr(250), H(1.62), .07), calco_cil("inspeccion", rc + .026, gr(20), H(1.5), .035)]
+    # entradas de baja presion
+    entrada(F, M, (bx, 0), zp, medidas("motor_forja_v" if vacio else "motor_forja")[1], .078, .16, baja=zp - H(2.19), sube=.09, n=12); a = pol(.4, -58); q = entrada(F, M, (a.x, a.y), zp, medidas("motor_forja_v" if vacio else "motor_forja")[1], .058, .15, baja=.14)
+    M += cano([q, Vector((a.x, a.y, H(1.9))), Vector((.40, -.2, zb + .47)), B(.465) + Vector((.0, -.08, 0))], .057, "aluminio", 16, 1.5) + brida(q, Z, .057, 10); return B
+
+def motor_forja():
+    id = "motor_forja"; D, L = medidas(id); T = Tobera(.94, .1175, 1.2, .2, .22, .36); zp = 2.3; F, M = Grupo(), Grupo()
+    M += [T.interior([(.09, "hollin"), (.62, "tobera_canales"), (1.1, "tobera_negra"), (1.5, "hollin"), (9, "tobera_cobre")])] + T.inyector(tipo="aguja")
+    M += [torno("c1", T.ext(.0, .11, .012), "titanio_quemado", 64), torno("c2", T.ext(.11, .94, .012, .014), "tobera_canales", 64), torno("c3", T.ext(.94, 1.42, .03, .026), "inconel", 48)]
+    M += [aro(T.r(z) + .012, z, w, h, m, inc=-g) for z, w, h, m, g in ((.022, .022, .044, "inox_usado", 0), (.11, .006, .014, "acero_oscuro", .28), (.24, .012, .02, "inconel", .3), (.4, .012, .02, "inconel", .33), (.57, .012, .02, "inconel", .4), (.74, .012, .02, "inconel", .45))]
+    M += [colector(T.r(.9) + .05, .9, .034, .05, 118, "inconel"), torno("cs", [(T.r(.94) + .012, .94), (T.r(.94) + .05, .93), (T.r(.96) + .048, .97), (T.r(.99) + .02, 1.0)], "inconel", 48)]
+    B = _cabezal_forja(T, 0, F, M, zp, z_col=.9); bx = .372
+    # escape de turbina: baja pegado a la campana, tiznado en la punta
+    q = [B(-.02), Vector((bx + .002, 0, 1.12))] + [Vector((T.r(z) + .012 + s, 0, z)) for z, s in ((.96, .19), (.82, .15), (.7, .105), (.58, .078), (.48, .066), (.4, .062))]; se = [(.074, .074), (.074, .074), (.072, .076), (.064, .084), (.055, .092), (.05, .096), (.048, .098), (.047, .1)]
+    M += [barrido(q, se, ["inconel"] * 3 + ["titanio_quemado"] + ["tobera_negra"] + ["hollin"] * 2, lambda p: X, 20), barrido([q[-1], q[-1] + (q[-2] - q[-1]) * .9], [(.043, .096), (.043, .094)], "hollin", lambda p: X, 20)]
+    M.append(poner(torno("bo", [(.94, -.012), (1.08, -.012), (1.08, .012), (.94, .012)], "acero_oscuro", 20), marco(q[-1], X, Z) @ Matrix.Diagonal((.047, .1, 1, 1)))); M += abraz(Vector((bx, 0, 1.13)), Z, .077, "inox_usado", (0, 1, 0)); M += [bloque((T.r(.7) + .06, s * .07, .7), (.09, .01, .04), "inox_usado") for s in (-1, 1)]
+    # bastidor y actuadores
+    F += bastidor(zp + .17, .085, L, .24, .019) + [cil((0, 0, zp + .155), Z, .115, .03, "inox_usado", 28, .004)]
+    for k in (128, 218):
+        a, b = pol(.4, k, L - .09), pol(T.rc + .1, k, 1.6); t = pol(1, k + 90); c, s = actuador(a, b, .042, .52, .4, "aluminio", "inox_pulido", t, lado=pol(1, k)); F += c; M += s
+        F += [barra("q", a, pol(.27, k + g, L - .025), .015, "acero_estructura", 8) for g in (-14, 0, 14)] + orejas(a + Z * .07, t, -Z, .06, .07, .012, .05, "acero_estructura"); M += orejas(pol(T.rc + .02, k, 1.6), t, pol(1, k), .06, .08, .012, .05, "inconel")
+    M += [calco_t(T, "hollin_1", 0, .17, .3, .014), calco_t(T, "hollin_0", 150, .15, .26, .014), calco_t(T, "serie_4", 215, .48, .075, .014), calco_t(T, "cuidado_caliente", 60, .48, .08, .014)]
+    return cerrar(id, F, M, zp)
+
+def motor_forja_v():
+    id = "motor_forja_v"; D, L = medidas(id); dz = 1.48; T = Tobera(3.2, .1245, 1.2 + dz, .2, .22, .36, an=42, ae=9, n=26); zp = 2.3 + dz; F, M = Grupo(), Grupo(); zx = 2.12; e = .006
+    M += [T.interior([(.06, "hollin"), (zx, "niobio"), (T.zg - .1, "tobera_negra"), (T.zg + .3, "hollin"), (9, "tobera_cobre")], 96)] + T.inyector(tipo="aguja")
+    # extension de niobio: chapa fina en tres tramos soldados, costuras verticales y aros en T
+    M += [torno("e1", T.ext(0, .75, .004, e), "niobio", 96), torno("e2", T.ext(.75, 1.5, e), "niobio", 96), torno("e3", T.ext(1.5, zx, e, .008), "titanio_quemado", 96), torno("c", T.ext(zx, T.zg - .22, .02, .024), "tobera_canales", 64), torno("c3", T.ext(T.zg - .22, T.zc, .034, .026), "inconel", 48)]
+    M += [aro(T.r(z) + e, z, w, h, m, 96, te=t) for z, w, h, m, t in ((.03, .036, .055, "titanio", True), (.38, .02, .03, "titanio", True), (.75, .024, .035, "titanio", True), (1.12, .02, .03, "titanio", True), (1.5, .024, .035, "titanio", True))]
+    for k in range(8): M.append(tubo("cv", por_pared(T, 45 * k + 12, .06, zx - .1, e, 10), .0045, "titanio_quemado", 4))
+    # colector del escape de turbina que alimenta la pelicula de la extension
+    R = T.r(zx) + .1; M += [colector(R, zx + .02, .06, .11, 0, "inconel", 64, 12), torno("fa", [(T.r(zx) + .005, zx - .1), (R - .02, zx - .07), (R + .0, zx - .03)], "inconel", 64)] + brida_iny(T.r(zx) + .01, zx - .11, .045, .034, 48, .008, lados=96)
+    M.append(nervios(24, [(T.r(zx + .16) + .015, zx + .16), (T.r(zx + .07) + .0, zx + .07), (R - .02, zx + .06)], .006, "inconel"))
+    B = _cabezal_forja(T, dz, F, M, zp, z_col=T.zg - .3, vacio=True); bx = .372
+    M += [colector(T.r(T.zg - .3) + .045, T.zg - .3, .03, .042, 118, "inconel")]
+    q = [B(-.02), Vector((bx + .01, 0, B(-.12).z)), Vector((R + .05, 0, zx + .38)), Vector((R + .11, 0, zx + .1))]; M += cano(q, .082, "inconel", 18, 1.6, bri="a", n=14, ms="titanio_quemado"); M.append(vendaje(redondo(q, .13)[0], .32, .62, .082, "kevlar", 18))
+    F += bastidor(zp + .17, .085, L, .24, .019, h=.04)
+    for k in (128, 218):
+        a, b = pol(.52, k, L - .07), pol(T.rc + .1, k, T.zg + .32); t = pol(1, k + 90); c, s = actuador(a, b, .045, .42, .45, "aluminio", "inox_pulido", t, lado=pol(1, k), electrico=True); F += c; M += s
+        F += [barra("q", a, pol(.27, k + g, L - .02), .015, "acero_estructura", 8) for g in (-18, 0, 18)] + orejas(a + Z * .06, t, -Z, .06, .06, .012, .05, "acero_estructura"); M += orejas(pol(T.rc + .02, k, T.zg + .32), t, pol(1, k), .06, .08, .012, .05, "inconel")
+    M += [calco_t(T, "hollin_1", 20, .3, .55, e), calco_t(T, "hollin_0", 170, .28, .5, e), calco_t(T, "serie_4", 215, 1.25, .13, e), calco_t(T, "no_tocar", 60, 1.25, .1, e), calco_t(T, "quemadura_0", 5, 1.75, .5, .009), calco_t(T, "fragil", 300, 1.25, .12, e)]
+    return cerrar(id, F, M, zp)
+
+# ================================================================ vista y exportacion
+HECHOS = {k: v for k, v in list(globals().items()) if k.startswith("motor_") and callable(v)}
+
+def cielo():
+    """Fondo con degrade para juzgar metales (solo para las hojas de revision)."""
+    w = bpy.context.scene.world; w.use_nodes = True; nt = w.node_tree; bg = next(n for n in nt.nodes if n.type == "BACKGROUND")
+    if bg.inputs[0].is_linked: return
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs["Generated"], sp.inputs[0]); r = nt.nodes.new("ShaderNodeValToRGB"); mp = nt.nodes.new("ShaderNodeMapRange"); mp.inputs[1].default_value = -1
+    nt.links.new(sp.outputs[2], mp.inputs[0]); nt.links.new(mp.outputs[0], r.inputs[0]); e = r.color_ramp.elements; e[0].position = 0; e[0].color = (.10, .09, .08, 1); e[1].position = 1; e[1].color = (.35, .55, .95, 1)
+    for p, c in ((.46, (.16, .15, .13, 1)), (.5, (.75, .78, .8, 1)), (.62, (.62, .75, .95, 1))): q = e.new(p); q.color = c
+    lp = nt.nodes.new("ShaderNodeLightPath"); mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; nt.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0]); ab = [i for i in mx.inputs if i.type == "RGBA"]; nt.links.new(r.outputs[0], ab[0]); ab[1].default_value = (.36, .41, .47, 1); nt.links.new(next(o for o in mx.outputs if o.type == "RGBA"), bg.inputs[0])
+
+def armado(ps):
+    """(titulo, partes) con las mallas moviles colocadas en sus enganches."""
+    a = ps[0]; partes = [a]; sub = {p.n.split("__")[1]: p for p in ps[1:]}
+    for e in a.e:
+        n = e[0].rstrip("0123456789"); m = sub.get({"pivote": "campana"}.get(n, n)); q = e[2] if len(e) > 2 and e[2] is not None else None
+        if m: partes.append((m, e[1], tuple(q.to_euler())) if q else (m, e[1]))
+    return a.n, partes
+
+def girado(h, a):
+    """El mismo conjunto girado 'a' grados alrededor de Z (para mirarlo de varios lados en una hoja)."""
+    R = Matrix.Rotation(gr(a), 4, "Z"); o = []
+    for p in h[1]:
+        p = p if isinstance(p, tuple) else (p, (0, 0, 0)); M = R @ Matrix.Translation(p[1]) @ (Euler(p[2]).to_matrix().to_4x4() if len(p) > 2 else Matrix()); o.append((p[0], tuple(M.translation), tuple(M.to_euler())))
+    return f"{h[0]} {a}", o
+
+def triangulos(p): return sum(len(f.vertices) - 2 for f in p.o.data.polygons)
+
+def ver(ar, op, hechos=None):
+    """Hoja de revision: ver id1 id2 … [giros=0,90,180] [az= el= cols= celda= m= sal=]."""
+    t0 = time.time(); H = []
+    for i in ar:
+        ps = (hechos or HECHOS)[i](); h = armado(ps); H += [girado(h, float(a)) for a in op["giros"].split(",")] if "giros" in op else [h]
+        for p in ps: q = np.array([v.co for v in p.o.data.vertices]); print(p.n, triangulos(p), "tri", q.min(0).round(3), q.max(0).round(3))
+    print("modelado", round(time.time() - t0, 1), flush=True); cielo(); hoja(H, TMP + op.get("sal", "x.jpg"), int(op.get("cols", 3)), int(op.get("celda", 420)), int(op.get("m", 12)), float(op.get("az", 35)), float(op.get("el", 16))); print("total", round(time.time() - t0, 1))
+
+if __name__ == "__main__":
+    ar = sys.argv[1:]; op = dict(a.split("=") for a in ar if "=" in a); ar = [a for a in ar if "=" not in a]; limpiar()
+    if ar and ar[0] == "ver": ver(ar[1:], op)
