@@ -160,7 +160,7 @@ struct Fx::Impl {
     void around(const World& w, const dquat& rot, double dt); void plasma(const Vessel& v, const dvec3& o, const dquat& Q, const dvec3& vg, const dvec3& va, double V, const AirState& A, const vec3& W, double dc, double dt, bool co2); void drawAround(Renderer& R, const FrameDesc& f, double pxK);
     // ---------- Cada cuadro ----------
     void jets(const World& w, const dquat& rot, double dt); void groups(const World& w, const dquat& rot, double dt); void water(const World& w, const Vessel& v, const dquat& rot, const NozzleW& n, Eng& e, double dt, const dvec3& vg);
-    void drawJets(Renderer& R, const FrameDesc& f, double pxK); void drawPuffs(Renderer& R, const FrameDesc& f, double pxK); void lights(Renderer& R, const FrameDesc& f);
+    dquat rotDir; void drawJets(Renderer& R, const FrameDesc& f, double pxK); void drawPuffs(Renderer& R, const FrameDesc& f, double pxK); void lights(Renderer& R, const FrameDesc& f);
 };
 
 Fx& Fx::get() { static Fx f; return f; }
@@ -484,7 +484,9 @@ void Fx::Impl::drawPuffs(Renderer& Rr, const FrameDesc& f, double pxK) {
 }
 void Fx::Impl::drawJets(Renderer& Rr, const FrameDesc& f, double pxK) {
     for (size_t gi = 0; gi < GR.size(); gi++) {
-        auto& g = GR[gi]; const Look& L = LOOK[g.cls]; float D = (float)length(g.p - f.view.pos), pa = maxv(g.pa, 5.f); bool sol = g.cls >= C_SOLID && g.cls <= C_BLACK; float air = std::pow(sat(pa / 4.2e4f), .6f), bk = L.vac + (1 - L.vac) * air; float th = sol ? .35f + .65f * sat(g.lv) : .30f + .70f * sat(g.lv);
+        auto& g = GR[gi]; const Look& L = LOOK[g.cls]; float D = (float)length(g.p - f.view.pos), pa = maxv(g.pa, 5.f);
+        // De muy lejos la llama no llega a un pixel: se dibuja como una estrella, con la luz que de verdad da ese empuje (candelas por newton segun lo que quema).
+        if (float gr = (float)(g.re * pxK / maxv(D, 1.f)); gr < 3 && D > 800 && g.F > 1 && g.cls != C_WATER) { float kl = g.cls == P_RP1LOX ? 150.f : g.cls >= C_SOLID ? 330.f : g.cls == P_CH4LOX ? 35.f : g.cls == P_ETOHLOX ? 30.f : g.cls == P_MMHNTO ? 9.f : g.cls == P_LH2LOX ? 2.f : .1f, E = kl * g.F / (D * D) * (1 - ss(1.4f, 3.f, gr)); if (E > 1e-8f) Rr.star(vec3(rotDir * normalize(g.p - f.view.pos)), -2.5f * std::log10(E / 2.54e-6f), g.cls == P_LH2LOX || g.cls == P_CH4LOX ? .5f : 1.9f); } bool sol = g.cls >= C_SOLID && g.cls <= C_BLACK; float air = std::pow(sat(pa / 4.2e4f), .6f), bk = L.vac + (1 - L.vac) * air; float th = sol ? .35f + .65f * sat(g.lv) : .30f + .70f * sat(g.lv);
         float px = (float)(g.re / std::sqrt((float)g.n) * pxK / maxv(D, .1f)); bool each = g.n <= 9 && (px > .9f || g.n == 1), merged = !each && g.n > 1; int shown = 0;
         auto mk = [&](const dvec3& p, const vec3& d, float re, float lv, float pe, float on, float seed) {
             PlumeDef q; float pr = pe * (sol ? 1 : maxv(lv, .15f)) / pa; q.pos = p; q.dir = d; q.re = re; q.pr = pr; q.rmax = re * clampv(1.6f + 1.5f * std::pow(pr, .45f), 2.f, 40.f) + re * (sol ? 2.6f : 2.1f); q.len = re * L.len * clampv(std::pow(pr, .25f), .8f, 3.f) * th; q.diam = L.di * ss(.05f, .4f, lv); q.seed = seed; q.speed = L.sp * std::sqrt(maxv(re / .5f, .02f)); q.expo = L.ex; q.spread = L.spr; q.c1 = L.c1; q.c2 = L.c2; q.bright = L.br * bk * (.25f + .75f * minv(lv, 1.f)); q.opac = L.op * (.4f + .6f * air); q.soot = L.soot * air; q.scat = (L.scat * (.35f + .65f * air) + (sol ? .012f : L.steam > .2f ? .0035f : 0.f) * ss(.25f, 0.f, air)) * lv;
@@ -504,7 +506,7 @@ void Fx::Impl::lights(Renderer& Rr, const FrameDesc& f) {
     std::sort(li.begin(), li.end(), [&](const LightDef& a, const LightDef& c) { auto k = [&](const LightDef& l) { return (l.color.x + l.color.y + l.color.z) / (length2(vec3(l.pos - f.view.pos)) + 50.f); }; return k(a) > k(c); }); for (size_t i = 0; i < li.size() && i < 8; i++) put(Rr, li[i]);
 }
 void Fx::draw(Renderer& R, const FrameDesc& f, const World& w, const dquat& bodyRot) {
-    if (!i_ || i_->b != f.body) return; (void)w; (void)bodyRot; Impl& I = *i_; I.drawn = 0; double pxK = maxv(200., R.cfg().scale * 1080.) * .5 / std::tan(f.view.fov / 2); I.drawTrails(R, f, pxK); I.drawPuffs(R, f, pxK); I.drawJets(R, f, pxK); I.drawAround(R, f, pxK); I.lights(R, f); I.drawDebris(R);
+    if (!i_ || i_->b != f.body) return; (void)w; Impl& I = *i_; I.drawn = 0; I.rotDir = bodyRot; double pxK = maxv(200., R.cfg().scale * 1080.) * .5 / std::tan(f.view.fov / 2); I.drawTrails(R, f, pxK); I.drawPuffs(R, f, pxK); I.drawJets(R, f, pxK); I.drawAround(R, f, pxK); I.lights(R, f); I.drawDebris(R);
 }
 
 } // namespace ig

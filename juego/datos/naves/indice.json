@@ -498,5 +498,200 @@
    "g": 4,
    "q": 31
   }
+ },
+ {
+  "id": "condor_geo",
+  "name": ["Cóndor 9 Vigía","Condor 9 Lookout"],
+  "desc": ["Deja el satélite en una órbita alargada y él termina de subir con su motor hasta quedar quieto sobre el ecuador.","It leaves the satellite in a stretched orbit, and the satellite's own engine finishes the climb until it hangs still over the equator."],
+  "cat": "orbita",
+  "lugar": "complejo",
+  "trabajos": ["geo"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.50090949532237261,
+   "luego": "geo"
+  },
+  "medido": {
+   "masa": 552156.67879999999,
+   "largo": 74.599999999999994,
+   "piezas": 41,
+   "costo": 113513707,
+   "dv": 16411,
+   "orbita": 200,
+   "inc": 28.699999999999999,
+   "sobra": 21524,
+   "dvOrbita": 7236,
+   "subida": 484,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "condor_vuelve",
+  "name": ["Cóndor 9 Boleto","Condor 9 Round Trip"],
+  "desc": ["La primera etapa lleva patas, rejillas y su propia computadora: guarda un poco de propelente, da la vuelta y se posa parada.","The first stage carries legs, grid fins and its own computer: it saves some propellant, turns around and lands standing up."],
+  "cat": "gigantes",
+  "lugar": "complejo",
+  "trabajos": ["vuelve"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 220000,
+   "inc": 0.50090949532237261,
+   "reserva": 0.16
+  },
+  "medido": {
+   "masa": 560895.07579999999,
+   "largo": 74.099999999999994,
+   "piezas": 46,
+   "costo": 30305015,
+   "dv": 12316,
+   "orbita": 220,
+   "inc": 28.699999999999999,
+   "sobra": 7780,
+   "dvOrbita": 1785,
+   "subida": 506,
+   "g": 4,
+   "q": 30
+  }
+ },
+ {
+  "id": "capsula_orbita",
+  "name": ["Hornero","Ovenbird"],
+  "desc": ["Tres asientos, escudo, paracaídas y una torre que se los lleva lejos si algo sale mal.","Three seats, a heat shield, parachutes and a tower that yanks them away if anything goes wrong."],
+  "cat": "gigantes",
+  "lugar": "complejo",
+  "trabajos": ["nicosube"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 220000,
+   "inc": 0.50090949532237261,
+   "luego": "bajar"
+  },
+  "medido": {
+   "masa": 557464.13959999999,
+   "largo": 79.150000000000006,
+   "piezas": 48,
+   "costo": 112189457,
+   "dv": 12670,
+   "orbita": 219,
+   "inc": 28.699999999999999,
+   "sobra": 17502,
+   "dvOrbita": 3424,
+   "subida": 503,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "capsula_estacion",
+  "name": ["Hornero Visita","Ovenbird Visitor"],
+  "desc": ["La misma cápsula con una boca de acople en la punta, para ir de visita.","The same capsule with a docking port on its nose, for paying visits."],
+  "cat": "gigantes",
+  "lugar": "complejo",
+  "trabajos": ["visita"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 250000,
+   "inc": 0.90128802572987177,
+   "luego": "acoplar"
+  },
+  "medido": {
+   "masa": 557666.30590000004,
+   "largo": 79.450000000000003,
+   "piezas": 49,
+   "costo": 118406305,
+   "dv": 12601,
+   "orbita": 249,
+   "inc": 51.600000000000001,
+   "sobra": 15991,
+   "dvOrbita": 3194,
+   "subida": 3176,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "tanquero",
+  "name": ["Aguatero","Water Boy"],
+  "desc": ["No lleva carga: lleva propelente. Más de veinte toneladas para llenarle el tanque a otro.","It carries no cargo, just propellant: over twenty tonnes to top up someone else's tank."],
+  "cat": "gigantes",
+  "lugar": "complejo",
+  "trabajos": ["surtidor"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 250000,
+   "inc": 0.50090949532237261,
+   "luego": "acoplar"
+  },
+  "medido": {
+   "masa": 554685.0405,
+   "largo": 68.099999999999994,
+   "piezas": 40,
+   "costo": 38629911,
+   "dv": 15525,
+   "orbita": 249,
+   "inc": 28.699999999999999,
+   "sobra": 24893,
+   "dvOrbita": 6338,
+   "subida": 3164,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "estacion_nucleo",
+  "name": ["Rancho","Homestead"],
+  "desc": ["Un hábitat con cinco bocas, esclusa, alas solares y chorros. El primer cuarto de la casa nueva.","A habitat with five ports, an airlock, solar wings and thrusters. The first room of the new house."],
+  "cat": "gigantes",
+  "lugar": "complejo",
+  "trabajos": ["propia"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 300000,
+   "inc": 0.50090949532237261,
+   "luego": "soltar"
+  },
+  "medido": {
+   "masa": 561791.07660000003,
+   "largo": 76.200000000000003,
+   "piezas": 58,
+   "costo": 270001915,
+   "dv": 11159,
+   "orbita": 300,
+   "inc": 28.699999999999999,
+   "sobra": 13520,
+   "dvOrbita": 1910,
+   "subida": 3189,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "gigante",
+  "name": ["Ombú","Ombu"],
+  "desc": ["Treinta y tres motores, cinco mil toneladas y cien toneladas de carga. No es un árbol, pero parece.","Thirty-three engines, five thousand tonnes and a hundred tonnes of cargo. It isn't a tree, but it looks like one."],
+  "cat": "gigantes",
+  "lugar": "gigantes",
+  "trabajos": ["cienton"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.45553093477052004
+  },
+  "medido": {
+   "masa": 4983114.6769000003,
+   "largo": 124.5,
+   "piezas": 59,
+   "costo": 148823810,
+   "dv": 11175,
+   "orbita": 200,
+   "inc": 26.100000000000001,
+   "sobra": 131115,
+   "dvOrbita": 1865,
+   "subida": 473,
+   "g": 4,
+   "q": 30
+  }
  }
 ]

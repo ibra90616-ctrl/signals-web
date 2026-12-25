@@ -105,4 +105,12 @@ bool planRendezvous(BodyId b, double t, const dvec3& r, const dvec3& v, const dv
     dvec3 d1, d2, a, w, p, q; if (J(best.a, best.b, best.N, best.alto, &d1, &d2) > 1e29) return false; kepler(mu, r, v, best.a - t, a, w); Maneuver m1, m2; m1.t = best.a; m1.dv = tmul(orbitAxes(a, w), d1); kepler(mu, a, w + d1, best.b - best.a, p, q); m2.t = best.b; m2.dv = tmul(orbitAxes(p, q), d2); out.assign({m1, m2}); return true;
 }
 
+// ---------- Orbita quieta sobre el ecuador ----------
+// La primera quema va donde la orbita cruza el ecuador, asi el punto mas alto cae tambien sobre el ecuador; alla arriba, donde la nave va mas lenta, se endereza el plano y se redondea de una sola vez.
+bool planGeo(BodyId b, double t, const dvec3& r, const dvec3& v, std::vector<Maneuver>& out) {
+    out.clear(); const Body& B = body(b); if (b == SUN) return false; const double mu = B.mu, wg = TAU / std::fabs(B.siderealDay), Rg = std::cbrt(mu / (wg * wg)); Elements o = elements(mu, r, v); if (Rg > .8 * B.soi || o.e > .5 || o.rp < B.radius + B.atmTop) return false; const dvec3 N = normalize(bodyRot(b, t) * dvec3(0, 0, B.siderealDay < 0 ? -1 : 1)); dvec3 a, u; double td = t + 240;
+    auto alto = [&](double x) { kepler(mu, r, v, x - t, a, u); return dot(a, N); }; if (length(cross(normalize(o.hv), N)) > 2e-3) { const double dT = o.period / 72; double f0 = alto(td); for (int i = 1; i <= 80; i++) { double x1 = td + dT, f1 = alto(x1); if (f0 * f1 <= 0) { double x0 = td; for (int k = 0; k < 50; k++) { double m = (x0 + x1) / 2; (alto(m) * f0 > 0 ? x0 : x1) = m; } td = (x0 + x1) / 2; break; } td = x1; f0 = f1; } }
+    kepler(mu, r, v, td - t, a, u); const double R = length(a), v1 = std::sqrt(2 * mu * Rg / (R * (R + Rg))), T = PI * std::sqrt(std::pow((R + Rg) / 2, 3) / mu); const dvec3 h = normalize(cross(a, u)), d = normalize(cross(h, a)), r2 = a * (-Rg / R), va = d * (-v1 * R / Rg); dvec3 e = cross(N, r2); if (length(e) < 1) return false; Maneuver m; m.t = td; m.dv = tmul(orbitAxes(a, u), d * v1 - u); out.push_back(m); m.t = td + T; m.dv = tmul(orbitAxes(r2, va), normalize(e) * std::sqrt(mu / Rg) - va); out.push_back(m); return true;
+}
+
 } // namespace ig

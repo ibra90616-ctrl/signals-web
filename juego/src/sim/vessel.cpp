@@ -47,7 +47,7 @@ void Vessel::rebuild() {
     for (auto& c : parts) { c.boca = 0; if (!c.is(PT::Chute) || c.onSide || c.parent < 0 || c.at.kind != AK::Inside || c.flip) continue; const VPart& P = parts[(size_t)c.parent]; const dvec3 z = P.rot * ZZ; const double k = c.D / c.def->d[2]; if (dot(c.rot * ZZ, z) > .9) c.boca = maxv(0., P.L - dot(c.at3(c.def->hasCanopy ? c.def->canopy * k : dvec3(0, 0, c.L)) - P.pos, z)); }
     // Circuitos de propelente
     std::vector<int> g(n); for (size_t i = 0; i < n; i++) g[i] = (int)i; std::function<int(int)> f = [&](int a) { while (g[(size_t)a] != a) a = g[(size_t)a] = g[(size_t)g[(size_t)a]]; return a; };
-    auto cierra = [](const VPart& p) { return ((p.is(PT::Decoupler) || p.is(PT::Dock)) && !p.cfg.crossfeed) || p.is(PT::Satellite) || p.is(PT::Cargo); }; for (size_t i = 1; i < n; i++) if (!cierra(parts[i]) && !cierra(parts[(size_t)parts[i].parent])) g[(size_t)f((int)i)] = f(parts[i].parent);
+    auto cierra = [](const VPart& p) { return ((p.is(PT::Decoupler) || p.is(PT::Dock)) && !p.cfg.crossfeed) || (p.is(PT::Satellite) && !p.cfg.crossfeed) || p.is(PT::Cargo); }; for (size_t i = 1; i < n; i++) if (!cierra(parts[i]) && !cierra(parts[(size_t)parts[i].parent])) g[(size_t)f((int)i)] = f(parts[i].parent);
     groups.clear(); std::map<int, int> id; for (size_t i = 0; i < n; i++) { int r0 = f((int)i); if (!id.count(r0)) { id[r0] = (int)groups.size(); groups.push_back({}); } parts[i].group = id[r0]; if (parts[i].is(PT::Tank) || ((parts[i].is(PT::Capsule) || parts[i].is(PT::Satellite)) && parts[i].ph.propId >= 0)) groups[(size_t)parts[i].group].tanks.push_back((int)i); }
     for (size_t i = 0; i < n; i++) if (parts[i].is(PT::Feed) && parts[i].target >= 0 && parts[i].parent >= 0) for (size_t k = 0; k < n; k++) if (parts[k].uid == parts[i].target) { int a = parts[(size_t)parts[i].parent].group, b = parts[k].group; if (a != b) groups[(size_t)b].feeders.push_back(a); }
     // Control a chorro
@@ -165,9 +165,11 @@ void Vessel::emit(Env& e, Ev t, int k, double size, const std::string& s) {
 void Vessel::ignite(VPart& p, Env& e) { if (p.tb >= 0 || p.fu <= 0 || p.dead) return; p.tb = 0; p.active = true; emit(e, Ev::Ignite, (int)(&p - parts.data()), p.s.de); }
 void Vessel::fire(VPart& p, Env& e) {
     int k = (int)(&p - parts.data()); rest = false; tRest = 0; switch (p.def->type) {
-    case PT::Engine: p.active = true; break; case PT::SolidS: case PT::SolidL: case PT::Hybrid: case PT::Escape: ignite(p, e); break;
+    case PT::Engine: p.active = true; break; case PT::SolidS: case PT::SolidL: case PT::Hybrid: ignite(p, e); break;
+    case PT::Escape: { // la torre se suelta con su propio motor; en un aborto se corta el separador que esta justo debajo de la capsula y se la lleva puesta
+        ignite(p, e); if (!ctl.abort) { p.sep = true; break; } int j = -1; for (size_t i = 0; i < parts.size(); i++) if (parts[i].is(PT::Decoupler) && !parts[i].dead && !parts[i].def->x["radial"].b() && parts[i].pos.z < p.pos.z && (j < 0 || parts[i].pos.z > parts[(size_t)j].pos.z)) j = (int)i; if (j >= 0) parts[(size_t)j].sep = true; break; }
     case PT::WaterNozzle: if (!ws.on && ws.V > 0) { ws.on = true; emit(e, Ev::Ignite, k, .03); } break;
-    case PT::Decoupler: if (!p.dead) p.sep = true; break; case PT::Struct: if (p.corta()) p.sep = true; break; case PT::Fairing: p.sep = true; break; case PT::Chute: p.armed = true; emit(e, Ev::Info, k, 0, "armado"); break;
+    case PT::Decoupler: if (!p.dead) p.sep = true; break; case PT::Struct: if (p.corta()) p.sep = true; break; case PT::Fairing: case PT::Dispenser: p.sep = true; break; case PT::Chute: p.armed = true; emit(e, Ev::Info, k, 0, "armado"); break;
     case PT::Leg: p.want = 1; break; case PT::Panel: case PT::Antenna: case PT::Radiator: case PT::AirBrake: case PT::Airbag: p.want = p.want > .5 ? 0 : 1; break; case PT::Fts: for (size_t i = 0; i < parts.size(); i++) booms.push_back((int)i); break; case PT::Shield: p.want = 1; break; default: break; }
 }
 void Vessel::activate(int s, Env& e) { stage = s; for (size_t i = 0; i < parts.size(); i++) if (parts[i].stage == s) fire(parts[i], e); emit(e, Ev::Stage, 0, s); }

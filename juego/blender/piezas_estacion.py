@@ -5,7 +5,27 @@ Uso: python3 piezas_estacion.py  |  python3 piezas_estacion.py ver id... [az=35 
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from piezas_cargas import *   # trae piezas_avionica (KIT), piezas_tripulacion y piezas_aterrizaje
-import piezas_avionica as KIT, piezas_tripulacion as KT, piezas_aterrizaje as KA, piezas_cargas as KC
+import piezas_avionica as KIT, piezas_tripulacion as KT, piezas_aterrizaje as KA, piezas_cargas as KC, ignis_bl as IB
+from mathutils.bvhtree import BVHTree
+# ---- sombra horneada: Cycles la mide en las esquinas, y en vigas y chapas largas las esquinas quedan adentro de una cartela o contra un marco:
+# la cara entera salia negra (y el motor le suma mugre). Aca se mide tambien adentro de cada cara larga y se aclaran las esquinas que mentian.
+_hornear = IB.hornear_ao
+def hornear_ao(o, dist, muestras=48, suelo=False):
+    _hornear(o, dist, muestras, suelo); me = o.data; nl = len(me.loops); a = np.empty(nl * 4, np.float32); ca = me.color_attributes["AO"]; ca.data.foreach_get("color", a); a = a.reshape(-1, 4); me.calc_loop_triangles()
+    V = [v.co.copy() for v in me.vertices]; B = BVHTree.FromPolygons(V, [tuple(t.vertices) for t in me.loop_triangles]); q = random.Random(5); G = 12
+    rayo = [(math.sqrt((i + .5) / G), i * 2.39996) for i in range(G)]   # hemisferio ponderado por el coseno
+    for p in me.polygons:
+        L = list(p.loop_indices); vs = [V[i] for i in p.vertices]; w = min(1.0, max(0.0, (max((vs[i] - vs[i - 1]).length for i in range(len(vs))) - .12) / .33))
+        if w <= 0 or min(a[i, 0] for i in L) > .6: continue
+        c = sum(vs, Vector()) / len(vs); n = p.normal; x = n.orthogonal().normalized(); y = n.cross(x)
+        for i, v in zip(L, vs):
+            if a[i, 0] > .9: continue
+            ab = []
+            for t in (.2, .45, .75):
+                o_ = v.lerp(c, t) + n * 3e-4; g = q.random() * TAU; ab.append(sum(B.ray_cast(o_, x * (r * math.cos(b + g)) + y * (r * math.sin(b + g)) + n * math.sqrt(max(0.0, 1 - r * r)), dist)[0] is None for r, b in rayo) / G)
+            a[i, :3] = max(a[i, 0], a[i, 0] * (1 - w) + w * sum(sorted(ab)[1:]) / 2)   # se descarta el peor de los tres: puede haber caido tapado
+    ca.data.foreach_set("color", a.ravel()); me.update(); return a[:, 0]
+IB.hornear_ao = hornear_ao
 # ---- version economica de lo que mas se repite (cada modulo lleva cientos): mismos nombres y medidas que el KIT, menos triangulos
 _disco, _tobera = KIT.disco, KIT.tobera
 def hexa(r, h, mt):
@@ -371,7 +391,7 @@ def est_ala_solar():
         A += [K(viga("b", (W + .10, y, s * .30), (W + .10, y, s * (.98 + ph + .05)), .07, .06, "aluminio", .008), 1) for y in (-.18, .18)]
     A.append(zfun(cercha((x0 + .05, 0, 0), (W + .02, 0, 0), .74, .024, "aluminio", 40, False, 6, .010), lambda x, y, z: t(x)))
     A += [K(q, 1) for q in [bl((.05, .92, .92), "aluminio", (W + .05, 0, 0), .010), disco(.30, .10, "pintura_blanca", 24, M=cara(W + .07)), disco(.05, .30, "titanio", 12, M=cara(W + .16))] + conector(.05, M=cara(W + .075, .32, .25))]
-    A += [K(calm("no_tocar", marco((.71, -.2805, 3.2), N), .11), 0), K(calm("serie_4", marco((.71, -.2805, -3.0), N), .18), 0), K(calm("quemadura_0", marco((1.3, -.602, 0), N), .30), 0), K(cinta(.5, .14, "mli_ambar", marco((.71, .2805, 2.2), Y) @ Rot(20), sem=3), 0), K(calm("rayas", marco((W + .055, -.2905, -3.4), N), .07), 1)]
+    A += [K(calm("no_tocar", marco((.71, -.2805, 3.2), N), .11), 0), K(calm("serie_4", marco((.71, -.2805, -2.87), N), .18), 0), K(calm("quemadura_0", marco((1.3, -.602, 0), N), .30), 0), K(cinta(.5, .14, "mli_ambar", marco((.71, .2805, 2.2), Y) @ Rot(20), sem=3), 0), K(calm("rayas", marco((W + .055, -.2905, -3.4), N), .07), 1)]
     for x, z, w, m in ((9.3, 2.1, .9, "mli_ambar"), (21.6, -4.2, .7, "cinta_plata"), (22.1, -4.1, .5, "cinta_plata"), (14.2, 4.6, .6, "mli_plata")): i = int((x - x0) / p); q = cinta(p * .8, w, m, marco((Xi[i] + p * .5, (Y0[i] + Y0[i + 1]) / 2 - .0035, z), Vector((Y0[i + 1] - Y0[i], -p, 0))), sem=int(x)); A.append(K(q, t(Xi[i] + p / 2)))
     pz = Pieza("est_ala_solar__panel", plano(A), [("sol", (W / 2, -.03, 0), qz(N))], largo=float(W - x0 - .10), ao=.3, extra=dict(eje="x", zonas=dict(sol=.5))); return [fija, pz]
 
@@ -396,7 +416,7 @@ def est_radiador():
     A = []
     for i, z in enumerate(Zs): T, e = tramo_radiador(D, h, .050, 11, sem=5 + i, bis=(-.36, .36)); A += [poner(q, Tr(0, 0, z)) for q in plano(T)]
     F = lambda x, z, y=.026: marco((x, -y, z), N); B2 = lambda x, z, y=.026: marco((x, y, z), Y)
-    A += [calm("rasponazo_1", F(.8, 3.6), .5), calm("serie_9", F(1.5, 4.7), .16), cinta(.5, .12, "cinta_plata", F(1.9, -4.4, .0255), sem=4), cinta(.4, .11, "mli_ambar", F(.9, .9, .0255), sem=7)]
+    A += [calm("rasponazo_1", F(.8, 3.6), .3), calm("serie_9", F(1.5, 4.7), .16), cinta(.5, .12, "cinta_plata", F(1.9, -4.4, .0255), sem=4), cinta(.4, .11, "mli_ambar", F(.9, .9, .0255), sem=7)]
     A += [lin(barra("g", (x, 0, -L / 2 + .10), (x, 0, L / 2 - .10), .014, "titanio", 6)) for x in (.02, D - .02)]
     return [fija, armar("est_radiador__panel", A, e, f, L, .5, ao=.3)]
 
@@ -501,7 +521,7 @@ def est_lab_grande():
     O += haz(Rb, 75, h + .2, zT - .1, f, ("hollin", "plastico_blanco", "goma", "hollin"), nc=9) + haz(Rb, 255, h + .2, zT - .1, f, ("plastico_blanco", "cobre", "hollin"), nc=9)
     for a, z, w_, hh, d, m, n in ((105, 5.2, .84, .62, .26, "librea", 3), (140, 8.9, .70, .60, .24, "pintura_blanca", 2), (222, 1.7, .60, .60, .22, "pintura_gris", 3), (272, 5.5, .84, .56, .28, "librea", 3), (318, 8.7, .56, .50, .22, "aluminio_negro", 2), (28, 7.2, .60, .46, .20, "pintura_crema", 2)): O += caja_ext(Rb, a, z, w_, hh, d, m, n, sem=int(a))
     O += [Q(caja_mli((.90, .60, .34), "mli_plata", n=7, amp=.014, sem=8, M=mc(Rb, 190, 5.0) @ Tr(0, 0, .155)), 5.0)] + grampon(mc(Rb, 312, 5.2), .22) + [q for a, z, g in ((45, zT - .25, -55), (135, 1.3, 55), (330, zT - .25, -40)) for q in foco(mc(Rb, a, z), g, "luz_blanca" if a < 200 else "espejo")]
-    O += [calc("placa_general", Rb, 45, 5.0, .15), calc("serie_8", Rb, 105, 6.6, .20), calc("no_pisar", Rb, 180, 6.6, .12), calc("polvo_gris", Rb, 135, 5.3, .8), calc("oxido_chorreado_1", Rb, 222, 1.25, .35), calc("quemadura_1", Rb, 330, 6.6, .45), calc("salida", Rb, 90, 1.4, .10), cinta_cil(Rb, 165, 7.3, .7, .14, "cinta_plata", 15, sem=2), cinta_cil(Rb, 350, 6.7, .5, .12, "mli_ambar", 68, sem=7), W(calm("rayas_rojas", Gx(xt + .015, 0, zP + Lp * .98), .05)), W(calm("polvo_gris", Gx(xt + .001, .5, zP + 1.6), .6)), W(calm("no_tocar", E_(-.05, -.95, .164), .07))]
+    O += [calc("placa_general", Rb, 45, 5.0, .15), calc("serie_8", Rb, 105, 6.6, .20), calc("no_pisar", Rb, 180, 6.6, .12), calc("polvo_gris", Rb, 135, 5.3, .8), calc("oxido_chorreado_1", Rb, 222, 1.25, .35), calc("quemadura_1", Rb, 330, 6.6, .45), calc("salida", Rb, 58, 1.41, .10), cinta_cil(Rb, 165, 7.3, .7, .14, "cinta_plata", 15, sem=2), cinta_cil(Rb, 350, 6.7, .5, .12, "mli_ambar", 68, sem=7), W(calm("rayas_rojas", Gx(xt + .015, 0, zP + Lp * .98), .05)), W(calm("polvo_gris", Gx(xt + .001, .5, zP + 1.6), .6)), W(calm("no_tocar", E_(-.05, -.95, .164), .07))]
     return [armar("est_lab_grande", O, pila(L), f, L, kmin=.8, ao=.65)]
 @conjunto
 def puerto_en_tapa(M):
@@ -743,7 +763,7 @@ def est_remolcador():
     O += [Q(q, z) for a, z in ((45, c + .45), (225, c - .45)) for q in valvula(.03, "inox_usado", mc(1.215, a, z) @ Tr(0, 0, .01))] + haz(.605, 12, .36, L - .36, f, nc=3) + haz(.605, 192, .36, L - .36, f, ("hollin", "goma"), nc=3)
     O += [zc(q, 1) for q in rastreador(mc(R - .12, 45, L - .30), .055, .18) + rastreador(mc(R - .12, 225, L - .30), .055, .18) + [disco(.09, .03, "pintura_blanca", 16, M=mc(R - .07, 135, L - .295)), barra("v", tuple(pol(R - .07, 315, L - .295)), tuple(pol(R - .01, 315, L - .295)), .02, "aluminio", 8)]]
     for i, z, a in ((0, .9, 45), (1, L - .9, 135), (2, .9, 225), (3, L - .9, 315)): O += [Q(q, z) for q in asa(.5, .07, .015, "pintura_amarilla", mc(1.225, a, z + .12) @ Rot(90), n=0)]
-    O += [calc("placa_general", R - .1595, 5, .62, .10), calc("serie_5", R - .1595, 90, .72, .15), calc("hipergolico", R - .1595, 180, .66, .13), calc("no_pisar", R - .1595, 270, .70, .10), calc("negro_chorreado_0", R - .1595, 0, c + .45, .30), calc("negro_chorreado_1", R - .1595, 180, c - .42, .30), calc("polvo_gris", R - .1595, 90, L - .62, .3), cinta_cil(R - .159, 352, L - .75, .3, .08, "mli_ambar", 30, sem=3), cinta_cil(R - .159, 262, .95, .3, .08, "cinta_plata", -20, sem=5)]
+    O += [calc("placa_general", R - .1595, 0, 1.12, .10), calc("serie_5", R - .1595, 90, .72, .15), calc("hipergolico", R - .1595, 180, 1.11, .13), calc("no_pisar", R - .1595, 270, .70, .10), calc("negro_chorreado_0", R - .1595, 0, c + .45, .30), calc("negro_chorreado_1", R - .1595, 180, c - .42, .30), calc("polvo_gris", R - .1595, 90, L - .62, .3), cinta_cil(R - .159, 352, L - .75, .3, .08, "mli_ambar", 30, sem=3), cinta_cil(R - .159, 262, .95, .3, .08, "cinta_plata", -20, sem=5)]
     return [armar("est_remolcador", O, pila(L, *eng), f, L, kmin=.9, ao=.35)]
 
 @P.pieza("est_plataforma")

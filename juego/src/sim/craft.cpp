@@ -74,7 +74,8 @@ void Craft::autoStage() {
         bool f = false; for (size_t i = 0; i < n; i++) if (sec[i] == s && (parts[i].def->type == PT::Fairing || parts[i].def->type == PT::Escape)) { if (!f) st++; f = true; parts[i].stage = st; }
         for (int c : up) { st++; parts[(size_t)c].stage = st; run(c); }
     };
-    int root = ord[0]; run(root); bool ch = false; for (size_t i = 0; i < n; i++) if (parts[i].def->type == PT::Chute && sec[i] == root) { if (!ch) st++; ch = true; parts[i].stage = st; } int first = 1; for (auto& p : parts) if (p.def->type == PT::Clamp || p.def->type == PT::Launcher) p.stage = first;
+    int root = ord[0]; run(root); int esc = 0, dos = 0; for (auto& p : parts) { if (p.def->type == PT::Escape) esc = p.stage; } if (esc) { std::map<int, bool> pr; for (auto& p : parts) if (motor(*p.def) && p.stage > 0) pr[p.stage] = true; for (auto& k : pr) if (k.first > 1) { dos = k.first; break; } if (!dos) dos = 1; if (esc > dos + 1) for (auto& p : parts) { if (p.def->type == PT::Escape) p.stage = dos + 1; else if (p.stage > dos && p.stage < esc) p.stage++; } }   // la torre de escape se va apenas anda la segunda etapa
+    for (size_t i = 0; i < n; i++) if (parts[i].def->type == PT::Dispenser) parts[i].stage = ++st; bool ch = false; for (size_t i = 0; i < n; i++) if (parts[i].def->type == PT::Chute && sec[i] == root) { if (!ch) st++; ch = true; parts[i].stage = st; } int first = 1; for (auto& p : parts) if (p.def->type == PT::Clamp || p.def->type == PT::Launcher) p.stage = first;
 }
 void Craft::bounds(dvec3& lo, dvec3& hi) const {
     lo = dvec3(1e30); hi = dvec3(-1e30); for (auto& p : parts) { double r = p.ph.lateral ? p.D : maxv(p.ph.rb, p.ph.rt); for (int k = 0; k < 8; k++) { dvec3 q = p.ph.lateral ? dvec3(k & 1 ? p.ph.depth : 0, k & 2 ? r / 2 : -r / 2, k & 4 ? p.L / 2 : -p.L / 2) : dvec3(k & 1 ? r : -r, k & 2 ? r : -r, k & 4 ? p.L : 0); q = p.pos + p.rot * q; lo = vmin(lo, q); hi = vmax(hi, q); } } if (parts.empty()) lo = hi = dvec3(0);

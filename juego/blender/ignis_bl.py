@@ -466,7 +466,7 @@ def exportar(archivo, piezas, blend=None, ao_muestras=48):
         for k, c in enumerate(p.lod_obj or []): w2, i2 = _malla(c, mi, None); L.append((w2, i2, .4 / (k + 1))); quitar(c)
         for r in ([] if p.lod_obj else p.lods):
             if len(I) < 600: break
-            c = copia(o); m = c.modifiers.new("d", "DECIMATE"); m.ratio = r; m.use_collapse_triangulate = True; aplicar(c); w2, i2 = _malla(c, mi); quitar(c)
+            c = copia(o); m = c.modifiers.new("d", "DECIMATE"); m.ratio = r; m.use_collapse_triangulate = True; aplicar(c); c.data.set_sharp_from_angle(angle=math.radians(38)); w2, i2 = _malla(c, mi); quitar(c)  # sin recalcular los bordes vivos las caras planas quedan infladas
             if len(i2) < 36 or len(i2) > len(L[-1][1]) * .8: continue
             L.append((*(con(w2, i2) if len(L) == 1 else (w2, i2)), r))
         J.append(dict(n=p.n, largo=p.largo, lod=[dict(v=len(w), i=len(i), e=e) for w, i, e in L], enganches=[dict(n=e[0], p=[round(c, 5) for c in e[1]], **({"r": [e[2].x, e[2].y, e[2].z, e[2].w]} if len(e) > 2 and e[2] is not None else {}), **({"s": e[3]} if len(e) > 3 else {})) for e in p.e], casco=casco, cajas=[[list(a), list(b)] for a, b in p.cajas], x=p.x))

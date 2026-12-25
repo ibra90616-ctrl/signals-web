@@ -1,4 +1,4 @@
-// Ignis — modo historia: pantalla principal (trabajos, tienda, empresas, libro de cuentas), charlas y las dos escenas del patio.
+// Ignis — modo historia: pantalla principal (trabajos, tienda, empresas, libro de cuentas) y charlas. Las dos escenas de pelicula estan en cine.cpp.
 #include "game/story.h"
 #include "game/craftview.h"
 #include "game/flight.h"
@@ -86,31 +86,5 @@ public:
 };
 std::unique_ptr<Scene> makeStory() { return std::make_unique<StoryScene>(); }
 
-// ---------- El patio de noche: un cohete a lo lejos ----------
-class Cine : public Scene {
-    App& A = App::get(); World& W = App::get().world; int which_; double t_ = 0, T0_ = 0; SiteDef yard_; SiteFrame fr_; bool ok_ = false; Autopilot ap_; dvec3 cam_, look_; dquat br_; std::string keep_; u32 id_ = 0; bool out_ = false; double boom_ = 0;
-public:
-    explicit Cine(int w) : which_(w) {}
-    void enter() override {
-        const Place *p = A.place("patio"), *q = A.place("complejo"); if (!p || !q) { finish(); return; } { Json j = W.save(); keep_ = j.dump(0); } ok_ = yard_.load(p->site, p->ground); Terrain::get().load(EARTH); fr_ = siteFrame(EARTH, p->lat, p->lon, p->yaw, ok_ ? yard_.r1 : 0, ok_ ? yard_.r2 : 0); W.vessels.clear(); T0_ = W.t; W.t = timeForHour(EARTH, p->lon, W.t, which_ ? 19.4 : 21.2); W.wx.wind = .1; A.fxClouds = .22; Fx::get().reset(); CraftView::get().reset();
-        Craft c; for (auto& f : A.crafts()) if (f.stock && f.level >= 3 && f.len > 40 && f.len < (which_ ? 130 : 95) && f.craft.stages() > 1) { c = f.craft; if (f.path.find(which_ ? "gigante" : "condor1") != std::string::npos) break; } if (c.parts.empty()) { finish(); return; } LaunchSite s; s.body = EARTH; s.lat = q->lat; s.lon = q->lon; s.yaw = q->yaw; Vessel* v = W.launch(c, s, 1); if (!v) { finish(); return; } id_ = v->id; W.focus = id_; W.failures = false; ApParams ap; ap.alt = 250000; ap.inc = 28.6 * DEG; ap_.start(AP::Ascent, ap, W, *v); v->release = true; W.ignition(*v);
-        dvec3 o = ok_ ? yard_.stand : dvec3(0, 0, 0), e = fr_.at(o + dvec3(-7.5, -2.5, 0)); dvec3 n = normalize(e); cam_ = n * (body(EARTH).radius + Terrain::get().surfaceAlt(EARTH, n) + 1.35); br_ = bodyRot(EARTH, W.t); look_ = normalize(fr_.B * dvec3(1, .05, .10)); Audio::get().stopWorld(); Audio::get().music(which_ ? Audio::Track::Triumph : Audio::Track::Neighborhood); Renderer::get().resetHistory();
-    }
-    void leave() override { Audio::get().stopWorld(); Fx::get().reset(); if (!keep_.empty()) { Json j; if (Json::parse(keep_, j)) W.load(j); } else W.vessels.clear(); W.failures = A.set.failures; if (T0_ > 0 && keep_.empty()) W.t = T0_; }
-    void finish() { if (out_) return; out_ = true; A.go(makeStory()); }
-    void back() override { finish(); }
-    void update(double dt) override {
-        t_ += dt; if (out_) return; Vessel* v = W.find(id_); if (v) { ap_.update(W, *v, dt); W.update(dt); v = W.find(id_); } br_ = bodyRot(EARTH, W.t); Fx::get().events(W, W.events); W.events.clear(); CraftView::get().tick(W, dt); if (v) { dvec3 c = rotInv(br_, v->r); dvec3 d = normalize(c - cam_), up = normalize(cam_); double el = std::asin(clampv(dot(d, up), -1., 1.)); dvec3 h = normalize(d - up * dot(d, up)); double a = clampv(el * .62, 4 * DEG, 40 * DEG); dvec3 g = h * std::cos(a) + up * std::sin(a); look_ = normalize(look_ + (g - look_) * minv(1., dt * .8)); Audio& S = Audio::get(); Audio::Listener l; l.pos = cam_; l.fwd = look_; l.up = up; l.air = 1; l.c = 343; l.zen = up; l.h = 1.4f; S.listener(l); if (v->powered()) { Audio::Engine e; e.key = 77; e.pos = c; e.dir = -(br_.conj() * v->nose()); e.vel = {}; e.thrust = (float)v->curThrust; e.throttle = 1; e.de = 3; e.ve = 2900; e.kind = EK_LIQUID; S.engine(e); } Audio::Loop k; k.key = 1; k.kind = L_CRICKETS; k.level = .6f; k.ui = true; S.loop(k); k.key = 2; k.kind = L_BREEZE; k.level = .3f; S.loop(k); }
-        Fx::get().update(W, EARTH, br_, cam_, dt); if (t_ > 46 || ((A.in.mpressed[1] || A.in.pressed[key::Space] || A.in.pressed[key::Enter]) && t_ > 1)) finish();
-    }
-    void frame(FrameDesc& f) override {
-        Renderer& R = Renderer::get(); f.view.pos = cam_; f.view.fwd = look_; f.view.up = normalize(cam_); f.view.fov = 50 * DEG; f.view.zn = .1; f.body = EARTH; f.time = W.t; f.clouds = .22f; f.shadowR = 30; f.wind = fr_.B * dvec3(1, .4, 0); if (ok_) { SiteState s; s.lamps = 1; drawSite(R, yard_, fr_, s); } dvec3 o = ok_ ? yard_.stand : dvec3(); auto who = [&](const char* m, dvec3 p, double yaw, double sz, u64 k) { dvec3 w = fr_.at(o + p), n = normalize(w); w = n * (body(EARTH).radius + Terrain::get().surfaceAlt(EARTH, n)); PersonPose ps = poseStand(t_ + (double)k); ps.headPitch += .16; drawPerson(R, m, w, fr_.q * dquat::axisAngle({0, 0, 1}, yaw - PI / 2), ps, 0x7200 + k * 32, true, .35f, sz); }; who("vecino_b", {-3.4, .7, 0}, .05, 1, 1); if (!which_) who("vecino_c", {-3.2, -.45, 0}, .05, .72, 2); else { who("ingeniera", {-3.1, -.5, 0}, .1, 1, 2); who("tecnico", {-2.7, -1.7, 0}, .15, 1, 3); who("vecino_a", {-3.6, 1.9, 0}, -.05, 1, 4); }
-        for (auto& v : W.vessels) if (v && v->body == EARTH) { double d = length(rotInv(br_, v->r) - cam_); CraftView::get().draw(R, W, *v, br_, f.view.fov / 1080 * d * 1.5); } Fx::get().draw(R, f, W, br_); skyFrame(f, R, EARTH, W.t);
-    }
-    void ui() override {
-        Ui& u = Ui::get(); float bar = 96; u.rect({0, 0, u.W, bar}, rgb(0, 1)); u.rect({0, u.H - bar, u.W, bar}, rgb(0, 1)); struct Cap { double a, b; const char *es, *en; }; static const Cap C0[] = {{2, 9, "Calle de los Robles, a veintidós kilómetros de la costa.", "Oak Street, fourteen miles from the coast."}, {11, 19, "Esa noche nadie te mandó a dormir.", "That night nobody sent you to bed."}, {21, 29, "El ruido llegó un minuto después que la luz.", "The sound arrived a minute after the light."}, {31, 39, "Al otro día buscaste una botella vacía.", "The next day you went looking for an empty bottle."}}; static const Cap C1[] = {{2, 9, "Calle de los Robles, a veintidós kilómetros de la costa.", "Oak Street, fourteen miles from the coast."}, {11, 19, "El mismo patio. Las mismas palmeras.", "The same backyard. The same palm trees."}, {21, 30, "Esta vez, el puntito que sube es tuyo.", "This time, the little dot going up is yours."}, {32, 41, "Adentro van cuatro personas y una bandera cosida a mano.", "Inside are four people and a hand-sewn flag."}}; const Cap* C = which_ ? C1 : C0; for (int i = 0; i < 4; i++) if (t_ > C[i].a && t_ < C[i].b) { float a = (float)minv(1., minv(t_ - C[i].a, C[i].b - t_)); u.text(u.W / 2, u.H - bar + 32, T(C[i].es, C[i].en), 26, fade(th::txt, a), Fnt::R, Al::C); } if (t_ > 40) { float a = (float)clampv((t_ - 40) / 4., 0., 1.); u.rect({0, 0, u.W, u.H}, rgb(0, a)); if (which_) u.text(u.W / 2, u.H * .44f, T("DEL PATIO A MARTE", "BACKYARD TO MARS"), 84, fade(th::acc, a), Fnt::CB, Al::C); } u.text(u.W - 30, u.H - 36, T("Espacio: saltar", "Space: skip"), 14, rgb(0xffffff, .35f), Fnt::R, Al::R);
-    }
-};
-std::unique_ptr<Scene> makeCine(int which) { return std::make_unique<Cine>(which); }
 
 } // namespace ig

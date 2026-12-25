@@ -40,6 +40,7 @@ Maneuver planChangeAlt(BodyId b, double t, const dvec3& r, const dvec3& v, bool 
 Maneuver planMatchPlane(BodyId b, double t, const dvec3& r, const dvec3& v, const dvec3& normal);
 bool planTransfer(BodyId b, double t, const dvec3& r, const dvec3& v, BodyId to, Maneuver& out, double* tArr = nullptr);   // salida hacia la Luna o hacia otro planeta (elige fecha cercana)
 bool planRendezvous(BodyId b, double t, const dvec3& r, const dvec3& v, const dvec3& tr, const dvec3& tv, std::vector<Maneuver>& out);
+bool planGeo(BodyId b, double t, const dvec3& r, const dvec3& v, std::vector<Maneuver>& out);        // orbita quieta sobre el ecuador (35 786 km en la Tierra): dos maniobras, la primera sube y la segunda redondea y endereza el plano
 struct Porkchop { int n = 0, m = 0; double t0 = 0, dt = 0, tof0 = 0, dtof = 0; std::vector<float> dv; int bi = -1, bj = -1; };   // dv total (m/s) por fecha de salida (n) y duracion (m)
 Porkchop porkchop(BodyId from, BodyId to, double t0, double span, int n, int m);
 

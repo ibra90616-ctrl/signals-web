@@ -2,7 +2,11 @@
 #include "comun.glsl"
 #include "atm.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
+#if MODO == 2
+layout(rgba32f, binding = 0) writeonly uniform image2D oImg;
+#else
 layout(rgba16f, binding = 0) writeonly uniform image2D oImg;
+#endif
 void main() {
     ivec2 sz = imageSize(oImg), px = ivec2(gl_GlobalInvocationID.xy); vec2 uv = (vec2(px) + .5) / vec2(sz);
 #if MODO == 0

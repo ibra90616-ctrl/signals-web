@@ -314,6 +314,22 @@ def cortar(V, F, f, mi, otras=()):
     return V, np.concatenate(R), np.concatenate(M)
 def banda(z, w, eje=2): return [lambda P: P[:, eje] - z + w / 2, lambda P: z + w / 2 - P[:, eje]]
 
+def _decimar(V, F, m, nt, peso=None, fp=3e-5):
+    o = rapido("d", V, F, m); d = o.modifiers.new("d", "DECIMATE"); d.ratio = min(1, nt / len(F)); d.use_collapse_triangulate = True
+    if peso:
+        w = 1 - np.clip(peso(V), 0, .97); g = o.vertex_groups.new(name="w"); w = np.round(w * 32)
+        for a in np.unique(w): g.add(np.nonzero(w == a)[0].tolist(), float(a / 32), "REPLACE")
+        d.vertex_group = "w"; d.vertex_group_factor = fp
+    aplicar(o); me = o.data; me.calc_loop_triangles(); V = _l(me.vertices, "co", len(me.vertices) * 3, np.float32).reshape(-1, 3).astype(float); F = _l(me.loop_triangles, "vertices", len(me.loop_triangles) * 3, np.int32).reshape(-1, 3); quitar(o); return V, F
+RECETAS = []   # como rehacer cada forma con menos triangulos, para los niveles de detalle: (campo, funcion(proporcion, margen) -> objeto)
+def _meter(C, V, F, N, margen):
+    """Cuanto hundir cada vertice para que la malla liviana quede entera adentro de la superficie de verdad: la sombra de un nivel de detalle
+    (el juego usa uno mas liviano que el que se ve) no mancha asi a la malla fina."""
+    n = 6; W = np.array([(a, b, n - a - b) for a in range(n + 1) for b in range(n + 1 - a)], float) / n; W2 = W / (W * W).sum(1, keepdims=True); p = np.zeros(len(V)); tope = np.maximum(.5 * np.max([-C(V - N * t) for t in (.003, .006, .010, .016, .025, .040)], axis=0), .0002)
+    for _ in range(5):
+        e = C(np.einsum("kj,njd->nkd", W, (V - N * p[:, None])[F]).reshape(-1, 3)).reshape(len(F), -1) * 1.1 + margen; q = np.zeros(len(V)); np.maximum.at(q, F.reshape(-1), np.maximum(e[..., None] * W2[None], 0).max(1).reshape(-1)); p = np.minimum(p + q, tope)
+        if q.max() < 2e-4: break
+    return p
 def usados(V, F): k, j = np.unique(F, return_inverse=True); return V[k], j.reshape(F.shape)
 def forma(C, h, tris, m, uv=None, lo=None, hi=None, peso=None, pinta=(), en=None, sim=False, L=1.5, nombre="f", fp=3e-5, pega=False):
     """Malla final de un campo: extrae con celdas de h metros, decima a 'tris' triangulos (peso(P) 0..1 protege detalle), corta por las
@@ -323,23 +339,27 @@ def forma(C, h, tris, m, uv=None, lo=None, hi=None, peso=None, pinta=(), en=None
     else:
         V, Q, _ = C.malla(h, lo, hi, L); F = np.concatenate([Q[:, (0, 1, 2)], Q[:, (0, 2, 3)]]); nt = tris
         if sim: V, F, _ = cortar(V, F, lambda P: P[:, 0], np.zeros(len(F), np.int64)); F = F[V[F].mean(1)[:, 0] > 0]; V, F = usados(V, F); nt = tris / 2   # media cabeza: despues se refleja
-        o = rapido(nombre, V, F, m); d = o.modifiers.new("d", "DECIMATE"); d.ratio = min(1, nt / len(F)); d.use_collapse_triangulate = True
-        if peso:
-            w = 1 - np.clip(peso(V), 0, .97); g = o.vertex_groups.new(name="w"); w = np.round(w * 32)
-            for a in np.unique(w): g.add(np.nonzero(w == a)[0].tolist(), float(a / 32), "REPLACE")
-            d.vertex_group = "w"; d.vertex_group_factor = fp
-        aplicar(o); me = o.data; me.calc_loop_triangles(); V = _l(me.vertices, "co", len(me.vertices) * 3, np.float32).reshape(-1, 3).astype(float); F = _l(me.loop_triangles, "vertices", len(me.loop_triangles) * 3, np.int32).reshape(-1, 3); quitar(o)
+        V, F = _decimar(V, F, m, nt, peso, fp)
         if sim:
             E = np.sort(np.concatenate([F[:, (0, 1)], F[:, (1, 2)], F[:, (2, 0)]]), 1); E, k = np.unique(E, axis=0, return_counts=True); bo = np.unique(E[k == 1]); bo = bo[V[bo, 0] < .004]; V[bo, 0] = 0; n = len(V); W = V * (-1, 1, 1); ix = np.arange(n) + n; ix[bo] = bo; V, F = usados(np.concatenate([V, W]), np.concatenate([F, ix[F][:, ::-1]]))
         V = C.pegar(V, 2, .5 * h) if pega else V
         if f: np.savez(f, V=V, F=F)
-    mats, mi = [m], np.zeros(len(F), np.int64)
-    for fn, mm in pinta:
-        if mm not in mats: mats.append(mm)
-        fs = list(fn) if isinstance(fn, (list, tuple)) else [fn]
-        for i, g in enumerate(fs): V, F, mi = cortar(V, F, g, mi, fs[:i] + fs[i + 1:])
-        c = V[F].mean(1); mi = np.where(np.min([g(c) for g in fs], axis=0) > 0, mats.index(mm), mi)
-    e = en or max(6e-4, .22 * float(np.median(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))); N = C.normal(V, e); return rapido(nombre, V, F, mats, mi, uv(V, F, N) if uv else None, N)
+    def terminar(V, F, margen=None):
+        mats, mi = [m], np.zeros(len(F), np.int64)
+        for fn, mm in pinta:
+            if mm not in mats: mats.append(mm)
+            fs = list(fn) if isinstance(fn, (list, tuple)) else [fn]
+            for i, g in enumerate(fs): V, F, mi = cortar(V, F, g, mi, fs[:i] + fs[i + 1:])
+            c = V[F].mean(1); mi = np.where(np.min([g(c) for g in fs], axis=0) > 0, mats.index(mm), mi)
+        e = en or max(6e-4, .22 * float(np.median(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))); N = C.normal(V, e); T = uv(V, F, N) if uv else None; return rapido(nombre, V if margen is None else V - N * _meter(C, V, F, N, margen)[:, None], F, mats, mi, T, N)
+    def liviana(r, margen):
+        g = os.path.join(CACHE, f"{cl}_{r}.npz") if CACHE else None
+        if g and os.path.exists(g): z = np.load(g); v, t = z["V"], z["F"]
+        else:
+            v, t = _decimar(V, F, m, max(24, r * len(F)), peso, fp)
+            if g: np.savez(g, V=v, F=t)
+        return terminar(v, t, margen)
+    return con_receta(terminar(V, F), C, liviana)
 
 # ---------------------------------------------------------------- UV en metros
 def uv_cil(r, c=(0, 0, 0), eje=(0, 0, 1), costura=(0, -1, 0), giro=0.0, esc=1.0):
@@ -362,6 +382,10 @@ def uv_mechas(c, eje=(0, 0, 1), r=.09, costura=(0, 1, 0), v=.55):
     return f
 
 # ---------------------------------------------------------------- cosas apoyadas sobre un campo
+def con_receta(o, C, f): o.data["receta"] = len(RECETAS); RECETAS.append((C, f)); return o
+def _hundir(o, C, alto, margen):
+    """Version liviana de algo apoyado a 'alto' sobre el campo: queda por dentro de la original."""
+    me = o.data; V = _l(me.vertices, "co", len(me.vertices) * 3, np.float32).reshape(-1, 3).astype(float); me.calc_loop_triangles(); F = _l(me.loop_triangles, "vertices", len(me.loop_triangles) * 3, np.int32).reshape(-1, 3); N = C.normal(V, .003); me.vertices.foreach_set("co", (V - N * _meter(lambda P: C(P) - alto, V, F, N, margen)[:, None]).astype(np.float32).reshape(-1)); me.update(); return o
 def _tira(S, m, cerrada, nombre="t", suave=40, u0=0.0):
     """Barrido de secciones (n, k, 3) abiertas."""
     S = np.asarray(S, float); n, k = S.shape[:2]; I = np.arange(n if cerrada else n - 1)[:, None]; J = np.arange(k - 1)[None]; g = lambda i, j: (i % n) * k + j; F = np.stack([g(I, J), g(I, J + 1), g(I + 1, J + 1), g(I + 1, J)], -1).reshape(-1, 4)
@@ -370,23 +394,33 @@ def remuestrear(P, paso, cerrada=False):
     P = np.asarray(P, float); P = np.concatenate([P, P[:1]]) if cerrada else P; d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); n = max(2, int(math.ceil(d[-1] / paso)) + 1); t = np.linspace(0, d[-1], n); Q = np.stack([np.interp(t, d, P[:, k]) for k in range(3)], 1); return Q[:-1] if cerrada else Q
 def cinta(C, P, ancho, alto, m, cerrada=False, paso=.014, bisel=.25, hunde=.002, puntas=True, suave=35, n=None):
     """Cinta o costura de ancho x alto metros que sigue la linea P pegada a la superficie del campo."""
-    P = C.pegar(remuestrear(P, paso, cerrada), 5); k = len(P); T = _u(np.roll(P, -1, 0) - np.roll(P, 1, 0)) if cerrada else _u(np.gradient(P, axis=0)); N = C.normal(P, .002) if n is None else np.broadcast_to(np.asarray(n, float), P.shape); B_ = _u(np.cross(N, T)); W = np.broadcast_to(np.asarray(ancho, float), (k,)); S = []
-    for x, y in ((-.5, -hunde), (-.5 + bisel * .5, alto), (.5 - bisel * .5, alto), (.5, -hunde)):
-        q = C.pegar(P + B_ * (x * W)[:, None], 3, .01); S.append(q + C.normal(q, .002) * y)
-    S = np.stack(S, 1)
-    if puntas and not cerrada: S = np.concatenate([(S[:1] - N[:1, None] * (alto + hunde * 2)), S, (S[-1:] - N[-1:, None] * (alto + hunde * 2))])
-    return _tira(S[:, ::-1], m, cerrada, "cinta", suave)
+    P0, w0 = np.asarray(P, float), ancho
+    def armar(paso, margen=None):
+        P = C.pegar(remuestrear(P0, paso, cerrada), 5); k = len(P); T = _u(np.roll(P, -1, 0) - np.roll(P, 1, 0)) if cerrada else _u(np.gradient(P, axis=0)); N = C.normal(P, .002) if n is None else np.broadcast_to(np.asarray(n, float), P.shape); B_ = _u(np.cross(N, T)); W = np.interp(np.linspace(0, 1, k), np.linspace(0, 1, np.size(w0)), np.atleast_1d(np.asarray(w0, float))); S = []
+        for x, y in ((-.5, -hunde), (-.5 + bisel * .5, alto), (.5 - bisel * .5, alto), (.5, -hunde)):
+            q = C.pegar(P + B_ * (x * W)[:, None], 3, .01); S.append(q + C.normal(q, .002) * y)
+        S = np.stack(S, 1)
+        if puntas and not cerrada: S = np.concatenate([(S[:1] - N[:1, None] * (alto + hunde * 2)), S, (S[-1:] - N[-1:, None] * (alto + hunde * 2))])
+        o = _tira(S[:, ::-1], m, cerrada, "cinta", suave); return o if margen is None else _hundir(o, C, alto, margen)
+    return con_receta(armar(paso), C, lambda r, a: armar(paso / r ** .33, a))
 def _marco_sup(C, c, n, arriba):
     n = _u(n); p = C.rayo([np.asarray(c, float) + n * .12], [-n])[0]; y = np.asarray(arriba, float); y = _u(y - n * (y @ n)); return p, np.cross(y, n), y, n
 def parche(C, c, n, arriba, ancho, alto, m, grosor=.002, nu=6, nv=6, deforma=None, hunde=.002, suave=35, uvo=0.0):
     """Pano apoyado sobre el campo, centrado en c y mirando a n. deforma(u, v) -> (x, y) en metros cambia el contorno."""
-    p, x, y, n = _marco_sup(C, c, n, arriba); U = np.linspace(0, 1, nu + 1); W = np.linspace(0, 1, nv + 1); G = np.array([[deforma(u, v) if deforma else ((u - .5) * ancho, (v - .5) * alto) for u in U] for v in W]); Q = p + G[..., :1] * x + G[..., 1:] * y; S = C.rayo(Q.reshape(-1, 3) + n * .08, -n); lejos = (Q.reshape(-1, 3) + n * .08 - S) @ n > .08 + .55 * max(ancho, alto); S[lejos] = C.pegar(Q.reshape(-1, 3)[lejos] - n * .3 * ancho, 10) if lejos.any() else S[lejos]; Ns = C.normal(S, .003); S = (S + Ns * grosor).reshape(nv + 1, nu + 1, 3); Ns = Ns.reshape(nv + 1, nu + 1, 3)
-    A = np.concatenate([S[:1], S, S[-1:]]); B_ = np.concatenate([Ns[:1], Ns, Ns[-1:]]); A = np.concatenate([A[:, :1], A, A[:, -1:]], 1); B_ = np.concatenate([B_[:, :1], B_, B_[:, -1:]], 1); H = np.zeros(A.shape[:2]); H[0] = H[-1] = 1; H[:, 0] = H[:, -1] = 1; A = A - B_ * (H * (grosor + hunde))[..., None]; b, a = A.shape[:2]; I, J = np.meshgrid(np.arange(b - 1), np.arange(a - 1), indexing="ij"); g = lambda i, j: i * a + j; F = np.stack([g(I, J), g(I, J + 1), g(I + 1, J + 1), g(I + 1, J)], -1).reshape(-1, 4); E = (A - p); UV = np.stack([E @ x, E @ y], -1).reshape(-1, 2) + uvo; return rapido("parche", A.reshape(-1, 3), F, m, None, UV[F], None, suave)
+    def armar(nu, nv, margen=None, n=n):
+        p, x, y, n = _marco_sup(C, c, n, arriba); U = np.linspace(0, 1, nu + 1); W = np.linspace(0, 1, nv + 1); G = np.array([[deforma(u, v) if deforma else ((u - .5) * ancho, (v - .5) * alto) for u in U] for v in W]); Q = p + G[..., :1] * x + G[..., 1:] * y; S = C.rayo(Q.reshape(-1, 3) + n * .08, -n); lejos = (Q.reshape(-1, 3) + n * .08 - S) @ n > .08 + .55 * max(ancho, alto); S[lejos] = C.pegar(Q.reshape(-1, 3)[lejos] - n * .3 * ancho, 10) if lejos.any() else S[lejos]; Ns = C.normal(S, .003); S = (S + Ns * grosor).reshape(nv + 1, nu + 1, 3); Ns = Ns.reshape(nv + 1, nu + 1, 3)
+        A = np.concatenate([S[:1], S, S[-1:]]); B_ = np.concatenate([Ns[:1], Ns, Ns[-1:]]); A = np.concatenate([A[:, :1], A, A[:, -1:]], 1); B_ = np.concatenate([B_[:, :1], B_, B_[:, -1:]], 1); H = np.zeros(A.shape[:2]); H[0] = H[-1] = 1; H[:, 0] = H[:, -1] = 1; A = A - B_ * (H * (grosor + hunde))[..., None]; b, a = A.shape[:2]; I, J = np.meshgrid(np.arange(b - 1), np.arange(a - 1), indexing="ij"); g = lambda i, j: i * a + j; F = np.stack([g(I, J), g(I, J + 1), g(I + 1, J + 1), g(I + 1, J)], -1).reshape(-1, 4); E = (A - p); UV = np.stack([E @ x, E @ y], -1).reshape(-1, 2) + uvo; o = rapido("parche", A.reshape(-1, 3), F, m, None, UV[F], None, suave); return o if margen is None else _hundir(o, C, grosor, margen)
+    return con_receta(armar(nu, nv), C, lambda r, a: armar(max(2, round(nu * r ** .33)), max(1, round(nv * r ** .33)), a))
 def calco_en(C, nombre, c, n, arriba, alto, giro=0.0, sep=.0012, nu=None, nv=None):
     """Calcomania apoyada sobre el campo."""
     p, x, y, n = _marco_sup(C, c, n, arriba); w = alto * B._calco_uv(nombre)[4]; k, s = math.cos(math.radians(giro)), math.sin(math.radians(giro)); nu = nu or max(2, math.ceil(w / .02)); nv = nv or max(2, math.ceil(alto / .02)); G = np.array([[((i / nu - .5) * w, (j / nv - .5) * alto) for i in range(nu + 1)] for j in range(nv + 1)]).reshape(-1, 2); X = p + (G[:, :1] * k - G[:, 1:] * s) * x + (G[:, :1] * s + G[:, 1:] * k) * y; S = C.rayo(X + n * .08, -n); S = S + C.normal(S, .003) * sep; return B._calco_malla(nombre, nu, nv, lambda a, b: Vector(S[round(b * nv) * (nu + 1) + round(a * nu)]))
+def rehacer(o, f):
+    """Anota en la receta de una forma un cambio hecho despues de extraerla."""
+    k = o.data.get("receta")
+    if k is not None: C, g = RECETAS[k]; o.data["receta"] = len(RECETAS); RECETAS.append((C, lambda r, a: f(g(r, a))))
+    return o
 def girar(o, M):
-    for q in (o if isinstance(o, (list, tuple)) else [o]): q.data.transform(Matrix(np.asarray(M).tolist()) if not isinstance(M, Matrix) else M); q.data.update()
+    for q in (o if isinstance(o, (list, tuple)) else [o]): assert q.data.get("receta") is None, "girar una forma: modelarla en su lugar"; q.data.transform(Matrix(np.asarray(M).tolist()) if not isinstance(M, Matrix) else M); q.data.update()
     return o
 def en_marco(p, z=(0, 0, 1), x=None):
     """Matriz 4x4 con origen p y +Z local hacia z."""
@@ -401,15 +435,43 @@ def plano(L):
         if isinstance(o, (list, tuple)): r += plano(o)
         elif o is not None: r.append(o)
     return r
+NIVELES = ((.50, .60, .0007, .006), (.25, .42, .0020, .014), (.12, .28, .0050, .030))   # por nivel: proporcion de las formas, proporcion del resto, cuanto se hunde, tamano minimo de lo suelto
+def _niveles(objs):
+    """Mallas livianas de una pieza: las formas se rehacen desde su campo (los cortes de color quedan limpios) y lo demas se decima; todo un poco hundido."""
+    es_calco = lambda o: any(m and m.name.startswith("calco") for m in o.data.materials); caras = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons); fo = [o for o in objs if o.data.get("receta") is not None]; otros = [o for o in objs if o.data.get("receta") is None]
+    if sum(caras(o) for o in objs if not es_calco(o)) < 260: return []
+    C = RECETAS[max(fo, key=caras).data["receta"]][0] if fo else None; R = []
+    for k, (rf, rr, a, chico) in enumerate(NIVELES):
+        L = [RECETAS[o.data["receta"]][1](rf, a) for o in fo]; q = [copia(o) for o in otros if not es_calco(o) and max(o.dimensions) > chico]; Z = [copia(o) for o in otros if es_calco(o)] if k == 0 else []
+        if q:
+            q = unir(q); n = caras(q)
+            if n > 60: d = q.modifiers.new("d", "DECIMATE"); d.ratio = rr; d.use_collapse_triangulate = True; aplicar(q)
+            L.append(q)
+        for o in (L[len(fo):] + Z if C else []):   # lo apoyado baja junto con la forma sobre la que esta
+            me = o.data; V = _l(me.vertices, "co", len(me.vertices) * 3, np.float32).reshape(-1, 3).astype(float); me.vertices.foreach_set("co", (V - C.normal(V, .002) * a).astype(np.float32).reshape(-1)); me.update()
+        c = unir(L + Z, "lod")
+        if "receta" in c.data: del c.data["receta"]
+        R.append(c)
+    return R
+def hornear(piezas, muestras=48):
+    """Oclusion de cada pieza una sola vez, y los niveles livianos la copian del punto mas cercano."""
+    from scipy.spatial import cKDTree
+    def esquinas(o): me = o.data; n = len(me.loops); v = _l(me.loops, "vertex_index", n, np.int32); return np.concatenate([_l(me.vertices, "co", len(me.vertices) * 3, np.float32).reshape(-1, 3)[v], _l(me.corner_normals, "vector", n * 3, np.float32).reshape(-1, 3) * .012], 1)
+    for p in piezas:
+        if p.ao <= 0: continue
+        p.o.data.validate(clean_customdata=False); a = B.hornear_ao(p.o, p.ao, muestras); p.ao = 0
+        if p.lod_obj:
+            K = cKDTree(esquinas(p.o))
+            for c in p.lod_obj: d, i = K.query(esquinas(c), k=4); w = 1 / (d + 1e-4); q = (a[i] * w).sum(1) / w.sum(1); me = c.data; z = me.color_attributes.new("AO", "FLOAT_COLOR", "CORNER"); z.data.foreach_set("color", np.repeat(q[:, None], 4, 1).astype(np.float32).reshape(-1))
 class Persona:
     """Objetos por hueso y posicion de cada articulacion respecto de la de su padre."""
     def __init__(s, nombre, E, extra=None): s.n = nombre; s.E = E; s.o = {h: [] for h, _ in HUESOS}; s.o["visor"] = []; s.x = extra or {}
     def poner(s, hueso, *o): s.o[hueso] += plano(list(o)); return s
-    def piezas(s, lods=(.6, .33, .1)):
+    def piezas(s, livianas=True):
         r = []; s.t = {}
         for i, (h, _) in enumerate(HUESOS):
-            en = [(k, tuple(s.E[k])) for k, p in HUESOS if p == i] + [(k, tuple(v)) for k, v in s.x.get(h, {}).items()]; p = Pieza(s.n + ("__" + h if h else ""), s.o[h], en, lods=lods, ao=s.x.get("ao", .10)); s.t[h] = p; r.append(p)
-        if s.o["visor"]: p = Pieza(s.n + "__cabeza__visor", s.o["visor"], [], lods=lods, ao=0); s.t["visor"] = p; r.append(p)
+            en = [(k, tuple(s.E[k])) for k, p in HUESOS if p == i] + [(k, tuple(v)) for k, v in s.x.get(h, {}).items()]; L = _niveles(s.o[h]) if livianas else []; p = Pieza(s.n + ("__" + h if h else ""), s.o[h], en, lods=(), ao=s.x.get("ao", .10), lod_obj=L); s.t[h] = p; r.append(p)
+        if s.o["visor"]: p = Pieza(s.n + "__cabeza__visor", s.o["visor"], [], lods=(.5, .22, .1), ao=0); s.t["visor"] = p; r.append(p)
         return r
 def _rx(a): c, s = math.cos(a), math.sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
 def _ry(a): c, s = math.cos(a), math.sin(a); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
@@ -577,7 +639,7 @@ def piel_cabeza(R, piel="piel", labio="labios", tris=5000, fuera=None, C=None, L
     return o
 def podar(o, f):
     """Borra las caras con todos sus vertices donde f > 0 (quedan tapadas por otra cosa)."""
-    me = o.data; V = _l(me.vertices, "co", len(me.vertices) * 3, np.float32).reshape(-1, 3).astype(float); d = f(V) > 0; bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[q for q in bm.faces if all(d[v.index] for v in q.verts)], context="FACES"); bm.to_mesh(me); bm.free(); me.update(); return o
+    me = o.data; V = _l(me.vertices, "co", len(me.vertices) * 3, np.float32).reshape(-1, 3).astype(float); d = f(V) > 0; bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[q for q in bm.faces if all(d[v.index] for v in q.verts)], context="FACES"); bm.to_mesh(me); bm.free(); me.update(); return rehacer(o, lambda q: podar(q, f))
 
 # ================================================================ pelo, gorras y anteojos ================================================================
 C_CRA = (0, -8, 38)   # centro del craneo
@@ -911,7 +973,15 @@ def casco_obra(X, R, mt="plastico_blanco", cal=None):
     return G
 def abanico(C, filas, nc, mats, patron, rad=.1, centro=(0, 0), dv=None, en=.0012, nombre="abanico"):
     """Malla regular en abanico alrededor del eje Z (para telas a cuadros): filas = [(z, elevacion en grados)...] de abajo hacia arriba; patron(i, j) -> material."""
-    A = np.arange(nc) * TAU / nc; E = np.radians([e for _, e in filas]); D = np.stack([np.cos(E)[:, None] * np.cos(A), np.cos(E)[:, None] * np.sin(A), np.broadcast_to(np.sin(E)[:, None], (len(E), nc))], -1); O = np.zeros(D.shape); O[..., 0], O[..., 1] = centro; O[..., 2] = np.array([z for z, _ in filas])[:, None]; V = C.salir(O.reshape(-1, 3), D.reshape(-1, 3), .5); I, J = np.meshgrid(np.arange(len(E) - 1), np.arange(nc), indexing="ij"); I, J = I.reshape(-1), J.reshape(-1); K = (J + 1) % nc; F = np.stack([I * nc + J, I * nc + K, (I + 1) * nc + K, (I + 1) * nc + J], 1); du = rad * TAU / nc; dv = dv or du; uv = np.stack([np.stack([x * du, y * dv], -1) for x, y in ((J, I), (J + 1, I), (J + 1, I + 1), (J, I + 1))], 1); return rapido(nombre, V, F, mats, [patron(i, j) for i, j in zip(I, J)], uv, C.normal(V, en))
+    A = np.arange(nc) * TAU / nc; E = np.radians([e for _, e in filas]); ne = len(E); D = np.stack([np.cos(E)[:, None] * np.cos(A), np.cos(E)[:, None] * np.sin(A), np.broadcast_to(np.sin(E)[:, None], (ne, nc))], -1); O = np.zeros(D.shape); O[..., 0], O[..., 1] = centro; O[..., 2] = np.array([z for z, _ in filas])[:, None]
+    P = C.salir(O.reshape(-1, 3), D.reshape(-1, 3), .5).reshape(ne, nc, 3); M = np.array([[patron(i, j) for j in range(nc)] for i in range(ne - 1)]); du = rad * TAU / nc; dv = dv or du
+    def armar(fi, co, margen=None):   # filas y columnas que quedan
+        n, m = len(fi), len(co); V = P[fi][:, co].reshape(-1, 3); I, J = np.meshgrid(np.arange(n - 1), np.arange(m), indexing="ij"); I, J = I.reshape(-1), J.reshape(-1); K = (J + 1) % m; F = np.stack([I * m + J, I * m + K, (I + 1) * m + K, (I + 1) * m + J], 1); x0, x1, y0, y1 = co[J] * du, np.append(co, nc)[J + 1] * du, fi[I] * dv, fi[I + 1] * dv; uv = np.stack([np.stack([x0, y0], -1), np.stack([x1, y0], -1), np.stack([x1, y1], -1), np.stack([x0, y1], -1)], 1); N = C.normal(V, en)
+        if margen is not None: V = V - N * _meter(C, V, np.concatenate([F[:, (0, 1, 2)], F[:, (0, 2, 3)]]), N, margen)[:, None]
+        return rapido(nombre, V, F, mats, M[fi[I], co[J]], uv, N)
+    def liviana(r, margen):
+        bf = np.nonzero((M[1:] != M[:-1]).any(1))[0] + 1; bc = np.nonzero((M != np.roll(M, 1, 1)).any(0))[0]; paso = 2 if r > .4 else 4 if r > .15 else ne; fi = np.unique(np.concatenate([[0, ne - 1], bf, np.arange(0, ne, paso)])); co = bc if len(bc) else np.unique(np.round(np.linspace(0, nc, max(8, round(nc * r ** .55)), endpoint=False)).astype(int)); return armar(fi, co, margen)
+    return con_receta(armar(np.arange(ne), np.arange(nc)), C, liviana)
 def visera(X, C, o, inc, largo, r0, caida, m, abre=66, grosor=3.2, nu=18, nv=5, hueso="cabeza", e=.001, sub=0.0, afina=.55):
     """Visera curva que sale del borde del campo C. largo(t) con t de -1 a 1, en mm."""
     S = np.zeros((nu + 1, nv + 1, 3))
@@ -1136,7 +1206,7 @@ def piloto():
 
 # ================================================================ principal ================================================================
 PERSONAS = dict((f.__name__, f) for f in (astronauta, piloto, vecino_a, vecino_b, vecino_c, vecino_d, vecino_e, tecnico, ingeniera))
-def construir(n): X = PERSONAS[n](); return X, X.piezas()
+def construir(n, livianas=True): X = PERSONAS[n](); return X, X.piezas(livianas)
 def triangulos(X):
     r = {}
     for h, p in X.t.items(): p.o.data.calc_loop_triangles(); r[h or "cadera"] = len(p.o.data.loop_triangles)
@@ -1162,6 +1232,9 @@ if __name__ == "__main__":
     a = sys.argv[1:]; que = a[0] if a else "todo"; ids = a[1:] or list(PERSONAS); limpiar(); todas = []
     for n in ids:
         if que in ("ver", "tris"): limpiar()
-        t = time.time(); X, P = construir(n); T = triangulos(X); print(f"{n}: {sum(T.values())} triangulos, {time.time() - t:.0f}s " + " ".join(f"{k}={v}" for k, v in T.items()), flush=True); todas += P
+        t = time.time(); X, P = construir(n, que in ("todo", "exportar")); T = triangulos(X); print(f"{n}: {sum(T.values())} triangulos, {time.time() - t:.0f}s " + " ".join(f"{k}={v}" for k, v in T.items()), flush=True); todas += P
         if que == "ver": d = os.environ.get("HOJAS", tempfile.gettempdir()); hoja_persona(X, os.path.join(d, f"personas_{n}.jpg")); print(os.path.join(d, f"personas_{n}.jpg"), flush=True)
-    if que in ("todo", "exportar"): exportar("personas", todas, blend="personas")
+    if que in ("todo", "exportar"):
+        for p in todas:
+            for o in p.lod_obj or []: o.hide_viewport = True   # para que en el archivo de Blender se vea solo la malla fina
+        hornear(todas); exportar("personas", todas, blend="personas")
