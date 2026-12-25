@@ -40,6 +40,7 @@ void Vessel::rebuild() {
         } else { bool top = at.kind == AK::Stack && at.cn == 1; u.Jp = c.pos + (top ? z * c.L : dvec3(0)); u.Jn = top ? -z : z; u.Ja = minv(P.ph.nAllow, c.ph.nAllow); u.Jm = minv(P.ph.mAllow, c.ph.mAllow); u.Jt = minv(P.ph.tAllow, c.ph.tAllow); u.jside = false; if (c.is(PT::Engine)) { u.Ja = c.ph.nAllow; u.Jm = c.ph.mAllow; u.Jt = c.ph.tAllow; } if (at.kind == AK::Inside && !c.is(PT::Engine)) u.Jm = maxv(u.Jm, u.Ja * minv(c.L, P.L) * .5); u.Ju = top ? ip : ic; u.JaU = c.is(PT::Engine) ? u.Ja : parts[(size_t)u.Ju].ph.nAllow; u.JaL = c.is(PT::Engine) ? u.Ja : (top ? c : P).ph.nAllow; }
         if (u.flip) u.Jn = -u.Jn;
     }
+    for (size_t i = 0; i < n; i++) if (parts[i].is(PT::Escape)) for (int k = (int)i; k > 0 && !parts[(size_t)k].is(PT::Capsule) && parts[(size_t)k].parent >= 0; k = parts[(size_t)k].parent) { VPart& c = parts[(size_t)k]; const double F = 2.5 * maxv(parts[i].s.Fmax, parts[i].s.It / maxv(.1, parts[i].s.tb)); c.Ja = maxv(c.Ja, F); c.Jt = maxv(c.Jt, F); c.JaU = maxv(c.JaU, F); c.JaL = maxv(c.JaL, F); c.Jm = maxv(c.Jm, F * c.D * .5); }   // de la torre a la capsula: tiene que aguantar el tiron del escape
     for (size_t i = 0; i < n; i++) { VPart& c = parts[i]; if (c.parent < 0 || !c.is(PT::Chute)) continue; const PartDef& d = *c.def; double A = d.xn("area") * sqr(c.D / d.d[2]), F = 1.5 * A * d.xn("cd", .8) * d.xn("qmax", 1e4) * (d.level >= 3 && d.xn("piloto") <= 0 ? .16 : 1); c.Ja = maxv(c.Ja, F); c.Jt = maxv(c.Jt, F); c.Jm = maxv(c.Jm, F * maxv(c.D, c.L)); }   // los arneses se dimensionan para el tiron de apertura
     for (size_t i = 0; i < n; i++) if (parts[i].is(PT::Strut) && parts[i].target >= 0 && parts[i].parent >= 0) { // los puntales refuerzan las uniones del camino que saltean
         int t = -1; for (size_t k = 0; k < n; k++) if (parts[k].uid == parts[i].target) t = (int)k; if (t < 0) continue; double S = PI * parts[i].D * parts[i].D * .06 * 3.5e8; std::vector<int> a, b; for (int k = parts[i].parent; k >= 0; k = parts[(size_t)k].parent) a.push_back(k); for (int k = t; k >= 0; k = parts[(size_t)k].parent) b.push_back(k); while (!a.empty() && !b.empty() && a.back() == b.back()) { a.pop_back(); b.pop_back(); }
@@ -156,7 +157,7 @@ double Vessel::drawProp(int k, int pr, double dm) {
     for (int f : G.feeders) if (need > 1e-12) from(groups[(size_t)f]); if (need > 1e-12) from(G); return clampv(1 - need / dm, 0., 1.);
 }
 double Vessel::maxThrust(double pa) const { double s = 0; for (auto& p : parts) if (p.is(PT::Engine) && p.active && !p.dead) s += maxv(0., p.e.F * p.cfg.thr - pa * p.e.areaEff()); else if (p.tb >= 0 && p.thrust > 0) s += p.thrust; return s; }
-bool Vessel::controllable() const { for (auto& p : parts) if (!p.dead) { if ((p.is(PT::Capsule) || p.is(PT::Rover)) && p.def->xn("trip") > 0 && p.cfg.crew != 0) return true; if (p.is(PT::Command) && charge > 0) return true; } return false; }
+bool Vessel::controllable() const { for (auto& p : parts) if (!p.dead) { if ((p.is(PT::Capsule) || p.is(PT::Rover)) && p.def->xn("trip") > 0 && p.cfg.crew != 0) return true; if ((p.is(PT::Command) || (p.is(PT::Rover) && p.def->xn("trip") <= 0)) && charge > 0) return true; } return false; }
 
 // ---------- Etapas ----------
 void Vessel::emit(Env& e, Ev t, int k, double size, const std::string& s) {
