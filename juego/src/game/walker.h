@@ -18,7 +18,7 @@ public:
     BodyId body() const; dvec3 fixedPos() const; dvec3 fixedVel() const;   // para el sonido y el terreno
     u32 boarded = 0;                                                       // id de la nave a la que acaba de subir (lo lee y borra la escena de vuelo)
 private:
-    struct Impl; std::unique_ptr<Impl> i_;
+    struct Impl; std::unique_ptr<Impl> i_; mutable View vw_;                 // vw_: ultima camara de la nave, para aparecer del lado que se mira
 };
 
 } // namespace ig

@@ -6,9 +6,7 @@ namespace ig {
 
 struct GroundProp { const PartDef* def = nullptr; double D = 0, L = 0, D2 = 0; dvec3 pos; dquat rot; Paint paint; BodyId body = EARTH; };   // equipo de tierra fijo (marco del cuerpo)
 struct LaunchSite { BodyId body = EARTH; double lat = 0, lon = 0, alt = NAN, yaw = 0; double tilt = 0, tiltDir = 0; };                // alt: altura donde apoya (NAN = el suelo); tilt: inclinacion de la guia
-// Boca de acople: lugar, direccion hacia afuera y referencia de giro en ejes del vehiculo.
-struct Port { int part = -1; dvec3 p, d, up; double D = 0; bool busy = false; };
-std::vector<Port> ports(const Vessel& v);
+inline std::vector<Port> ports(const Vessel& v) { return v.bocas; }                               // bocas de acople, libres y ocupadas
 struct Fragment { dvec3 pos, vel; double mass = 0, size = 0; };
 
 class World : NoCopy {
@@ -28,8 +26,12 @@ public:
     bool dock(u32 a, int portA, u32 b, int portB); u32 undock(Vessel& v, int port);              // port: indice de la pieza; undock devuelve el id de la nave que se suelta (0 si no se puede)
     double transfer(Vessel& v, int from, int to, double kg);                                      // trasvase de propelente entre dos tanques del mismo vehiculo; devuelve lo que paso
     Json save() const; bool load(const Json& j, std::string* err = nullptr);                      // universo completo: hora, clima, naves con su estado, equipo de tierra
+    void jump(double t2);                                                                         // salta de una vez a otra hora (t2 > t): en orbita sigue su trayectoria, posada queda quieta; lo que iba cayendo por el aire se pierde (evento Info)
+    bool toggle(Vessel& v, int part);                                                             // acciona una pieza segun su estado: motor, paracaidas, separador, patas, paneles, boca... Falso si no hizo nada
+    int state(const Vessel& v, int part, std::string* es = nullptr, std::string* en = nullptr) const;   // frase corta de estado; 0 apagado, 1 activo, 2 roto
 private:
     u32 next_ = 1; double acc_ = 0; void settle(Vessel& v, Env& e, std::vector<std::unique_ptr<Vessel>>& born); void separate(Vessel& v, int k, Env& e, std::vector<std::unique_ptr<Vessel>>& born); void remove(Vessel& v, int k, Env& e, bool boom, std::vector<std::unique_ptr<Vessel>>& born); void cut(Vessel& v, int k, std::vector<std::unique_ptr<Vessel>>& born, double dv = 0); void collide(Vessel& a, Vessel& b, double h); void rails(Vessel& v, double dt); void soi(Vessel& v); void prune();
+    struct Soft { u32 a = 0, b = 0; int ua = 0, ub = 0; double t0 = 0; }; std::vector<Soft> soft_; std::unordered_map<u64, double> nocap_; void capture(double h); void letGo(size_t i); void park(Vessel& v, const Env& e);   // enganches cerrandose y pares recien soltados que no se vuelven a agarrar hasta alejarse
     struct Blast { BodyId b; dvec3 p; double tnt; u32 src; double at; }; std::vector<Blast> pend_; std::unordered_map<u64, double> apart_;
 };
 

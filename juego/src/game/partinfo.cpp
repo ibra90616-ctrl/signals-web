@@ -92,7 +92,7 @@ void partRows(const PartDef& d, double D, double L, double D2, const PartCfg& c,
     case PT::Rcs: { double k = sqr(D / d.d[2]); add(T("Empuje por tobera", "Thrust per nozzle"), forceStr(x["F"].num() * 1000 * k)); add(T("Toberas", "Nozzles"), std::to_string(x["tob"].i(1))); add(T("Impulso específico", "Specific impulse"), strf("%.0f s", x["isp"].num())); int q = propId(x["prop"].str()); if (q >= 0) add(T("Propelente", "Propellant"), T(propInfo(q).name[0], propInfo(q).name[1])); break; }
     case PT::Battery: add(T("Energía", "Energy"), strf("%.1f kWh", x["kwh"].num(x["bat"].num()) * std::pow(D / d.d[2], 3))); break;
     case PT::Panel: if (x["efi"].num() > 0) add(T("Eficiencia", "Efficiency"), strf("%.0f %%", x["efi"].num() * 100)); break;
-    case PT::Generator: add(T("Potencia", "Power"), kwStr(x["kw"].num(x["w"].num() / 1000))); break;
+    case PT::Generator: add(T("Potencia", "Power"), kwStr(x["kw"].num(x["w"].num() / 1000) * (d.m > 0 ? partMassScaled(d, D, L) / d.m : 1))); break;
     case PT::Decoupler: add(T("Velocidad de separación", "Separation speed"), strf("%.1f m/s", x["dv"].num())); break;
     case PT::Capsule: add(T("Tripulantes", "Crew"), std::to_string(x["trip"].i())); if (x["dias"].num() > 0) add(T("Autonomía", "Endurance"), strf(T("%.0f días", "%.0f days"), x["dias"].num())); break;
     case PT::Leg: add(T("Carga por pata", "Load per leg"), massStr(x["carga"].num())); add(T("Recorrido", "Stroke"), sizeStr(x["carrera"].num(.3))); break;

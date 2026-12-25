@@ -6,7 +6,7 @@ static const dvec3 ZZ(0, 0, 1);
 static double P0(double tnt, double d) { double Z = maxv(.15, d / std::cbrt(maxv(tnt, 1e-6))); return (84 / Z + 270 / (Z * Z) + 700 / (Z * Z * Z)) * 1000; }   // sobrepresion (Pa) a distancia d
 Vessel* World::add(Vessel&& v) { vessels.push_back(std::make_unique<Vessel>(std::move(v))); auto* p = vessels.back().get(); p->id = next_++; return p; }
 Vessel* World::find(u32 id) { for (auto& v : vessels) if (v->id == id) return v.get(); return nullptr; }
-void World::clear() { vessels.clear(); events.clear(); props.clear(); pend_.clear(); apart_.clear(); boxes.clear(); focus = 0; warp = 1; acc_ = 0; }
+void World::clear() { vessels.clear(); events.clear(); props.clear(); pend_.clear(); apart_.clear(); soft_.clear(); nocap_.clear(); boxes.clear(); focus = 0; warp = 1; acc_ = 0; }
 
 Env World::env(const Vessel& v, double tt) const {
     Env e; e.t = tt; e.rot = bodyRot(v.body, tt); e.om = bodyOmega(v.body, tt); e.wx = wx; e.boxes = v.body == boxBody && !boxes.empty() ? &boxes : nullptr; e.failures = failures; double d = 0; dvec3 s = sunDirFixed(v.body, tt, &d); e.sun = e.rot * s; e.solar = 1361 * sqr(1.495978707e11 / d); double c = dot(v.r, e.sun), R = body(v.body).radius; if (c < 0 && length2(v.r) - c * c < R * R) e.solar = 0; return e;
@@ -44,7 +44,7 @@ void World::separate(Vessel& v, int k, Env& e, std::vector<std::unique_ptr<Vesse
     if (p.is(PT::Fairing)) { // se abre en dos mitades
         VPart f = p; f.sep = false; f.parent = -1; f.half = true; f.shield = false; f.dry *= .5; int par = p.parent; Vessel base = v; if (par < 0) return; for (auto& c : v.parts) if (c.parent == k) c.parent = par; std::vector<VPart> q; std::vector<int> m(v.parts.size(), -1); for (size_t i = 0; i < v.parts.size(); i++) if ((int)i != k) { m[i] = (int)q.size(); q.push_back(v.parts[i]); } for (auto& c : q) if (c.parent >= 0) c.parent = m[(size_t)c.parent]; v.parts.swap(q); v.rebuild(); v.massProps(true);
         for (int i = 0; i < 2; i++) { Vessel h = base; h.parts.clear(); f.halfId = i; f.ph.com = {(i ? -.55 : .55) * f.D / 2, 0, f.L * .42}; h.parts.push_back(f); h.rebuild(); h.massProps(true); h.name = "Cofia"; h.debris = true; h.held = h.rail = false; h.ctl = Controls(); h.t0 = v.t0; dvec3 x = f.rot * dvec3(i ? -1 : 1, 0, 0); h.v += h.q * (x * 2.6); h.w += f.rot * dvec3(0, i ? -.22 : .22, 0); auto o = std::make_unique<Vessel>(std::move(h)); o->id = next_++; apart_[((u64)minv(o->id, v.id) << 32) | maxv(o->id, v.id)] = t + 6; born.push_back(std::move(o)); } return; }
-    if (p.def->x["radial"].b()) { for (int g = 0; g < 8; g++) { int c = -1; for (size_t i = 0; i < v.parts.size(); i++) if (v.parts[i].parent >= 0 && v.parts[(size_t)v.parts[i].parent].uid == p.uid) c = (int)i; if (c < 0) break; int uid = p.uid; cut(v, c, born, dv); k = -1; for (size_t i = 0; i < v.parts.size(); i++) if (v.parts[i].uid == uid) k = (int)i; if (k < 0) break; } return; }
+    if (p.is(PT::Decoupler)) p.dead = true; if (p.def->x["radial"].b()) { const int uid = p.uid; for (int g = 0; g < 8 && k >= 0; g++) { auto j = v.sepJoints(k); if (j.empty()) break; cut(v, j[0], born, dv); k = -1; for (size_t i = 0; i < v.parts.size(); i++) if (v.parts[i].uid == uid) k = (int)i; } return; }
     auto j = v.sepJoints(k); if (!j.empty()) cut(v, j[0], born, dv);
 }
 void World::remove(Vessel& v, int k, Env& e, bool boom, std::vector<std::unique_ptr<Vessel>>& born) {
@@ -93,18 +93,12 @@ void World::advance(double dt) {
     for (int s = 0; s < n; s++) {
         double t1 = t + H; std::vector<std::unique_ptr<Vessel>> born; for (size_t i = 0; i < vessels.size(); i++) { Vessel& v = *vessels[i]; if (v.parts.empty()) continue; double tt = t; int guard = 0; Env e = env(v, tt); e.ev = &events; double left = H; while (left > 1e-9 && !v.parts.empty() && guard++ < 400) { double h = minv(left, v.stepSize()); if (left - h < h * .25) h = left; tt += h; left -= h; e.t = tt; e.rot = bodyRot(v.body, tt); v.step(e, h); bool sep = !v.cuts.empty() || !v.booms.empty() || !v.crushed.empty(); if (!sep) for (auto& p : v.parts) if (p.sep) { sep = true; break; } if (sep) { size_t b0 = born.size(); double tk = t; t = tt; settle(v, e, born); t = tk; for (size_t k = b0; k < born.size(); k++) if (left > 1e-9 && !born[k]->parts.empty()) born[k]->tRest = -left; } } }
         t = t1; for (auto& b : born) if (!b->parts.empty()) vessels.push_back(std::move(b)); if (vessels.size() > 1) for (size_t i = 0; i < vessels.size(); i++) for (size_t j = i + 1; j < vessels.size(); j++) { Vessel &a = *vessels[i], &b = *vessels[j]; if (a.body != b.body || a.parts.empty() || b.parts.empty() || (a.rest && b.rest) || length(a.r - b.r) > a.radius + b.radius) continue; if (apart_.count(((u64)minv(a.id, b.id) << 32) | maxv(a.id, b.id))) continue; collide(a, b, H); }
-        std::vector<Blast> now; for (size_t i = 0; i < pend_.size();) if (pend_[i].at <= t) { now.push_back(pend_[i]); pend_.erase(pend_.begin() + (long)i); } else i++; for (auto& b : now) blast(b.b, b.p, b.tnt, b.src); for (auto& v : vessels) soi(*v); prune();
+        std::vector<Blast> now; for (size_t i = 0; i < pend_.size();) if (pend_[i].at <= t) { now.push_back(pend_[i]); pend_.erase(pend_.begin() + (long)i); } else i++; for (auto& b : now) blast(b.b, b.p, b.tnt, b.src); capture(H); for (auto& v : vessels) soi(*v); prune();
     }
 }
 void World::update(double real) {
     if (paused) return; real = minv(real, .1); Vessel* f = active(); if (f) warp = minv(warp, maxWarp(*f)); if (warp <= 4) { advance(real * warp); return; }
     double left = real * warp; while (left > 1e-9) { double dt = minv(left, warp > 1e4 ? 600. : warp > 500 ? 30. : 2.); if (f && f->body != SUN && !f->rest && !f->held && !f->rail) { const Body& B = body(f->body); if (B.atmTop > 0) { double x = timeToRadius(B.mu, f->r, f->v, B.radius + B.atmTop, false); if (std::isfinite(x) && x < dt) { dt = maxv(x, .02); warp = 1; left = dt; } } } t += dt; for (auto& v : vessels) { if (railsOk(*v)) { rails(*v, dt); soi(*v); } else if (dt < 5) { Env e = env(*v, t); e.ev = &events; int n = (int)std::ceil(dt / .04); for (int i = 0; i < n && !v->parts.empty(); i++) { e.t = t - dt + dt * (i + 1) / n; e.rot = bodyRot(v->body, e.t); v->step(e, dt / n); } v->cuts.clear(); v->why.clear(); } else v->parts.clear(); } prune(); left -= dt; f = active(); if (f && !railsOk(*f)) { warp = minv(warp, 4.); break; } }
 }
-
-// (provisorio) se reemplazan en el hito de acople y guardado
-std::vector<Port> ports(const Vessel&) { return {}; }
-bool World::dock(u32, int, u32, int) { return false; }
-u32 World::undock(Vessel&, int) { return 0; }
-double World::transfer(Vessel&, int, int, double) { return 0; }
 
 } // namespace ig

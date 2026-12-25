@@ -1,0 +1,21 @@
+// Ignis — personas articuladas: esqueleto simple de piezas rigidas (modelos de Blender) y poses calculadas al vuelo.
+#pragma once
+#include "gfx/render.h"
+
+namespace ig {
+
+// Angulos en radianes. i = 0 izquierda, 1 derecha. Positivo = hacia adelante (+Y de la persona); en rodilla, hacia atras. ab: hacia afuera.
+struct PersonPose {
+    double lean = 0, side = 0, twist = 0, headYaw = 0, headPitch = 0, hip[2]{}, hipAb[2]{}, knee[2]{}, ankle[2]{}, arm[2]{}, armAb[2]{.09, .09}, elbow[2]{.18, .18}, wrist[2]{}, rise = NAN;   // rise: altura de la cadera; NAN = apoyar el pie mas bajo
+    static PersonPose mix(const PersonPose& a, const PersonPose& b, double k);
+};
+PersonPose poseStand(double t);                                                     // quieto, respirando
+PersonPose poseWalk(double phase, double speed, double g, bool suit);               // phase: 0..1 = dos pasos
+PersonPose poseJump(double vz);
+PersonPose poseFloat(double t, const dvec3& push);                                  // sin peso; push: hacia donde empuja la mochila
+PersonPose poseSit();
+double stepLength(double speed, double g);
+double personHeight(const char* model);                                             // altura de los ojos sobre el piso (0 si falta el modelo)
+bool drawPerson(Renderer& R, const char* model, const dvec3& feet, const dquat& q, const PersonPose& s, u64 key, bool head = true, float wear = .35f);   // ejes de la persona: +Y adelante, +X derecha, +Z arriba
+
+} // namespace ig

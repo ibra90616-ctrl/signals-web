@@ -25,7 +25,7 @@ struct Contact { int part = 0; dvec3 lp; u8 kind = 0; bool on = false; dvec3 anc
 struct Thruster { int part = 0; dvec3 p, d; double F = 0, isp = 1; int prop = P_NONE; double on = 0; int noz = 0; dvec3 a, b; double n2 = 0; };        // d: sentido de la fuerza, ejes del vehiculo; a, b, n2: uso interno del reparto
 
 // Datos del catalogo que se usan en cada paso, ya convertidos y escalados al tamano de la pieza.
-struct PartK { double movil = 0, torque = 0, hmax = 0, kw = 0, vmax = 0; };   // kw, vmax: ruedas de suelo, potencia por rueda y velocidad maxima
+struct PartK { double movil = 0, torque = 0, hmax = 0, kw = 0, vmax = 0; double w = 0, wide = 0, efi = 0, kgkwh = 0, F1 = 0; bool abre = false; };   // kw, vmax: ruedas de suelo, potencia por rueda y velocidad maxima; w: consumo o generacion (kW) ya escalado; wide, efi, abre: paneles, superficie desplegada, rendimiento y si se despliega; kgkwh: celdas, propelente por kWh
 
 struct VPart {
     const PartDef* def = nullptr; PartPhys ph; PartCfg cfg; Paint paint; int uid = 0, parent = -1, stage = 0, sym = 0; u16 groups = 0; Attach at; dvec3 pos; dquat rot; double D = 0, L = 0, D2 = 0; Geo g; int target = -1; dvec3 tpos;
@@ -35,10 +35,16 @@ struct VPart {
     double dep = 0, want = 0, hold = 0; dvec3 cdir; bool armed = false, torn = false;     // despliegue: patas, paneles, paracaidas...
     double defl = 0; dvec3 hw; dvec2 tgt; PartK k;                                         // aletas moviles; momento de ruedas de reaccion; mando pedido (-1..1)
     dvec3 F, M;                                                                           // fuerza y momento externos de este paso (respecto del com propio), ejes del vehiculo
+    bool flip = false, onSide = false, off = false, stby = false;                         // flip: tras un acople el arbol se recorre al reves y 'at' dice como se engancha el PADRE en esta pieza; onSide: cuelga del costado de otra; off: apagada a mano; stby: motor en espera mientras la nave esta acoplada a otra que manda
+    int ownNode() const { return flip ? at.pn : at.cn; } int parNode() const { return flip ? at.cn : at.pn; }   // nudo propio y nudo del padre de la union, sin importar el sentido
     double Ja = 0, Jm = 0, Jt = 0, JaU = 0, JaL = 0; int Ju = -1; dvec3 Jp, Jn; bool jside = false;                      // union con el padre: resistencia, lugar y normal hacia afuera del padre; Ju, JaU, JaL: pieza de arriba y compresion que aguanta cada lado
     bool is(PT t) const { return def->type == t; } double propMass() const { return ox + fu; }
-    dvec3 at3(const dvec3& l) const { return pos + rot * l; }
+    dvec3 at3(const dvec3& l) const { return pos + rot * l; } void specs();
 };
+
+// Boca de acople: lugar, direccion hacia afuera y referencia de giro en ejes del vehiculo. busy: tiene algo enganchado (other: que pieza).
+struct Port { int part = -1; dvec3 p, d, up; double D = 0; bool busy = false; int node = 1, other = -1; };
+struct Liga { int a = 0, b = 0; std::string na, nb; u32 ia = 0, ib = 0; double ta = -1, tb = -1; dquat ra, rb; };   // acople hecho: uid de las dos bocas, y nombre, identidad, hora de despegue y giro de la boca en los ejes de cada nave antes de unirse
 
 enum class Sas : u8 { Off, Hold, Prograde, Retrograde, Normal, AntiNormal, RadialOut, RadialIn, Target, AntiTarget, Node, Direction };
 struct Controls { dvec3 rot, trans; double thr = 0; bool rcs = false, gear = false, brakes = false, lights = false, panels = false; Sas sas = Sas::Off; dvec3 dir; dquat att; double rollTo = NAN; bool abort = false; double maxRate = 0; double drive = 0, steer = 0; };   // drive, steer: rovers, -1..1
@@ -66,6 +72,9 @@ public:
 
     static Vessel fromCraft(const Craft& c);
     void rebuild();                                          // tras cambiar el arbol: grupos de combustible, geometria, contactos
+    std::vector<Port> bocas; std::vector<Liga> ligas; bool capt = false;                   // capt: otra nave la tiene agarrada por la boca y no maniobra hasta que cierre el enganche
+    void reframe(const dquat& X);                            // cambia los ejes del vehiculo (X lleva los viejos a los nuevos) sin mover nada
+    void compactStages();                                    // renumera las etapas sin huecos, conservando el orden y cuales ya se usaron
     void massProps(bool keepOrigin = true);
     double stepSize() const;                                 // paso de integracion que necesita ahora
     void step(Env& e, double h);
@@ -85,9 +94,10 @@ public:
     dvec3 nodeDir;
     double maxThrust(double pa) const; double curThrust = 0; dvec3 acc, alp; dvec3 lastU, trim, mctl; double wAero = 0, settle = 1, tRest = 0, minGap = 1e9; int nStep = 0; double loadK = 1; dvec3 aFelt, aInst;   // aFelt: aceleracion sentida, ejes del vehiculo; aInst: lo que marca el acelerometro (filtro de 30 ms)
     double cpZ = 0; // centro de presion instantaneo (z del vehiculo)
+    Ground gc; double gcT = -1; dvec3 gcD; u8 mandos = 0;  // suelo recordado bajo la nave; mandos: posicion anterior de patas, frenos, luces y paneles
     std::vector<Effector> eff; double groundR = 0, groundT = -1e9; dvec3 groundN; double sleepT = 0, flatT = 0; int nTouch = 0; double thrW = 0;
 private:
-    void geometry(); void waterStep(Env& e, double pa, double h); void ignite(VPart& p, Env& e); void engines(Env& e, const AirState& a, double h); void aero(Env& e, const AirState& a, const dvec3& u, double h); void heatStep(Env& e, const AirState& a, const dvec3& u, double h);
+    void geometry(); void reach(); void findPorts(); void plant(Env& e, double h, double& kwh); void waterStep(Env& e, double pa, double h); void ignite(VPart& p, Env& e); void engines(Env& e, const AirState& a, double h); void aero(Env& e, const AirState& a, const dvec3& u, double h); void heatStep(Env& e, const AirState& a, const dvec3& u, double h);
     void control(Env& e, double h); void contacts(Env& e, double h); void loads(Env& e, double h); void chutes(Env& e, const AirState& a, const dvec3& u, double h); void deploys(Env& e, double h); void emit(Env& e, Ev t, int part, double size = 0, const std::string& s = "");
     friend class World;
 };
