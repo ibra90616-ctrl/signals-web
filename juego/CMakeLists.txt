@@ -38,6 +38,8 @@ target_link_libraries(delpatioamarte PRIVATE ignis_motor)
 # Capturas de escenas de prueba (revision visual)
 add_executable(vistas EXCLUDE_FROM_ALL src/tools/vistas.cpp)
 target_link_libraries(vistas PRIVATE ignis_motor)
+add_executable(efectos EXCLUDE_FROM_ALL src/tools/efectos.cpp)
+target_link_libraries(efectos PRIVATE ignis_motor)
 # Sonidos, temas y escenas a WAV sin placa de sonido, con mediciones
 add_executable(sonidos EXCLUDE_FROM_ALL src/tools/sonidos.cpp)
 target_link_libraries(sonidos PRIVATE ignis_motor)

@@ -9,7 +9,7 @@ struct SiteDef {
     std::string id, name[2]; double r1 = 100, r2 = 250; dvec3 stand, pit; double pitYaw = 0;   // stand: donde apoya el cohete; pit: boca de la trinchera y rumbo de salida
     std::vector<SitePiece> pieces; std::vector<dvec3> people;                               // people: x, y y rumbo (radianes) donde se para la gente a mirar
     std::vector<SiteSoil> soil; std::vector<vec4> bare;                                     // bare: rectangulos x0,y0,x1,y1 donde no crece nada
-    bool load(const std::string& id);
+    bool load(const std::string& id, const std::string& ground = "");                       // ground: suelo propio del lugar alrededor de un sitio que se usa en varios lados ("pasto")
 };
 // Marco de un lugar sobre un planeta (ejes X este, Y norte, Z arriba, girados 'yaw').
 struct SiteFrame { dvec3 o; dmat3 B; dquat q; dvec3 at(const dvec3& p) const { return o + B * p; } };

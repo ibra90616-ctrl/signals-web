@@ -15,7 +15,7 @@ public:
     bool camera(View& v, const dquat& bodyRot) const;                      // primera o tercera persona, en el marco fijo del cuerpo
     void draw(Renderer& R, const dquat& bodyRot);                          // la persona y lo que lleva
     void ui();                                                             // visor, aire, propelente de la mochila, ayudas
-    BodyId body() const; dvec3 fixedPos() const; dvec3 fixedVel() const;   // para el sonido y el terreno
+    BodyId body() const; bool suited() const; dvec3 fixedPos() const; dvec3 fixedVel() const;   // para el sonido y el terreno
     u32 boarded = 0;                                                       // id de la nave a la que acaba de subir (lo lee y borra la escena de vuelo)
 private:
     struct Impl; std::unique_ptr<Impl> i_; mutable View vw_;                 // vw_: ultima camara de la nave, para aparecer del lado que se mira

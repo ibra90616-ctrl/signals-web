@@ -41,7 +41,8 @@ def modelo(a):
             r = []
             for _ in range(2): c, = struct.unpack_from('<I', b, p); r.append(b[p + 4:p + 4 + c]); p += 4 + c
             F.append((l, r))
-        n = len(F); v0 = F[0][0]['v']; q = [0] if v0 < N['cerca'] or n == 1 else [n - 1] if v0 > N['lejos'] else [0, n - 1]; m['lod'] = []
+        n = len(F); v0 = F[0][0]['v']; f = n - 2 if n > 2 and F[-1][0]['v'] < .25 * F[-2][0]['v'] else n - 1; m['lod'] = []   # si el nivel lejano es demasiado tosco (las torres de luz pierden los reflectores) queda el del medio
+        q = list(range(n)) if n > 3 else [0] if v0 < N['cerca'] or n == 1 else [f] if v0 > N['lejos'] else [0, f]   # cuatro niveles: plantas y rocas, que se dibujan de a miles y necesitan los livianos
         for k in q:
             l, (vb, ib) = F[k]; V = abrir(vb, l['v'], 36).reshape(-1).view(VERT).copy(); I = abrir(ib, l['i'], 4).reshape(-1).view('<u4').copy(); ex = [V]; ix = [I]
             if k and dec.any():   # los letreros que el nivel lejano perdio se traen del nivel fino: si no, desaparecen al alejarse

@@ -45,7 +45,7 @@ P("tubo_carton", "Tubo de cartón", "Cardboard tube", A, "tubo", 1, [.013, .11, 
 P("ojiva_plastica", "Ojiva de plástico", "Plastic ogive", A, "nariz", 1, [.013, .11, .025], [.02, .5, .10], 0, 2, 360, 12, forma="ojiva", pared=.0012, mat="plastico")
 P("cono_balsa", "Cono de balsa", "Balsa cone", A, "nariz", 1, [.013, .11, .025], [.02, .4, .075], 0, 2, 480, 9, forma="cono", mat="balsa", solido=1)
 P("nariz_eliptica", "Nariz elíptica", "Elliptical nose", A, "nariz", 1, [.013, .11, .025], [.015, .3, .045], 0, 2, 360, 12, forma="elipse", pared=.0012, mat="plastico")
-P("reduccion_modelo", "Reducción", "Transition", A, "adaptador", 1, [.013, .11, .034], [.015, .2, .045], 0, 1, 480, 8, d2=.025, mat="balsa", pared=.002)
+P("reduccion_modelo", "Reducción", "Transition", A, "adaptador", 1, [.013, .2, .034], [.015, .3, .045], 0, 1, 480, 8, d2=.025, mat="balsa", pared=.002)
 P("acople_modelo", "Acople de tubos", "Tube coupler", A, "estructura", 1, [.013, .11, .025], [.01, .1, .02], .003, 0, 480, 10, mat="carton")
 P("aleta_balsa", "Aleta de balsa", "Balsa fin", A, "aleta", 1, [.02, .2, .05], [.02, .25, .06], .0025, 0, 480, 6, rad=1, mat="balsa", esp=.0024, punta=.55, flecha=.6)
 P("aleta_plastica", "Aleta de plástico", "Plastic fin", A, "aleta", 1, [.02, .2, .045], [.02, .25, .055], .003, 1, 360, 11, rad=1, mat="plastico", esp=.0016, punta=.35, flecha=.9, perfil=1)

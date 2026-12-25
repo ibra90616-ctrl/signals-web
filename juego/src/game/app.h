@@ -23,7 +23,7 @@ struct Settings {
 struct Scene { virtual ~Scene() {} virtual void enter() {} virtual void leave() {} virtual void update(double dt) = 0; virtual void frame(FrameDesc& f) = 0; virtual void ui() = 0; virtual void back() {} };   // frame: camara y todo lo que se dibuja; back: tecla Escape
 
 // Lugares donde se puede empezar un vuelo (datos/lugares.json).
-struct Place { std::string id, name[2], desc[2], site; BodyId body = EARTH; double lat = 0, lon = 0, yaw = 0, alt = 0, inc = 0; int level = 0; double maxL = 0, maxD = 0; bool orbit = false; std::string near; int mode = 0; };   // maxL y maxD: lo que entra; near: nave de catalogo que ya esta ahi
+struct Place { std::string id, name[2], desc[2], site, ground; BodyId body = EARTH; double lat = 0, lon = 0, yaw = 0, alt = 0, inc = 0; int level = 0; double maxL = 0, maxD = 0; bool orbit = false; std::string near; int mode = 0; };   // maxL y maxD: lo que entra; near: nave de catalogo que ya esta ahi
 // Cohetes guardados y de catalogo.
 struct CraftFile { std::string path, name, note[2]; bool stock = false; double mass = 0, len = 0, width = 0; int parts = 0, level = 0; Craft craft; int cell = -1; };
 
@@ -41,7 +41,7 @@ public:
     std::vector<CraftFile>& crafts(bool reload = false); bool saveCraft(const Craft& c, std::string* err = nullptr); void deleteCraft(const std::string& path); void craftThumb(CraftFile& c); Texture craftAtlas, partAtlas; vec4 cellUv(int cell, int n) const; int partCell(const PartDef& d); void thumbsPump(double budgetMs); Texture faceAtlas; int faceCell(const std::string& model, double size = 1);   // faceCell: retrato de una persona, -1 si falta el modelo
     // partidas
     bool saveWorld(const std::string& file); bool loadWorld(const std::string& file); std::vector<std::pair<std::string, std::string>> saves() const; Json extra = Json::object();   // extra: progreso de la historia
-    double hud = 1; bool hideUi = false; int shots = 0; std::string shotPath; bool test = false; double clock = 0;
+    double hud = 1; bool hideUi = false, pauseReq = false; int shots = 0; std::string shotPath; bool test = false; double clock = 0;
     void sound(Snd s, float vol = 1, float pitch = 1) { Audio::get().play(s, vol, pitch); }
 private:
     bool boot(int argc, char** argv); void loading(float k, const std::string& what); void loop(); void overlay(); bool script(double& dt); void parseKeys();

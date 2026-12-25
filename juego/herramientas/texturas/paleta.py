@@ -149,6 +149,7 @@ luz_fria liso e6f1ff 1 1 0 0 emisivo {"emision":60}
 luz_calida liso ffd29a 1 1 0 0 emisivo {"emision":30}
 pantalla liso 5fc6ff 1 1 0 0 emisivo {"emision":2.5}
 rejilla rejilla ffffff 1.2 1 1 1 recorte,doble
+malla_naranja rejilla ff7a34 1.6 1 0 .8 recorte,doble {"brillo":2.6}
 calco liso ffffff 1 1.1 0 0 calco
 chapa_diamante chapa_diamante b8bcc0 1 1.4 1 1
 chapa_blanca chapa_corrugada eceef0 2 1.2 0 1 pintura
@@ -216,6 +217,8 @@ roca_venus roca_basalto 82796e 1.6 1 0 1
 roca_mercurio roca_basalto 7c7670 1.6 1 0 1
 regolito regolito ffffff 3 1 0 1
 regolito_sinter regolito 8c8780 1.5 .8 0 .5
+regolito_huella regolito b0aca6 2 1 0 1
+marte_huella marte_suelo c8b4a8 2 1 0 1
 marte_suelo marte_suelo ffffff 3 1 0 1
 marte_hormigon hormigon c98f68 4 1.1 0 1
 arena arena ffffff 2 1.1 0 1

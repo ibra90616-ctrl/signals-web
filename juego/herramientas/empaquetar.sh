@@ -17,6 +17,24 @@ while [ $# -gt 0 ]; do case "$1" in windows|linux|todo) OBJ="$1";; --compacto) C
 di() { printf '\n== %s\n' "$*"; }
 mkdir -p "$B" "$D"
 
+avisar() {   # lo que falta y NO impide armar el paquete: se dice al empezar y al terminar
+  python3 - "$DATOS" "$R" <<'FIN' || true
+import glob, json, os, sys
+d, r = sys.argv[1:]; A = []; leer = lambda p: open(p, encoding='utf8', errors='replace').read() if os.path.isfile(p) else ''
+if not glob.glob(os.path.join(d, 'naves', '**', '*.json'), recursive=True): A.append('datos/naves no tiene ninguna nave: el juego sale sin cohetes de serie ni estacion para visitar')
+try:
+    q = json.loads(leer(os.path.join(d, 'piezas.json'))); q = q.get('piezas', q) if isinstance(q, dict) else q
+    if not any(str(x.get('id', '')).startswith('est_') for x in q): A.append('piezas.json no tiene piezas de la estacion internacional (est_*)')
+except Exception as e: A.append(f'no pude leer datos/piezas.json ({e})')
+for f, g in (('creditos.txt', 'pantalla-es.txt'), ('creditos_en.txt', 'pantalla-en.txt')):
+    if not leer(os.path.join(d, f)).strip(): A.append(f'falta datos/{f}: la pantalla de creditos queda sin las atribuciones obligatorias (el texto esta listo en creditos/{g})')
+if 'herramientas/plataforma.cmake' not in leer(os.path.join(r, 'CMakeLists.txt')): A.append('CMakeLists.txt no incluye herramientas/plataforma.cmake: el .exe sale sin icono, sin version y sin manifiesto')
+if 'Steam::get().init' not in leer(os.path.join(r, 'src/game/app.cpp')): A.append('app.cpp no llama a Steam::init: el juego sale sin logros')
+print('\n'.join('AVISO: ' + a for a in A))
+FIN
+}
+AVISOS="$(avisar)"; [ -z "$AVISOS" ] || printf '%s\n' "$AVISOS"
+
 compilar() {   # $1 = windows | linux  ->  deja el ejecutable sin simbolos en $B/paquete/$1 y los simbolos en dist/simbolos
   local o="$1" c="$B/final-$1" sdl="${SDL_RAIZ:-$B/sdl}" cruz=(); di "Compilando $o, version $VER"
   if [ "$o" = windows ]; then command -v x86_64-w64-mingw32-g++-posix > /dev/null || { echo "Falta MinGW: sudo apt install g++-mingw-w64-x86-64-posix"; exit 1; }; cruz=("-DCMAKE_TOOLCHAIN_FILE=$R/herramientas/mingw64.cmake"); S=x86_64-w64-mingw32
@@ -103,3 +121,4 @@ for o in "${L[@]}"; do
   [ "$PROBAR" = 1 ] && probar "$o" "$S"; rm -rf "$B/paquete/$o-completo" "$B/paquete/$o-compacto"
 done
 [ "$APP" != 0 ] || { di "Listo"; cd "$D"; ls DelPatioAMarte-* | while read -r f; do printf '%s  %s bytes  %s\n' "$(sha256sum "$f" | cut -c1-64)" "$(stat -c %s "$f")" "$f"; done | tee sumas.txt; }
+[ -z "$AVISOS" ] || printf '\nEl paquete se armo igual, pero:\n%s\n' "$AVISOS"

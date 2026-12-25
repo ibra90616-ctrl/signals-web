@@ -1,5 +1,6 @@
 #include "plat/steam.h"
 #include "plat/steam_abi.h"
+#include "sim/feats.h"
 #include <ctime>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -67,7 +68,8 @@ bool Steam::load(const std::string& dir) {
 bool Steam::restartIfNeeded(const std::string& dir) { return IG_STEAM_APPID != 0 && !devApp(dir) && load(dir) && a_->SteamAPI_RestartAppIfNecessary(IG_STEAM_APPID); }
 
 bool Steam::init(const std::string& dir) {
-    final_ = IG_FINAL; loadList(); fs::makeDirs(workshopDir()); app_ = devApp(dir); if (app_) { setVar("SteamAppId", strf("%u", app_)); setVar("SteamGameId", strf("%u", app_)); } else app_ = IG_STEAM_APPID;
+    final_ = IG_FINAL; loadList(); { Feats& F = Feats::get(); F.unlock = [](const char* i) { Steam::get().unlock(i); }; F.add = [](const char* i, double v) { Steam::get().add(i, v); }; F.best = [](const char* i, double v) { Steam::get().best(i, v); }; F.open(fs::userDir() + "hazanas.json"); }   // con o sin Steam
+    fs::makeDirs(workshopDir()); app_ = devApp(dir); if (app_) { setVar("SteamAppId", strf("%u", app_)); setVar("SteamGameId", strf("%u", app_)); } else app_ = IG_STEAM_APPID;
     if (!app_) { why_ = "version sin Steam"; LOGI("Steam: no (%s)", why_.c_str()); return false; } if (!load(dir)) { LOGI("Steam: no (%s)", why_.c_str()); return false; }
     char err[1024] = {}; int r = a_->SteamAPI_InitFlat(&err); err[1023] = 0; if (r) { why_ = r == 2 ? "Steam no esta abierto" : r == 3 ? "el programa de Steam es viejo" : "Steam no acepto la conexion"; LOGI("Steam: no (%s) %s", why_.c_str(), err); return false; }
     a_->SteamAPI_ManualDispatch_Init(); a_->pipe = a_->SteamAPI_GetHSteamPipe(); auto I = [](void* (*f)()) { return f ? f() : nullptr; };
@@ -76,7 +78,7 @@ bool Steam::init(const std::string& dir) {
     if (a_->ss) SS(HookScreenshots, true); pull(); refreshItems(); LOGI("Steam: conectado, aplicacion %u, compilacion %d, idioma %s%s", app_, a_->ap ? AP(GetAppBuildId) : 0, l.c_str(), deck_ ? ", Steam Deck" : ""); return true;
 }
 void Steam::shutdown() {
-    if (dirty_) saveLocal(); if (!on_) return; if (store_) store(); if (a_->fr) FR(ClearRichPresence); if (kb_ && a_->ut) UT(DismissFloatingGamepadTextInput); on_ = false; a_->SteamAPI_Shutdown();   // la biblioteca queda cargada a proposito: puede tener hilos propios
+    Feats::get().close(); if (dirty_) saveLocal(); if (!on_) return; if (store_) store(); if (a_->fr) FR(ClearRichPresence); if (kb_ && a_->ut) UT(DismissFloatingGamepadTextInput); on_ = false; a_->SteamAPI_Shutdown();   // la biblioteca queda cargada a proposito: puede tener hilos propios
 }
 void Steam::update() {
     double t = nowSeconds(); if (dirty_ && t - tLocal_ > 20) saveLocal(); if (!on_) return; pump(); if (!on_) return;

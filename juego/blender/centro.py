@@ -1223,7 +1223,7 @@ def valla(M):
         M.tubo([(-1.5, 0, H - .06), (0, 0, H - .066), (1.5, 0, H - .06)], .02, g, 6, tapas=False); M.barra((-1.5, 0, .1), (1.5, 0, .1), .006, "oxidado", 4)
     # malla en rombos: la rejilla girada 45 grados, con una panza suave
     k = math.sqrt(.5) * 1.0; X = np.linspace(-1.5, 1.5, 7 if M.q == 0 else 2); Zs = (.06, .7, 1.4, H - .06) if M.q == 0 else (.06, H - .06); f = lambda x, z: -.022 * math.cos(x * math.pi / 3) * math.sin(z * 1.2) * (1 if M.q == 0 else 0) - .012
-    for i in range(len(X) - 1):
+    for i in range(len(X) - 1 if M.q < 2 else 0):   # de lejos la malla se ve como una pared negra: quedan los postes, los canos y las puas
         for j in range(len(Zs) - 1): c = [(X[i], Zs[j]), (X[i + 1], Zs[j]), (X[i + 1], Zs[j + 1]), (X[i], Zs[j + 1])]; M.cuad(*[(x, f(x, z), z) for x, z in c], "rejilla", uv=[((x + z) * k, (z - x) * k) for x, z in c], n=(0, -1, 0))
     for i, t in enumerate((.25, .62, 1.0)):
         y, z = -.32 * t, H + .36 * t; M.tubo([(-1.5, y, z), (-.4, y - .004, z - .02), (.6, y + .004, z - .025), (1.5, y, z)], .0035, "oxidado" if i == 1 else g, 4, tapas=False, bd=0)

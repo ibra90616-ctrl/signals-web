@@ -17,7 +17,7 @@ static double segDist(const dvec3& c, const dvec3& a, const dvec3& b, dvec3& q) 
 
 struct Walker::Impl {
     App& A; World& W; BodyId b = EARTH; bool suit = false, fly = false, first = false, floor = true, lamp = false, metal = false, brake = false, wall = false, nuevo = false; const char* model = "vecino_a";
-    dvec3 p, v; u32 ref = 0; dvec3 r, vr; dquat q, br; double yaw = 0, pitch = -.08, face = 0, camD = 3.4, camS = 3.4, air = AIR, dvLeft = MMU, phase = 0, vis = 0, hop = 0, t = 0, flagT = 0; dvec3 push, wa; PersonPose pose; struct Door { u32 ship = 0; int part = -1; double d = 1e9; } door;
+    dvec3 p, v; u32 ref = 0; dvec3 r, vr; dquat q, br; double tired = 0, breathT = 0; double yaw = 0, pitch = -.08, face = 0, camD = 3.4, camS = 3.4, air = AIR, dvLeft = MMU, phase = 0, vis = 0, hop = 0, t = 0, flagT = 0; dvec3 push, wa; PersonPose pose; struct Door { u32 ship = 0; int part = -1; double d = 1e9; } door;
     Impl(App& a, World& w) : A(a), W(w) {}
     Vessel* ship() { return W.find(ref); }
     double tall() const { double h = personHeight(model); return h > 0 ? h : 1.62; }
@@ -43,7 +43,7 @@ struct Walker::Impl {
         if (floor && (in.pressed[key::Space] || (in.hasPad && in.ppressed[pad::A]))) { vz = suit ? 1.75 : 2.8; floor = false; Audio::get().play(Snd::Jump, .5f); }
         if (!floor) vz -= g * dt; double was = length(p); dvec3 n0 = p + vh * dt; n0 = normalize(n0) * (was + vz * dt); v = vh + up * vz; double h = ground(n0, v); double alt = length(n0) - B.radius; bool f0 = floor;
         if (alt <= h || (floor && alt - h < .42 && vz <= .01)) { double sl = (h - (was - B.radius)); if (!f0 && vz < -1.2) { step(clampv(-vz / 5, .3, 1.)); if (vz < -3) A.plat.rumble(.3f, .2f, 120); } if (sl > .55 + .0 && f0) { n0 = p; v = dvec3(0); h = was - B.radius; } n0 = normalize(n0) * (B.radius + h); v = v - up * dot(v, up); floor = true; } else floor = false;
-        p = n0; double sp = length(v - up * dot(v, up)); if (Story::get().on) Story::get().trk.walked(b, sp * dt); vis += (sp - vis) * (1 - std::exp(-dt * 10)); if (sp > .15) { dvec3 e = tmul(enuBasis(normalize(p)), v); double to = std::atan2(e.x, e.y), d = std::remainder(to - face, TAU); face += clampv(d, -dt * 9, dt * 9); } else if (first) face += clampv(std::remainder(yaw - face, TAU), -dt * 5, dt * 5);
+        p = n0; double sp = length(v - up * dot(v, up)); tired = clampv(tired + (sp > 3.2 ? dt : -dt * 1.4), 0., 12.); if (!suit && tired > 4 && (breathT -= dt) <= 0) { breathT = 3.1; Audio::get().play(Snd::Breath, (float)(.18 + tired * .02)); } if (Story::get().on) Story::get().trk.walked(b, sp * dt); vis += (sp - vis) * (1 - std::exp(-dt * 10)); if (sp > .15) { dvec3 e = tmul(enuBasis(normalize(p)), v); double to = std::atan2(e.x, e.y), d = std::remainder(to - face, TAU); face += clampv(d, -dt * 9, dt * 9); } else if (first) face += clampv(std::remainder(yaw - face, TAU), -dt * 5, dt * 5);
         PersonPose want; hop = 0; if (!floor) want = poseJump(dot(v, normalize(p))); else if (vis > .12) { double sl = stepLength(vis, g), ph0 = phase; phase += vis / (2 * sl) * dt; if (std::floor(ph0 * 2) != std::floor(phase * 2)) step(clampv(.25 + vis * .12, 0., .8)); if (g < 5 && vis > .8) { double T_ = sl / vis, x = std::fmod(phase * 2, 1.); hop = minv(.22, g * T_ * T_ / 8) * 4 * x * (1 - x) * smoothstep(.8, 1.6, vis); } phase = std::fmod(phase, 1.); want = PersonPose::mix(poseStand(t), poseWalk(phase, vis, g, suit), clampv(vis * 1.4, 0., 1.)); } else want = poseStand(t);
         if (vis < .3 && !first) { want.headYaw += clampv(std::remainder(yaw - face, TAU), -1.1, 1.1); want.headPitch += clampv(pitch * .6, -.5, .5); } want.rise = NAN; pose = PersonPose::mix(pose, want, 1 - std::exp(-dt * 14)); pose.rise = NAN;
     }
@@ -77,6 +77,7 @@ struct Walker::Impl {
 
 Walker::Walker(App& a, World& w) : i_(new Impl(a, w)) {} Walker::~Walker() { if (on) i_->A.plat.capture(false); }
 BodyId Walker::body() const { return i_->b; }
+bool Walker::suited() const { return on && i_->suit; }
 dvec3 Walker::fixedPos() const { return i_->fly ? rotInv(i_->br, i_->r) : i_->p; }
 dvec3 Walker::fixedVel() const { return i_->fly ? rotInv(i_->br, i_->vr - cross(bodyOmega(i_->b, i_->W.t), i_->r)) : i_->v; }
 void Walker::spawn(BodyId b, const dvec3& pos, double yaw, bool suit) { Impl& I = *i_; I.b = b; I.suit = suit; I.model = suit ? "astronauta" : "vecino_a"; I.fly = false; I.br = bodyRot(b, I.W.t); I.p = pos; I.v = dvec3(0); I.floor = false; I.yaw = I.face = yaw; I.pitch = -.06; I.air = AIR; I.dvLeft = MMU; I.vis = 0; I.pose = poseStand(0); I.camD = I.camS = suit ? 4 : 3.4; I.first = false; dvec3 q = I.p; I.floor = true; double h = I.ground(q, I.v); I.p = normalize(q) * (ig::body(b).radius + h); on = I.nuevo = true; boarded = 0; }
