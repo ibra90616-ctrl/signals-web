@@ -20,7 +20,7 @@ class Bank : NoCopy {
 public:
     static constexpr int VAR = 8, N = FX_COUNT * VAR;
     ~Bank() { stop(); }
-    void start(int threads); void wait(); void stop();
+    void start(int threads); void wait(); void halt() { quit_ = true; wait(); } void stop();
     const Clip* get(int s, int v) const { return c_[s * VAR + v].load(std::memory_order_acquire); }
     int vars(int s) const { int n = 0; while (n < VAR && get(s, n)) n++; return n; }
     const Clip* table(int t) const { return t_[t].load(std::memory_order_acquire); }

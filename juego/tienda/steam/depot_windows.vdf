@@ -1,0 +1,14 @@
+// Archivos de la version de Windows. EL NUMERO ES DE EJEMPLO: va el del depot de Windows.
+"DepotBuild"
+{
+	"DepotID" "9999991"          // EJEMPLO
+	"FileMapping"
+	{
+		"LocalPath" "windows/*"     // carpeta dist/steam/windows
+		"DepotPath" "."             // va a la raiz de la instalacion
+		"Recursive" "1"
+	}
+	"FileExclusion" "*.pdb"
+	"FileExclusion" "*.debug"
+	"FileExclusion" "steam_appid.txt"   // solo sirve para desarrollar
+}

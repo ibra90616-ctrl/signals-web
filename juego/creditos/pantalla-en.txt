@@ -1,0 +1,17 @@
+BACKYARD TO MARS
+
+Game, engine, models, sound and physics made for this project.
+
+Uses public data from NASA and USGS (Moon, Mars, Mercury and Venus).
+
+Earth colour: © ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. CC BY 4.0. Resampled for this game.
+
+Earth relief: Terrain Tiles (Mapzen / Tilezen), with data from USGS (3DEP, GMTED2010, SRTM), NOAA (ETOPO1), ArcticDEM (DigitalGlobe, National Science Foundation), Geoscience Australia, offene Daten Österreichs, Open Government Licence – Canada, Copernicus EU-DEM, INEGI, Land Information New Zealand, Kartverket and the UK Environment Agency.
+
+Stars: Hipparcos catalogue through d3-celestial (© Olaf Frohn).
+
+CC0 textures from ambientCG, Poly Haven, TextureCan, cgbookcase, ShareTextures and MatSynth.
+
+Barlow and B612 typefaces (SIL Open Font License). Lucide icons (ISC). Window, input and audio through SDL. Images and text through the stb libraries.
+
+Full licences are in the game's "creditos" folder. Listing an agency here means its public data was used, not that it endorses this game.

@@ -1,0 +1,31 @@
+// Icono, manifiesto y datos de version del ejecutable de Windows (lo completa herramientas/plataforma.cmake).
+#include <winver.h>
+1 ICON "@IG_RECURSOS@/juego.ico"
+1 24 "@IG_RECURSOS@/juego.manifest"
+1 VERSIONINFO
+FILEVERSION @IG_VERSION_COMAS@
+PRODUCTVERSION @IG_VERSION_COMAS@
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "080A04B0"
+    BEGIN
+      VALUE "CompanyName", "Del Patio a Marte"
+      VALUE "FileDescription", "Del Patio a Marte"
+      VALUE "FileVersion", "@IG_VERSION@"
+      VALUE "InternalName", "delpatioamarte"
+      VALUE "LegalCopyright", "Del Patio a Marte y sus autores. Licencias de terceros en la carpeta creditos."
+      VALUE "OriginalFilename", "delpatioamarte.exe"
+      VALUE "ProductName", "Del Patio a Marte (Backyard to Mars)"
+      VALUE "ProductVersion", "@IG_VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x080A, 1200
+  END
+END

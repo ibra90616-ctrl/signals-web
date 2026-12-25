@@ -60,7 +60,7 @@ void LoopVoice::crickets(float* L, float* R) {
     }
 }
 void LoopVoice::render(Bus& out) {
-    auto go = [](float& x, float t, float k) { x += (t - x) * k; }; LoopParam& c = cur_; if (idle++ > 90) t_.g *= .97f; go(c.g, t_.g, .05f); go(c.level, t_.level, .06f); go(c.pitch, t_.pitch, .06f); go(c.pan, t_.pan, .12f); go(c.lpf, t_.lpf, .12f); go(c.width, t_.width, .12f); go(c.send, t_.send, .12f); if (silent()) return;
+    auto go = [](float& x, float t, float k) { x += (t - x) * k; }; LoopParam& c = cur_; if (idle++ > 300) t_.g *= .97f; go(c.g, t_.g, .05f); go(c.level, t_.level, .06f); go(c.pitch, t_.pitch, .06f); go(c.pan, t_.pan, .12f); go(c.lpf, t_.lpf, .12f); go(c.width, t_.width, .12f); go(c.send, t_.send, .12f); if (silent()) return;
     Prog p; program(p); events(); float gl[4], gr[4]; for (int i = 0; i < 4; i++) { p.f[i] = clampv(p.f[i], 22.f, 12000.f); float k = 1 / std::sqrt(1.3889e-5f * 1.5708f * p.f[i] / p.q[i]); gl[i] = p.g[0][i] * k; gr[i] = p.g[1][i] * k; }
     const float Fa[4] = {p.f[0], p.f[0], p.f[1], p.f[1]}, Qa[4] = {p.q[0], p.q[0], p.q[1], p.q[1]}, Fb[4] = {p.f[2], p.f[2], p.f[3], p.f[3]}, Qb[4] = {p.q[2], p.q[2], p.q[3], p.q[3]}, Fl[4] = {c.lpf, c.lpf, c.lpf, c.lpf}, Ql[4] = {.6f, .6f, .6f, .6f}; a_.set(Fa, Qa); b_.set(Fb, Qb); air_.set(Fl, Ql);
     const f4 K = set1(1.f / BLK); f4 na = set4(gl[0], gr[0], gl[1], gr[1]), nb = set4(gl[2], gr[2], gl[3], gr[3]), da = (na - ga_) * K, db = (nb - gb_) * K, A0 = ga_, B0 = gb_; ga_ = na; gb_ = nb;

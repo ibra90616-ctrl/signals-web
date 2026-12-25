@@ -1,0 +1,97 @@
+api_name,field,english,spanish,latam
+PRIMER_AGUA,name,"One bottle, one dream","Una botella, un sueño","Una botella, un sueño"
+PRIMER_AGUA,description,Fly your first water rocket.,Hacé volar tu primer cohete de agua.,Hacé volar tu primer cohete de agua.
+CIEN_METROS,name,Taller than the buildings,Más alto que los edificios,Más alto que los edificios
+CIEN_METROS,description,Reach 100 m with a water rocket.,Llegá a 100 m de altura con un cohete de agua.,Llegá a 100 m de altura con un cohete de agua.
+PARACAIDAS,name,Easy does it,Baja despacito,Baja despacito
+PARACAIDAS,description,Bring a rocket back in one piece under a parachute.,Recuperá un cohete entero con paracaídas.,Recuperá un cohete entero con paracaídas.
+HUEVO,name,Egg-cellent,Huevo de campeón,Huevo de campeón
+HUEVO,description,Lift an egg above 50 m and bring it back unbroken.,Subí un huevo a más de 50 m y traelo sano.,Subí un huevo a más de 50 m y traelo sano.
+REVENTON,name,One pump too many,Una bombeada de más,Una bombeada de más
+REVENTON,description,Burst a bottle with too much pressure.,Reventá una botella de tanta presión.,Reventá una botella de tanta presión.
+MODELO,name,Countdown,Cuenta regresiva,Cuenta regresiva
+MODELO,description,Launch your first model rocket with a solid motor.,Lanzá tu primer cohete a modelo con motor de pólvora.,Lanzá tu primer cohete a modelo con motor de pólvora.
+DOS_ETAPAS,name,Two stories,Dos pisos,Dos pisos
+DOS_ETAPAS,description,Light a second stage in mid-air.,Encendé una segunda etapa en el aire.,Encendé una segunda etapa en el aire.
+KILOMETRO,name,The first kilometer,El primer kilómetro,El primer kilómetro
+KILOMETRO,description,Reach an altitude of 1 km.,Llegá a 1 km de altura.,Llegá a 1 km de altura.
+DOBLE_RECUPERACION,name,Small one first,"Primero el chico, después el grande","Primero el chico, después el grande"
+DOBLE_RECUPERACION,description,Land under drogue and main parachutes after passing 1000 m.,Bajá con paracaídas piloto y principal después de pasar los 1000 m.,Bajá con paracaídas piloto y principal después de pasar los 1000 m.
+SUPERSONICO,name,Boom!,¡Bum!,¡Bum!
+SUPERSONICO,description,Break the sound barrier.,Superá la velocidad del sonido.,Superá la velocidad del sonido.
+HIPERSONICO,name,Five times the speed of sound,Cinco veces el sonido,Cinco veces el sonido
+HIPERSONICO,description,Pass Mach 5 on the way up through the atmosphere.,Pasá Mach 5 subiendo por la atmósfera.,Pasá Mach 5 subiendo por la atmósfera.
+LIQUIDO,name,Liquid fire,Fuego líquido,Fuego líquido
+LIQUIDO,description,Lift off on a liquid-fuel engine.,Despegá con un motor de combustible líquido.,Despegá con un motor de combustible líquido.
+KARMAN,name,The edge of space,La puerta del espacio,La puerta del espacio
+KARMAN,description,Climb past 100 km.,Cruzá los 100 km de altura.,Cruzá los 100 km de altura.
+ORBITA,name,Falling and missing,Caer sin tocar el suelo,Caer sin tocar el suelo
+ORBITA,description,Put something into orbit around Earth.,Poné algo en órbita de la Tierra.,Poné algo en órbita de la Tierra.
+SATELITE,name,That one is mine,Ese de ahí es mío,Ese de ahí es mío
+SATELITE,description,Release a satellite in orbit.,Soltá un satélite en órbita.,Soltá un satélite en órbita.
+GEOESTACIONARIO,name,Parked in the sky,Quieto en el cielo,Quieto en el cielo
+GEOESTACIONARIO,description,Leave a satellite in geostationary orbit.,Dejá un satélite en órbita geoestacionaria.,Dejá un satélite en órbita geoestacionaria.
+CARGA_PESADA,name,Moving day,Mudanza al espacio,Mudanza al espacio
+CARGA_PESADA,description,Put 100 tonnes into orbit in a single launch.,Poné 100 toneladas en órbita en un solo lanzamiento.,Poné 100 toneladas en órbita en un solo lanzamiento.
+ACOPLE,name,"A date at 28,000 km/h",Cita a 28 000 km/h,Cita a 28 000 km/h
+ACOPLE,description,Dock two ships in orbit.,Acoplá dos naves en órbita.,Acoplá dos naves en órbita.
+REABASTECER,name,Gas station in the sky,Estación de servicio,Estación de servicio
+REABASTECER,description,Transfer 10 tonnes of propellant between ships in orbit.,Pasá 10 toneladas de propelente de una nave a otra en órbita.,Pasá 10 toneladas de propelente de una nave a otra en órbita.
+PASEO,name,No sidewalk up here,Vereda sin barrio,Vereda sin barrio
+PASEO,description,Step outside your ship in space.,Salí de la nave en el espacio.,Salí de la nave en el espacio.
+VISITA_EEI,name,Courtesy call,Visita de cortesía,Visita de cortesía
+VISITA_EEI,description,"Slowly approach the International Space Station, closer than 100 m.","Acercate despacio a la Estación Espacial Internacional, a menos de 100 m.","Acercate despacio a la Estación Espacial Internacional, a menos de 100 m."
+ESTACION_PROPIA,name,Home with a view,Casa propia con vista,Casa propia con vista
+ESTACION_PROPIA,description,Build a station from three modules launched separately.,Armá una estación con tres módulos lanzados por separado.,Armá una estación con tres módulos lanzados por separado.
+REENTRADA,name,Shooting star,Estrella fugaz,Estrella fugaz
+REENTRADA,description,Bring a crew home safely from orbit.,Volvé de la órbita con la tripulación sana y salva.,Volvé de la órbita con la tripulación sana y salva.
+ABORTO,name,Just in case,Por si las moscas,Por si las moscas
+ABORTO,description,Save the crew with the escape tower.,Salvá a la tripulación con la torre de escape.,Salvá a la tripulación con la torre de escape.
+PRIMERA_ETAPA,name,There and back,De ida y vuelta,De ida y vuelta
+PRIMERA_ETAPA,description,Land a first stage upright after it has done its job.,Aterrizá parada una primera etapa que ya hizo su trabajo.,Aterrizá parada una primera etapa que ya hizo su trabajo.
+SINCRONIZADO,name,Synchronized swimming,Nado sincronizado,Nado sincronizado
+SINCRONIZADO,description,Land two boosters from the same flight.,Aterrizá dos aceleradores del mismo vuelo.,Aterrizá dos aceleradores del mismo vuelo.
+MUCHOS_MOTORES,name,Thirty at once,Treinta a la vez,Treinta a la vez
+MUCHOS_MOTORES,description,Lift off with 30 or more engines burning.,Despegá con 30 motores encendidos o más.,Despegá con 30 motores encendidos o más.
+GIGANTE,name,Five thousand tonnes,Cinco mil toneladas,Cinco mil toneladas
+GIGANTE,description,Lift off with a rocket heavier than 5000 tonnes.,Despegá con un cohete de más de 5000 toneladas.,Despegá con un cohete de más de 5000 toneladas.
+ESCAPE,name,"So long, Earth","Chau, Tierra","Chau, Tierra"
+ESCAPE,description,Reach Earth escape velocity.,Alcanzá la velocidad de escape de la Tierra.,Alcanzá la velocidad de escape de la Tierra.
+ORBITA_LUNAR,name,The side we never see,La cara que no se ve,La cara que no se ve
+ORBITA_LUNAR,description,Enter orbit around the Moon.,Entrá en órbita de la Luna.,Entrá en órbita de la Luna.
+ALUNIZAJE,name,Grey dust,Polvo gris,Polvo gris
+ALUNIZAJE,description,Land on the Moon in one piece.,Posate entero en la Luna.,Posate entero en la Luna.
+CAMINAR_LUNA,name,One small step,Un pasito,Un pasito
+CAMINAR_LUNA,description,Walk on the Moon.,Caminá por la Luna.,Caminá por la Luna.
+VUELTA_LUNA,name,Rocks in my pockets,Con piedras en los bolsillos,Con piedras en los bolsillos
+VUELTA_LUNA,description,Take people to the Moon and bring them back.,Llevá gente a la Luna y traela de vuelta.,Llevá gente a la Luna y traela de vuelta.
+BASE_LUNAR,name,New neighborhood,Barrio nuevo,Barrio nuevo
+BASE_LUNAR,description,"Found a Moon base with housing, power and communications.","Fundá una base en la Luna con vivienda, energía y comunicaciones.","Fundá una base en la Luna con vivienda, energía y comunicaciones."
+ROVER,name,Ten dusty kilometers,Diez kilómetros de polvo,Diez kilómetros de polvo
+ROVER,description,Drive a rover for 10 km away from Earth.,Recorré 10 km en rover fuera de la Tierra.,Recorré 10 km en rover fuera de la Tierra.
+MARTE,name,Red dot,Punto rojo,Punto rojo
+MARTE,description,Land on Mars in one piece.,Aterrizá entero en Marte.,Aterrizá entero en Marte.
+CAMINAR_MARTE,name,Backyard to Mars,Del patio a Marte,Del patio a Marte
+CAMINAR_MARTE,description,Walk on Mars.,Caminá por Marte.,Caminá por Marte.
+COMBUSTIBLE_MARTE,name,Made on Mars,Hecho en Marte,Hecho en Marte
+COMBUSTIBLE_MARTE,description,Make one tonne of propellant on Mars.,Fabricá una tonelada de propelente en Marte.,Fabricá una tonelada de propelente en Marte.
+BASE_MARTE,name,Citizens of two worlds,Ciudadanos de dos mundos,Ciudadanos de dos mundos
+BASE_MARTE,description,"Found a Mars base with housing, power and a greenhouse.","Fundá una base en Marte con vivienda, energía e invernadero.","Fundá una base en Marte con vivienda, energía e invernadero."
+OLIMPO,name,Roof of the solar system,El techo del sistema solar,El techo del sistema solar
+OLIMPO,description,Land at the summit of Olympus Mons.,Posate en la cima del monte Olimpo.,Posate en la cima del monte Olimpo.
+VENUS,name,Pressure cooker,Horno a presión,Horno a presión
+VENUS,description,Reach the surface of Venus in one piece.,Llegá entero al suelo de Venus.,Llegá entero al suelo de Venus.
+APLASTADO,name,Soda can,Lata de gaseosa,Lata de gaseosa
+APLASTADO,description,Let the pressure of Venus crush one of your ships.,Dejá que la presión de Venus te aplaste una nave.,Dejá que la presión de Venus te aplaste una nave.
+MERCURIO,name,The Sun's neighbor,Vecino del Sol,Vecino del Sol
+MERCURIO,description,Land on Mercury.,Posate en Mercurio.,Posate en Mercurio.
+TODOS_LOS_MUNDOS,name,Solar system mail carrier,Cartero del sistema solar,Cartero del sistema solar
+TODOS_LOS_MUNDOS,description,"Land on the Moon, Mars, Venus and Mercury.","Posate en la Luna, Marte, Venus y Mercurio.","Posate en la Luna, Marte, Venus y Mercurio."
+ESPECTACULAR,name,Unscheduled disassembly,Desarme no programado,Desarme no programado
+ESPECTACULAR,description,Lose 50 parts in under 10 seconds.,Perdé 50 piezas en menos de 10 segundos.,Perdé 50 piezas en menos de 10 segundos.
+FRENO_DE_SUELO,name,Handbrake,Freno de mano,Freno de mano
+FRENO_DE_SUELO,description,Hit the ground faster than 1 km/s.,Tocá el suelo a más de 1 km/s.,Tocá el suelo a más de 1 km/s.
+CIEN_VUELOS,name,Force of habit,Ya es costumbre,Ya es costumbre
+CIEN_VUELOS,description,Make 100 flights.,Hacé 100 vuelos.,Hacé 100 vuelos.
+CIEN_PIEZAS,name,Half the catalog,Medio catálogo,Medio catálogo
+CIEN_PIEZAS,description,Fly 100 different parts.,Hacé volar 100 piezas distintas.,Hacé volar 100 piezas distintas.

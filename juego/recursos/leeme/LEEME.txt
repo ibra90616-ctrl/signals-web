@@ -1,0 +1,30 @@
+DEL PATIO A MARTE   versión {VERSION}{VARIANTE}
+
+CÓMO SE ABRE EN WINDOWS
+ 1. Extraé TODO el archivo .zip a una carpeta (clic derecho > Extraer todo). Adentro del .zip no funciona.
+ 2. Abrí la carpeta «Del Patio a Marte» y hacé doble clic en «delpatioamarte.exe».
+ 3. Si aparece «Windows protegió su PC», tocá «Más información» y después «Ejecutar de todas formas». Sale porque
+    el programa todavía no tiene firma digital, no porque tenga algo malo.
+
+CÓMO SE ABRE EN LINUX
+ 1. Descomprimí:   tar xzf DelPatioAMarte-linux*.tar.gz
+ 2. Entrá en la carpeta «Del Patio a Marte» y ejecutá:   ./delpatioamarte
+    Si querés que aparezca en el menú de programas:      ./instalar-acceso.sh
+
+QUÉ NECESITA LA COMPUTADORA
+ - Windows 10 u 11 de 64 bits, o Linux de 64 bits con glibc 2.28 o más nueva (del año 2018 en adelante).
+ - Una placa de video con OpenGL 4.5 y los controladores al día. Si no alcanza, el juego lo avisa con un mensaje.
+ - La PRIMERA vez tarda más en abrir: prepara las texturas y las deja guardadas (unos 300 MB en tu carpeta de usuario).
+
+LOS CONTROLES se ven y se cambian en Opciones > Controles. Funciona con teclado y ratón, y con mando.
+
+DÓNDE QUEDAN TUS COHETES Y PARTIDAS
+ - Windows: tecla Windows + R, pegá   %APPDATA%\Ignis\DelPatioAMarte   y Enter.
+ - Linux:   ~/.local/share/Ignis/DelPatioAMarte
+ Para llevarlos a otra computadora copiá las carpetas «naves» y «partidas». Borrar el juego no las borra.
+
+SI ALGO FALLA
+ En esa misma carpeta están «registro.txt» y la carpeta «fallos». Mandá esos archivos: dicen qué pasó. Quedan en tu
+ computadora, el juego no los envía a ningún lado.
+
+DE QUIÉN ES CADA COSA: carpeta «creditos», archivo LICENCIAS.txt.

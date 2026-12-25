@@ -10,9 +10,10 @@ void Music::init(Bank& b) {
 }
 bool Music::have(u32 need) const { for (int i = 0; i < I_SAMPLED; i++) if (need >> i & 1) for (int z = 0; z < INSTR[i].nz; z++) for (int v = 0; v < INSTR[i].var; v++) if (!z_[i][z][v].load(std::memory_order_acquire)) return false; return true; }
 void Music::play(int t, float fade) { // el tema que sale se apaga en 'fade'; el que entra arranca limpio desde su comienzo un poco antes de que el otro termine
-    if (dk_[cur_].run && dk_[cur_].tr == t) return; bool was = dk_[cur_].run; dk_[cur_].dx = -1 / maxv(fade * (float)SR / BLK, 4.f); cur_ ^= 1; for (auto& v : v_) if (v.c && v.deck == cur_) v.st = 3; Deck& d = dk_[cur_]; d = Deck(); if (t <= 0) return;
-    d.tr = t; d.run = true; d.x = 1; d.g = 1; d.beat = -(was ? minv(fade * (SG[t].once ? .12f : .5f), 3.f) : .05f) * SG[t].bpm / 60;
+    if (dk_[cur_].run && dk_[cur_].tr == t) return; bool was = dk_[cur_].run; dk_[cur_].dx = -1 / maxv(fade * (float)SR / BLK, 4.f); cur_ ^= 1; for (auto& v : v_) if (v.c && v.deck == cur_) { v.st = 3; v.e *= dk_[cur_].g; } Deck& d = dk_[cur_]; d = Deck(); d.g = 1; if (t <= 0) return;
+    d.tr = t; d.run = true; d.x = 1; d.beat = -(was ? minv(fade * (SG[t].once ? .12f : .5f), 3.f) : .05f) * SG[t].bpm / 60;
 }
+void Music::clear() { for (auto& v : v_) v.c = nullptr; rv_.clear(); for (int i = 0; i < 2; i++) air_[i].z = 0; for (float& x : lg_) x = 1; dg_ = duck_ = 1; t60_ = 2.4f; hz_ = 4500; rv_.set(t60_, hz_, 130, .5f); wr_ = Wander(); }
 void Music::trigger(const Ev& e, int k, int delay) {
     const InstDef& D = INSTR[e.in]; const Song& s = SG[dk_[k].tr]; int z = D.nz > 1 ? clampv((int)std::lround((e.m - (float)D.z0) / (float)D.dz), 0, D.nz - 1) : 0; const Clip* c = z_[D.src][z][D.var > 1 ? r_.irange(0, D.var - 1) : 0].load(std::memory_order_acquire); if (!c) return;
     V* f = nullptr; float w = 1e9f; for (auto& v : v_) { if (!v.c) { f = &v; break; } float q = v.out * (v.st >= 2 ? .2f : 1.f) + (v.wait > 0 ? 1.f : 0.f); if (q < w) { w = q; f = &v; } } V& v = *f; v = V(); v.c = c; v.in = e.in; v.deck = k; v.lay = e.lay & 3;

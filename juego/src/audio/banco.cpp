@@ -23,6 +23,6 @@ void Bank::start(int threads) {
     jobs_ = std::move(mine); total_ = (int)jobs_.size(); done_ = 0; next_ = 0; quit_ = false; for (int i = 0; i < threads; i++) th_.emplace_back([this] { run(); });
 }
 void Bank::wait() { for (auto& t : th_) t.join(); th_.clear(); }
-void Bank::stop() { quit_ = true; wait(); for (auto& c : c_) { delete c.load(); c = nullptr; } for (auto& c : t_) { delete c.load(); c = nullptr; } jobs_.clear(); }
+void Bank::stop() { halt(); for (auto& c : c_) { delete c.load(); c = nullptr; } for (auto& c : t_) { delete c.load(); c = nullptr; } jobs_.clear(); }
 
 } // namespace ig::snd

@@ -73,7 +73,7 @@ public:
 
     enum class Track { None, Menu, Neighborhood, Workshop, Industry, Launch, Ascent, Orbit, Moon, Mars, Venus, Mercury, Triumph, Failure };
     static constexpr int TRACKS = 14;
-    void music(Track t, float fade = 3);                                                // repetir el mismo tema no lo reinicia. Triumph y Failure suenan una vez y se apagan solos
+    void music(Track t, float fade = 3);                                                // repetir el mismo tema no lo reinicia. Triumph suena una vez (33 s) y vuelve solo el tema que habia; Failure suena una vez (21 s) y deja silencio
     void intensity(float k);                                                            // 0..1, opcional: suma o quita capas (cuenta regresiva, ascenso). Negativo = automatico
 
     float volMaster = 1, volSfx = 1, volMusic = .8f, volUi = .9f, volAmb = 1;           // 0..1, curva de oido (0,5 = -12 dB)

@@ -1,0 +1,55 @@
+DEL PATIO A MARTE / BACKYARD TO MARS
+De quién es cada cosa y con qué permiso se usa / Third-party material and licences
+
+El juego, su motor (Ignis), los modelos 3D, los sonidos, los diseños de pintura y los textos son propios.
+Lo que viene de otros es esto. El texto completo de cada licencia está en el archivo indicado, en esta misma carpeta.
+The game, its engine, 3D models, sounds, liveries and texts are original work. Everything else is listed here.
+
+PROGRAMAS / SOFTWARE
+- SDL 3 (ventana, teclado, mandos y audio) ............ licencia zlib .................... sdl3.txt
+- hidapi (viene dentro de SDL 3) ...................... BSD de tres cláusulas ............ hidapi.txt
+- stb_image, stb_image_write, stb_dxt, stb_truetype ... MIT o dominio público ............ stb.txt
+- Cabeceras de OpenGL (Khronos) ....................... MIT .............................. khronos.txt
+- mingw-w64 (biblioteca de C de la versión de Windows)  varias, todas permisivas ......... mingw-w64.txt
+- libstdc++ y libgcc (GCC) ............................ GPL 3 con la excepción «GCC Runtime Library Exception 3.1»,
+  que permite repartir programas compilados con GCC sin condiciones sobre el programa.
+- Biblioteca de Steam (solo en la versión de Steam) ... (c) Valve Corporation, contrato del SDK de Steamworks
+
+LETRAS E ÍCONOS / FONTS AND ICONS
+- Barlow y Barlow Condensed ........................... SIL Open Font License 1.1 ........ fuente-barlow.txt
+- B612 Mono ........................................... SIL Open Font License 1.1 ........ fuente-b612.txt
+- Lucide (íconos de los botones y de los logros) ...... ISC (y MIT para los de Feather) .. lucide.txt
+- En los letreros y diseños de los cohetes (dibujados en una textura, sin repartir los archivos de letra): Alfa Slab
+  One, Allerta Stencil, Black Ops One, Bungee Shade, Caveat Brush, Orbitron, Press Start 2P, Racing Sans One, Russo
+  One, Saira Stencil One (SIL Open Font License 1.1) y Permanent Marker (Apache 2.0).
+
+TEXTURAS / TEXTURES
+- Metales, maderas, telas, hormigón y suelos terrestres: materiales con licencia CC0 (dominio público) de ambientCG,
+  Poly Haven / Texture Haven, TextureCan, cgbookcase, ShareTextures y del conjunto MatSynth.
+- Suelos de la Luna y Marte, plantas, compuestos, aislantes, letreros y diseños: hechos por programa para este juego.
+
+PLANETAS Y ESTRELLAS / PLANETS AND STARS
+- Luna: relieve LOLA de la sonda LRO y color de Clementine. Marte: relieve MOLA de Mars Global Surveyor y color de
+  Viking. Mercurio: MESSENGER. Venus: radar de Magellan (el color es una interpretación). NASA / USGS Astrogeology
+  Science Center, dominio público.
+- Color de la Tierra: (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed
+  by ESA WorldCover consortium. Licencia CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Reducido y
+  recortado para el juego / Resampled for this game.
+- Relieve de la Tierra: Terrain Tiles (Mapzen / Tilezen, Amazon Web Services Open Data), armado con:
+  * ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science
+    Foundation awards 1043681, 1559691, and 1542736;
+  * Australia terrain data (c) Commonwealth of Australia (Geoscience Australia) 2017;
+  * Austria terrain data (c) offene Daten Österreichs - Digitales Geländemodell (DGM) Österreich;
+  * Canada terrain data contains information licensed under the Open Government Licence - Canada;
+  * Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers;
+  * Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration;
+  * Mexico terrain data source: INEGI, Continental relief, 2016;
+  * New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand
+    Government (All rights reserved);
+  * Norway terrain data (c) Kartverket;
+  * United Kingdom terrain data (c) Environment Agency copyright and/or database right 2015. All rights reserved;
+  * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
+- Estrellas: catálogo Hipparcos a través de d3-celestial, (c) 2015 Olaf Frohn, BSD de tres cláusulas ... d3-celestial.txt
+
+Que un organismo figure acá quiere decir que se usaron sus datos públicos, no que apoye o apruebe este juego.
+Listing an agency here means its public data was used, not that it endorses this game.

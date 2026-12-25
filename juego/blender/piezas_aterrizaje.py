@@ -251,24 +251,26 @@ def _zonas(L, f):
         if not o.get("zf"): zona(o, (lambda x, y, z: f(z)) if o.get("lin") else (lambda x, y, z, k=f(sum(v.co.z for v in o.data.vertices) / len(o.data.vertices)): k))
     return L
 
-@P.pieza("pata_pesada")
+def vista_pesada(P_): p = Vector(P_[0].e[0][1]); return [(P_[0].n + " (recogida)", [P_[0], (P_[1], tuple(p + Vector((0, 0, P_[0].x["extiende"]))))]), (P_[0].n + " (abajo)", [P_[0], (P_[1], tuple(p))])]
+@P.pieza("pata_pesada", vista_pesada)
 def pata_pesada():
-    D, L = medidas("pata_pesada"); ex = pieza_cat("pata_pesada")["x"]["extiende"]; h = L / 2; O = []; x = .20
+    D, L = medidas("pata_pesada"); ex = pieza_cat("pata_pesada")["x"]["extiende"]; h = L / 2; O = []; x = .20; xc = .315   # xc: eje del cilindro, delante del alma de la viga
     # caja guia con rieles, tapa de inox, trabas y acumuladores
     O += [bl((.04, D, L), "inox_usado", (.004, 0, 0), .008)] + [bl((.40, .05, L * .985), "inox_usado", (.20, s * (D / 2 - .06), 0), .008) for s in (-1, 1)] + [bl((.045, .236, L * .97), "librea_inox", (.385, s * (D / 2 - .156), 0), .008) for s in (-1, 1)] + [bl((.045, D * .97, .30), "librea_inox", (.385, 0, h - .18), .008), bl((.38, D * .86, .05), "inox_usado", (.19, 0, h - .03), .006)]
     for s in (-1, 1):
         O += [bl((.05, .098, L * .95), "acero_oscuro", (x, s * .3685, -.02), .004)] + [bl((.05, .10, .22), "titanio", (.345, s * .40, z), .008) for z in (-h + .16, -.30, .45)]; O += [pern([cara(.4075, s * (D / 2 - .245 + .18 * i), z) for i in (0, 1) for z in [-h + .10 + .275 * k for k in range(9)]], .014, mt="acero")]
         O += [viga("n", (.03, s * (D / 2 - .012), z), (.36, s * (D / 2 - .012), z - .22), .03, .06, "inox_usado", .004) for z in (-.55, .25, 1.0)]
-    O += [cil_eje(.085, .10, "titanio", marco((x, 0, h - .05), Z), 24), torno_en([(.075, -.95), (.085, -.94), (.085, -.10), (.075, -.08)], "acero_estructura", Tr(x, 0, h - .02), 28), torno_en([(.092, -.96), (.098, -.95), (.098, -.88), (.085, -.87)], "aluminio", Tr(x, 0, h - .02), 28)]; O += botella(.075, .62, "pintura_roja", Tr(.12, .27, h - .92), 20) + botella(.075, .62, "acero_estructura", Tr(.12, -.27, h - .92), 20)
-    O += cano([(.12, .27, h - .27), (.12, .27, h - .14), (x, .10, h - .14), (x, .085, h - .16)], .014, "inox_pulido") + cano([(.12, -.27, h - .27), (.12, -.27, h - .12), (x, -.10, h - .12), (x, -.085, h - .16)], .014, "inox_pulido"); O += caja_elec(.20, .16, .07, "aluminio_negro", 2, M=cara(.4075, 0, h - .20), raro=1)
+    O += [torno_en([(.043, -.62), (.066, -.62), (.070, -.612), (.070, -.535), (.062, -.525), (.062, 1.060), (.070, 1.070), (.070, h - .052), (0, h - .052)], ["aluminio", "aluminio", "aluminio", "acero_estructura", "acero_estructura", "titanio", "titanio", "titanio"], Tr(xc, 0, 0), 28)] + [bl((.018, .52, .065), "inox_usado", (.3545, 0, z), .003) for z in (-.30, .45)] + [pern([cara(.3630, s * .205, z) for s in (-1, 1) for z in (-.30, .45)], .012, mt="acero")]
+    for s, m in ((1, "pintura_roja"), (-1, "acero_estructura")): O += botella(.060, .33, m, marco((.105, s * .405, h - .165), (0, -s, 0)), 20) + cano([(.105, s * .038, h - .165), (.20, s * .038, h - .165), (.262, s * .026, h - .165)], .012, "inox_pulido", curva=.02)
+    O += caja_elec(.20, .16, .07, "aluminio_negro", 2, M=cara(.4075, 0, h - .20), raro=1)
     O += [calm("rayas_ancho", cara(.4082, s * (D / 2 - .155), -h + .06), .07) for s in (-1, 1)] + [calm("peligro", cara(.4082, -(D / 2 - .155), .72), .07), calm("no_pisar", cara(.4082, (D / 2 - .155), .72), .045), calm("aceite_0", cara(.4085, .345, -.55), .19), calm("oxido_chorreado_0", cara(.4085, -.345, -.20), .35), calm("hollin_1", cara(.4085, -.345, -h + .26), .21), calm("quemadura_0", cara(.4085, .345, -h + .28), .19), calm("serie_8", cara(.4082, .33, h - .10), .05)]
     fija = armar("pata_pesada", O, [("pata", (x, 0, 0))], extra=dict(extiende=ex), ao=.3)
-    # movil (recogida): viga H, vastago y pie con nucleo aplastable; baja 'extiende' metros en -Z
-    A = [bl((.045, .50, 2.05), "inox_usado", (0, 0, -.12), .006)] + [bl((.20, .045, 2.05), "titanio", (0, s * .27, -.12), .008) for s in (-1, 1)] + [bl((.20, .497, .05), "titanio", (0, 0, z), .006) for z in (-1.118, -.55, .15, .878)] + [repetir(torno("a", [(.05, -.026), (.075, -.026), (.075, .026), (.05, .026)], "titanio", 20, suave=30), [Tr(0, 0, z) @ Rot(90, "Y") for z in (-.85, -.20, .52)])]
-    A += [bl((.23, .05, .16), "goma", (0, s * .285, z), .008) for s in (-1, 1) for z in (.72, -.35)]; A += [torno_en([(.062, 0), (.062, 1.10)], "inox_pulido", Tr(.0, 0, -.15), 20)]
+    # movil: viga H, vastago y pie con nucleo aplastable. Se arma recogida y queda modelada bajada (extiende metros); recogida, el motor la sube x.extiende
+    A = [bl((.045, .50, 2.05), "inox_usado", (0, 0, -.12), .006)] + [bl((.20, .045, 2.05), "titanio", (0, s * .27, -.12), .008) for s in (-1, 1)] + [bl((.20, .497, .05), "titanio", (0, 0, -1.118), .006)] + [bl((.145, .497, .05), "titanio", (-.0275, 0, z), .006) for z in (-.55, .15, .878)] + [repetir(torno("a", [(.05, -.026), (.075, -.026), (.075, .026), (.05, .026)], "titanio", 20, suave=30), [Tr(0, 0, z) @ Rot(90, "Y") for z in (-.85, -.20, .52)])]
+    A += [bl((.23, .05, .16), "goma", (0, s * .285, z), .008) for s in (-1, 1) for z in (.72, -.35)]; A += [torno_en([(0, -.715), (.0425, -.715), (.0425, 1.070), (0, 1.070)], "inox_pulido", Tr(xc - x, 0, 0), 20), bl((.165, .13, .075), "titanio", (.0825, 0, -.700), .010), pern([marco((.115, s * .065, -.700), (0, s, 0)) for s in (-1, 1)], .020, mt="acero")]
     zp = -h - .235; Tp = Tr(0, 0, zp); A += [torno_en([(0, 0), (.36, 0), (.42, .02), (.44, .055), (.44, .085), (.40, .10), (.20, .125), (.17, .15)], ["acero_oscuro", "acero_oscuro", "acero_oscuro", "inox_usado", "inox_usado", "inox_usado", "inox_usado"], Tp, 40), torno_en([(.155, .12), (.165, .125), (.165, .150), (.155, .155), (.165, .160), (.165, .185), (.155, .190), (.165, .195), (.165, .22), (.155, .225)], "aluminio_oro", Tp, 28), bl((.26, .56, .095), "titanio", (0, 0, zp + .2675), .010), repetir(bl((.22, .02, .06), "inox_usado", (.27, 0, .125), .004), [Tp @ Rot(45 * i) for i in range(8)])]
     A += [calm("polvo_gris", marco((.0, .33, zp + .108), (0, .15, 1)), .16), calm("rasponazo_1", marco((.024, 0, .60), X), .22), calm("aceite_2", marco((.0235, .08, -.30), X), .26), calm("max_carga", marco((.0235, 0, -.90), X), .05), cinta(.20, .06, "cinta_plata", marco((.0235, -.10, .10), X) @ Rot(25), sem=3)]
-    return [fija, armar("pata_pesada__pata", A, [("pie", (0, 0, zp))], ao=.25)]
+    return [fija, armar("pata_pesada__pata", [poner(q, Tr(0, 0, -ex)) for q in plano(A)], [("pie", (0, 0, zp - ex))], ao=.25)]
 
 @P.pieza("pata_lunar")
 def pata_lunar():
@@ -422,7 +424,10 @@ def escudo_inflable():
         a = 60 * i; O += tanque_esf(.27, ("titanio", "carbono", "titanio", "mli_oro", "titanio", "carbono")[i], Tr(*pol(1.75, a, 1.24)), 28, boca=False); O += [repetir(viga("p", (.24, 0, -.04), (.40, 0, -.25), .03, .03, "aluminio", .004), [Tr(*pol(1.75, a, 1.24)) @ Rot(a + 45 + 90 * j) for j in range(4)])]; O += cano([pol(1.48, a, 1.24), pol(1.15, a, 1.24), pol(1.05, a, 1.16), pol(.86, a, 1.10)], .024, "inox_pulido"); O += valvula(.045, "inox_usado", Tr(*pol(1.28, a, 1.245)) @ Rot(a), mv="plastico_rojo" if i != 3 else "plastico_azul"); O += cano([pol(2.02, a + 8, 1.14), pol(2.25, a + 14, 1.10), pol(2.55, a + 15, 1.16), pol(2.72, a + 15, 1.24)], .030, "tela_gris", tuercas=(True, True))
     O += [toro("c", .80, .055, "inox_pulido", 1.10, 40, 10)] + [repetir(bl((.10, .06, .09), "aluminio", (.80, 0, 1.03), .008), [Rot(60 * i + 30) for i in range(6)])] + caja_elec(.52, .38, .16, "aluminio_negro", 4, alet=7, M=Tr(0, .05, .985), raro=2) + [cable((-.12 + .08 * i, -.16, 1.05), (0, -1, .1), pol(1.5, 250 + 25 * i, 1.002), (0, 0, 1), .012, "hollin", .3, 8) for i in range(4)]
     O += [cal("alta_presion", pol(2.52, 30, 1.107), (-.35 * .87, -.35 * .5, 1), .16, -60), cal("explosivo", (.55, -.62, .984), (0, 0, 1), .16, 30), cal("placa_general", (-.60, -.35, .984), Z, .16, -10), zc(calc("retirar", R + .001, -38, 1.30, .07), 1), zc(calc("hollin_0", R + .001, -90, 1.29, .18), 1), zc(cinta_cil(2.935, -31, .94, .17, .09, "cinta_plata", 14, sem=6), f(.96)), cal("quemadura_0", (.55, -.75, .150), (.25, -.30, -1), .55)]
-    todo_lin(O); fija = armar("escudo_inflable", O, pila(L, ("globo", (0, 0, 0))), f, L, ze=dict(globo=0), ao=.5)
+    for q in plano(O):   # solo crece la pared del aro: la nariz, el paquete y los equipos quedan abajo y la falda inflada calza con cualquier largo
+        if q.name.split(".")[0] == "r" and max(v.co.z for v in q.data.vertices) > L - .001: lin(q)
+        elif not q.get("cal"): zc(q, 1 if min(v.co.z for v in q.data.vertices) > L - .02 else 0)
+    fija = armar("escudo_inflable", O, pila(L, ("globo", (0, 0, 0))), rampa(1.20, L - .01), L, ze=dict(globo=0), kmin=.86, ao=.5)
     # inflado: ocho toros apilados sobre un cono de 70 grados, correas y manta termica flexible por delante. Diametro 18 m
     G = []; ca, sa = math.cos(gr(20)), math.sin(gr(20)); t = .46; pas = .855; ce = [(2.62 + pas * ca * i, .985 + pas * sa * i) for i in range(7)]; ult = (18 / 2 - .30, ce[-1][1] + .30 + .06)
     for i, (r, z) in enumerate(ce): o = toro("t", r, t, "nylon_librea", z, 96, 14); mascara(o, float(i % 2)); G.append(o)
@@ -433,7 +438,7 @@ def escudo_inflable():
     for i in range(6): a = 60 * i + 15; G += [tubo("m", [pol(2.55, a, 1.42), pol(2.95, a, 1.62), pol(3.6, a, 1.86), pol(4.4, a, 2.12)], .035, "tela_gris", 8, curva=.12), poner(torno("b", [(.09, -.02), (.09, .03), (.05, .05), (.05, .11), (0, .11)], "aluminio", 14, suave=30), Tr(*pol(4.4, a, 2.03)))]
     for k, (i, a, m) in enumerate(((1, 20, "nylon_naranja"), (3, 130, "nylon_blanco"), (5, 215, "nylon_azul"), (4, -40, "cinta_plata"), (2, 300, "nylon_blanco"))): r, z = ce[i]; G.append(cinta(.60, .32, m, marco(pol(r - .17 * t, a, z + t * .99), pol(-.2, a, 1.0)) @ Rot(a + 90 + 9 * k), g=.004, sem=k))
     G += [calrev(n_, fr, q, a, h, g, .012) for n_, q, a, h, g in (("quemadura_0", 4.2, -80, 1.6, 0), ("quemadura_1", 6.0, -30, 1.8, 40), ("quemadura_0", 5.2, 60, 2.2, 90), ("aceite_2", 3.9, 170, 1.7, 0), ("negro_chorreado_0", 6.6, 215, 2.0, 0), ("polvo_gris", 7.4, 110, 1.6, 0))]
-    return [fija, armar("escudo_inflable__globo", lin(G), [], f, L, kmin=.3, ao=1.0)]   # la falda inflada sigue el fondo de la malla fija
+    return [fija, armar("escudo_inflable__globo", G, ao=1.0)]
 
 # =========================================================== PASADOR Y RUEDA ===========================================================
 @P.pieza("pasador_captura")

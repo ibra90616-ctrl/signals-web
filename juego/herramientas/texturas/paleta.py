@@ -77,6 +77,15 @@ plastico_azul plastico 1f5fc0 .6 .75 0 .5
 plastico_verde plastico 2f9e4c .6 .75 0 .5
 plastico_amarillo plastico f2c21a .6 .75 0 .5
 plastico_naranja plastico f07a1c .6 .75 0 .5
+plastico_rosa plastico e58a92 .6 .85 0 .5
+plastico_viejo_verde plastico_usado 5e7f63 .8 1.15 0 .5
+plastico_viejo_azul plastico_usado 5b7ca3 .8 1.15 0 .5
+plastico_viejo_rojo plastico_usado b2594e .8 1.15 0 .5
+plastico_viejo_blanco plastico_usado dcd8c8 .8 1.15 0 .5
+plastico_viejo_gris plastico_usado 85878a .8 1.15 0 .5
+plastico_viejo_negro plastico_usado 3a3b3d .8 1.15 0 .5
+plastico_viejo_amarillo plastico_usado d9b957 .8 1.15 0 .5
+plastico_viejo_naranja plastico_usado cc7f4b .8 1.15 0 .5
 pet liso d8eef0 1 .1 0 0 vidrio {"aux":0.12}
 pet_verde liso 5cc27a 1 .1 0 0 vidrio {"aux":0.35}
 pet_azul liso 6fb4e6 1 .1 0 0 vidrio {"aux":0.3}
@@ -109,6 +118,7 @@ nylon_naranja nylon f2701a 1 1 0 .6 tela,doble
 nylon_blanco nylon f6f6f4 1 1 0 .6 tela,doble
 nylon_rojo nylon d3261f 1 1 0 .6 tela,doble
 nylon_azul nylon 1f58b8 1 1 0 .6 tela,doble
+nylon_celeste nylon 7395ad 1 1.1 0 .6 tela,doble
 nylon_librea nylon ffffff 1 1 0 .6 tela,doble,pintura
 bolsa_plastica liso f4f4f8 1 .4 0 0 vidrio,doble {"aux":0.55}
 cuerda tela d9d3c2 .1 1.3 0 1
@@ -121,6 +131,7 @@ acolchado acolchado 5c6470 .8 1 0 1 tela
 arcilla goma a86a4a .4 2 0 1
 tenis tela d3e14a .12 1.6 0 1 tela
 vidrio liso cfe0e4 1 .06 0 0 vidrio {"aux":0.15}
+vidrio_lechoso liso b9c6ae 1 .34 0 0 vidrio,doble {"aux":0.5}
 vidrio_oscuro liso 1c2226 1 .06 0 0 laca
 mosquitero liso 6f7776 1 .16 0 0 vidrio,doble
 vidrio_dorado liso d8a03a 1 .12 1 0
@@ -144,7 +155,7 @@ chapa_blanca chapa_corrugada eceef0 2 1.2 0 1 pintura
 chapa_gris chapa_corrugada 9aa2a8 2 1.2 0 1
 chapa_azul chapa_corrugada 2f5f93 2 1.2 0 1
 hormigon hormigon ffffff 4 1.1 0 1
-hormigon_claro hormigon_pared ffffff 4 1.1 0 1
+hormigon_claro hormigon_pared ffffff 4 1.1 0 .4
 hormigon_losas hormigon_losas ffffff 8 1.1 0 1
 hormigon_arido hormigon_arido ffffff 3 1 0 1
 hormigon_quemado hormigon 5a5550 4 1.2 0 1
@@ -160,6 +171,9 @@ estuco_celeste estuco a7c3c8 2.5 1.1 0 1
 estuco_amarillo estuco e8d09a 2.5 1.1 0 1
 asfalto asfalto ffffff 3 1.1 0 1
 asfalto_viejo asfalto_viejo ffffff 4 1.1 0 1
+asfalto_calle asfalto_viejo a9abad 4 1.1 0 1
+asfalto_parche asfalto a2a2a4 3 1.1 0 1
+fondo_pileta estuco 9fdce6 2.5 1 0 1
 epoxi_gris hormigon b9bfc4 6 .45 0 .25 laca
 epoxi_blanco liso e6e8ea 4 .4 0 .2 laca
 epoxi_azul liso 27496e 4 .4 0 .2 laca
@@ -225,12 +239,12 @@ traje_gris nylon 8b8f94 .2 1.35 0 .8 tela
 traje_polvo nylon a4998a .2 1.5 0 .8 tela
 traje_sucio nylon cdc5b7 .2 1.45 0 .8 tela
 traje_naranja nylon de5f1c .2 1.3 0 .9 tela
-jean tela 48648f .12 1.15 0 .8 tela {"brillo":1.45}
+jean tela 41587c .12 1.15 0 .8 tela {"brillo":1.45}
 jean_osc tela 2b3950 .12 1.15 0 .8 tela {"brillo":1.45}
 algodon_blanco fibra_vidrio f5f1ec .16 1.9 0 .8 tela
 algodon_gris fibra_vidrio 94979d .16 1.9 0 .8 tela
 algodon_negro fibra_vidrio 27272b .16 1.9 0 .8 tela
-algodon_rojo fibra_vidrio b93d2a .16 1.9 0 .8 tela
+algodon_rojo fibra_vidrio a83c2b .16 1.9 0 .8 tela
 algodon_bordo fibra_vidrio 6a221d .16 1.9 0 .8 tela
 algodon_azul fibra_vidrio 33558c .16 1.9 0 .8 tela
 algodon_verde fibra_vidrio 4d7a48 .16 1.9 0 .8 tela

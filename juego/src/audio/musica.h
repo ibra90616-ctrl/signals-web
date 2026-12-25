@@ -24,10 +24,10 @@ const Song* songs();                                        // uno por Audio::Tr
 
 class Music {
 public:
-    Music(); ~Music(); void init(Bank& b); void play(int track, float fade); void mood(float k) { mood_ = k; } int notes() const { return active_; } void duck(float g) { duck_ = g; }
+    Music(); ~Music(); void init(Bank& b); void play(int track, float fade); void mood(float k) { mood_ = k; } void clear(); int notes() const { return active_; } bool done() const { return !dk_[cur_].run; } void duck(float g) { duck_ = g; }
     void render(float* L, float* R);                        // un bloque
 private:
-    static constexpr int NV = 80, MZ = 24; struct V { const Clip* c = nullptr; u64 p = 0, q = 0, inc = 0; int wait = 0, hold = 0, st = 0, in = 0, deck = 0, lay = 0, age = 0; float e = 0, g = 0, gl = 0, gr = 0, gs = 0, fc = 8000, vp = 0, out = 0; f4 z1 = _mm_setzero_ps(), z2 = _mm_setzero_ps(); Svf s1; }; V v_[NV];
+    static constexpr int NV = 112, MZ = 24; struct V { const Clip* c = nullptr; u64 p = 0, q = 0, inc = 0; int wait = 0, hold = 0, st = 0, in = 0, deck = 0, lay = 0, age = 0; float e = 0, g = 0, gl = 0, gr = 0, gs = 0, fc = 8000, vp = 0, out = 0; f4 z1 = _mm_setzero_ps(), z2 = _mm_setzero_ps(); Svf s1; }; V v_[NV];
     struct Deck { int tr = 0; float x = 0, dx = 0, g = 0; double beat = 0; size_t i = 0; int rep = 0; bool run = false, end = false; float rub = 0; } dk_[2]; int cur_ = 0;
     std::atomic<const Clip*> z_[I_SAMPLED][MZ][2]{}; Rnd r_{5}; Wander wr_; Reverb rv_; Bus in_, out_; One air_[2]; float mood_ = -1, lg_[4]{1, 1, 1, 1}, t60_ = 2.4f, hz_ = 4500, duck_ = 1, dg_ = 1; int active_ = 0;
     bool have(u32 need) const; void trigger(const Ev& e, int deck, int delay); void voice(V& v);

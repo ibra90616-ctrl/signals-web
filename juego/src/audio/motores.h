@@ -7,7 +7,7 @@
 namespace ig::snd {
 
 struct EngParam {                                          // estado ya "llegado" al oyente de un grupo de motores vecinos
-    int id = 0, kind = 0; float g = 0, gs = 0;             // ganancia RMS por aire y por estructura
+    int id = 0, kind = 0; float g = 0, gs = 0;             // ganancia RMS por aire y por estructura; kind -1: apagar ese grupo
     float fs = 45, f1 = 60, f4 = 2000, tilt = -2.5f, bump = 300;    // joroba con choques (0,02 ve/D); bandas de soplido: la mas grave, la mas aguda, pendiente dB/octava y pico fino (0,2 ve/de)
     float crk = 0, rough = 0, slow = 1;                    // parte de choques 0..1, aspereza, ritmo de las oleadas Hz
     float lpf = 18000, comb = 0, combG = 0, combF = 3000;  // absorcion del aire; reflexion en el suelo: muestras, ganancia, corte
@@ -24,9 +24,9 @@ public:
     static float mapSpl(float spl);                         // nivel sonoro real (dB SPL) -> RMS digital en dBFS
     static constexpr int GROUPS = 12;
 private:
-    struct In { u64 key = 0; Audio::Engine e; int grp = -1; bool fresh = false, used = false; }; static constexpr int MAXIN = 192; std::vector<In> in_;
+    struct In { u64 key = 0; Audio::Engine e; int grp = -1, old = -1; bool fresh = false, used = false, lit = false; }; static constexpr int MAXIN = 192; std::vector<In> in_;
     struct Hist { double t; dvec3 p; vec3 v, d; float F, thr; }; static constexpr int NH = 4096;
-    struct Group { bool on = false, att = false; int id = 0, kind = 0; float De = 1, de = 1, ve = 2800, Fmax = 1; std::vector<Hist> h; u32 w = 0; double tOn = -1e9, tOff = -1e9, te = -1e9; bool live = false; dvec3 p; vec3 v; }; std::vector<Group> g_; int nid_ = 1; dvec3 lpos_; bool has_ = false;
+    struct Group { bool on = false, att = false; int id = 0, kind = 0; float De = 1, de = 1, ve = 2800, Fmax = 1; std::vector<Hist> h; u32 w = 0; double tOn = -1e9, tOff = -1e9, te = -1e9; bool live = false, moved = false; dvec3 p; vec3 v; }; std::vector<Group> g_; std::vector<int> dead_; int nid_ = 1, age_ = 0; dvec3 lpos_; bool has_ = false;
     bool arrive(const Group& g, double now, const Audio::Listener& l, Hist& h, double& te) const;
 };
 

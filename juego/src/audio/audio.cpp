@@ -23,8 +23,8 @@ struct Voice {
     const Clip* c = nullptr; int id = 0, prio = 0; bool world = false, die = false; u64 pos = 0, inc = 0; float vol = 1, pan = 0, ref = 1, send = 0, lpf = 0, fade = 1; double rate = 1; dvec3 p, v; f4 g, gt, a, z; int itL = 0, itR = 0; bool fresh = true; float lev = 0;
 };
 struct Mixer {
-    Ring<Msg, 4096> q; Bank* bank = nullptr; static constexpr int NV = 56, MAXV = 40, NP = 96, NL = 24; Voice v[NV]; struct Pend { MPlay m; bool on = false; } pend[NP]; EngVoice eng[EngTracker::GROUPS + 4]; LoopVoice loops[NL]; Music music; Reverb field, hall; Limiter lim; MLis L{}; MVol vt{1, 1, 1, 1, 1}, vc{0, 0, 0, 0, 0}; Rnd r{1234};
-    Bus sfx, amb, ui, wet; alignas(16) float ml[BLK], mr[BLK]; float out[BLK * 2]; int at = BLK; bool paused = false; float pg = 1; Biquad hp[2]; One det[2]; float env = 0, slow = -60, cg = 1, roomc = 0, airc = 1; std::atomic<float> cpu{0}, cpuMax{0}, peak{0}, rms{0}; std::atomic<int> nv{0}, ne{0}, nl{0}, nn{0}, drop{0};
+    Ring<Msg, 4096> q; Bank* bank = nullptr; static constexpr int NV = 56, MAXV = 40, NP = 96, NL = 24; Voice v[NV]; struct Pend { MPlay m; bool on = false; } pend[NP]; EngVoice eng[EngTracker::GROUPS + 8]; LoopVoice loops[NL]; Music music; Reverb field, hall; Limiter lim; MLis L{}; MVol vt{1, 1, 1, 1, 1}, vc{0, 0, 0, 0, 0}; Rnd r{1234};
+    Bus sfx, amb, ui, wet; alignas(16) float ml[BLK], mr[BLK]; float out[BLK * 2]; int at = BLK; bool paused = false; float pg = 1; Biquad hp[2]; One det[2]; float env = 0, slow = -60, cg = 1, roomc = 0, airc = 1; std::atomic<float> cpu{0}, cpuMax{0}, peak{0}, rms{0}; std::atomic<int> nv{0}, ne{0}, nl{0}, nn{0}, drop{0}, bad{0}, mdone{0};
     void init(Bank* b) { bank = b; field.init(2.3f, 3); field.set(2.6f, 1500, 45, .5f); hall.init(.95f, 4); hall.set(1.9f, 4200, 90, .4f); lim.reset(); hp[0].hpf(20, .7071f); hp[1].hpf(20, .7071f); det[0].set(90); det[1].set(90); L.pos = {}; L.fwd = {0, 1, 0}; L.up = {0, 0, 1}; L.rt = {1, 0, 0}; L.air = 1; L.c = 340; L.craft = 40; music.init(*b); }
     void begin(const MPlay& m) {
         const Clip* c = bank->get(m.id, m.var); if (!c) return; const SndInfo& in = sndInfo(m.id); int live = 0; Voice *f = nullptr, *w = nullptr; float wl = 1e9f; for (auto& x : v) { if (!x.c) { if (!f) f = &x; continue; } if (x.die) continue; live++; float s = (float)x.prio * 12 + todb(x.lev + 1e-4f); if (s < wl) { wl = s; w = &x; } }
@@ -53,7 +53,7 @@ struct Mixer {
     void handle(const Msg& m) {
         switch (m.k) {
             case Msg::Play: { MPlay p = ::ig::get<MPlay>(m); if (p.delay < BDT) begin(p); else { Pend* f = nullptr; for (auto& e : pend) if (!e.on) { f = &e; break; } if (f) { f->m = p; f->on = true; } else drop++; } break; }
-            case Msg::Eng: { EngParam p = ::ig::get<EngParam>(m); EngVoice *f = nullptr, *e = nullptr; for (auto& x : eng) { if (x.on && x.id == p.id) { f = &x; break; } if (!x.on && !e) e = &x; } if (f) f->set(p); else if (e && p.g + p.gs > 1e-5f) e->start(p, r.bits(), bank); break; }
+            case Msg::Eng: { EngParam p = ::ig::get<EngParam>(m); EngVoice *f = nullptr, *e = nullptr; for (auto& x : eng) { if (x.on && x.id == p.id) { f = &x; break; } if (!x.on && !e) e = &x; } if (p.kind < 0) { if (f) { f->idle = 0; f->target().g = f->target().gs = 0; } } else if (f) f->set(p); else if (e && p.g + p.gs > 1e-5f) e->start(p, r.bits(), bank); break; }
             case Msg::Lp: { LoopParam p = ::ig::get<LoopParam>(m); LoopVoice *f = nullptr, *e = nullptr; for (auto& x : loops) { if (x.on && x.key == p.key && x.kind() == p.kind) { f = &x; break; } if (!x.on && !e) e = &x; } if (f) f->set(p); else if (e && p.g > 1e-5f) e->start(p, r.bits(), bank); break; }
             case Msg::Lis: L = ::ig::get<MLis>(m); break; case Msg::Vol: vt = ::ig::get<MVol>(m); break; case Msg::Mus: { MMusic u = ::ig::get<MMusic>(m); music.play(u.track, u.fade); break; } case Msg::Mood: music.mood(::ig::get<float>(m)); break; case Msg::Pause: paused = ::ig::get<bool>(m); break;
             case Msg::Stop: for (auto& x : v) if (x.c && x.world) x.die = true; for (auto& e : pend) if (e.m.world) e.on = false; for (auto& x : eng) x.target().g = x.target().gs = 0; for (auto& x : loops) x.target().g = 0; break;
@@ -76,7 +76,10 @@ struct Mixer {
             music.duck(1 - .5f * smoothstep(-26.f, -10.f, lv + todb(vc.sfx + 1e-6f)));                      // la musica cede hasta 6 dB cuando rugen los motores
         } else { for (int n = 0; n < BLK; n++) sfx.s[n] = _mm_setzero_ps(); music.duck(1); }
         music.render(ml, mr); float pk = 0, sq = 0; for (int n = 0; n < BLK; n++) { float u = (float)n / BLK; alignas(16) float s[4], w[4]; _mm_store_ps(s, sfx.s[n]); _mm_store_ps(w, ui.s[n]); float gm = v0.music + (vc.music - v0.music) * u, gu = v0.ui + (vc.ui - v0.ui) * u, G = v0.master + (vc.master - v0.master) * u; out[n * 2] = hp[0]((s[0] + w[0] * gu + ml[n] * gm) * G); out[n * 2 + 1] = hp[1]((s[1] + w[1] * gu + mr[n] * gm) * G); }
-        lim.process(out, BLK); for (float x : out) { pk = maxv(pk, std::fabs(x)); sq += x * x; } peak = maxv(pk, peak.load() * .996f); rms = rms.load() + (sq / (2 * BLK) - rms.load()) * .01f; nv = a; ne = b; nl = c; nn = music.notes();
+        lim.process(out, BLK); for (float& x : out) { x = clampv(x, -.98f, .98f); pk = maxv(pk, std::fabs(x)); sq += x * x; } peak = maxv(pk, peak.load() * .996f); rms = rms.load() + (sq / (2 * BLK) - rms.load()) * .01f; nv = a; ne = b; nl = c; nn = music.notes(); mdone = music.done(); if (!(sq < 1e6f)) purge();
+    }
+    void purge() { // algo dejo de ser un numero: se vacian colas y filtros para no quedar mudos el resto de la partida
+        memset(out, 0, sizeof out); for (auto& x : v) x.c = nullptr; for (auto& x : eng) x.on = false; for (auto& x : loops) x.on = false; field.clear(); hall.clear(); music.clear(); lim.reset(); for (int i = 0; i < 2; i++) { hp[i].z1 = hp[i].z2 = det[i].z = 0; } env = 0; slow = -60; cg = 1; roomc = 0; airc = 1; peak = 0; rms = 0; bad++;
     }
     void pull(float* o, int fr) {
         FlushDenormals fd; auto t0 = std::chrono::steady_clock::now(); int need = fr; while (fr > 0) { if (at >= BLK) { block(); at = 0; } int n = minv(fr, BLK - at); memcpy(o, out + at * 2, (size_t)n * 2 * sizeof(float)); o += n * 2; at += n; fr -= n; }
@@ -85,18 +88,20 @@ struct Mixer {
 };
 
 // ---------- Hilo principal ----------
+static bool fin(const dvec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+static bool fin(double a, double b = 0, double c = 0, double d = 0) { return std::isfinite(a) && std::isfinite(b) && std::isfinite(c) && std::isfinite(d); }
 struct Audio::Impl {
-    Bank bank; Mixer mx; EngTracker trk; Listener lis; double now = 0; bool ok = false, paused = false; Platform* plat = nullptr; Rnd r{99}; u8 last[FX_COUNT]{}; int track = 0; MVol sent{-1, 0, 0, 0, 0};
-    struct LIn { Loop l; bool used = false; }; std::vector<LIn> loops{64}; int nl = 0; struct Fast { u64 key = 0; float m = 0; bool used = false, fresh = false; dvec3 pos, vel; float len = 10; }; std::vector<Fast> fast{32};
+    Bank bank; Mixer mx; EngTracker trk; Listener lis; double now = 0; bool ok = false, paused = false; Platform* plat = nullptr; Rnd r{99}; u8 last[FX_COUNT]{}; int track = 0, prev = 0; float mt = 0; MVol sent{-1, 0, 0, 0, 0};
+    struct LIn { Loop l; LoopParam p; bool used = false, was = false; }; std::vector<LIn> loops{64}; int nl = 0; struct Fast { u64 key = 0; float m = 0; bool used = false, fresh = false; dvec3 pos, vel; float len = 10; }; std::vector<Fast> fast{32};
     void push(const Msg& m) { if (!mx.q.push(m)) mx.drop++; }
     void send(int id, const dvec3* pos, const dvec3* vel, float vol, float pitch, float pan, double delay, float lpf = 0) {
-        if (!ok || vol <= 0) return; int n = bank.vars(id); if (!n) return; int k = n > 1 ? (last[id] + r.irange(1, n - 1)) % n : 0; last[id] = (u8)k; MPlay m; m.id = id; m.var = k; m.vol = vol; m.pitch = pitch; m.pan = clampv(pan, -1.f, 1.f); m.delay = maxv(delay, 0.); m.lpf = lpf; if (pos) { m.world = true; m.pos = *pos; m.vel = *vel; } push(msg(Msg::Play, m));
+        if (!ok || !(vol > 0) || !(delay < 120) || !fin(vol, pitch, pan)) return; vol = minv(vol, 8.f); int n = bank.vars(id); if (!n) return; int k = n > 1 ? (last[id] + r.irange(1, n - 1)) % n : 0; last[id] = (u8)k; MPlay m; m.id = id; m.var = k; m.vol = vol; m.pitch = pitch; m.pan = clampv(pan, -1.f, 1.f); m.delay = maxv(delay, 0.); m.lpf = lpf; if (pos) { m.world = true; m.pos = *pos; m.vel = *vel; } push(msg(Msg::Play, m));
     }
 };
 Audio& Audio::get() { static Audio a; return a; }
-Audio::~Audio() { shutdown(); }
+Audio::~Audio() { if (d_) d_->bank.halt(); }              // el juego cierra con shutdown(); si no lo hizo, la plataforma ya puede no existir: solo se frenan los hilos
 bool Audio::init(Platform& p) {
-    shutdown(); d_ = new Impl; d_->plat = &p; d_->mx.init(&d_->bank); d_->ok = true; d_->bank.start(2);
+    shutdown(); d_ = new Impl; d_->plat = &p; d_->mx.init(&d_->bank); d_->ok = true; d_->bank.start(clampv((int)std::thread::hardware_concurrency() / 2, 2, 4));
     if (!p.openAudio([](float* o, int n, void* u) { ((Mixer*)u)->pull(o, n); }, &d_->mx)) { delete d_; d_ = nullptr; return false; } return true;
 }
 bool Audio::initOffline(int th) { shutdown(); d_ = new Impl; d_->mx.init(&d_->bank); d_->ok = true; d_->bank.start(maxv(th, 1)); d_->bank.wait(); return true; }
@@ -105,24 +110,26 @@ void Audio::shutdown() { if (!d_) return; if (d_->plat) d_->plat->closeAudio(); 
 void Audio::play(Snd s, float vol, float pitch, float pan) { if (d_) d_->send((int)s, nullptr, nullptr, vol, pitch, pan, 0); }
 void Audio::playAt(Snd s, const dvec3& pos, float vol, float pitch, double delay) { if (!d_) return; const Listener& l = d_->lis; dvec3 v; if (length(l.vel) > 15 && distance(pos, l.pos) < 150) v = l.vel; playAt(s, pos, v, vol, pitch, delay); }   // lo que suena al lado de un oyente que se mueve rapido viaja con el
 void Audio::playAt(Snd s, const dvec3& pos, const dvec3& vel, float vol, float pitch, double delay) {
-    if (!d_) return; const Listener& l = d_->lis; double d = distance(pos, l.pos); if (l.air > 1e-6f && d > 3) delay += d / maxv(l.c, 50.f); else if (l.air <= 1e-6f && d > l.craft * 1.6) return; if (20 * std::log10(vol / (1 + (float)d / sndInfo((int)s).ref) + 1e-9f) < -75) return; d_->send((int)s, &pos, &vel, vol, pitch, 0, delay);
+    if (!d_ || !fin(pos) || !fin(vel)) return; const Listener& l = d_->lis; double d = distance(pos, l.pos); if (l.air > 1e-6f && d > 3) delay += d / maxv(l.c, 50.f); else if (l.air <= 1e-6f && d > l.craft * 1.6) return; if (20 * std::log10(vol / (1 + (float)d / sndInfo((int)s).ref) + 1e-9f) < -75) return; d_->send((int)s, &pos, &vel, vol, pitch, 0, delay);
 }
-void Audio::listener(const Listener& l) { if (d_) d_->lis = l; }
-void Audio::engine(const Engine& e) { if (d_) d_->trk.engine(e); }
-void Audio::loop(const Loop& l) { if (!d_ || l.kind < 0 || l.kind >= LOOP_COUNT) return; Impl::LIn* f = nullptr; for (auto& x : d_->loops) { if (x.used && x.l.key == l.key && x.l.kind == l.kind) { f = &x; break; } if (!x.used && !f) f = &x; } if (f) { f->l = l; f->used = true; } }
-void Audio::fastBody(u64 key, const dvec3& pos, const dvec3& vel, float len) { if (!d_) return; Impl::Fast* f = nullptr; for (auto& x : d_->fast) { if (x.used && x.key == key) { f = &x; break; } if (!x.used && !f) f = &x; } if (!f) return; if (!f->used || f->key != key) f->m = 0; f->key = key; f->used = f->fresh = true; f->pos = pos; f->vel = vel; f->len = len; }
-void Audio::music(Track t, float fade) { if (!d_ || d_->track == (int)t) return; d_->track = (int)t; d_->push(msg(Msg::Mus, MMusic{(int)t, fade})); }
+void Audio::listener(const Listener& l) { if (d_ && fin(l.pos) && fin(l.fwd) && fin(l.up) && fin(l.vel) && fin(l.zen) && fin(l.air, l.c, l.muffle, l.room) && fin(l.h, l.craft)) { Listener& q = d_->lis; q = l; q.air = clampv(l.air, 0.f, 100.f); q.c = clampv(l.c, 50.f, 3000.f); q.muffle = saturate(l.muffle); q.room = saturate(l.room); q.h = maxv(l.h, 0.f); q.craft = maxv(l.craft, 1.f); } }
+void Audio::engine(const Engine& e) { if (d_ && fin(e.pos) && fin(e.vel) && fin(e.dir) && fin(e.thrust, e.throttle, e.de, e.ve)) { Engine q = e; q.thrust = clampv(e.thrust, 0.f, 1e9f); q.ve = clampv(e.ve, 0.f, 1e6f); q.de = clampv(e.de, 0.f, 100.f); d_->trk.engine(q); } }
+void Audio::loop(const Loop& l) { if (!d_ || l.kind < 0 || l.kind >= LOOP_COUNT || !fin(l.pos) || !fin(l.level, l.pitch)) return; Impl::LIn* f = nullptr; for (auto& x : d_->loops) { bool busy = x.used || x.was; if (busy && x.l.key == l.key && x.l.kind == l.kind) { f = &x; break; } if (!busy && !f) f = &x; } if (f) { f->l = l; f->l.level = clampv(l.level, 0.f, 4.f); f->used = true; } }
+void Audio::fastBody(u64 key, const dvec3& pos, const dvec3& vel, float len) { if (!d_ || !fin(pos) || !fin(vel) || !(len > 0)) return; Impl::Fast* f = nullptr; for (auto& x : d_->fast) { if (x.used && x.key == key) { f = &x; break; } if (!x.used && !f) f = &x; } if (!f) return; if (!f->used || f->key != key) f->m = 0; f->key = key; f->used = f->fresh = true; f->pos = pos; f->vel = vel; f->len = len; }
+void Audio::music(Track t, float fade) { if (!d_ || d_->track == (int)t || (int)t < 0 || (int)t >= TRACKS) return; fade = fade >= 0 ? minv(fade, 30.f) : 3.f; int o = d_->track; d_->prev = t != Track::Triumph ? 0 : o < (int)Track::Triumph ? o : d_->prev; d_->mt = 0; d_->track = (int)t; d_->push(msg(Msg::Mus, MMusic{(int)t, fade})); }
 void Audio::intensity(float k) { if (d_) d_->push(msg(Msg::Mood, k)); }
 void Audio::pause(bool on) { if (!d_ || d_->paused == on) return; d_->paused = on; d_->push(msg(Msg::Pause, on)); }
-void Audio::stopWorld() { if (!d_) return; d_->trk.clear(); for (auto& l : d_->loops) l.used = false; for (auto& f : d_->fast) f.used = false; d_->push(msg(Msg::Stop, 0)); }
+void Audio::stopWorld() { if (!d_) return; d_->trk.clear(); for (auto& l : d_->loops) l.used = l.was = false; for (auto& f : d_->fast) f.used = false; d_->push(msg(Msg::Stop, 0)); }
 void Audio::update(float dt) {
-    if (!d_) return; Impl& D = *d_; const Listener& l = D.lis; MVol v{volMaster, volSfx, volMusic, volUi, volAmb}; if (memcmp(&v, &D.sent, sizeof v)) { D.sent = v; D.push(msg(Msg::Vol, v)); }
-    if (D.paused) { for (auto& x : D.loops) x.used = false; return; } D.now += maxv(dt, 0.f);
+    if (!d_) return; dt = dt > 0 ? minv(dt, .5f) : 0.f; Impl& D = *d_; const Listener& l = D.lis; MVol v{volMaster, volSfx, volMusic, volUi, volAmb}; if (memcmp(&v, &D.sent, sizeof v)) { D.sent = v; D.push(msg(Msg::Vol, v)); }
+    D.mt += dt; if (D.prev && D.mt > 10 && D.mx.mdone) music((Track)D.prev, 1);                    // termino el triunfo: vuelve el tema que habia
+    if (D.paused) { for (auto& x : D.loops) x.used = false; return; } D.now += dt;
     vec3 fw = vec3(normalize(l.fwd)), rt = vec3(normalize(cross(l.fwd, l.up))); D.push(msg(Msg::Lis, MLis{l.pos, fw, vec3(normalize(l.up)), rt, vec3(l.vel), l.air, l.c, l.muffle, l.room, l.craft, l.inside}));
-    EngParam ep[EngTracker::GROUPS]; EngEvent ev[8]; int ne = 0, n = D.trk.step(D.now, dt, l, ep, EngTracker::GROUPS, ev, ne, 8); for (int i = 0; i < n; i++) D.push(msg(Msg::Eng, ep[i])); for (int i = 0; i < ne; i++) { dvec3 ve = distance(ev[i].pos, l.pos) < 200 ? l.vel : dvec3(); D.send(ev[i].fx, &ev[i].pos, &ve, ev[i].vol, ev[i].pitch, 0, 0); }
+    EngParam ep[EngTracker::GROUPS * 2]; EngEvent ev[8]; int ne = 0, n = D.trk.step(D.now, dt, l, ep, EngTracker::GROUPS * 2, ev, ne, 8); for (int i = 0; i < n; i++) D.push(msg(Msg::Eng, ep[i])); for (int i = 0; i < ne; i++) { dvec3 ve = distance(ev[i].pos, l.pos) < 200 ? l.vel : dvec3(); D.send(ev[i].fx, &ev[i].pos, &ve, ev[i].vol, ev[i].pitch, 0, 0); }
     float ka = l.air > 1e-6f ? minv(std::pow(l.air, .35f), 1.7f) : 0.f;
-    for (auto& x : D.loops) if (x.used) {
-        x.used = false; const Loop& q = x.l; LoopParam p; p.key = q.key; p.kind = q.kind; p.level = q.level; p.pitch = q.pitch; float g = dbg(loopLevel(q.kind)) * maxv(q.level, 0.f); if (!q.ui) { dvec3 rel = q.pos - l.pos; double d = length(rel); g *= 1 / (1 + (float)d / loopRef(q.kind)); if (l.inside && d > 3.5) { g *= .3f; p.lpf = 700; } else p.lpf = clampv(1000.f * std::pow(6.f / (.005f * maxv((float)d, 1.f)), .6667f), 80.f, 19000.f); if (d > l.craft || !l.inside) g *= ka; vec3 nd = vec3(normalize(rel)); p.pan = dot(nd, rt) * (float)(d / (d + 1)); p.width = clampv(loopRef(q.kind) / (float)(d + 1) * .5f, .1f, 1.f); p.send = .15f; } else p.send = .04f; g *= 1 - .6f * clampv(l.muffle, 0.f, 1.f); p.g = g; D.push(msg(Msg::Lp, p));
+    for (auto& x : D.loops) if (!x.used) { if (x.was) { x.was = false; x.p.g = 0; D.push(msg(Msg::Lp, x.p)); } }      // dejo de llegar: que se apague
+    else {
+        x.used = false; x.was = true; const Loop& q = x.l; LoopParam& p = x.p; p = LoopParam(); p.key = q.key; p.kind = q.kind; p.level = q.level; p.pitch = q.pitch; float g = dbg(loopLevel(q.kind)) * maxv(q.level, 0.f); if (!q.ui) { dvec3 rel = q.pos - l.pos; double d = length(rel); g *= 1 / (1 + (float)d / loopRef(q.kind)); if (l.inside && d > 3.5) { g *= .3f; p.lpf = 700; } else p.lpf = clampv(1000.f * std::pow(6.f / (.005f * maxv((float)d, 1.f)), .6667f), 80.f, 19000.f); if (d > l.craft || !l.inside) g *= ka; vec3 nd = vec3(normalize(rel)); p.pan = dot(nd, rt) * (float)(d / (d + 1)); p.width = clampv(loopRef(q.kind) / (float)(d + 1) * .5f, .1f, 1.f); p.send = .15f; } else p.send = .04f; g *= 1 - .6f * clampv(l.muffle, 0.f, 1.f); p.g = g; D.push(msg(Msg::Lp, p));
     }
     for (auto& f : D.fast) if (f.used) { if (!f.fresh) { f.used = false; continue; } f.fresh = false; dvec3 rel = f.pos - l.pos; double d = length(rel); float m = (float)(-dot(f.vel - l.vel, rel / maxv(d, 1.)) / maxv(l.c, 50.f)); if (f.m > 1 && m <= 1 && l.air > .02f && d > 30) { float k = clampv(std::pow(f.len / 35.f, .75f), .05f, 2.2f) * clampv(std::pow(4000.f / (float)maxv(d, 200.), .75f), .02f, 3.f); D.send((int)Snd::SonicBoom, &f.pos, &l.vel, k, clampv(std::pow(35.f / f.len, .5f), .6f, 3.f), 0, d / maxv(l.c, 50.f)); } f.m = m; }
 }

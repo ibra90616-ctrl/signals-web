@@ -1,0 +1,76 @@
+// Presencia enriquecida: lo que ven los amigos del jugador en su lista. Se carga en Steamworks > Comunidad > Presencia enriquecida.
+// El juego manda el nombre del renglon (sin el numeral) y los valores de las %variables%:
+//   Steam::get().presence("Vuelo", {{"nave", nombre}, {"altura", "82 km"}, {"mundo", body(v.body).key}}, "texto suelto por si acaso");
+// "mundo" es la clave del astro en el juego (tierra, luna, marte, mercurio, venus, sol). Si falta un idioma, Steam usa el ingles.
+"lang"
+{
+	"english"
+	{
+		"tokens"
+		{
+			"#Menu"              "In the menu"
+			"#Taller"            "Building %nave%"
+			"#Plataforma"        "%nave% on the pad"
+			"#Cuenta"            "Countdown: %nave%"
+			"#Vuelo"             "%nave% at %altura% above {#Mundo_%mundo%}"
+			"#Orbita"            "%nave% orbiting {#Mundo_%mundo%}"
+			"#Posado"            "%nave% on the surface of {#Mundo_%mundo%}"
+			"#Viaje"             "%nave% on the way to {#Mundo_%mundo%}"
+			"#Acoplado"          "%nave% docked to %otra%"
+			"#Caminando"         "Walking on {#Mundo_%mundo%}"
+			"#Rover"             "Driving a rover on {#Mundo_%mundo%}"
+			"#Mundo_sol"         "the Sun"
+			"#Mundo_tierra"      "Earth"
+			"#Mundo_luna"        "the Moon"
+			"#Mundo_marte"       "Mars"
+			"#Mundo_mercurio"    "Mercury"
+			"#Mundo_venus"       "Venus"
+		}
+	}
+	"spanish"
+	{
+		"tokens"
+		{
+			"#Menu"              "En el menú"
+			"#Taller"            "Armando %nave%"
+			"#Plataforma"        "%nave% en la plataforma"
+			"#Cuenta"            "Cuenta regresiva: %nave%"
+			"#Vuelo"             "%nave% a %altura% sobre {#Mundo_%mundo%}"
+			"#Orbita"            "%nave% en órbita de {#Mundo_%mundo%}"
+			"#Posado"            "%nave% en el suelo de {#Mundo_%mundo%}"
+			"#Viaje"             "%nave% de viaje hacia {#Mundo_%mundo%}"
+			"#Acoplado"          "%nave% acoplada a %otra%"
+			"#Caminando"         "Caminando por {#Mundo_%mundo%}"
+			"#Rover"             "Manejando un rover por {#Mundo_%mundo%}"
+			"#Mundo_sol"         "el Sol"
+			"#Mundo_tierra"      "la Tierra"
+			"#Mundo_luna"        "la Luna"
+			"#Mundo_marte"       "Marte"
+			"#Mundo_mercurio"    "Mercurio"
+			"#Mundo_venus"       "Venus"
+		}
+	}
+	"latam"
+	{
+		"tokens"
+		{
+			"#Menu"              "En el menú"
+			"#Taller"            "Armando %nave%"
+			"#Plataforma"        "%nave% en la plataforma"
+			"#Cuenta"            "Cuenta regresiva: %nave%"
+			"#Vuelo"             "%nave% a %altura% sobre {#Mundo_%mundo%}"
+			"#Orbita"            "%nave% en órbita de {#Mundo_%mundo%}"
+			"#Posado"            "%nave% en el suelo de {#Mundo_%mundo%}"
+			"#Viaje"             "%nave% de viaje hacia {#Mundo_%mundo%}"
+			"#Acoplado"          "%nave% acoplada a %otra%"
+			"#Caminando"         "Caminando por {#Mundo_%mundo%}"
+			"#Rover"             "Manejando un rover por {#Mundo_%mundo%}"
+			"#Mundo_sol"         "el Sol"
+			"#Mundo_tierra"      "la Tierra"
+			"#Mundo_luna"        "la Luna"
+			"#Mundo_marte"       "Marte"
+			"#Mundo_mercurio"    "Mercurio"
+			"#Mundo_venus"       "Venus"
+		}
+	}
+}

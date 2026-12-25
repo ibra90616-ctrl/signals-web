@@ -1,0 +1,13 @@
+// Archivos de la version de Linux (y Steam Deck). EL NUMERO ES DE EJEMPLO: va el del depot de Linux.
+"DepotBuild"
+{
+	"DepotID" "9999992"          // EJEMPLO
+	"FileMapping"
+	{
+		"LocalPath" "linux/*"       // carpeta dist/steam/linux
+		"DepotPath" "."
+		"Recursive" "1"
+	}
+	"FileExclusion" "*.debug"
+	"FileExclusion" "steam_appid.txt"
+}

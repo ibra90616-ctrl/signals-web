@@ -1,0 +1,22 @@
+// Sube una version del juego a Steam con steamcmd. Guia: tienda/PUBLICAR-EN-STEAM.md, paso 7.
+//
+//   ***  LOS TRES NUMEROS QUE DICEN "EJEMPLO" AL COSTADO NO EXISTEN  ***
+//   Cambialos por los que te da Steamworks: el AppID del juego y los dos depots (normalmente son AppID+1 y AppID+2).
+//   Hay que cambiarlos en ESTE archivo, en depot_windows.vdf y en depot_linux.vdf.
+//   O deja que lo haga solo:  herramientas/subir_steam.sh <AppID>
+//
+"AppBuild"
+{
+	"AppID" "9999990"                       // EJEMPLO: el AppID del juego
+	"Desc" "Del Patio a Marte 1.0.0"        // nota interna, solo la ves vos
+	"Preview" "1"                           // 1 = ensayo, no sube nada. Poner 0 para subir de verdad
+	"SetLive" ""                            // vacio = subir sin publicar. Con "prueba" queda en la rama de prueba. La rama publica se cambia en la web
+	"ContentRoot" "../../dist/steam/"       // lo que arma: herramientas/empaquetar.sh todo --steam <AppID>
+	"BuildOutput" "../../build/steam-subida/"
+
+	"Depots"
+	{
+		"9999991" "depot_windows.vdf"       // EJEMPLO: depot de Windows
+		"9999992" "depot_linux.vdf"         // EJEMPLO: depot de Linux
+	}
+}

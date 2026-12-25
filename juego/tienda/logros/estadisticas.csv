@@ -1,0 +1,11 @@
+API Name,Type,Set By,Increment Only,Default,Display Name (English),Nombre (español)
+vuelos,INT,Client,yes,0,Flights,Vuelos
+altura_km,FLOAT,Client,yes,0,Highest altitude (km),Altura máxima (km)
+velocidad,INT,Client,yes,0,Top speed (m/s),Velocidad máxima (m/s)
+masa_t,INT,Client,yes,0,Heaviest rocket (t),Cohete más pesado (t)
+carga_t,FLOAT,Client,yes,0,Largest payload to orbit (t),Mayor carga puesta en órbita (t)
+aterrizajes,INT,Client,yes,0,Intact landings,Aterrizajes enteros
+piezas_rotas,INT,Client,yes,0,Parts lost,Piezas perdidas
+piezas_distintas,INT,Client,yes,0,Different parts flown,Piezas distintas que volaron
+rover_km,FLOAT,Client,yes,0,Kilometers driven off Earth,Kilómetros en rover fuera de la Tierra
+mundos,INT,Client,yes,0,Worlds visited,Mundos visitados
