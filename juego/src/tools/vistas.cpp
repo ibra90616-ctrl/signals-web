@@ -46,12 +46,12 @@ static void fuegos(Escena& e, const std::vector<Tobera>& t, dquat q, double pa, 
 }
 // Nube del despegue: chorro que sale de la trinchera, salpicadura sobre la cubierta. T: segundos con los motores prendidos.
 static void humo(Escena& e, const SiteDef& S, double T, int n) {
-    dvec3 dir(std::cos(S.pitYaw), std::sin(S.pitYaw), 0), lat(-dir.y, dir.x, 0);
+    dvec3 dir(std::cos(S.pitYaw), std::sin(S.pitYaw), 0), lat(-dir.y, dir.x, 0); e.R.smokeDir = vec3(e.B * dir);
     for (int i = 0; i < n; i++) {
         u32 h = hash3(i, 91, 5); auto r = [&](u32 k) { return hash01(h * (2 * k + 1) + k * 7919u); }; double u = (i + r(1)) / n, tau = T * std::pow(u, .85), b = std::sqrt(r(2)), an = r(3) * TAU, ca = std::cos(an) * b, sa = std::sin(an) * b, R, s; dvec3 p; ParticleDef k;
         if (i % 5 < 3) { s = 150 * (1 - std::exp(-tau / 2.4)) + 4 * tau; R = 4.2 + .13 * s + 1.0 * tau; p = S.pit + dir * (s - 3 + (r(4) * 2 - 1) * R * .5) + lat * (ca * R * 1.05) + dvec3(0, 0, 1.0 + R * (.62 + .60 * sa) + .16 * tau * tau); }
         else { double a = r(5) * TAU; s = 7 + 34 * (1 - std::exp(-tau / 1.6)) + 1.5 * tau; R = 2.4 + .15 * s + .7 * tau; p = dvec3(std::cos(a) * s * 1.05, std::sin(a) * s * .85 + 3, S.stand.z - 4.6 + R * (.45 + .50 * sa) + .17 * tau * tau); p = p + dvec3(std::cos(a), std::sin(a), 0) * (ca * R); }
-        dvec3 c = P(e, p.x, p.y, p.z); k.pos = vec3(c - e.f.view.pos); k.size = (float)(R * (.30 + .42 * r(6))); double g = .84 + .10 * r(7); k.color = {(float)g, (float)(g * .985), (float)(g * .955)}; k.alpha = (float)(.95 * std::exp(-.35 * tau / T)); k.emit = vec3(1.f, .50f, .18f) * (float)(14 * std::exp(-tau / .45)); k.rot = (float)(r(8) * TAU); k.type = (float)(.99 * r(9)); e.R.add(k);
+        dvec3 c = P(e, p.x, p.y, p.z); k.pos = vec3(c - e.f.view.pos); k.size = (float)(R * (.30 + .42 * r(6))); double g = .84 + .10 * r(7); k.color = {(float)g, (float)(g * .985), (float)(g * .955)}; k.alpha = (float)(.95 * std::exp(-.35 * tau / T)); k.emit = vec3(1.f, .50f, .18f) * (float)(14 * std::exp(-tau / .45)); k.rot = (float)(r(8) * TAU); k.type = (float)(.99 * r(9)); k.vol = 1; k.vel = vec3(e.B * (dir * (62 * std::exp(-tau / 2.4)))); e.R.add(k);
     }
 }
 int main(int argc, char** argv) {

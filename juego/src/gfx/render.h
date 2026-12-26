@@ -4,6 +4,7 @@
 #include "gfx/terrainview.h"
 #include "gfx/scatter.h"
 #include "gfx/mar.h"
+#include "gfx/humo.h"
 #include "sim/venusluz.h"
 
 namespace ig {
@@ -16,7 +17,7 @@ struct MeshDraw {
 }; // own: es de la nave propia (la sonda viva no la dibuja); zk: achatado en Z; coneK: correccion de la normal en conos; mark: 0 nada, 1 al pasar el raton, 2 seleccionado, 3 invalido, 4 fantasma
 struct LightDef { dvec3 pos; float radius = 10; vec3 color; bool spot = false; vec3 dir{0, 0, -1}; float cosAng = 0.7f, largo = 0, tapa = 0; };          // color: intensidad en kcd; largo > 0: una llama (dir: hacia donde sale; pos: a .36 del largo desde la boca); tapa: tangente del cono que la propia nave deja a oscuras
 struct PlumeDef { dvec3 pos; vec3 dir; float re = 0.1f, len = 3, rmax = 1, pr = 1, diam = 0; vec3 c1, c2; float bright = 10, opac = 0.2f, speed = 60, expo = 1.5f, seed = 0; float soot = 0, scat = 0, back = .1f, spread = .045f; int mode = 0; };   // soot: hollin; scat: vapor que dispersa la luz del sol; back: cuanto empieza antes de la salida (en radios); spread: cuanto se abre por metro; mode: 0 llama, 1 plasma de reentrada, 2 cono de vapor, 3 haz de iones
-struct ParticleDef { vec3 pos; float size; vec3 color; float alpha; vec3 emit; float rot; vec3 stretch; float type; vec3 axis; float heat = 0; };   // pos relativa a la camara; type: 0 humo, 1 chispa, 2 gota, 3 fuego, 4 mancha en el piso (+ semilla 0..0.99); axis: semieje si es alargada; heat: calor del fuego 0..1, radio interior de la mancha o suavidad del humo (0 bochas, 1 niebla)
+struct ParticleDef { vec3 pos; float size; vec3 color; float alpha; vec3 emit; float rot; vec3 stretch; float type; vec3 axis; float heat = 0; vec3 vel; float vol = 0; };   // pos relativa a la camara; type: 0 humo, 1 chispa, 2 gota, 3 fuego, 4 mancha en el piso (+ semilla 0..0.99); axis: semieje si es alargada; heat: calor del fuego 0..1, radio interior de la mancha o suavidad del humo (0 bochas, 1 niebla); vol: 1 si es humo espeso que puede dibujar el volumen (gfx/humo.h) y vel, su velocidad (m/s), con la que viaja el dibujo fino
 struct SkyBody { BodyId id; dvec3 dir; double ang; dmat3 toFixed; float dist = 1; };                                              // astros lejanos
 struct GroundMark { dvec3 pos; float r1, r2; int type; };
 
@@ -28,7 +29,7 @@ struct RenderCfg { int shadowRes = 2048; float scale = 1; bool taa = true, ao = 
 
 // Juego de superficies de trabajo para una resolucion dada.
 struct Targets {
-    int w = 0, h = 0; Texture alb, nrm, orm, emi, vel, depth, depthCp, hdr, ao, aoT, hist[2], cloud, cloudD, cloudA, cloudH[2], cloudHD[2], cloudHA[2], bg, lum, lumS, ldr, refl; std::vector<Texture> bloom; Fbo gbuf, light, aoF, aoTF, histF[2], cloudF, cloudHF[2], lumF, lumSF, ldrF, reflF; std::vector<Fbo> bloomF; int hi = 0, ch = 0; bool full = false, hayNubes = false, memNubes = false, hayRefl = false;   // ch: cual de las dos memorias de nubes es la de este cuadro
+    int w = 0, h = 0; Texture alb, nrm, orm, emi, vel, depth, depthCp, hdr, ao, aoT, hist[2], cloud, cloudD, cloudA, cloudH[2], cloudHD[2], cloudHA[2], bg, lum, lumS, ldr, refl, smk[2]; std::vector<Texture> bloom; Fbo gbuf, light, aoF, aoTF, histF[2], cloudF, cloudHF[2], lumF, lumSF, ldrF, reflF, smkF; std::vector<Fbo> bloomF; int hi = 0, ch = 0; bool full = false, hayNubes = false, memNubes = false, hayRefl = false;   // ch: cual de las dos memorias de nubes es la de este cuadro
     void create(int W, int H, bool full); void destroy();
 };
 
@@ -44,14 +45,14 @@ public:
     void thumb(const std::vector<MeshDraw>& ds, const View& v, Texture& atlas, int x, int y, int size, float soft = 0);
     bool screenshot(const std::string& path, int w, int h);
     vec3 reflectanceAt(float u, float v) const;                            // desarrollo: pi L / E del ultimo cuadro en un punto de la pantalla (0..1, desde abajo), para comparar con mediciones reales
-    TerrainView terrain; ScatterView scatter; float exposure = 0.05f; bool groundLoading = false; /* el suelo de este cuadro todavia no esta completo */ float gpuMs = 0; int drawnInst = 0; size_t drawnTris = 0;
+    TerrainView terrain; ScatterView scatter; vec3 smokeDir; /* hacia donde se estira la nube de humo (la trinchera de la plataforma); cero si da lo mismo */ int smokeCal = -1; /* calidad del humo de volumen: -1 la de las nubes, 0 apagado .. 3 */ float exposure = 0.05f; bool groundLoading = false; /* el suelo de este cuadro todavia no esta completo */ float gpuMs = 0; int drawnInst = 0; size_t drawnTris = 0;
     vec3 sunAt(const FrameDesc& f, const dvec3& p) const;                  // color del sol en un punto (transmitancia aproximada en CPU)
     void resetHistory() { cut_ = true; } bool lightsReady() const { return !luzD_; }
 private:
     struct InstG { vec4 m0, m1, m2, p0, p1, p2, par, c1, c2, c3, ext, ext2; }; struct Prev { dvec3 pos; quat rot; u32 frame; };
     struct Cmd { u32 c, i, f; i32 bv; u32 bi; }; struct Pass { size_t off = 0; int n = 0; };
     struct UB { mat4 vp, vpn, pvp, ivp, v; vec4 res, cam, up, sol, solE, t, atm, amb, viento, solReal; mat4 somb[4]; vec4 sombK[4]; vec4 luces, nube, espacio, local, capa, pant, vivo[2], llama[2]; } ub_{};
-    RenderCfg cfg_; Targets main_, small_; SeaView mar_; std::vector<MeshDraw> draws_; std::vector<LightDef> lights_; std::vector<PlumeDef> plumes_; std::vector<ParticleDef> parts_; std::vector<SkyBody> sky_; std::vector<GroundMark> marks_; struct ES { vec3 d; float m, b; }; std::vector<ES> extraStars_;
+    RenderCfg cfg_; Targets main_, small_; SeaView mar_; SmokeVol humo_; std::vector<MeshDraw> draws_; std::vector<LightDef> lights_; std::vector<PlumeDef> plumes_; std::vector<ParticleDef> parts_; std::vector<SkyBody> sky_; std::vector<GroundMark> marks_; struct ES { vec3 d; float m, b; }; std::vector<ES> extraStars_;
     std::unordered_map<u64, Prev> prev_; std::vector<InstG> ig_; std::vector<vec4> sph_; std::vector<Cmd> cmds_; std::vector<u32> ids_; Buffer bUb_, bAtm_, bInst_, bIds_, bCmd_, bLuz_, bPen_, bPar_, bStar_; GLuint seqVao_ = 0, starVao_ = 0; int nStars_ = 0, nReal_ = 0; Buffer seqIds_; dvec3 climaAt_; double baseN_ = 1.05;
     Texture shadow_, tTrans_, tMulti_, tSky_, envRaw_, env_, irr_, envIn_, irrIn_, envMini_, irrMini_, clima_, noise_, via_, luces_, nubDet_; Texture ast_[BODY_COUNT]; Fbo shadowF_[4]; BodyId atmBody_ = NO_BODY; float atmHaze_ = -1; Texture tVen_; VenusLight venus_; bool interiorProbe_ = false; u32 frame_ = 0; dvec3 prevCam_; mat4 prevVP_; bool cut_ = true, again_ = false; float preExp_ = 0.05f, prevPre_ = 0.05f; float probeAge_ = 1e9f, rell_ = 0; dvec3 probeSun_, probePos_; int probeFace_ = 6; Texture vivoRaw_, vivo_, vivoD_, vivoZ_; Fbo vivoF_; int vivoFace_ = 0; bool vivoOk_ = false, own_ = false; dvec3 vivoPos_; float vivoAge_ = 0, ambE_ = 128, ambN_ = 128, vivoE_ = 0;
     struct LuzDat { int n = 0, niv = 0; std::vector<u8> px[6]; std::atomic<int> faltan{6}; }; std::shared_ptr<LuzDat> luzD_; void loadLights(); void pollLights();
