@@ -1,4 +1,5 @@
 // Piloto automatico de punta a punta: planificacion de viajes, aterrizajes con y sin aire, regreso del acelerador, reentrada, encuentro, acople y rovers. Corre como en el juego: cuadros de 1/30 s y el tiempo acelerado que pide el propio piloto.
+#include "sim/llegada.h"
 #include "prueba.h"
 #include "naves.h"
 #include "sim/autopilot.h"
@@ -77,6 +78,13 @@ PRUEBA(piloto_reentrada) { // real: capsula con sustentacion 3,5-5 g, cae a poco
         Autopilot ap; ap.start(AP::Entry, p, w, *k); double g = 0; int rot = 0; while (!ap.done && !ap.failed && w.t - t0 < 3e5) { w.warp = ap.warpHint(w, *k); ap.update(w, *k, w.warp / 30); w.update(1 / 30.); for (auto& x : w.events) if (x.vessel == id && (x.type == Ev::Melt || x.type == Ev::Break || x.type == Ev::ChuteTorn)) rot++; w.events.clear(); k = w.find(id); if (!k) break; if (!k->nTouch && !k->fl.water) g = maxv(g, length(k->aFelt) / 9.80665); if (k->stage < 5) dv1 = burnPlan(*k).dv(); }
         SI(ap.done); SI(k != nullptr); if (!k) continue; const dvec3 f = normalize(rotInv(bodyRot(EARTH, w.t), k->r)); const double lejos = c.lat < 90 ? std::acos(clampv(dot(f, p.site), -1., 1.)) * body(EARTH).radius / 1000 : 0; double abl = 0; for (auto& x : k->parts) if (x.is(PT::Shield)) abl = x.abl / x.abl0; INFO("%s: %s; %.1f h, %.0f m/s de propelente, escudo %.1f %%, a %.1f km del lugar", c.q, ap.msg[0].c_str(), (w.t - t0) / 3600, dv0 - dv1, abl * 100, lejos); SI(g > 3 && g < 6.5); SI(rot == 0); SI(lejos < 12); SI(abl > .9 && abl < .999); SI(k->controllable()); SI(sano(w)); }
     World w; w.t = hora(); dvec3 r, v; orbita(EARTH, w.t, 220e3, .5, 0, 0, r, v); u32 id = w.place(Vessel::fromCraft(cCapsula(false)), EARTH, r, v, haciaAdelante(r, v))->id; Pil a = manejar(w, id, AP::Entry, ApParams(), 60); INFO("sin escudo: %s", a.msg.c_str()); SI(!a.ok); orbita(MOON, w.t, 100e3, .5, 0, 0, r, v); id = w.place(Vessel::fromCraft(cCapsula()), MOON, r, v, haciaAdelante(r, v))->id; Pil b = manejar(w, id, AP::Entry, ApParams(), 60); INFO("en la Luna: %s", b.msg.c_str()); SI(!b.ok);
+}
+
+PRUEBA(piloto_regreso_capsula) { // "Regresar" con la capsula todavia pegada a su ultima etapa, o al modulo lunar: baja con el escudo, no con el motor; cae a pocos km del lugar sin quedarse sin gas para girar
+    listo({EARTH}); for (const char* q : {"capsula_orbita", "real_soyuz", "real_lm2f", "luna_tripulada", "inv_huemul"}) {
+        std::string t, e; Json j; Craft nav; SI(fs::readText(fs::data(std::string("naves/") + q + ".json"), t) && Json::parse(t, j) && nav.load(j, &e)); World w; w.t = hora(); w.wx.wind = .15; dvec3 r, v; orbita(EARTH, w.t, 300e3, 28.6 * DEG, .7, .2, r, v); Vessel* k = w.place(comoLlega(nav, 9360, false), EARTH, r, v, haciaAdelante(r, v)); const u32 id = k->id; w.focus = id; const double t0 = w.t; ApParams p; p.hasSite = true; p.site = geoDir(25.98 * DEG, -96.6 * DEG);
+        Autopilot ap; ap.start(AP::Return, p, w, *k); double g = 0; int rot = 0; while (!ap.done && !ap.failed && w.t - t0 < 4e5) { w.warp = ap.warpHint(w, *k); ap.update(w, *k, w.warp / 30); w.update(1 / 30.); for (auto& x : w.events) if (x.vessel == id && (x.type == Ev::Melt || x.type == Ev::Break || x.type == Ev::ChuteTorn)) rot++; w.events.clear(); k = w.find(id); if (!k) break; if (!k->nTouch && !k->fl.water) g = maxv(g, length(k->aFelt) / 9.80665); }
+        SI(ap.done); SI(k != nullptr); if (!k) continue; const double lejos = std::acos(clampv(dot(normalize(rotInv(bodyRot(EARTH, w.t), k->r)), p.site), -1., 1.)) * body(EARTH).radius / 1000; INFO("%s: %s; %.1f h, %.1f g, a %.1f km del lugar, %zu piezas", q, ap.msg[0].c_str(), (w.t - t0) / 3600, g, lejos, k->parts.size()); SI(rot == 0); SI(k->fl.water); SI(lejos < 20); SI(g > 3 && g < 6.5); SI(k->controllable()); SI(sano(w)); }
 }
 
 // ---------- Cerca del suelo ----------

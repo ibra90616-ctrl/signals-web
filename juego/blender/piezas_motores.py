@@ -337,12 +337,34 @@ def hollin_en(o, f):
     """f(x,y,z) -> 0..1 : cuanto se tizna. Se multiplica sobre la AO al exportar (el motor convierte AO baja en mugre)."""
     for q in (o if isinstance(o, (list, tuple)) else [o]): ignis_bl._attr(q.data, "tizne", [max(0, min(1, f(*v.co))) for v in q.data.vertices])
     return o
+TIZNE = dict(rp1_lox=.55, etoh_lox=.38, ch4_lox=.36, mmh_nto=.30, h2o2=.18, n2h4=.18, lh2_lox=.16, lh2=.10)   # cuanto ensucia cada propelente la boca de la tobera. Medido en el juego: con .55 la boca queda 14 % mas oscura a la sombra, y al sol casi igual
+SE_OXIDAN = ("acero", "acero_oscuro", "hierro", "oxidado", "oxido")   # el juego les convierte la sombra en oxido: tiznados saldrian naranjas
+def tiznar_bocas(objs, bocas, k, alto=.6):
+    """Velo de hollin de un motor usado. Por fuera trepa desde cada boca en lenguas desparejas y se pierde a 'alto' diametros; por dentro corre en vetas a lo largo de la pared. bocas: [(x, y, z, diametro)]."""
+    if k <= 0: return objs
+    n = lambda a: .5 + .5 * math.sin(3 * a + 1.3 * math.sin(5 * a + .7) + .9 * math.sin(11 * a))
+    for o in objs:
+        dentro = o.name.split(".")[0] == "i"; V = [v.co for v in o.data.vertices]
+        if min((v.z for v in V), default=1e9) > max(b[2] + b[3] * alto for b in bocas): continue
+        def f(x, y, z):
+            q = 0.0
+            for i, (bx, by, bz, d) in enumerate(bocas):
+                t = (z - bz) / d; dx, dy = x - bx, y - by; w = math.hypot(dx, dy)
+                if t < -.1 or w > .72 * d or (t > alto and not dentro): continue
+                a = math.atan2(dy, dx) + 1.7 * i
+                q = max(q, k * (.15 + .45 * n(a)) + .4 * k * max(0, 1 - t / .35) if dentro else k * max(0, 1 - t / (alto * (.4 + .6 * n(a + 1.5 * t)))) ** 1.2 * min(1, (.72 - w / d) / .12))
+            return q
+        hollin_en(o, f)
+    return objs
 _ao0 = ignis_bl.hornear_ao
-def _hornear(o, dist, muestras=48, suelo=False):
-    r = _ao0(o, dist, muestras, suelo); me = o.data; t = me.attributes.get("tizne")
-    if t is None: return r
-    v = np.empty(len(me.vertices), np.float32); t.data.foreach_get("value", v); vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", vi)
-    ca = me.color_attributes["AO"]; a = np.empty(len(me.loops) * 4, np.float32); ca.data.foreach_get("color", a); a = a.reshape(-1, 4); a[:, :3] *= (1 - .72 * v[vi])[:, None]; ca.data.foreach_set("color", a.reshape(-1)); return r
+def poner_tizne(o, salvo=()):
+    """Pasa a la oclusion ya horneada el hollin que dejo hollin_en. salvo: materiales que quedan limpios."""
+    me = o.data; t = me.attributes.get("tizne")
+    if t is None: return
+    v = np.empty(len(me.vertices), np.float32); t.data.foreach_get("value", v); vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", vi); m = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", m); n = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", n)
+    v = v[vi] * np.array([0.0 if q and q.name.split(".")[0] in salvo else 1.0 for q in me.materials] or [1.0], np.float32)[np.repeat(m, n)]
+    ca = me.color_attributes["AO"]; a = np.empty(len(me.loops) * 4, np.float32); ca.data.foreach_get("color", a); a = a.reshape(-1, 4); a[:, :3] *= (1 - .72 * v)[:, None]; ca.data.foreach_set("color", a.reshape(-1))
+def _hornear(o, dist, muestras=48, suelo=False): r = _ao0(o, dist, muestras, suelo); poner_tizne(o); return r
 ignis_bl.hornear_ao = _hornear
 
 # ---------------------------------------------------------------- cierre y vista
@@ -365,6 +387,7 @@ def zona_motor(objs, zg):
 def cerrar(id, F, M=None, zp=None, fuego=None, ao=None, extra_f=(), extra_m=(), lods=(.45, .16), zg=None):
     """Arma las Piezas del motor. fuego: [(nombre, pos global, diametro)]; zp: altura del pivote; zg: garganta (solo el motor de largo variable)."""
     D, L = medidas(id); x = pieza_cat(id)["x"]; fuego = fuego or [("fuego", (0, 0, 0), x["de"])]; ao = ao or max(.02, .22 * D); base = [("arriba", (0, 0, L)), ("abajo", (0, 0, 0))]; F = recortar(F, L)
+    if id in HECHOS: tiznar_bocas(F + (M or []), [(*p, d) for _, p, d in fuego], TIZNE.get(x["prop"], 0))   # solo los motores de este archivo: los paquetes que toman prestado 'cerrar' ponen su propio hollin
     if M is None: return [Pieza(id, F, base + [(n, tuple(p), None, d) for n, p, d in fuego] + list(extra_f), ao=ao, lods=lods)]
     if zg: zona_motor(F, zg); zona_motor(M, zg)
     k = dict(largo=L if zg else 0.0); poner(M, Matrix.Translation((0, 0, -zp))); a = Pieza(id, F, base + [("pivote", (0, 0, zp))] + list(extra_f), ao=ao, lods=lods, extra=dict(zonas=dict(arriba=1, abajo=0, pivote=0)) if zg else None, **k)
@@ -726,7 +749,7 @@ def motor_gemelo():
     for x in (-1, 1): F += [bola((x * .36, -.36 * x - .0, 3.36), .105, "titanio", 24), cil((x * .36, -.36 * x, 3.46), Z, .02, .03, "inox_usado", 10), torno("zz", [(.107, 3.35), (.112, 3.35), (.112, 3.37), (.107, 3.37)], "acero_oscuro", 24)][:2] + linea([(x * .36, -.36 * x, 3.49), (x * .36, -.36 * x, 3.55), (x * .2, -.3 * x, 3.55), (x * .1, -.2 * x, 3.3)], .01)
     F += caja_e((-.3, .3, 2.3), (.26, .3, .1), "pintura_gris_osc", (0, 0, 1), (-.7, .7, 0), 5) + mazo([(-.33, .33, 2.14), (-.4, .4, 1.95), (-.2, .5, 1.85), (.1, .4, 2.2), (.2, .3, 2.6)], .011, 4, ("plastico_negro", "goma"), atar=6) + mazo([(-.36, .3, 2.14), (-.42, .1, 1.9), (-.36, -.25, 2.0), (-.15, -.4, 2.3), (-.1, -.3, 2.8)], .011, 4, atar=6) + mazo([(-.33, .35, 2.46), (-.42, .46, 2.75), (-.5, .42, 3.1), (-.6, .3, 3.3)], .01, 3)
     F += linea([(.21, -.02, 2.0), (.36, -.05, 2.05), (.36, -.1, 2.7), (.26, -.08, 2.9)], .014, "cobre") + linea([(-.2, -.06, 1.62), (-.34, -.1, 1.7), (-.34, -.12, 2.6), (-.25, -.06, 2.66)], .014) + [calco("placa_motor", Vector((-.3, .3, 2.3)) + Vector((-.7, .7, 0)).normalized() * .0508, (-.7, .7, 0), .08), calco_cil("no_tocar", .2, gr(-60), 3.0, .05), calco_cil("alta_presion", .216, gr(60), 2.18, .06), calco_cil("quemadura_1", .2, gr(135), 2.95, .22)] + tarjeta(Vector((0, .42, 1.95)), .06, "plastico_rojo", Y)
-    poner(M, Matrix.Translation((0, 0, -zp))); a = Pieza(id, recortar(F, L), [("arriba", (0, 0, L)), ("abajo", (0, 0, 0)), ("pivote0", (xc, 0, zp)), ("pivote1", (-xc, 0, zp), Quaternion((0, 0, 1), math.pi))], ao=.45)
+    tiznar_bocas(M, [(0, 0, 0, 1.45)], TIZNE["rp1_lox"]); poner(M, Matrix.Translation((0, 0, -zp))); a = Pieza(id, recortar(F, L), [("arriba", (0, 0, L)), ("abajo", (0, 0, 0)), ("pivote0", (xc, 0, zp)), ("pivote1", (-xc, 0, zp), Quaternion((0, 0, 1), math.pi))], ao=.45)
     return [a, Pieza(id + "__campana", M, [("fuego", (0, 0, -zp), None, 1.45)], ao=.35)]
 
 def motor_cuarteto():
@@ -782,7 +805,8 @@ def motor_cuarteto():
     W += [torno("c", V.ext(-.4, -.24, .006, .007), "tobera_canales", 36), torno("k", V.ext(-.24, V.zi - .01, .012), "inconel", 32), aro(V.r(-.392) + .005, -.392, .008, .016, "inox_usado", 36), aro(V.r(-.33) + .005, -.33, .006, .01, "inconel", 36), colector(V.r(-.29) + .018, -.29, .012, .016, 90, "inox_usado", 32, 8)] + brida_iny(V.rc + .012, V.zi + .003, .02, .03, 12, .0045, lados=28)
     W += [torno("d", [(.062, V.zi + .018), (.055, V.zi + .035), (.03, V.zi + .045), (.03, 0)], "inox_usado", 28), cil((-.09, 0, 0), X, .034, .16, "inox_usado", 20, .004), cil((-.09, 0, 0), -X, .026, .05, "inox_pulido", 16), hexa((.07, 0, 0), X, .024, .014, "acero_oscuro"), bloque((-.055, .04, .02), (.02, .1, .04), "inox_usado", b=.003)]
     W += linea([(.02, .03, .0), (.02, .1, -.02), (.02, .115, -.2), (0, .1, -.29), (0, .075, -.29)], .009, "inox_pulido") + linea([(-.02, -.03, 0), (-.02, -.075, -.01), (-.02, -.08, -.04), (0, -.05, -.05)], .009, "cobre") + sensor((.045, -.03, V.zi - .03), (.8, -.6, 0), .006) + [poner(calco_t(V, "hollin_1", 30, -.35, .07, .006), Matrix())]
-    a = Pieza(id, recortar(F, L), [("arriba", (0, 0, L)), ("abajo", (0, 0, 0))] + [(f"fuego{k}", tuple(pol(R4, 45 + 90 * k)), None, .72) for k in range(4)] + [(f"vernier{k}", tuple(pol(.86, 90 * k, .62)), Quaternion((0, 0, 1), gr(90 * k))) for k in range(4)], ao=.3)
+    F = recortar(F, L); tiznar_bocas(F, [(*pol(R4, 45 + 90 * k), .72) for k in range(4)], TIZNE["rp1_lox"]); tiznar_bocas(W, [(0, 0, -.4, .17)], TIZNE["rp1_lox"])
+    a = Pieza(id, F, [("arriba", (0, 0, L)), ("abajo", (0, 0, 0))] + [(f"fuego{k}", tuple(pol(R4, 45 + 90 * k)), None, .72) for k in range(4)] + [(f"vernier{k}", tuple(pol(.86, 90 * k, .62)), Quaternion((0, 0, 1), gr(90 * k))) for k in range(4)], ao=.3)
     return [a, Pieza(id + "__vernier", W, [("fuego", (0, 0, -.4), None, .17)], ao=.06)]
 
 def _cabezal_centella(T, L, F, M, zp=None):
@@ -1479,12 +1503,16 @@ def aligerar(o, S, corte, meta, rmin, lejos=False, fino=44):
     if resto.any(): R.append(_decimar(_solo(o, resto[l]), max(rmin, (meta - n) / t[resto].sum())))
     return unir(R, "lod") if R else copia(o)
 
-def niveles(ps, muestras):
-    """Oclusion y niveles de detalle propios (300 y 110 pixeles de pantalla). Las copias no quedan en el .blend."""
+def niveles(ps, muestras, corrige=False):
+    """Oclusion y niveles de detalle propios (300 y 110 pixeles de pantalla). Las copias no quedan en el .blend.
+    corrige: la oclusion va en tres pasos: horneada, corregida donde las esquinas tapadas por una brida o un cordon dejaban la cara entera negra, y recien encima el hollin. Lo piden los motores; piezas_estructura usa esta misma funcion sin pedirlo y sale como siempre."""
     for p in ps:
         propios = p.lod_obj
         if p.ao > 0:
-            for o in [p.o] + (propios or []): hornear_ao(o, p.ao, muestras); promediar_ao(o)
+            for o in [p.o] + (propios or []):
+                _ao0(o, p.ao, muestras)
+                if corrige: t = max(o.dimensions); ignis_bl.parejar_ao(o, p.ao, min(.05, .03 * t), chicas=min(.012, .008 * t)); poner_tizne(o, SE_OXIDAN)
+                promediar_ao(o)
             p.ao = 0
         n = previo = triangulos(p); L = list(propios or []); S = max(p.o.dimensions) if n else 0
         if not propios and n >= 200 and p.lods:
@@ -1502,7 +1530,7 @@ def niveles(ps, muestras):
     return ps
 
 def paquete(n):
-    a = int(os.environ.get("AO", "22")); exportar(n, niveles(solo_piezas([p for i in PAQUETES[n] for p in HECHOS[i]()]), a), blend=n, ao_muestras=a)
+    a = int(os.environ.get("AO", "22")); exportar(n, niveles(solo_piezas([p for i in PAQUETES[n] for p in HECHOS[i]()]), a, corrige=True), blend=n, ao_muestras=a)
 
 if __name__ == "__main__":
     ar = sys.argv[1:]; op = dict(a.split("=") for a in ar if "=" in a); ar = [a for a in ar if "=" not in a]; limpiar()
