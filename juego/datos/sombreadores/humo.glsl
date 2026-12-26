@@ -1,4 +1,4 @@
-// Humo de volumen: la grilla 3D que arma gfx/humo.cpp. uHumo: tres filas que llevan un punto relativo a la camara a celdas, y (lado de la celda en metros, radio medio de las bocanadas, 1 si hay humo, segundos que dura el dibujo fino antes de renovarse).
+// Humo de volumen: la grilla 3D que arma gfx/humo.cpp. uHumo: tres filas que llevan un punto relativo a la camara a celdas, y (lado de la celda en metros, radio medio de las bocanadas, 1 si hay humo, fase del dibujo fino: una vuelta por renovacion).
 uniform vec4 uHumo[4]; layout(binding = 34) uniform sampler3D tHL; // espesor optico hacia el sol, sol que dejan pasar las cosas (torre, cohete), cielo que se ve
 vec3 humoCelda(vec3 p) { vec4 q = vec4(p, 1.); return vec3(dot(uHumo[0], q), dot(uHumo[1], q), dot(uHumo[2], q)); }
 vec3 humoGira(vec3 v) { return vec3(dot(uHumo[0].xyz, v), dot(uHumo[1].xyz, v), dot(uHumo[2].xyz, v)); }

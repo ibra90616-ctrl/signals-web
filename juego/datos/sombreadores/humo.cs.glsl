@@ -15,7 +15,7 @@ void main() {
 #include "humo.glsl"
 layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
 struct LuzG { vec4 p, c, d; }; layout(std430, binding = 3) readonly buffer Luces { LuzG luces[]; }; layout(std430, binding = 5) readonly buffer Ini { uint ini[]; };
-layout(binding = 16) uniform sampler2DArrayShadow tSombra; layout(binding = 0, rgba16f) writeonly uniform image3D oL; layout(binding = 1, rgba16f) writeonly uniform image3D oP; uniform vec3 uS; uniform int uNL;
+layout(binding = 16) uniform sampler2DArrayShadow tSombra; layout(binding = 0, rgba16f) writeonly uniform image3D oL; layout(binding = 1, rgba16f) writeonly uniform image3D oP; layout(binding = 2, rgba16f) writeonly uniform image3D oR; uniform vec3 uS; uniform int uNL;
 vec3 N; float sg(vec3 c) { vec3 q = c / N; vec2 D = textureLod(tHD, q, 0.).rg; if (D.x + D.y < 1e-7) return 0.; float ro = textureLod(tHA, q, 0.).a; if (ro < 1e-7) return 0.; return humoForma(D, max(textureLod(tHV, q, 0.).a / ro, uHumo[3].x), textureLod(tHG, q, 0.).a / ro, .56); }
 float suma(vec3 c, vec3 d, float t, float dt, float k, int n) { float s = 0.; for (int i = 0; i < n; i++) { vec3 q = c + d * (t + dt * .5); if (any(lessThan(q, vec3(0))) || any(greaterThan(q, N))) break; s += sg(q) * dt; t += dt; dt *= k; } return s * uHumo[3].x; }
 float llegaH(LuzG L, vec3 p, float h, out vec3 l) { // como llega() de pbr.glsl, sin el pico al lado de la luz
@@ -26,10 +26,10 @@ float llegaH(LuzG L, vec3 p, float h, out vec3 l) { // como llega() de pbr.glsl,
 void main() {
     N = vec3(textureSize(tHA, 0)); ivec3 g = ivec3(gl_GlobalInvocationID), nb = ivec3(N) / 8, b = ivec3(gl_WorkGroupID); vec3 x = (vec3(g) + .5) * 2.; float h = uHumo[3].x; vec4 L = vec4(0, 1, 1, 0); L.r = suma(x, uS, .6, 1.4, 1.22, 17);
     bool cerca = false; for (int k = 0; k < 27 && !cerca; k++) { ivec3 q = b + ivec3(k % 3, (k / 3) % 3, k / 9) - 1; if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, nb))) continue; int i = (q.z * nb.y + q.y) * nb.x + q.x; cerca = ini[i + 1] > ini[i]; }
-    vec3 P = ((x.x - uHumo[0].w) * uHumo[0].xyz + (x.y - uHumo[1].w) * uHumo[1].xyz + (x.z - uHumo[2].w) * uHumo[2].xyz) * h * h, loc = vec3(0);
+    vec3 P = ((x.x - uHumo[0].w) * uHumo[0].xyz + (x.y - uHumo[1].w) * uHumo[1].xyz + (x.z - uHumo[2].w) * uHumo[2].xyz) * h * h, loc = vec3(0); vec4 dir = vec4(0);
     const vec3 K[5] = vec3[5](vec3(0, 0, 1), vec3(.80, 0, .60), vec3(-.80, 0, .60), vec3(0, .80, .60), vec3(0, -.80, .60)); float v = 0.; for (int i = 0; i < 5; i++) { float od = suma(x, K[i], .8, i == 0 ? 2. : 2.6, 1.75, i == 0 ? 6 : 5); v += (.72 * exp(-od * .30) + .28 * exp(-od * .035)) * (i == 0 ? .30 : .175); } L.b = v;
     if (uLuces.y > .5) for (int k = 0; k < 4; k++) { if (uSombK[k].y <= 0.) continue; vec4 q = uSomb[k] * vec4(P, 1.); vec3 u = q.xyz; u.xy = u.xy * .5 + .5; if (any(lessThan(u.xy, vec2(.01))) || any(greaterThan(u.xy, vec2(.99))) || u.z < 0. || u.z > 1.) continue; float e = max(h / uSombK[k].y * .5, 0.); L.g = 0.; for (int i = 0; i < 4; i++) L.g += texture(tSombra, vec4(u.xy + (vec2(i & 1, i >> 1) - .5) * e, float(k), u.z + .0004)) * .25; break; }
-    if (cerca) for (int i = 0; i < uNL; i++) { LuzG Z = luces[i]; vec3 l; float at = llegaH(Z, P, h, l); if (at * luma(Z.c.rgb) * uT.w < 2e-4) continue; float d = length(Z.p.xyz - P) / h; vec3 u = humoGira(l) * h; float od = suma(x, u, .5, max(d / 14., .8), 1.35, 6); loc += Z.c.rgb * at * (.11 * exp(-od * .45) + .045 * exp(-od * .07)); }
-    imageStore(oL, g, L); imageStore(oP, g, vec4(loc, 0.));
+    if (cerca) for (int i = 0; i < uNL; i++) { LuzG Z = luces[i]; vec3 l; float at = llegaH(Z, P, h, l); if (at * luma(Z.c.rgb) * uT.w < 2e-4) continue; float d = length(Z.p.xyz - P) / h; vec3 u = humoGira(l) * h; float od = suma(x, u, .5, max(d / 14., .8), 1.35, 6); vec3 ap = Z.c.rgb * at * (.11 * exp(-od * .45) + .045 * exp(-od * .07)); loc += ap; dir += vec4(u, 1.) * luma(ap); }
+    imageStore(oL, g, L); imageStore(oP, g, vec4(loc, 0.)); imageStore(oR, g, dir);
 }
 #endif
