@@ -127,7 +127,7 @@ M("motor_boyero", "Boyero — ciclo cerrado rico en LOX", "Boyero — ox-rich st
 M("motor_gemelo", "Gemelo — dos cámaras", "Gemelo — twin chamber", 4, 3.1, 3.6, 5480, 14000000, "rp1_lox", 4150, 338, 311, 257, 36, 1.45, "escalonado", .47, 8, 1, 2.6, 2)
 M("motor_cuarteto", "Cuarteto — cuatro cámaras y vernieres", "Cuarteto — four chambers + verniers", 3, 2.1, 2.7, 1090, 2300000, "rp1_lox", 1020, 320, 263, 61, 19, .72, "generador", .7, 0, 1, 2.0, 4, vernier=45)
 M("motor_centella", "Centella — metano, flujo completo", "Centella — full-flow methalox", 4, 1.45, 3.1, 1630, 1900000, "ch4_lox", 2450, 350, 327, 300, 34.3, 1.3, "completo", .4, 15, 40, 1.4)
-M("motor_centella_v", "Centella V — vacío", "Centella V — vacuum", 4, 2.45, 4.6, 1750, 2300000, "ch4_lox", 2530, 375, 0, 300, 110, 2.36, "completo", .4, 0, 40, 1.4, vac=1)
+M("motor_centella_v", "Centella V — vacío", "Centella V — vacuum", 4, 2.45, 4.6, 1750, 2300000, "ch4_lox", 2530, 375, 0, 300, 110, 2.36, "completo", .4, 3, 40, 1.4, vac=1)
 M("motor_helios", "Helios — hidrógeno, ciclo escalonado", "Helios — staged hydrolox", 4, 2.5, 4.3, 3180, 38000000, "lh2_lox", 2279, 452, 366, 206, 69, 2.3, "escalonado", .67, 10, 1, 3.4)
 M("motor_baguala", "Baguala — hidrógeno, primera etapa", "Baguala — hydrolox booster", 4, 2.6, 5.2, 6740, 17000000, "lh2_lox", 3560, 412, 362, 102, 21.5, 2.43, "generador", .57, 6, 1, 2.8)
 M("motor_nevada", "Nevada — hidrógeno, segunda etapa", "Nevada — hydrolox upper", 4, 2.1, 3.4, 1790, 9000000, "lh2_lox", 1033, 421, 0, 53, 27.5, 2.0, "generador", .8, 7, 3, 2.6, vac=1)
