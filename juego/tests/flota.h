@@ -196,7 +196,7 @@ inline Craft nave(const Ficha& f) { Craft c = f.arma(); c.name = f.es; c.note = 
 // ---------- Trabajos ----------
 inline Json leerJson(const std::string& p) { std::string s; Json j; if (fs::readText(p, s)) Json::parse(s, j); return j; }
 struct Trabajo { std::string id, cap, sug; std::vector<Goal> metas; std::vector<std::string> presta; };
-inline std::vector<Trabajo> trabajos() { std::vector<Trabajo> o; for (const char* f : {"historia/trabajos1.json", "historia/trabajos2.json"}) { Json j = leerJson(fs::data(f)); for (auto& k : (j.isArr() ? j : j["trabajos"]).arr()) { Trabajo t; t.id = k["id"].str(); t.cap = k["cap"].str(); t.sug = k["sug"].str(); for (auto& m : k["metas"].arr()) { Goal g; if (goalLoad(m, g)) t.metas.push_back(g); } for (auto& p : k["presta"].arr()) t.presta.push_back(p.str()); o.push_back(t); } } return o; }
+inline std::vector<Trabajo> trabajos() { std::vector<Trabajo> o; for (const char* f : {"historia/trabajos1.json", "historia/trabajos2.json"}) { Json j = leerJson(fs::data(f)); for (auto& k : (j.isArr() ? j : j["trabajos"]).arr()) { Trabajo t; t.id = k["id"].str(); t.cap = k["cap"].str(); t.sug = k["sug"].str(); for (auto& m : k["metas"].arr()) { Goal g; if (goalLoad(m, g, nullptr, k["desde"].str())) t.metas.push_back(g); } for (auto& p : k["presta"].arr()) t.presta.push_back(p.str()); o.push_back(t); } } return o; }
 inline bool sitio(const std::string& id, LaunchSite& s, int& modo) { Json j = leerJson(fs::data("lugares.json")); for (auto& k : j["lugares"].arr()) if (k["id"].str() == id) { s.body = (BodyId)k["cuerpo"].i(1); s.lat = k["lat"].num() * DEG; s.lon = k["lon"].num() * DEG; s.yaw = k["rumbo"].num(0) * DEG; modo = k["modo"].i(0); return true; } return false; }
 
 } // namespace ig

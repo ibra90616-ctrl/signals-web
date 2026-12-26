@@ -7,8 +7,8 @@
   "lugar": "patio",
   "trabajos": ["primera","unamas"],
   "medido": {
-   "masa": 0.86240000000000006,
-   "largo": 0.58999999999999997,
+   "masa": 0.8624,
+   "largo": 0.59,
    "piezas": 7,
    "costo": 0,
    "alto": 55,
@@ -27,17 +27,17 @@
   "lugar": "patio",
   "trabajos": ["paracaidas","arbol","rojo","invernadero"],
   "medido": {
-   "masa": 0.86919999999999997,
-   "largo": 0.59999999999999998,
+   "masa": 0.8692,
+   "largo": 0.6,
    "piezas": 10,
    "costo": 4,
    "alto": 52,
    "vel": 50,
-   "mach": 0.14999999999999999,
+   "mach": 0.15,
    "g": 51,
    "aire": 19,
    "lejos": 49,
-   "toque": 2.7000000000000002
+   "toque": 2.7
   }
  },
  {
@@ -48,8 +48,8 @@
   "lugar": "patio",
   "trabajos": ["gotera"],
   "medido": {
-   "masa": 0.87719999999999998,
-   "largo": 0.59999999999999998,
+   "masa": 0.8772,
+   "largo": 0.6,
    "piezas": 11,
    "costo": 29,
    "alto": 57,
@@ -58,7 +58,7 @@
    "g": 60,
    "aire": 27,
    "lejos": 69,
-   "toque": 2.8999999999999999
+   "toque": 2.9
   }
  },
  {
@@ -69,8 +69,8 @@
   "lugar": "patio",
   "trabajos": ["feria"],
   "medido": {
-   "masa": 0.90869999999999995,
-   "largo": 0.77000000000000002,
+   "masa": 0.9087,
+   "largo": 0.77,
    "piezas": 9,
    "costo": 6,
    "alto": 46,
@@ -79,7 +79,7 @@
    "g": 82,
    "aire": 19,
    "lejos": 44,
-   "toque": 2.8999999999999999
+   "toque": 2.9
   }
  },
  {
@@ -90,13 +90,13 @@
   "lugar": "patio",
   "trabajos": ["record"],
   "medido": {
-   "masa": 1.1054999999999999,
-   "largo": 0.93999999999999995,
+   "masa": 1.1055,
+   "largo": 0.94,
    "piezas": 10,
    "costo": 3,
    "alto": 106,
    "vel": 104,
-   "mach": 0.29999999999999999,
+   "mach": 0.3,
    "g": 109,
    "aire": 10,
    "lejos": 36
@@ -110,18 +110,18 @@
   "lugar": "club",
   "trabajos": ["carnet","exacto"],
   "medido": {
-   "masa": 0.077200000000000005,
-   "largo": 0.40000000000000002,
+   "masa": 0.0772,
+   "largo": 0.4,
    "piezas": 10,
    "costo": 14,
    "dv": 123,
    "alto": 199,
    "vel": 72,
-   "mach": 0.20999999999999999,
+   "mach": 0.21,
    "g": 17,
    "aire": 91,
    "lejos": 285,
-   "toque": 2.7999999999999998
+   "toque": 2.8
   }
  },
  {
@@ -132,8 +132,8 @@
   "lugar": "club",
   "trabajos": ["flotar"],
   "medido": {
-   "masa": 0.083900000000000002,
-   "largo": 0.46000000000000002,
+   "masa": 0.0839,
+   "largo": 0.46,
    "piezas": 9,
    "costo": 16,
    "dv": 112,
@@ -143,7 +143,7 @@
    "g": 16,
    "aire": 84,
    "lejos": 256,
-   "toque": 2.8999999999999999
+   "toque": 2.9
   }
  },
  {
@@ -154,18 +154,18 @@
   "lugar": "club",
   "trabajos": ["correo"],
   "medido": {
-   "masa": 0.28389999999999999,
-   "largo": 0.69999999999999996,
+   "masa": 0.2839,
+   "largo": 0.7,
    "piezas": 11,
    "costo": 48,
    "dv": 102,
    "alto": 192,
    "vel": 58,
-   "mach": 0.17000000000000001,
+   "mach": 0.17,
    "g": 11,
    "aire": 78,
    "lejos": 210,
-   "toque": 3.6000000000000001
+   "toque": 3.6
   }
  },
  {
@@ -177,17 +177,17 @@
   "trabajos": ["dosetapas"],
   "medido": {
    "masa": 0.1011,
-   "largo": 0.42999999999999999,
+   "largo": 0.43,
    "piezas": 16,
    "costo": 19,
    "dv": 280,
    "alto": 399,
    "vel": 109,
-   "mach": 0.32000000000000001,
+   "mach": 0.32,
    "g": 22,
    "aire": 179,
    "lejos": 632,
-   "toque": 2.3999999999999999
+   "toque": 2.4
   }
  },
  {
@@ -198,14 +198,14 @@
   "lugar": "club",
   "trabajos": ["torneo"],
   "medido": {
-   "masa": 0.47749999999999998,
+   "masa": 0.4775,
    "largo": 1.02,
    "piezas": 12,
    "costo": 63,
    "dv": 307,
    "alto": 608,
    "vel": 200,
-   "mach": 0.58999999999999997,
+   "mach": 0.59,
    "g": 21,
    "aire": 113,
    "lejos": 411,
@@ -220,18 +220,18 @@
   "lugar": "desierto",
   "trabajos": ["cert1"],
   "medido": {
-   "masa": 0.87839999999999996,
-   "largo": 1.1799999999999999,
+   "masa": 0.8784,
+   "largo": 1.18,
    "piezas": 11,
    "costo": 196,
    "dv": 208,
    "alto": 842,
    "vel": 180,
-   "mach": 0.54000000000000004,
+   "mach": 0.54,
    "g": 22,
    "aire": 175,
    "lejos": 713,
-   "toque": 5.2000000000000002
+   "toque": 5.2
   }
  },
  {
@@ -242,8 +242,8 @@
   "lugar": "desierto",
   "trabajos": ["cert2","nube"],
   "medido": {
-   "masa": 2.5899000000000001,
-   "largo": 1.3600000000000001,
+   "masa": 2.5899,
+   "largo": 1.36,
    "piezas": 13,
    "costo": 366,
    "dv": 728,
@@ -253,7 +253,7 @@
    "g": 34,
    "aire": 337,
    "lejos": 1591,
-   "toque": 5.7999999999999998
+   "toque": 5.8
   }
  },
  {
@@ -265,7 +265,7 @@
   "trabajos": ["mach"],
   "medido": {
    "masa": 1.2015,
-   "largo": 0.91000000000000003,
+   "largo": 0.91,
    "piezas": 13,
    "costo": 217,
    "dv": 690,
@@ -275,7 +275,7 @@
    "g": 43,
    "aire": 163,
    "lejos": 733,
-   "toque": 6.5999999999999996
+   "toque": 6.6
   }
  },
  {
@@ -287,17 +287,17 @@
   "trabajos": ["hibrido"],
   "medido": {
    "masa": 15.2959,
-   "largo": 2.5899999999999999,
+   "largo": 2.59,
    "piezas": 12,
    "costo": 1445,
    "dv": 968,
    "alto": 5306,
    "vel": 677,
-   "mach": 2.0499999999999998,
+   "mach": 2.05,
    "g": 27,
    "aire": 454,
    "lejos": 2393,
-   "toque": 5.9000000000000004
+   "toque": 5.9
   }
  },
  {
@@ -319,7 +319,7 @@
    "g": 18,
    "aire": 437,
    "lejos": 2178,
-   "toque": 6.7999999999999998
+   "toque": 6.8
   }
  },
  {
@@ -330,21 +330,21 @@
   "lugar": "desierto",
   "trabajos": ["estrato"],
   "vuelo": {
-   "etapas": [7.2999999999999998,24]
+   "etapas": [7.3,24]
   },
   "medido": {
-   "masa": 44.832000000000001,
-   "largo": 3.7200000000000002,
+   "masa": 44.832,
+   "largo": 3.72,
    "piezas": 25,
    "costo": 3807,
    "dv": 1900,
    "alto": 32204,
    "vel": 933,
-   "mach": 3.1800000000000002,
+   "mach": 3.18,
    "g": 21,
    "aire": 1112,
    "lejos": 6175,
-   "toque": 6.4000000000000004
+   "toque": 6.4
   }
  },
  {
@@ -355,8 +355,8 @@
   "lugar": "desierto",
   "trabajos": ["liquido"],
   "medido": {
-   "masa": 68.285600000000002,
-   "largo": 3.2999999999999998,
+   "masa": 68.2856,
+   "largo": 3.3,
    "piezas": 12,
    "costo": 16099,
    "dv": 1401,
@@ -366,7 +366,7 @@
    "g": 10,
    "aire": 581,
    "lejos": 3273,
-   "toque": 5.2999999999999998
+   "toque": 5.3
   }
  },
  {
@@ -377,18 +377,18 @@
   "lugar": "desierto",
   "trabajos": ["lluvia","karman"],
   "medido": {
-   "masa": 397.91329999999999,
-   "largo": 5.5999999999999996,
+   "masa": 397.9133,
+   "largo": 5.6,
    "piezas": 16,
    "costo": 814663,
    "dv": 2335,
    "alto": 117611,
    "vel": 1369,
-   "mach": 4.5800000000000001,
+   "mach": 4.58,
    "g": 12,
    "aire": 996,
    "lejos": 9932,
-   "toque": 7.0999999999999996
+   "toque": 7.1
   }
  },
  {
@@ -403,13 +403,13 @@
   },
   "medido": {
    "masa": 409.8107,
-   "largo": 5.7800000000000002,
+   "largo": 5.78,
    "piezas": 17,
    "costo": 818283,
    "dv": 2565,
    "alto": 147316,
    "vel": 1559,
-   "mach": 5.1600000000000001,
+   "mach": 5.16,
    "g": 8,
    "aire": 1315,
    "lejos": 10078,
@@ -426,16 +426,16 @@
   "vuelo": {
    "ap": "ascenso",
    "alt": 200000,
-   "inc": 0.50090949532237261
+   "inc": 0.5009094953223726
   },
   "medido": {
-   "masa": 65025.434300000001,
-   "largo": 25.949999999999999,
+   "masa": 65025.4343,
+   "largo": 25.95,
    "piezas": 28,
    "costo": 5166424,
    "dv": 10194,
    "orbita": 200,
-   "inc": 28.699999999999999,
+   "inc": 28.7,
    "sobra": 843,
    "dvOrbita": 1124,
    "subida": 566,
@@ -453,17 +453,17 @@
   "vuelo": {
    "ap": "ascenso",
    "alt": 400000,
-   "inc": 0.50090949532237261,
+   "inc": 0.5009094953223726,
    "luego": "soltar"
   },
   "medido": {
-   "masa": 63820.938699999999,
-   "largo": 24.550000000000001,
+   "masa": 63820.9387,
+   "largo": 24.55,
    "piezas": 33,
    "costo": 6404521,
    "dv": 12669,
    "orbita": 401,
-   "inc": 28.699999999999999,
+   "inc": 28.7,
    "sobra": 1736,
    "dvOrbita": 3481,
    "subida": 3217,
@@ -485,8 +485,8 @@
    "luego": "soltar"
   },
   "medido": {
-   "masa": 64445.434300000001,
-   "largo": 25.949999999999999,
+   "masa": 64445.4343,
+   "largo": 25.95,
    "piezas": 28,
    "costo": 65164154,
    "dv": 11187,
@@ -509,17 +509,17 @@
   "vuelo": {
    "ap": "ascenso",
    "alt": 200000,
-   "inc": 0.50090949532237261,
+   "inc": 0.5009094953223726,
    "luego": "geo"
   },
   "medido": {
-   "masa": 552156.67879999999,
-   "largo": 74.599999999999994,
+   "masa": 552156.6788,
+   "largo": 74.6,
    "piezas": 41,
    "costo": 113513707,
    "dv": 16411,
    "orbita": 200,
-   "inc": 28.699999999999999,
+   "inc": 28.7,
    "sobra": 21524,
    "dvOrbita": 7236,
    "subida": 484,
@@ -537,17 +537,17 @@
   "vuelo": {
    "ap": "ascenso",
    "alt": 220000,
-   "inc": 0.50090949532237261,
+   "inc": 0.5009094953223726,
    "reserva": 0.16
   },
   "medido": {
-   "masa": 560895.07579999999,
-   "largo": 74.099999999999994,
+   "masa": 560895.0758,
+   "largo": 74.1,
    "piezas": 46,
    "costo": 30305015,
    "dv": 12316,
    "orbita": 220,
-   "inc": 28.699999999999999,
+   "inc": 28.7,
    "sobra": 7780,
    "dvOrbita": 1785,
    "subida": 506,
@@ -565,17 +565,17 @@
   "vuelo": {
    "ap": "ascenso",
    "alt": 220000,
-   "inc": 0.50090949532237261,
+   "inc": 0.5009094953223726,
    "luego": "bajar"
   },
   "medido": {
-   "masa": 557464.13959999999,
-   "largo": 79.150000000000006,
+   "masa": 557464.1396,
+   "largo": 79.15,
    "piezas": 48,
    "costo": 112189457,
    "dv": 12670,
    "orbita": 219,
-   "inc": 28.699999999999999,
+   "inc": 28.7,
    "sobra": 17502,
    "dvOrbita": 3424,
    "subida": 503,
@@ -593,17 +593,17 @@
   "vuelo": {
    "ap": "ascenso",
    "alt": 250000,
-   "inc": 0.90128802572987177,
+   "inc": 0.9012880257298718,
    "luego": "acoplar"
   },
   "medido": {
-   "masa": 557666.30590000004,
-   "largo": 79.450000000000003,
+   "masa": 557666.3059,
+   "largo": 79.45,
    "piezas": 49,
    "costo": 118406305,
    "dv": 12601,
    "orbita": 249,
-   "inc": 51.600000000000001,
+   "inc": 51.6,
    "sobra": 15991,
    "dvOrbita": 3194,
    "subida": 3176,
@@ -621,17 +621,17 @@
   "vuelo": {
    "ap": "ascenso",
    "alt": 250000,
-   "inc": 0.50090949532237261,
+   "inc": 0.5009094953223726,
    "luego": "acoplar"
   },
   "medido": {
    "masa": 554685.0405,
-   "largo": 68.099999999999994,
+   "largo": 68.1,
    "piezas": 40,
    "costo": 38629911,
    "dv": 15525,
    "orbita": 249,
-   "inc": 28.699999999999999,
+   "inc": 28.7,
    "sobra": 24893,
    "dvOrbita": 6338,
    "subida": 3164,
@@ -649,17 +649,17 @@
   "vuelo": {
    "ap": "ascenso",
    "alt": 300000,
-   "inc": 0.50090949532237261,
+   "inc": 0.5009094953223726,
    "luego": "soltar"
   },
   "medido": {
-   "masa": 561791.07660000003,
-   "largo": 76.200000000000003,
+   "masa": 561791.0766,
+   "largo": 76.2,
    "piezas": 58,
    "costo": 270001915,
    "dv": 11159,
    "orbita": 300,
-   "inc": 28.699999999999999,
+   "inc": 28.7,
    "sobra": 13520,
    "dvOrbita": 1910,
    "subida": 3189,
@@ -680,18 +680,47 @@
    "inc": 0.45553093477052004
   },
   "medido": {
-   "masa": 4983114.6769000003,
+   "masa": 4983114.6769,
    "largo": 124.5,
    "piezas": 59,
    "costo": 148823810,
    "dv": 11175,
    "orbita": 200,
-   "inc": 26.100000000000001,
+   "inc": 26.1,
    "sobra": 131115,
    "dvOrbita": 1865,
    "subida": 473,
    "g": 4,
    "q": 30
+  }
+ },
+ {
+  "id": "gigante_entero",
+  "name": ["Quebracho","Axebreaker"],
+  "desc": ["No se tira nada. El propulsor de treinta y tres motores pega la vuelta solo y la torre lo ataja en el aire; la nave reparte cuarenta toneladas de satélites, entra de panza sobre las losetas y se para justo antes de tocar el suelo. Al subir elegí que la primera etapa vuelva a la base; en órbita, \"etapa\" abre la bodega y suelta la carga. Para volver, marcá un lugar en el mapa y pedí el aterrizaje automático: espera solo la vuelta que pasa cerca.","Nothing gets thrown away. The thirty-three-engine booster turns around on its own and the tower catches it in mid-air; the ship hands out forty tonnes of satellites, comes in belly first on its tiles and stands up right before touching the ground. For the climb, choose to bring the first stage back to base; in orbit, \"stage\" opens the bay and releases the cargo. To come home, pick a spot on the map and ask for the automatic landing: it waits by itself for the orbit that passes close by."],
+  "cat": "gigantes",
+  "lugar": "gigantes",
+  "trabajos": ["vuelve"],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.45553093477052004,
+   "reserva": 0.16,
+   "luego": "bajar"
+  },
+  "medido": {
+   "masa": 5003980.1366,
+   "largo": 127,
+   "piezas": 85,
+   "costo": 310032406,
+   "dv": 11481,
+   "orbita": 200,
+   "inc": 26.1,
+   "sobra": 72864,
+   "dvOrbita": 1284,
+   "subida": 440,
+   "g": 4,
+   "q": 31
   }
  },
  {
@@ -707,13 +736,13 @@
    "luego": "luna"
   },
   "medido": {
-   "masa": 547726.97160000005,
-   "largo": 69.200000000000003,
+   "masa": 547726.9716,
+   "largo": 69.2,
    "piezas": 55,
    "costo": 30747953,
    "dv": 17039,
    "orbita": 199,
-   "inc": 28.600000000000001,
+   "inc": 28.6,
    "sobra": 24809,
    "dvOrbita": 7869,
    "subida": 472,
@@ -740,7 +769,7 @@
    "costo": 35806483,
    "dv": 17160,
    "orbita": 199,
-   "inc": 28.600000000000001,
+   "inc": 28.6,
    "sobra": 24739,
    "dvOrbita": 7997,
    "subida": 473,
@@ -761,13 +790,13 @@
    "luego": "luna"
   },
   "medido": {
-   "masa": 551444.47100000002,
-   "largo": 71.400000000000006,
+   "masa": 551444.471,
+   "largo": 71.4,
    "piezas": 67,
    "costo": 51710571,
    "dv": 17159,
    "orbita": 200,
-   "inc": 28.600000000000001,
+   "inc": 28.6,
    "sobra": 24432,
    "dvOrbita": 7992,
    "subida": 481,
@@ -789,7 +818,7 @@
   },
   "medido": {
    "masa": 2902872.3838,
-   "largo": 94.799999999999997,
+   "largo": 94.8,
    "piezas": 69,
    "costo": 264704263,
    "dv": 19609,
@@ -798,7 +827,7 @@
    "sobra": 111622,
    "dvOrbita": 10291,
    "subida": 605,
-   "g": 5.2000000000000002,
+   "g": 5.2,
    "q": 28
   }
  },
@@ -815,13 +844,13 @@
    "luego": "luna"
   },
   "medido": {
-   "masa": 555022.80740000005,
+   "masa": 555022.8074,
    "largo": 74,
    "piezas": 67,
    "costo": 106937372,
    "dv": 16356,
    "orbita": 199,
-   "inc": 28.600000000000001,
+   "inc": 28.6,
    "sobra": 23593,
    "dvOrbita": 7165,
    "subida": 489,
@@ -843,7 +872,7 @@
   },
   "medido": {
    "masa": 2907736.6738,
-   "largo": 92.299999999999997,
+   "largo": 92.3,
    "piezas": 66,
    "costo": 417020633,
    "dv": 16216,
@@ -852,7 +881,7 @@
    "sobra": 106087,
    "dvOrbita": 6898,
    "subida": 618,
-   "g": 5.0999999999999996,
+   "g": 5.1,
    "q": 28
   }
  },
@@ -870,12 +899,12 @@
   },
   "medido": {
    "masa": 549936.7206,
-   "largo": 70.400000000000006,
+   "largo": 70.4,
    "piezas": 63,
    "costo": 50105637,
    "dv": 17552,
    "orbita": 199,
-   "inc": 28.600000000000001,
+   "inc": 28.6,
    "sobra": 24800,
    "dvOrbita": 8409,
    "subida": 476,
@@ -896,13 +925,13 @@
    "luego": "marte"
   },
   "medido": {
-   "masa": 554243.45730000001,
-   "largo": 75.400000000000006,
+   "masa": 554243.4573,
+   "largo": 75.4,
    "piezas": 73,
    "costo": 57409913,
    "dv": 16745,
    "orbita": 200,
-   "inc": 28.600000000000001,
+   "inc": 28.6,
    "sobra": 23525,
    "dvOrbita": 7580,
    "subida": 486,
@@ -923,8 +952,8 @@
    "luego": "marte"
   },
   "medido": {
-   "masa": 2892102.9851000002,
-   "largo": 93.299999999999997,
+   "masa": 2892102.9851,
+   "largo": 93.3,
    "piezas": 90,
    "costo": 375175952,
    "dv": 18027,
@@ -933,7 +962,7 @@
    "sobra": 101603,
    "dvOrbita": 8723,
    "subida": 573,
-   "g": 5.2999999999999998,
+   "g": 5.3,
    "q": 28
   }
  },
@@ -950,7 +979,7 @@
    "luego": "marte"
   },
   "medido": {
-   "masa": 2922265.6924999999,
+   "masa": 2922265.6925,
    "largo": 94,
    "piezas": 85,
    "costo": 363022612,
@@ -960,7 +989,7 @@
    "sobra": 107723,
    "dvOrbita": 8305,
    "subida": 660,
-   "g": 5.0999999999999996,
+   "g": 5.1,
    "q": 28
   }
  },
@@ -977,8 +1006,8 @@
    "luego": "marte"
   },
   "medido": {
-   "masa": 2921848.5334999999,
-   "largo": 93.299999999999997,
+   "masa": 2921848.5335,
+   "largo": 93.3,
    "piezas": 81,
    "costo": 344600452,
    "dv": 17663,
@@ -987,7 +1016,7 @@
    "sobra": 107715,
    "dvOrbita": 8295,
    "subida": 660,
-   "g": 5.0999999999999996,
+   "g": 5.1,
    "q": 28
   }
  },
@@ -1004,13 +1033,13 @@
    "luego": "venus"
   },
   "medido": {
-   "masa": 549033.86780000001,
-   "largo": 71.599999999999994,
+   "masa": 549033.8678,
+   "largo": 71.6,
    "piezas": 58,
    "costo": 45692755,
    "dv": 15423,
    "orbita": 199,
-   "inc": 28.600000000000001,
+   "inc": 28.6,
    "sobra": 23843,
    "dvOrbita": 6260,
    "subida": 475,

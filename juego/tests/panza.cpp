@@ -1,0 +1,51 @@
+// Nave gigante que vuelve de panza: como la sostienen los flaps, a mano con el SAS, el calor con y sin losetas, y el piloto que la baja desde orbita hasta el suelo o la torre.
+#include "panza.h"
+#include "sim/autopilot_util.h"
+using namespace ig;
+
+static GustoEntera vacia(bool torre = false, double lleno = .012) { GustoEntera G; G.lleno = lleno; G.carga = 0; if (torre) G.patas = false, G.pasadores = true; return G; }
+static ApParams aLugar(const dvec3& d) { ApParams a; a.hasSite = true; a.site = d; return a; }
+static dvec3 meta(const Panza& j, bool torre) { return torre ? normalize(j.T->at(j.T->spot())) : j.losa; }
+// Vuela a mano 'seg' segundos con lo que haga f.
+static void mano(Panza& j, double seg, const std::function<bool(Vessel&)>& f = {}) { for (double t1 = j.w.t + seg; j.w.t < t1;) { Vessel* k = j.v(); if (!k || (f && !f(*k))) return; j.w.update(1 / 60.); if (!j.mira()) return; } }
+// La nave termino entera, donde tenia que estar y despacio.
+static void posada(Panza& j, bool torre, double cerca, double prop) {
+    Vessel* v = j.v(); SI(v != nullptr); if (!v) return; SI(j.ap.done && !j.ap.failed); SI(j.roturas == 0); SI(j.queda() > prop); SI(dot(v->nose(), normalize(v->r)) > .995); SI(j.toca < 1.2); SI(j.lado < .8); SI(j.carga < .9); SI(j.calor < 1);
+    if (torre) { const dvec3 x = j.pasa(); SI(std::hypot(x.x, x.y) < cerca); SI(std::fabs(x.z) < .4); SI(v->nTouch >= 2); } else SI(j.lejos(j.losa) < cerca); j.cuenta(torre ? "a la torre" : "a la losa");
+}
+
+PRUEBA(panza_equilibrio) { // con el aire viniendo a cualquier angulo util hay un pliegue que la deja quieta, y plegar los flaps saca superficie
+    listo({EARTH}); Vessel v = Vessel::fromCraft(cEntera(vacia())); v.massProps(false); const dvec3 b = v.panza(); CERCA(b.x, 1, 1e-6); const AirState A = airAt(EARTH, 9e3), H = airAt(EARTH, 65e3); double sus60 = 0, sus90 = 0;
+    for (auto [aire, M] : {std::pair{&A, .4}, std::pair{&A, .8}, std::pair{&H, 6.}, std::pair{&H, 22.}}) for (double al = 60; al <= 100; al += 10) {
+        const double c = std::cos(al * DEG), s = std::sin(al * DEG); Vessel m = v; const dvec3 u = dvec3(s, 0, c) * (M * aire->a), F = m.quieta(*aire, u); dvec3 F2, T; m.airForces(*aire, u, F2, T); const double D = -dot(F, normalize(u)), q = .5 * aire->rho * length2(u), S = D / q; double lo = 1, hi = 0; for (auto& p : m.parts) if (p.is(PT::Flap)) lo = minv(lo, p.dep), hi = maxv(hi, p.dep);
+        SI(length(T) < .004 * D * m.len); if (al > 65) { SI(lo > .06 && hi < .94); } SI(S > 180 && S < 900); const double L = dot(F, dvec3(-c, 0, s)); if (al == 60) sus60 = L / D; if (al == 90) sus90 = L / D; }
+    SI(sus60 > .4); SI(std::fabs(sus90) < .08); INFO("sustentacion sobre resistencia: %.2f a 60 grados, %.2f a 90", sus60, sus90); Vessel m = v; dvec3 F1, F2, T; const dvec3 u(100, 0, 0); for (auto& p : m.parts) if (p.is(PT::Flap)) p.dep = 0; m.airForces(A, u, F1, T); for (auto& p : m.parts) if (p.is(PT::Flap)) p.dep = 1; m.airForces(A, u, F2, T); INFO("resistencia de panza a 100 m/s: %.0f kN con los flaps abiertos, %.0f plegados", -F1.x / 1e3, -F2.x / 1e3); SI(F1.x < F2.x * 1.3); }
+
+PRUEBA(panza_a_mano) { // el SAS la sostiene de panza, el mando la orienta y prendiendo motores con el SAS en contra de la velocidad se endereza; el resto es acelerador
+    listo({EARTH}); Panza j(.2); Vessel* v = j.echa(cEntera(vacia()), 25.978 * DEG, -97.168 * DEG, 12e3, 130, -89 * DEG, 90 * DEG, 90 * DEG); v->ctl.sas = Sas::Hold; v->ctl.att = v->q; v->ctl.rcs = true; mano(j, 25); const double a0 = j.alfa(); mano(j, 12); SI(std::fabs(j.alfa() - a0) < 1.5 * DEG); SI(j.v()->fl.speed < 160); const double c0 = j.carga;
+    mano(j, 2.5, [](Vessel& k) { k.ctl.rot = dvec3(0, 1, 0); return true; }); j.v()->ctl.rot = dvec3(0); const double a1 = j.alfa(); mano(j, 12); SI(std::fabs(a1 - a0) > 7 * DEG); SI(std::fabs(j.alfa() - a1) < 2.5 * DEG); INFO("angulo contra el aire: %.1f, al soltar el mando %.1f y 12 s mas tarde %.1f; carga %.2f", a0 / DEG, a1 / DEG, j.alfa() / DEG, c0);
+    mano(j, 2.5, [](Vessel& k) { k.ctl.rot = dvec3(0, -1, 0); return true; }); j.v()->ctl.rot = dvec3(0); mano(j, 200, [](Vessel& k) { return k.fl.agl > 820; }); v = j.v(); SI(v && v->fl.speed < 115); if (!v) return; INFO("a %.0f m del suelo cae a %.0f m/s", v->fl.agl, v->fl.speed);
+    for (size_t i = 0; i < v->parts.size(); i++) if (v->parts[i].def->id == "motor_centella_v") v->parts[i].active = false; v->ctl.sas = Sas::Retrograde; v->ctl.agil = 2; const double t0 = j.w.t; double tg = 0; mano(j, 120, [&](Vessel& k) { const double up = dot(k.nose(), normalize(k.r)), g = 9.8, a = k.maxThrust(101325) / k.mass, h = maxv(0., k.fl.agl - pies(k)); if (up > .97 && tg == 0) tg = j.w.t - t0; if (up > .97 && k.fl.speed < 40) { int n = 0; for (auto& p : k.parts) if (p.is(PT::Engine) && p.active && n++) p.active = false; }   /* con uno alcanza y puede flotar */ if (up > .995 && k.fl.speed < 12 && k.ctl.sas != Sas::Hold) k.ctl.sas = Sas::Hold, k.ctl.att = k.q; k.ctl.gear = h < 150; const double vd = -std::sqrt(1.5 + 2 * 2. * h); k.ctl.thr = tg == 0 ? .75 : clampv((g + (vd - k.fl.vs) * .8 + 2) / a, .4, 1.); if (k.nTouch) k.ctl.thr = 0; return !k.nTouch || k.fl.speed > .05; });
+    v = j.v(); SI(v != nullptr); if (!v) return; SI(tg > 0 && tg < 14); SI(j.roturas == 0); SI(j.toca < 2.5); SI(dot(v->nose(), normalize(v->r)) > .99); INFO("derecha en %.1f s; toca a %.1f m/s y %.1f de costado, carga %.2f, %.1f g", tg, j.toca, j.lado, j.carga, j.gmax); }
+
+PRUEBA(panza_entrada_manual) { // entrada desde orbita baja sin piloto: el SAS mantiene el angulo contra el aire y las losetas aguantan; sin ellas se quema
+    listo({EARTH}); for (bool los : {true, false}) { Panza j(.15); GustoEntera G = vacia(); G.losetas = los; Vessel* v = j.echa(cEntera(G), 26 * DEG, -150 * DEG, 120e3, 7430, -1.3 * DEG, 85 * DEG, 66 * DEG); v->ctl.sas = Sas::Hold; v->ctl.att = v->q; v->ctl.rcs = true; double pasa = 0, lo = 1e9, hi = -1e9; for (int i = 0; i < 1100 && j.v() && !j.roturas; i++) { mano(j, 1); if (Vessel* k = j.v()) if (k->fl.q > 300 && k->fl.mach > 4) lo = minv(lo, j.alfa()), hi = maxv(hi, j.alfa()); pasa = maxv(pasa, j.calor); if (j.v() && j.v()->fl.mach < 2 && j.v()->fl.alt < 40e3) break; }
+        INFO("%s losetas: calor %.0f %% (%s), %.1f g, carga %.2f, angulo entre %.1f y %.1f, %d roturas", los ? "con" : "sin", j.calor * 100, j.caliente.c_str(), j.gmax, j.carga, lo / DEG, hi / DEG, j.roturas); if (los) { SI(j.roturas == 0); SI(j.calor < 1); SI(j.gmax < 4.5); SI(hi - lo < 6 * DEG); SI(j.carga < .8); } else SI(j.roturas > 0 || !j.v()); } }
+
+PRUEBA(panza_se_posa) { // desde 12 km con viento: de panza hasta la losa, sobre las patas, y a la torre, colgada de los pasadores
+    listo({EARTH}); struct C { double vi, dx, dy, nariz; }; for (const C& k : {C{.3, -1500, 300, 90}, C{.5, 900, -1100, 200}}) for (bool torre : {false, true}) { Panza j(k.vi); const dvec3 m = meta(j, torre); j.echa(cEntera(vacia(torre)), std::asin(m.z) + k.dy / 6371e3, std::atan2(m.y, m.x) + k.dx / 6371e3 / std::cos(26 * DEG), 12e3, 150, -80 * DEG, k.nariz * DEG, 90 * DEG); j.corre(AP::Land, aLugar(m), 400); posada(j, torre, torre ? .8 : 3, 5e3); } }
+
+PRUEBA(panza_salto) { // salto: sube parada, se apaga arriba, se acuesta sola y vuelve; bajo y ya parada no se acuesta
+    listo({EARTH}); struct C { double al, V; bool acuesta; }; for (const C& k : {C{10e3, 20, true}, C{500, 20, false}}) { Panza j(.2); j.echa(cEntera(vacia(false, .015)), 25.978 * DEG, -97.168 * DEG - 200 / 6371e3, k.al, k.V, 90 * DEG, 90 * DEG, 0); double mx = 0; j.corre(AP::Land, aLugar(j.losa), 300, [&](Vessel& v) { mx = maxv(mx, std::acos(clampv(dot(v.nose(), normalize(v.r)), -1., 1.))); return true; }); SI((mx > 75 * DEG) == k.acuesta); posada(j, false, 3, 10e3); } }
+
+PRUEBA(panza_no_llega) { // demasiado lejos para planear: lo dice y se posa entera en un llano en vez de quedarse sin propelente
+    listo({EARTH}); Panza j(.4); j.echa(cEntera(vacia()), 25.978 * DEG, -97.168 * DEG - 9000 / 6371e3, 12e3, 140, -88 * DEG, 90 * DEG, 90 * DEG); j.corre(AP::Land, aLugar(j.losa), 400); Vessel* v = j.v(); SI(v && j.ap.done && !j.roturas); SI(j.toca < 1.5); SI(j.queda() > 5e3); SI(v && j.lejos(j.losa) > 1.5e3); SI(j.ap.msg[0].find("del lugar elegido") != std::string::npos); j.cuenta("lejos"); }
+
+PRUEBA(panza_orbita_losa) { // desde orbita baja hasta la losa: quema, entrada sostenida por los flaps, planeo, enderezada y patas
+    listo({EARTH}); Panza j(.35); dvec3 r, v; orbita(EARTH, j.w.t, 250e3, 28 * DEG, 40 * DEG, 0, r, v); j.pone(cEntera(vacia(false, .02)), EARTH, r, v, fromMat3(orbitAxes(r, v)), 1); double al = 0, n = 0; j.corre(AP::Land, aLugar(j.losa), 3 * 86400., [&](Vessel& k) { if (k.fl.mach > 5 && k.fl.q > 500) al += j.alfa(), n++; return true; }); posada(j, false, 3, 8e3); INFO("angulo medio en la entrada %.0f grados, q %.1f kPa, %.1f g", al / maxv(1., n) / DEG, j.qmax / 1e3, j.gmax); SI(n > 0 && std::fabs(al / n - 66 * DEG) < 3 * DEG); SI(j.gmax < 4.6); }
+
+PRUEBA(panza_orbita_torre) { // lo mismo con el piloto de reentrada y pasadores: la agarra la torre
+    listo({EARTH}); Panza j(.5); dvec3 r, v; orbita(EARTH, j.w.t, 300e3, 35 * DEG, 40 * DEG, 60 * DEG, r, v); j.pone(cEntera(vacia(true, .025)), EARTH, r, v, fromMat3(orbitAxes(r, v)), 1); j.corre(AP::Entry, aLugar(meta(j, true)), 8 * 86400.); posada(j, true, .8, 5e3); SI(j.gmax < 4.6); }
+
+PRUEBA(panza_guarda) { // guardar y cargar a media caida: los flaps, el lado de cada uno y el rumbo del SAS vuelven igual, y el piloto sigue desde ahi
+    listo({EARTH}); Panza j(.3); j.echa(cEntera(vacia()), 25.978 * DEG + 700 / 6371e3, -97.168 * DEG, 12e3, 150, -85 * DEG, 0, 90 * DEG); j.corre(AP::Land, aLugar(j.losa), 45, [&](Vessel& v) { return v.fl.alt > 7e3; }); Vessel* v = j.v(); SI(v != nullptr); if (!v) return; std::vector<double> d; std::vector<bool> m; for (auto& p : v->parts) if (p.is(PT::Flap)) d.push_back(p.dep), m.push_back(p.mirror); const dvec3 b = v->panza(); const Json g = j.w.save(); std::string err; SI(j.w.load(g, &err)); v = j.v(); SI(v != nullptr); if (!v) return; size_t i = 0; for (auto& p : v->parts) if (p.is(PT::Flap)) { SI(i < d.size()); CERCA(p.dep, d[i], 1e-9); SI(p.mirror == m[i]); i++; } CERCA(length(v->panza() - b), 0, 1e-9); j.corre(AP::Land, aLugar(j.losa), 300); posada(j, false, 3, 8e3); }

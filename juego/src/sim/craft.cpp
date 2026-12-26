@@ -49,7 +49,9 @@ void Craft::layout() {
         else { // contra la piel del padre
             double z = P.ph.lateral ? t.z : clampv(t.z, 0., P.L), R = P.ph.lateral ? P.ph.depth * .92 : radiusAt(*P.def, P.ph, z), e = P.L * .01, sl = P.ph.lateral ? 0 : std::atan2(radiusAt(*P.def, P.ph, maxv(0., z - e)) - radiusAt(*P.def, P.ph, minv(P.L, z + e)), minv(P.L, z + e) - maxv(0., z - e));
             double az = P.ph.lateral ? 0 : t.az; dquat r = P.rot * dquat::axisAngle(Z, az); dvec3 s = P.pos + P.rot * (dvec3(R * std::cos(az), R * std::sin(az), z) + t.off);
-            if (c.def->rad == 1) { c.rot = r * dquat::axisAngle(Y, -sl) * dquat::axisAngle(X, t.twist + c.cfg.angle); c.pos = s; } else if (!sideAxial(*c.def)) { c.rot = r * dquat::axisAngle(Y, PI / 2 - sl) * dquat::axisAngle(Z, t.twist); c.pos = s; } else { c.rot = r * dquat::axisAngle(Z, t.twist); c.pos = s + r * X * maxv(c.ph.rb, c.ph.rt) - c.rot * dvec3(0, 0, t.frac * c.L); }
+            if (losetas(*c.def) && !P.ph.lateral) { // forran la piel: comparten el eje con la pieza que las lleva y miran para el lado donde se las puso; las de punta toman la medida de la nariz
+                const bool pu = c.def->x["punta"].b() && P.def->type == PT::Nose; c.D = clampv(pu ? P.D : 2 * maxv(P.ph.rb, P.ph.rt), c.def->d[0], c.def->d[1]); if (pu) c.L = P.L; c.ph = partPhys(*c.def, c.D, c.L, c.D2, c.cfg); c.rot = r * dquat::axisAngle(Z, PI / 2 + t.twist); c.pos = P.pos + P.rot * (dvec3(0, 0, pu ? 0 : z - c.L / 2) + t.off); }
+            else if (c.def->rad == 1) { c.rot = r * dquat::axisAngle(Y, -sl) * dquat::axisAngle(X, t.twist + c.cfg.angle); c.pos = s; } else if (!sideAxial(*c.def)) { c.rot = r * dquat::axisAngle(Y, PI / 2 - sl) * dquat::axisAngle(Z, t.twist); c.pos = s; } else { c.rot = r * dquat::axisAngle(Z, t.twist); c.pos = s + r * X * maxv(c.ph.rb, c.ph.rt) - c.rot * dvec3(0, 0, t.frac * c.L); }
             c.rot = normalize(c.rot * t.turn);
         }
     }

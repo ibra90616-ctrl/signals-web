@@ -5,7 +5,7 @@ namespace ig::facil {
 
 // ---------- Utiles ----------
 static CraftPart& P(Craft& c, int uid) { return c.parts[(size_t)maxv(0, c.index(uid))]; }
-static const CraftPart& P(const Craft& c, int uid) { return c.parts[(size_t)maxv(0, c.index(uid))]; }
+[[maybe_unused]] static const CraftPart& P(const Craft& c, int uid) { return c.parts[(size_t)maxv(0, c.index(uid))]; }
 static bool acelerador(const PartDef& d) { return d.type == PT::SolidL && d.id.rfind("acelerador", 0) == 0; }
 static bool esMotor(const PartDef& d) { return d.type == PT::Engine || d.type == PT::SolidS || d.type == PT::Hybrid || d.id == "motor_estrella"; }
 static bool auxiliar(const PartDef& d) { return d.id == "botella_nitrogeno" || d.id == "tanque_xenon" || d.id == "tanque_hidracina" || d.id == "tanque_esferico" || d.id == "tanque_cabecera" || d.type == PT::Pressurant; }   // tanques chicos que van al costado

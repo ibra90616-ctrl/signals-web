@@ -12,10 +12,13 @@ bool SiteDef::load(const std::string& n, const std::string& ground) {
 SiteFrame siteFrame(BodyId b, double lat, double lon, double yaw, double flat1, double flat2) {
     auto& T = Terrain::get(); T.load(b); if (flat1 > 0) { struct F { BodyId b; double la, lo, r; }; static std::vector<F> hechos; bool ya = false; for (auto& k : hechos) ya |= k.b == b && std::fabs(k.la - lat) < 1e-9 && std::fabs(k.lo - lon) < 1e-9 && k.r >= flat1; if (!ya) { hechos.push_back({b, lat, lon, flat1}); T.addFlat(b, lat, lon, flat1, flat2); } } dvec3 d = geoDir(lat, lon); SiteFrame f; f.o = d * (body(b).radius + T.surfaceAlt(b, d)); dmat3 E = enuBasis(d); f.B = E * toMat3(dquat::axisAngle({0, 0, 1}, yaw)); f.q = fromMat3(f.B); return f;
 }
+bool siteTower(const SiteDef& s, const SiteFrame& f, BodyId b, const std::string& place, CatchTower& t) {
+    int hay = 0; for (auto& p : s.pieces) { const int i = p.role == "captura_der" ? 0 : p.role == "captura_izq" ? 1 : -1; if (i >= 0) t.piv[i] = p.p, t.yaw0[i] = wrapPi(p.yaw), hay |= 1 << i; } if (hay != 3) return false; t.id = place; t.body = b; t.o = f.o; t.B = f.B; t.floor = s.stand.z; return true;
+}
 void drawSite(Renderer& R, const SiteDef& s, const SiteFrame& f, const SiteState& st, u64 key0) {
     auto& M = MeshLib::get(); size_t i = 0; for (auto& g : s.soil) R.add(GroundMark{f.at({g.x, g.y, 0}), (float)g.r1, (float)g.r2, g.type});
     for (auto& p : s.pieces) {
-        double yaw = p.yaw; if (p.role == "brazo") yaw += st.arms * 1.35; else if (p.role == "brazo_tripulacion") yaw += (st.crewArm - 1) * 1.5; else if (p.role == "grua") yaw += st.crane;
+        double yaw = p.yaw; if (p.role == "brazo") yaw += st.arms * 1.35; else if (p.role == "brazo_tripulacion") yaw += (st.crewArm - 1) * 1.5; else if (p.role == "grua") yaw += st.crane; else if (p.role == "captura_der") yaw = wrapPi(yaw) * (1 - st.catchArm[0]); else if (p.role == "captura_izq") yaw = wrapPi(yaw) * (1 - st.catchArm[1]);
         dquat q = f.q * dquat::axisAngle({0, 0, 1}, yaw); const bool ere = p.role == "erector"; const dquat q0 = q; if (ere) q = q * dquat::axisAngle({1, 0, 0}, -st.tilt); const Mesh& me = M.at(p.id); MeshDraw d; d.mesh = p.id; d.pos = f.at(p.p); d.rot = quat(q); d.skin.wear = .5f; d.seed = (float)hash01(hash3((int)(p.p.x * 10), (int)(p.p.y * 10), (int)(p.p.z * 10))); d.key = key0 + 16 * i++; R.add(d); int kid = 0;
         for (auto& k : me.sockets) {
             if (k.name.rfind("luz", 0) == 0) {

@@ -1,6 +1,6 @@
 // Ignis — mundo: todos los vehiculos a la vez, separaciones, roturas, explosiones, choques entre vehiculos y paso del tiempo.
 #pragma once
-#include "sim/vessel.h"
+#include "sim/torre.h"
 
 namespace ig {
 
@@ -11,7 +11,7 @@ struct Fragment { dvec3 pos, vel; double mass = 0, size = 0; };
 
 class World : NoCopy {
 public:
-    double t = 0; Weather wx; std::vector<std::unique_ptr<Vessel>> vessels; std::vector<SimEvent> events; std::vector<Collider> boxes; BodyId boxBody = EARTH; std::vector<Obstacle> rocks; BodyId rockBody = NO_BODY; std::vector<GroundProp> props; u32 focus = 0; bool failures = true, cuida = true; double resist = 2; double warp = 1; bool paused = false;
+    double t = 0; Weather wx; std::vector<std::unique_ptr<Vessel>> vessels; std::vector<SimEvent> events; std::vector<Collider> boxes; BodyId boxBody = EARTH; std::vector<Obstacle> rocks; BodyId rockBody = NO_BODY; std::vector<CatchTower> towers; std::vector<GroundProp> props; u32 focus = 0; bool failures = true, cuida = true; double resist = 2; double warp = 1; bool paused = false;
     Vessel* add(Vessel&& v); Vessel* find(u32 id); Vessel* active() { return find(focus); } void clear();
     // Pone el cohete en su lugar de despegue. mode: 0 automatico, 1 mesa con sujecion, 2 guia o varilla, 3 suelto sobre el suelo
     Vessel* launch(const Craft& c, const LaunchSite& s, int mode = 0);
@@ -22,6 +22,7 @@ public:
     bool railsOk(const Vessel& v, std::string* why = nullptr) const; double maxWarp(const Vessel& v, std::string* why = nullptr) const;
     void blast(BodyId b, const dvec3& fixedPos, double tnt, u32 src);   // onda expansiva: rompe lo que alcanza
     Env env(const Vessel& v, double tt) const;
+    CatchTower* tower(const std::string& id); void addTower(const CatchTower& t);                 // torres de captura; volver a poner una conserva como estaban los brazos
     // Acople: dos naves quedan unidas en un solo vehiculo (b pasa a ser parte de a). La captura es automatica cuando dos bocas compatibles llegan alineadas y despacio.
     bool dock(u32 a, int portA, u32 b, int portB); u32 undock(Vessel& v, int port);              // port: indice de la pieza; undock devuelve el id de la nave que se suelta (0 si no se puede)
     double transfer(Vessel& v, int from, int to, double kg);                                      // trasvase de propelente entre dos tanques del mismo vehiculo; devuelve lo que paso
@@ -30,7 +31,7 @@ public:
     bool toggle(Vessel& v, int part);                                                             // acciona una pieza segun su estado: motor, paracaidas, separador, patas, paneles, boca... Falso si no hizo nada
     int state(const Vessel& v, int part, std::string* es = nullptr, std::string* en = nullptr) const;   // frase corta de estado; 0 apagado, 1 activo, 2 roto
 private:
-    u32 next_ = 1; double acc_ = 0; void settle(Vessel& v, Env& e, std::vector<std::unique_ptr<Vessel>>& born); void separate(Vessel& v, int k, Env& e, std::vector<std::unique_ptr<Vessel>>& born); void remove(Vessel& v, int k, Env& e, bool boom, std::vector<std::unique_ptr<Vessel>>& born); void cut(Vessel& v, int k, std::vector<std::unique_ptr<Vessel>>& born, double dv = 0); void collide(Vessel& a, Vessel& b, double h); void rails(Vessel& v, double dt); void soi(Vessel& v); void prune();
+    u32 next_ = 1; double acc_ = 0; void settle(Vessel& v, Env& e, std::vector<std::unique_ptr<Vessel>>& born); void separate(Vessel& v, int k, Env& e, std::vector<std::unique_ptr<Vessel>>& born); void remove(Vessel& v, int k, Env& e, bool boom, std::vector<std::unique_ptr<Vessel>>& born); void cut(Vessel& v, int k, std::vector<std::unique_ptr<Vessel>>& born, double dv = 0); void collide(Vessel& a, Vessel& b, double h); void rails(Vessel& v, double dt); void soi(Vessel& v); void prune(); void torres(double h);
     struct Soft { u32 a = 0, b = 0; int ua = 0, ub = 0; double t0 = 0; }; std::vector<Soft> soft_; std::unordered_map<u64, double> nocap_; void capture(double h); void letGo(size_t i); void park(Vessel& v, const Env& e);   // enganches cerrandose y pares recien soltados que no se vuelven a agarrar hasta alejarse
     struct Blast { BodyId b; dvec3 p; double tnt; u32 src; double at; }; std::vector<Blast> pend_; std::unordered_map<u64, double> apart_;
 };

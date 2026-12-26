@@ -67,6 +67,9 @@ struct PartPhys {
     bool lateral = false; double depth = 0;                                  // piezas al costado: cuanto sobresalen (x)
     double nAllow = 0, mAllow = 0, tAllow = 0;                               // carga axial de compresion, momento y traccion admisibles
 };
+double ojiva(double R, double L, double u);                  // radio de una punta ojival a la altura relativa u
+bool bodega(const PartDef& d);                               // contenedor o punta con puerta: lo de adentro espera a que se abra
+bool losetas(const PartDef& d);                              // losetas termicas: forran la piel de la pieza que las lleva
 PartPhys partPhys(const PartDef& d, double D, double L, double D2, const PartCfg& c);
 double partMassScaled(const PartDef& d, double D, double L);
 double radiusAt(const PartDef& d, const PartPhys& p, double z);             // radio exterior a la altura z de la pieza

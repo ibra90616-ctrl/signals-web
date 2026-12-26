@@ -1,0 +1,40 @@
+// Torre de captura: los brazos que se cierran solos, los pasadores apoyados en los rieles y el piloto que lleva al propulsor hasta quedar colgado.
+#include "torre.h"
+using namespace ig;
+
+PRUEBA(torre_medidas) { // la torre sale del archivo del sitio; el punto de captura queda sobre el centro de la mesa y la nave cuelga sin tocarla
+    listo({}); CatchTower k; SI(loadTower("gigantes", k)); SI(!loadTower("desierto", k)); SI(loadTower("gigantes", k)); const dvec3 s = k.spot(); INFO("captura a %.2f, %.2f, %.2f m del centro de la mesa (mesa a %.1f m); abiertos %.0f y %.0f grados", s.x, s.y, s.z, k.floor, k.yaw0[0] / DEG, k.yaw0[1] / DEG); SI(std::fabs(s.x) < .1 && std::fabs(s.y) < .1); CERCA(s.z, 85.25, .01);
+    Vessel v = Vessel::fromCraft(cTorre()); const Pines P = pines(v); double lo = 1e9; for (auto& p : v.parts) if (!p.ph.lateral) lo = minv(lo, p.at3({0, 0, 0}).z); INFO("propulsor: %.1f t vacio con %.1f %% de propelente, %.1f m de largo, centro de masa a %.1f m de la base, %d pasadores a %.1f m y a %.2f m del eje", v.mass / 1e3, 3., v.len, v.com.z - lo, P.n, P.c.z - lo, P.r); SI(P.n == 2); CERCA(P.r, 5.9, .1); SI(P.c.z - lo < s.z - k.floor - .5);
+    Torre t; t.w.addTower(k); SI(t.w.towers.size() == 1); t.T->arm[0] = .5; t.w.addTower(k); SI(t.w.towers.size() == 1); CERCA(t.w.tower("gigantes")->arm[0], .5, 1e-9);
+}
+
+PRUEBA(torre_cuelga) { // sin piloto: cae sobre los brazos ya cerrados y tiene que quedar colgada y dormida; si llega muy rapido los pasadores se rompen
+    listo({}); struct C { double vz, x, y, giro, lat; bool aguanta; }; for (C c : {C{-.5, 0, 0, 0, 0, true}, C{-2, .5, .05, 0, .2, true}, C{-3.5, -1, -.1, .05, .3, true}, C{-14, 0, 0, 0, 0, false}}) {
+        Torre j(0); j.T->arm[0] = j.T->arm[1] = 1; Vessel* s = j.cuelga(cTorre(.02), {c.x, c.y, .05}, {c.lat, 0, c.vz}, c.giro); s->ctl.thr = 0; s->ctl.sas = Sas::Off; double hund = 0, bal = 0; j.pasan(70, [&](Vessel& v) { hund = maxv(hund, -j.pasa().z); bal = maxv(bal, std::acos(clampv(dot(v.nose(), normalize(v.r)), -1., 1.)) / DEG); }); s = j.v(); const dvec3 x = s ? j.pasa() : dvec3(0, 0, -99); double carga = 0; if (s) for (auto& p : s->parts) if (p.is(PT::CatchPin)) carga = maxv(carga, p.load);
+        INFO("a %.1f m/s, corrida %.1f y %.2f m, %.0f grados: %s; se hundio %.2f m, balanceo %.1f grados, quedo en %.2f %.2f %.2f, %.1f g, union %.0f %% (%s), %d roturas", c.vz, c.x, c.y, c.giro / DEG, s && s->rest ? "colgada y quieta" : "NO", hund, bal, x.x, x.y, x.z, j.gmax, j.carga * 100, j.floja.c_str(), j.roturas); if (c.aguanta) { SI(s && s->rest); SI(j.roturas == 0); SI(std::fabs(x.z) < .2); SI(j.carga < .8); SI(bal < 4); } else SI(j.roturas > 0); }
+}
+
+static ApParams aTorre(const Torre& j) { ApParams p; p.site = normalize(j.T->o); p.hasSite = true; return p; }
+static void agarrada(Torre& j, double quedan) { Vessel* s = j.v(); const dvec3 x = s ? j.pasa() : dvec3(0, 0, -99); j.cuenta("captura"); INFO("quedo a %.2f, %.2f, %.2f m del punto de captura; brazos %.2f y %.2f", x.x, x.y, x.z, j.T->arm[0], j.T->arm[1]); SI(j.ap.done); SI(j.roturas == 0); SI(s && std::hypot(x.x, x.y) < 1.2 && std::fabs(x.z) < .2); SI(j.toca < 1.2); SI(j.queda() > quedan); if (s) { SI(j.T->who == s->id); SI(dot(s->nose(), normalize(s->r)) > .999); } }
+
+PRUEBA(torre_vuelve) { // recien separado, a 50 km del lugar y con viento: da la vuelta, quema de regreso, quema de entrada, frenada y captura
+    listo({}); Torre j(.35); j.w.wx.dir = 30 * DEG; j.separada(cTorre(.16), 62e3, 1500, 35 * DEG, 50e3); j.corre(AP::Return, aTorre(j), 900); agarrada(j, 20e3); SI(j.carga < .6); SI(j.gmax < 5.5); SI(j.qmax < 95e3);
+    Vessel* s = j.v(); if (!s) return; j.pasan(30); SI(s->rest); SI(std::fabs(j.pasa().z) < .2); }
+
+PRUEBA(torre_viento) { // cayendo desde 12 km con viento fuerte y corrida de costado
+    listo({}); Torre j(.7); j.w.wx.dir = 200 * DEG; j.cuelga(cTorre(.05), {350, -250, 12e3}, {0, 0, -350}, 1); j.corre(AP::Return, aTorre(j), 400); agarrada(j, 5e3); }
+
+PRUEBA(torre_a_mano) { // sin piloto: los brazos se cierran solos para una nave que baja despacio y centrada; al irse vuelven a abrirse
+    listo({}); Torre j(.05); Vessel* s = j.cuelga(cTorre(.04), {.8, .3, 60}, {0, 0, 0}, .05); s->ctl.rcs = true; int m0 = -1, m1 = -1; double bj = 1e9; for (size_t i = 0; i < s->parts.size(); i++) if (s->parts[i].is(PT::Engine)) { s->parts[i].active = false; for (size_t k = 0; k < i; k++) if (s->parts[k].is(PT::Engine)) { const dvec3 a = s->parts[i].pos, b = s->parts[k].pos; const double x = std::hypot(a.x + b.x, a.y + b.y) * 5 + std::hypot(a.x, a.y); if (x < bj) bj = x, m0 = (int)i, m1 = (int)k; } } s->parts[(size_t)m0].active = s->parts[(size_t)m1].active = true;   /* dos motores enfrentados */ double hc = -1;
+    auto baja = [&](double vq) { return [&j, vq, &hc](Vessel& v) { const double g = 9.81; double mx = 0; for (auto& p : v.parts) if (p.is(PT::Engine) && p.active) mx += p.e.F - v.fl.press * p.e.areaEff(); const dquat Q = bodyRot(EARTH, j.w.t); const dvec3 x = j.pasa(), V = tmul(j.T->B, rotInv(Q, v.v - cross(bodyOmega(EARTH, j.w.t), v.r))); v.ctl.sas = Sas::Direction; v.ctl.dir = normalize(Q * (j.T->B * dvec3(clampv(-.02 * x.x - .22 * V.x, -.8, .8), clampv(-.02 * x.y - .22 * V.y, -.8, .8), g))); v.ctl.thr = v.nTouch && vq < 0 ? 0 : clampv(v.mass * (g + (vq - v.fl.vs) * .8) / maxv(1., mx), 0., 1.); if (hc < 0 && j.brazos() > .95) hc = j.pasa().z; }; };
+    j.pasan(12, baja(0)); INFO("quieta a %.1f m, brazos %.2f", j.pasa().z, j.brazos()); SI(j.brazos() < .01); j.pasan(75, baja(-1)); s = j.v(); SI(s != nullptr); if (!s) return; const dvec3 x = j.pasa(); INFO("a mano: terminaron de cerrar con los pasadores a %.1f m; %.2f %.2f %.2f, brazos %.2f, %s, %d roturas", hc, x.x, x.y, x.z, j.brazos(), s->rest ? "quieta" : "moviendose", j.roturas); SI(s->rest && std::fabs(x.z) < .2); SI(j.brazos() > .9); SI(hc > 1.5); SI(j.roturas == 0);
+    s->rest = false; j.pasan(22, baja(3)); const dvec3 y = j.pasa(); INFO("se va: %.1f m arriba de los brazos, que quedan en %.2f", y.z, j.brazos()); SI(y.z > 25); SI(j.brazos() < .5); SI(j.roturas == 0); }
+
+PRUEBA(torre_avisos) { // sin torre, ocupada, pasadores muy arriba o uno solo: lo dice y no se lanza
+    listo({}); auto prueba = [&](Torre& j, const Craft& c, const dvec3& sitio, const char* que) { j.separada(c, 62e3, 1500, 35 * DEG, 50e3); ApParams p; p.site = sitio; p.hasSite = true; j.corre(AP::Return, p, 5); INFO("%s: %s / %s", que, j.ap.msg[0].c_str(), j.ap.msg[1].c_str()); SI(j.ap.failed); SI(!j.ap.msg[0].empty() && !j.ap.msg[1].empty()); };
+    { Torre j; prueba(j, cTorre(), geoDir(28.5 * DEG, -80.6 * DEG), "sin torre"); } { Torre j; Vessel* o = j.w.place(Vessel::fromCraft(cTorre()), EARTH, bodyRot(EARTH, j.w.t) * j.T->at(j.T->spot() + dvec3(0, 0, -33)), {}, bodyRot(EARTH, j.w.t) * fromMat3(j.T->B)); o->held = true; o->name = "Otra nave"; prueba(j, cTorre(), normalize(j.T->o), "ocupada"); }
+    { Craft c = cTorre(.03, 72); Torre j; prueba(j, c, normalize(j.T->o), "pasadores altos"); } { Craft c = cTorre(); for (size_t i = 0; i < c.parts.size(); i++) if (c.parts[i].def->type == PT::CatchPin) { c.remove((int)i); break; } Torre j; prueba(j, c, normalize(j.T->o), "un solo pasador"); } }
+
+PRUEBA(torre_guarda) { // guardar y cargar en medio del cierre y con la nave ya colgada
+    listo({}); Torre j(.2); j.cuelga(cTorre(.05), {120, 40, 3000}, {0, 0, -200}, .4); j.corre(AP::Return, aTorre(j), 300, [&](Vessel&) { return !(j.brazos() > .4); }); const double a = j.T->arm[0], b = j.T->arm[1]; const Json g = j.w.save(); std::string err; World w2; SI(w2.load(g, &err)); SI(w2.towers.size() == 1); if (w2.towers.empty()) return; CERCA(w2.towers[0].arm[0], a, 1e-9); CERCA(w2.towers[0].arm[1], b, 1e-9); SI(w2.towers[0].who == j.id); CERCA(length(w2.towers[0].o - j.T->o), 0, 1e-6);
+    SI(j.w.load(g, &err)); j.T = j.w.tower("gigantes"); SI(j.T != nullptr); if (!j.T) return; j.corre(AP::Return, aTorre(j), 200); agarrada(j, 5e3); const Json h = j.w.save(); SI(j.w.load(h, &err)); j.T = j.w.tower("gigantes"); const double z = j.pasa().z; j.pasan(20); SI(j.v() && std::fabs(j.pasa().z - z) < .02); SI(j.v() && j.v()->rest); SI(j.brazos() > .9); }

@@ -18,6 +18,8 @@ inline Lados lados(const Vessel& v) { Lados l; for (auto& t : v.rcs) { if (v.par
 inline double dvChorros(const Vessel& v) { double J = 0; for (auto& t : v.rcs) J = maxv(J, v.propLeft(t.part, t.prop) * t.isp * G0); return J / v.mass; }
 // Lleva la velocidad a la pedida con los chorros, sin cambiar la orientacion. dv: lo que falta, en el marco inercial; tau: en cuantos segundos corregirlo; zona: error que se deja pasar.
 inline void empujar(Vessel& v, const Lados& l, const dvec3& dv, double tau, double zona) { const dvec3 e = rotInv(v.q, dv); dvec3 u(0); for (int a = 0; a < 3; a++) { const double am = e[a] > 0 ? l.mas[a] : l.menos[a]; if (std::fabs(e[a]) > zona && am > 1e-6) u[a] = clampv(e[a] / (am * tau), -1., 1.); } v.ctl.trans = u; v.ctl.rcs = true; }
+// Aceleracion (marco inercial) que le hace el aire: lo que se siente menos el empuje, las toberas corridas y los chorros.
+inline dvec3 delAire(const Vessel& v) { dvec3 F = v.aFelt * v.mass - ZZ * v.curThrust; for (auto& p : v.parts) if (p.thrust > 0 && (p.gim.x != 0 || p.gim.y != 0)) F -= p.rot * dvec3(std::sin(p.gim.x), std::sin(p.gim.y), 0) * p.thrust; for (auto& t : v.rcs) if (t.on > 0) F -= t.d * (t.F * t.on); return v.q * F / v.mass; }
 // Segundos que aguanta la bateria con el mando prendido; infinito si algo la recarga o hay tripulacion.
 inline double aguante(const Vessel& v) { double kw = 0; for (auto& p : v.parts) { if (p.dead) continue; if (p.is(PT::Panel) || p.is(PT::Generator) || (p.is(PT::Capsule) && p.cfg.crew != 0)) return 1e30; if ((p.is(PT::Command) || p.is(PT::Sensor)) && !p.off) kw += p.k.w; else if (p.is(PT::Wheel) && !p.off) kw += p.k.w * .3; } return kw > 0 ? v.charge / kw * 3600 : 1e30; }
 
@@ -42,8 +44,15 @@ inline double elegir(Vessel& v, const std::vector<int>& L, int n, bool aplica = 
     if (L.empty()) return 0; n = clampv(n, 1, (int)L.size()); std::vector<int> mejor; double bj = 1e30, bs = 0; for (int modo = 0; modo < 2; modo++) { std::vector<int> s; dvec2 S(0, 0); double rr = 0; while ((int)s.size() < n) { int bk = -1; double b = 1e30; for (int i : L) { if (std::find(s.begin(), s.end(), i) != s.end()) continue; dvec3 d = v.parts[(size_t)i].at3({0, 0, 0}) - v.com; double r2 = d.x * d.x + d.y * d.y; if (modo && s.empty() && r2 < .01) continue; double j = sqr(S.x + d.x) + sqr(S.y + d.y) + .02 * r2; if (j < b) { b = j; bk = i; } } if (bk < 0) break; dvec3 d = v.parts[(size_t)bk].at3({0, 0, 0}) - v.com; S.x += d.x; S.y += d.y; rr += d.x * d.x + d.y * d.y; s.push_back(bk); } if ((int)s.size() < n) continue; double x = std::hypot(S.x, S.y) / n, j = x * 10 + std::sqrt(rr / n); if (j < bj) { bj = j; bs = x; mejor = s; } }
     if (aplica) for (int i : L) { VPart& p = v.parts[(size_t)i]; p.active = std::find(mejor.begin(), mejor.end(), i) != mejor.end(); } return bs;
 }
+// Si los cardanes compensan sin esfuerzo que el empuje pase a x metros del centro de masa. A las naves con flaps, que se posan con uno o dos de sus motores del medio, se les deja usar hasta el 40 % del giro de la tobera.
+inline bool centrado(const Vessel& v, double x) { if (x <= .06 * v.len / 10 + .02) return true; if (length2(v.panza()) < .5) return false; double z = 0, g = 0; int n = 0; for (auto& p : v.parts) if (p.is(PT::Engine) && p.active && !p.dead) z += p.at3({0, 0, p.L * .8}).z, g = maxv(g, p.e.gimbal), n++; return n && x < std::tan(.4 * g) * maxv(1., v.com.z - z / n); }
 // Cuantos motores conviene usar para posarse: los menos posibles que todavia frenen con holgura.
-inline int cuantos(const Vessel& v0, const std::vector<int>& L, double masa, double g, double pa, double holgura) { Vessel v = v0; int n = 1; for (; n < (int)L.size(); n++) { double x = elegir(v, L, n); if (x > .06 * v.len / 10 + .02) continue; if (emp(v).mx(pa) > holgura * masa * g) break; } return n; }
+inline int cuantos(const Vessel& v0, const std::vector<int>& L, double masa, double g, double pa, double holgura) { Vessel v = v0; int n = 1; for (; n < (int)L.size(); n++) { double x = elegir(v, L, n); if (!centrado(v, x)) continue; if (emp(v).mx(pa) > holgura * masa * g) break; } return n; }
+
+// Segundos que tarda la nave en ponerse como se le pide: los propios del mando, o mas si toberas, chorros y aletas la giran despacio.
+inline double giraA(const Vessel& v) { return maxv(1e-4, minv(v.authority.x / maxv(1., v.I.c[0].x), v.authority.y / maxv(1., v.I.c[1].y))); }   // aceleracion de giro, rad/s2
+inline bool suelto(const Vessel& v) { for (size_t i = 0; i < v.parts.size(); i++) if (const VPart& p = v.parts[i]; p.is(PT::Engine) && p.active && !p.dead && p.e.F > 3000 && v.cabecera((int)i, p.e.prop) < p.e.mdot() * 3) return true; return false; }   // hay que asentar el propelente antes de encender: algun motor grande no tiene tanque de cabecera, que esta siempre lleno
+inline double demora(const Vessel& v) { return clampv(maxv(2 / (clampv(5.2 / std::sqrt(maxv(v.len, .4)), .5, 6.) * clampv(v.ctl.agil, .3, 3.)), 1.6 * std::sqrt(.1 / giraA(v))), .3, 6.); }
 
 // ---------- Suelo ----------
 // Cuanto quedan los pies por debajo del centro de masa con las patas abiertas y la nave derecha.

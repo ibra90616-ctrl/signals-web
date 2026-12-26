@@ -47,7 +47,7 @@ void placePart(const PartRef& r, const Pose& s, std::vector<Piece>& out) {
         else if (base == "vernier") { add(c, p, q * AX(X0, s.roll), sub).hot = true; }
         else if (base == "mitad") { if (s.half >= 0 && idx != s.half) continue; Piece& x = add(c, p, q, sub); fit(x, r.L, c->baseLen); x.p = B.p + B.q * (dvec3(k.pos) * S); if (s.half < 0 && dep > 0) x.p = x.p + q * dvec3(ease * r.D * .45, 0, 0); }
         else if (base == "timon") { Piece& x = add(c, p, q * AX(X0, s.defl), sub); if (c->baseLen > 0) fit(x, r.L, c->baseLen); if (c->centered) x.p = x.p - x.q * dvec3(0, 0, x.dz * .5); }
-        else if (base == "flap") { Piece& x = add(c, p, q * AX(Z0, dep * PI / 2), sub); fit(x, r.L, c->baseLen); if (c->centered) x.p = x.p - x.q * dvec3(0, 0, x.dz * .5); }
+        else if (base == "flap") { Piece& x = add(c, p, q * AX(Z0, (r.mirror ? -1 : 1) * dep * PI / 2), sub); fit(x, r.L, c->baseLen); if (c->centered) x.p = x.p - x.q * dvec3(0, 0, x.dz * .5); }
         else if (base == "rejilla") { Piece& x = add(c, p, q * AX(Y0, -(1 - ease) * PI / 2) * AX(X0, s.defl), sub); fit(x, r.L, c->baseLen); }
         else if (base == "pata") {
             double a = m->extra["pliega"].num(0) * DEG * (1 - ease), ext = m->extra["extiende"].num(0) * S * (1 - ease); dquat ql = q * AX(Y0, a); dvec3 pl = p + q * dvec3(0, 0, ext); add(c, pl, ql, sub);
@@ -67,6 +67,7 @@ void placePart(const PartRef& r, const Pose& s, std::vector<Piece>& out) {
             double first = al > 0 ? 90 : m->extra["dobla"].num(90); dquat qk = h * AX(Z0, first * DEG * (1 - ease)); dvec3 pk = p;
             for (int g = 0; g < n; g++) { size_t id = out.size(); Piece& x = add(c, pk, qk, sub + g); if (c->baseLen > 0) { fit(x, r.L, c->baseLen); if (c->centered) x.p = x.p - x.q * dvec3(0, 0, x.dz * .5); } if (!nx) break; dvec3 sp(nx->pos); pk = pk + qk * (sp * S); if (dep < .999) pk = pk + qk * dvec3(0, (g & 1 ? 1 : -1) * .012 * S * (1 - ease), 0); qk = qk * dquat(nx->rot) * AX(Z0, (g & 1 ? 1 : -1) * 179. * DEG * (1 - ease)); (void)id; }
         }
+        else if (base == "puerta") { Piece& x = add(c, p, q * AX(X0, ease * d.xn("puerta_ang", 110) * DEG), sub); x.dz = b.dz; x.zk = b.zk; x.p = x.p - x.q * dvec3(0, 0, k.zone * b.dz); }   // hoja de la bodega: gira sobre su bisagra; se estira con las zonas de la nariz entera
         else { Piece& x = add(c, p, q, sub); if (c->baseLen > 0 && c->baseLen == m->baseLen) x.dz = b.dz; }
     }
     // El agua de las botellas no tiene enganche propio: comparte el origen.
@@ -75,7 +76,7 @@ void placePart(const PartRef& r, const Pose& s, std::vector<Piece>& out) {
 }
 
 PartRef refOf(const CraftPart& p, const dvec3& o, const dquat& q) { PartRef r; r.def = p.def; r.ph = &p.ph; r.cfg = &p.cfg; r.paint = &p.paint; r.D = p.D; r.L = p.L; r.D2 = p.D2; r.pos = o + q * p.pos; r.rot = q * p.rot; r.uid = p.uid; r.zc = p.pos.z; r.mirror = p.mirror; return r; }
-PartRef refOf(const VPart& p, const dvec3& o, const dquat& q) { PartRef r; r.def = p.def; r.ph = &p.ph; r.cfg = &p.cfg; r.paint = &p.paint; r.D = p.D; r.L = p.L; r.D2 = p.D2; r.pos = o + q * p.pos; r.rot = q * p.rot; r.uid = p.uid; r.zc = p.pos.z; return r; }
+PartRef refOf(const VPart& p, const dvec3& o, const dquat& q) { PartRef r; r.def = p.def; r.ph = &p.ph; r.cfg = &p.cfg; r.paint = &p.paint; r.D = p.D; r.L = p.L; r.D2 = p.D2; r.pos = o + q * p.pos; r.rot = q * p.rot; r.uid = p.uid; r.zc = p.pos.z; r.mirror = p.mirror; return r; }
 
 static bool finLike(const PartDef& d) { return d.type == PT::Fin || d.type == PT::Flap || d.type == PT::GridFin || d.type == PT::Panel; }
 static void drawChute(std::vector<MeshDraw>& out, const PartRef& r, const Pose& s, const dvec3& at, u64 key) {
@@ -148,6 +149,9 @@ void CraftView::nozzles(const World& w, const Vessel& v, const dquat& bodyRot, s
 // Rayo contra una pieza: cuerpos de revolucion por rodajas, lo demas por su caja.
 bool hitPart(const PartRef& p, const dvec3& ro, const dvec3& rd, double& t, dvec3& lp) {
     dvec3 o = rotInv(p.rot, ro - p.pos), d = rotInv(p.rot, rd); double best = 1e30; bool ok = false; auto keep = [&](double k) { if (k > 1e-4 && k < best) { best = k; ok = true; } };
+    if (losetas(*p.def)) { // media cascara del lado de -Y: se toca la cara de afuera
+        const bool pu = p.def->x["punta"].b(); const int N = pu ? 10 : 1; const double Rb = p.D / 2 * 1.025; for (int i = 0; i < N; i++) { const double z0 = p.L * i / N, z1 = p.L * (i + 1) / N, r0 = pu ? ojiva(Rb, p.L, z0 / p.L) : Rb, r1 = pu ? ojiva(Rb, p.L, z1 / p.L) : Rb, k = (r1 - r0) / maxv(z1 - z0, 1e-9), a0 = r0 - k * z0, A2 = d.x * d.x + d.y * d.y - k * k * d.z * d.z, B2 = o.x * d.x + o.y * d.y - k * d.z * (a0 + k * o.z), C2 = o.x * o.x + o.y * o.y - sqr(a0 + k * o.z), q = B2 * B2 - A2 * C2; if (q < 0 || std::fabs(A2) < 1e-14) continue; for (int s = -1; s <= 1; s += 2) { const double u = (-B2 + s * std::sqrt(q)) / A2, z = o.z + d.z * u; if (z >= z0 && z <= z1 && o.y + d.y * u <= 0 && a0 + k * z >= 0) keep(u); } }
+        if (ok) { t = best; lp = o + d * best; } return ok; }
     bool lat = p.ph->lateral || p.def->type == PT::Rover || p.def->type == PT::Satellite || (p.def->rad == 1);
     if (lat) {
         const Mesh* m = MeshLib::get().find(p.def->id); dvec3 lo, hi; double S = p.D / p.def->d[2]; if (m) { lo = dvec3(m->box.lo) * S; hi = dvec3(m->box.hi) * S; double dz = m->baseLen > 0 ? p.L - m->baseLen * S : 0; if (m->axX) hi.x += dz; else if (m->centered) { lo.z -= dz / 2; hi.z += dz / 2; } else hi.z += dz; } else { lo = {0, -p.D / 2, -p.L / 2}; hi = {maxv(p.ph->depth, .01), p.D / 2, p.L / 2}; }
