@@ -29,6 +29,14 @@ BurnPlan burnPlan(const Vessel& v0) {
     close(); return P;
 }
 
+std::vector<StageStat> byIgnition(const BurnPlan& p, const std::function<bool(int)>& tiene) {
+    std::vector<StageStat> v; for (auto q : p.st) {
+        int s = q.stage; while (s > 1 && !tiene(s)) s--; if (tiene(s)) q.stage = s; if (v.empty() || v.back().stage != q.stage) { v.push_back(q); continue; }
+        auto& a = v.back(); a.m1 = a.m0 * (a.m1 / a.m0) * (q.m1 / q.m0); a.dv += q.dv; a.dvSl += q.dvSl; a.tb += q.tb; a.dropped += q.dropped;   // m1 sin contar lo soltado, para que el Isp siga siendo el del motor
+    }
+    return v;
+}
+
 double dragArea(const Vessel& v0, double M, double alt) { Vessel v = v0; AirState A = airAt(EARTH, alt); dvec3 F, T; v.airForces(A, dvec3(0, 0, M * A.a), F, T); double q = .5 * A.rho * sqr(M * A.a); return -F.z / q; }
 
 CraftStats craftStats(const Craft& c, BodyId b, double alt) {

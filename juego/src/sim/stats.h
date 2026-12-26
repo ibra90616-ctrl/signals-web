@@ -9,6 +9,9 @@ struct StageStat { int stage = 0; double m0 = 0, m1 = 0, F = 0, loss = 0, dv = 0
 struct BurnPlan { std::vector<StageStat> st; std::vector<BurnSeg> seg; double dv() const { double s = 0; for (auto& a : st) s += a.dv; return s; } double time() const { double s = 0; for (auto& a : seg) s += a.dt; return s; } };
 // Quema simulada de lo que queda, etapa por etapa. Si el vehiculo ya vuela, arranca con los motores encendidos.
 BurnPlan burnPlan(const Vessel& v);
+// Los mismos numeros, contados en la etapa que enciende los motores: soltar la cofia en medio no es otra etapa. 'tiene' dice si la etapa s enciende o separa algo.
+inline bool motorType(PT t) { return t == PT::Engine || t == PT::SolidL || t == PT::SolidS || t == PT::Hybrid; }
+std::vector<StageStat> byIgnition(const BurnPlan& p, const std::function<bool(int)>& tiene);
 
 // Que pasa si se activa la etapa siguiente. drops: suelta algo; solo: nada mas que cofia o torre de escape; alive: lo que se suelta todavia empuja; spent: lo que se suelta ya gasto sus motores o tanques; ignites: enciende algun motor.
 struct NextStage { int stage = 0; bool drops = false, solo = false, alive = false, spent = false, ignites = false; double mass = 0, prop = 0; bool due() const { return stage && drops && !alive && (solo || (spent && prop < .012 * mass)); } };
