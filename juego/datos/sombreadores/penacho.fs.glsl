@@ -16,8 +16,8 @@ void main() {
         if (modo == 0) {
             float bor = re * (1. + (pow(clamp(pr, .3, 400.), .42) - 1.) * (1. - exp(-xr / (1.5 + pr * .15)))) + x * mix(P.s.z, .30, vac); bor = min(bor, R); float u = ra / bor;
             // dos escalas de remolinos: la grande, lenta, ondula el borde y lo rompe hacia la cola; la chica viaja rapido y da la textura
-            float es = re * (1.6 + .10 * xr); vec3 b0 = vec3(dot(q, X), dot(q, Y), x) / es * .11, nq = b0; nq.z -= P.r.x; vec4 n = texture(tRuido, nq + P.q.w), g = texture(tRuido, vec3(b0.xy * .6, b0.z * .45 - P.r.x) + P.q.w * 1.7); float tu = (n.r * .6 + n.g * .4) - .45, tg = g.r * .65 + g.g * .35 - .45;
-            float ub = u + (tu * 1.3 + tg * 1.7 * smoothstep(4., 26., xr)) * smoothstep(0., 9., xr) * (1. - vac * .6); float f = exp(-ub * ub * mix(3.2, 2.2, vac)); f *= smoothstep(1.35, .8, ub);
+            float sa = max(P.s.z, .02), es = 3.3 * (1. + sa * xr); vec3 b0 = vec3(vec2(dot(q, X), dot(q, Y)) / (re * es), log(1. + sa * xr) / (sa * 3.3)); vec4 n = texture(tRuido, vec3(b0.xy, b0.z - P.r.x * 6.) + P.q.w), g = texture(tRuido, vec3(b0.xy * .55, b0.z * .55 - P.r.x * 5.) + P.q.w * 1.7); /* los remolinos miden una parte del ancho del chorro en cada lugar: rasgan el borde sin doblar la llama entera */ float tu = (n.r * .6 + n.g * .4) - .45, tg = g.r * .65 + g.g * .35 - .45;
+            float ub = u + (tu * 1.3 + tg * 1.2 * smoothstep(4., 26., xr)) * smoothstep(0., 9., xr) * (1. - vac * .6); float f = exp(-ub * ub * mix(3.2, 2.2, vac)); f *= smoothstep(1.35, .8, ub);
             f *= mix(1. - smoothstep(.42, 1., s - tu * .55 - tg * .75), 1., vac); // el final se deshace en lenguas, no termina en una tapa
             float ax = exp(-P.r.z * 3.4 * s * s) * sqrt(clamp(1. - s, 0., 1.)); // cae parejo en la escala del ojo: el contorno queda redondeado y no cortado
             // celdas de choque: huso brillante que nace en el disco de Mach y se afina; antes, el cono que converge hacia el disco

@@ -144,6 +144,19 @@ Nada parece recién salido de fábrica, pero tampoco destruido ("usado, no destr
 - **Sin aire** el cielo no se mide ni se aclara (`uVac`).
 - **Carga.** Al entrar a un lugar la pantalla queda en «Preparando el lugar» hasta que están el relieve, el color y las zonas reales (`TerrainView::loading`, tope 25 s). En los guiones de prueba cada cuadro espera al terreno. Mientras faltan las zonas el agua se dibuja quieta (`uNRec` = −1): sin eso las lagunas mostraban rompientes. El relieve de la Tierra se abre en otro hilo mientras suben los modelos.
 
+## Humo, vapor y polvo
+
+La nube del despegue es un volumen (`src/gfx/humo.*`, sombreadores `humo*.glsl`), no carteles sueltos. `fx.cpp` sigue emitiendo bocanadas con su física (trinchera, cubierta, chorro contra el suelo, viento); las que llevan `F_VOL` no se dibujan una por una:
+
+1. **`plan`** elige una caja que sigue a la nube (celdas de 1 a 4 m en una plataforma, milímetros en una botella), le reparte las bocanadas y parte cada una en bochas. La caja se corre de a bloques de 8 celdas y cambia de tamaño por escalones, para que no tiemble. Las que no entran, o si hay menos de cuatro, siguen como partículas.
+2. **`fill`** (MODO 0) vuelca las bochas en la grilla. Aparte del espesor se guarda la **profundidad dentro de la unión de las bochas**: de ahí sale el borde nítido con relieve de coliflor. Lo tenue (polvo, bruma, humo viejo) se guarda como velo y no tiene borde.
+3. **`light`** (MODO 1) calcula a media resolución cuánta luz llega del sol, del cielo, de las llamas y de los focos, y desde dónde.
+4. **`humo.fs`** recorre la grilla a media resolución, en dos capas (delante y detrás del penacho, para que la llama quede en el medio), y `humocomp.fs` la pega respetando los bordes. La nube da sombra sobre el suelo y el cohete.
+
+La opción de nubes manda el tamaño de la grilla: 0 no hay volumen, 1 → 160×80×40, 2 → 256×128×64, 3 → 320×160×80. El dibujo fino viaja con el humo y se renueva con una fase continua (`fase_`), que no depende del tamaño de la celda. Para revisar parpadeos: `efectos plataforma` con `CUADROS=1` y muchos `TIEMPOS` seguidos, y comparar cada foto con la anterior.
+
+El polvo sale del color del suelo del lugar (donde hay pasto, la tierra de abajo; en Marte, canela), y sin aire vuela en línea recta y cae.
+
 ## Estaciones, acople y reabastecimiento
 
 La estación es una nave más: un JSON en `datos/naves/iss.json` hecho con piezas `est_*` del catálogo, así que cualquiera puede armar la suya
