@@ -25,11 +25,25 @@ int entran(const Craft& c, int uid);                                            
 
 // Que le falta para volar, en orden de importancia, cada cosa con su arreglo.
 struct Falta { int cod = 0; bool grave = false; std::string es, en, accion, accion_en; };
-enum Cod { F_Tanque = 1, F_Motor, F_Vacio, F_Combustible, F_Empuje, F_Mando, F_Punta, F_Aletas, F_Tela, F_Escudo, F_Suelta, F_Bateria, F_Chorros, F_Etapa, F_Sobra, F_Carga };   // F_Etapa y F_Carga son sugerencias: las decide el jugador
+enum Cod { F_Tanque = 1, F_Motor, F_Vacio, F_Combustible, F_Empuje, F_Mando, F_Punta, F_Aletas, F_Tela, F_Escudo, F_Suelta, F_Bateria, F_Chorros, F_Etapa, F_Sobra, F_Carga, F_Corte };   // F_Etapa y F_Carga son sugerencias: las decide el jugador
 std::vector<Falta> falta(const Craft& c, const CraftStats& s, const Hay& hay = {});
 Hecho arregla(Craft& c, int cod, const Hay& hay = {});
 int completa(Craft& c, const Hay& hay = {});                                           // arregla todo lo que puede; devuelve cuantas cosas hizo. No agrega etapas: eso lo decide quien arma
 double empuje(const Craft& c);                                                         // empuje/peso al despegar; 0 si no tiene motores
+
+// ---------- Por donde se parte el cohete (cortes.cpp) ----------
+// Un lugar donde el cohete se separa, o donde se podria separar. Quien arma elige el lugar: la pieza justa, su medida y su orden salen solos.
+struct Corte {
+    enum Clase : u8 { Etapa, Booster, Tanques, Carga, Cabina, Cofia, Torre, Reparto, Libre } clase = Libre;   // Reparto: caja que larga sus satelites; Libre: una union cualquiera de la columna
+    struct Marca { dvec3 p, eje; double R = 0, L = 0; };                               // aro de radio R, o linea de largo L a lo largo del cohete (boosters); en ejes del cohete
+    std::vector<int> sep, arriba, abajo; std::vector<Marca> marcas;                    // uid de los separadores que ya estan y de la pieza de cada lado de la union; uno por copia simetrica
+    bool puesto = false, fijo = false, falta = false;                                  // fijo: se suelta solo (cofia, torre de escape); falta: esta pegado y tendria que soltarse
+    std::vector<std::pair<int, dvec3>> cae; int etapa = 0, n = 1; std::string es, en;   // cae: lo que se va (uid) y para que lado; es/en: que es lo que se va
+};
+std::vector<Corte> cortes(const Craft& c);                                             // de abajo hacia arriba
+Hecho corta(Craft& c, const Corte& k, const Hay& hay = {});                            // lo pone si no estaba; si estaba, lo saca. Deja las etapas en un orden que sirve aunque se ordenen a mano
+int cortaFaltan(Craft& c, const Hay& hay = {});                                        // pone todos los que faltan; devuelve cuantos
+const PartDef* separadorPara(Corte::Clase k, double D, const Hay& hay = {});           // que pieza se usa en ese lugar
 
 // Un cohete entero a partir de pocas elecciones.
 struct Receta { int punta = 0, etapas = 2, motores = 9, familia = 0, boosters = 0; bool solidos = true; double porte = 1; };   // punta: 0 satelite con cofia, 1 capsula, 2 sonda con nariz; familia: que motores usa; porte: 1 = tanques justos para despegar bien

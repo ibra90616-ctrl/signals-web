@@ -68,15 +68,15 @@ void Craft::autoStage() {
     auto motor = [](const PartDef& d) { return d.type == PT::Engine || d.type == PT::SolidS || (d.type == PT::SolidL && d.id != "motor_separacion" && d.id != "retro_aterrizaje") || d.type == PT::Hybrid || d.type == PT::WaterNozzle; };
     std::function<void(int, int)> light = [&](int s, int k) { for (size_t i = 0; i < n; i++) if (sec[i] == s && motor(*parts[i].def)) parts[i].stage = k; for (int c : childs(s)) if (isB(c)) light(c, k); };
     std::function<bool(int)> has = [&](int s) { for (size_t i = 0; i < n; i++) if (sec[i] == s && motor(*parts[i].def)) return true; for (int c : childs(s)) if (isB(c) && has(c)) return true; return false; };
-    std::function<void(int)> run = [&](int s) {
+    std::function<void(int, bool)> run = [&](int s, bool suelta) { // suelta: recien se corto por abajo; enciende en la misma etapa
         std::vector<int> ax, ra; for (int c : childs(s)) (isB(c) ? ra : ax).push_back(c); bool below = false; double z0 = (parts[(size_t)s].pos).z; std::vector<int> low, up; for (int c : ax) (parts[(size_t)c].pos.z <= z0 + 1e-6 || parts[(size_t)c].at.pn != 1 ? low : up).push_back(c);
-        for (int c : low) run(c); if (!low.empty()) { st++; below = true; for (int c : low) parts[(size_t)c].stage = st; }
-        if (has(s)) { if (!below) st++; light(s, st); if (below) for (size_t i = 0; i < n; i++) if (parts[i].def->type == PT::SolidL && parts[i].def->id == "motor_separacion") for (int c : low) if (sec[i] == c) parts[i].stage = st; }
+        for (int c : low) run(c, false); if (!low.empty()) { st++; below = true; for (int c : low) parts[(size_t)c].stage = st; }
+        if (has(s)) { if (!below && !suelta) st++; light(s, st); if (below) for (size_t i = 0; i < n; i++) if (parts[i].def->type == PT::SolidL && parts[i].def->id == "motor_separacion") for (int c : low) if (sec[i] == c) parts[i].stage = st; }
         if (!ra.empty()) { std::map<int, std::vector<int>> g; for (int c : ra) g[parts[(size_t)c].sym ? parts[(size_t)c].sym : -c - 1].push_back(c); for (auto& k : g) { st++; for (int c : k.second) { parts[(size_t)c].stage = st; for (size_t i = 0; i < n; i++) if (sec[i] == c && parts[i].def->id == "motor_separacion") parts[i].stage = st; } } }
         bool f = false; for (size_t i = 0; i < n; i++) if (sec[i] == s && (parts[i].def->type == PT::Fairing || parts[i].def->type == PT::Escape)) { if (!f) st++; f = true; parts[i].stage = st; }
-        for (int c : up) { st++; parts[(size_t)c].stage = st; run(c); }
+        for (int c : up) { st++; parts[(size_t)c].stage = st; run(c, true); }
     };
-    int root = ord[0]; run(root); int esc = 0, dos = 0; for (auto& p : parts) { if (p.def->type == PT::Escape) esc = p.stage; } if (esc) { std::map<int, bool> pr; for (auto& p : parts) if (motor(*p.def) && p.stage > 0) pr[p.stage] = true; for (auto& k : pr) if (k.first > 1) { dos = k.first; break; } if (!dos) dos = 1; if (esc > dos + 1) for (auto& p : parts) { if (p.def->type == PT::Escape) p.stage = dos + 1; else if (p.stage > dos && p.stage < esc) p.stage++; } }   // la torre de escape se va apenas anda la segunda etapa
+    int root = ord[0]; run(root, false); int esc = 0, dos = 0; for (auto& p : parts) { if (p.def->type == PT::Escape) esc = p.stage; } if (esc) { std::map<int, bool> pr; for (auto& p : parts) if (motor(*p.def) && p.stage > 0) pr[p.stage] = true; for (auto& k : pr) if (k.first > 1) { dos = k.first; break; } if (!dos) dos = 1; if (esc > dos + 1) for (auto& p : parts) { if (p.def->type == PT::Escape) p.stage = dos + 1; else if (p.stage > dos && p.stage < esc) p.stage++; } }   // la torre de escape se va apenas anda la segunda etapa
     for (size_t i = 0; i < n; i++) if (parts[i].def->type == PT::Dispenser) parts[i].stage = ++st; bool ch = false; for (size_t i = 0; i < n; i++) if (parts[i].def->type == PT::Chute && sec[i] == root) { if (!ch) st++; ch = true; parts[i].stage = st; } int first = 1; for (auto& p : parts) if (p.def->type == PT::Clamp || p.def->type == PT::Launcher) p.stage = first;
 }
 void Craft::bounds(dvec3& lo, dvec3& hi) const {

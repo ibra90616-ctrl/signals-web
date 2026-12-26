@@ -45,7 +45,7 @@ inline void todoDe(std::vector<int>& a, const std::vector<int>& b) { for (int k 
 inline void frios(Craft& c, int padre, double z, double d, int dentroDe, double db, double lb) { gasFrio(c, padre, z, d, db, lb, dentroDe); }
 
 // Orden de las etapas a mano: cada lista se activa junta.
-inline void enOrden(Craft& c, std::initializer_list<std::vector<int>> e) { for (auto& p : c.parts) p.stage = 0; int n = 0; for (auto& v : e) { n++; for (int k : v) if (k >= 0) P(c, k).stage = n; } }
+inline void enOrden(Craft& c, std::initializer_list<std::vector<int>> e) { for (auto& p : c.parts) p.stage = 0; int n = 0; for (auto& v : e) { bool hay = false; for (int k : v) hay |= k >= 0; if (!hay) continue; n++; for (int k : v) if (k >= 0) P(c, k).stage = n; } }
 inline std::vector<int> telas(const Craft& c) { std::vector<int> v; for (size_t i = 0; i < c.parts.size(); i++) if (c.parts[i].def->type == PT::Chute) v.push_back((int)i); return v; }
 
 // ---------- Los primeros ----------

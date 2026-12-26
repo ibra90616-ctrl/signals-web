@@ -19,6 +19,7 @@ constexpr double G_MEDIA = 5.5;   // aceleracion (g) a la que se sueltan
 struct NextStage { int stage = 0; bool drops = false, solo = false, alive = false, spent = false, ignites = false, media = false; double mass = 0, prop = 0; bool due() const { return stage && drops && !alive && (solo || (spent && prop < .012 * mass)); } };
 std::vector<char> seSuelta(const Vessel& v, int etapa);   // 1 en cada pieza que se va al activar esa etapa
 NextStage nextStage(const Vessel& v);
+std::array<std::string, 2> stageWords(const Vessel& v, int etapa);   // lo que hace esa etapa, en palabras: "Suelta los 2 boosters y enciende 1 motor" (cortes.cpp)
 
 struct Note { int level = 0; std::string es, en; int uid = 0; };                                    // 0 dato, 1 aviso, 2 grave
 struct CraftStats {
