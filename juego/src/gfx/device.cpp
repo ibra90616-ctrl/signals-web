@@ -29,7 +29,7 @@ void initDevice() {
 // ---------- Texturas ----------
 void Texture::create2D(int W, int H, GLenum f, int lv) { destroy(); target = GL_TEXTURE_2D; w = W; h = H; d = 1; fmt = f; levels = lv; glCreateTextures(target, 1, &id); glTextureStorage2D(id, lv, f, W, H); filter(lv > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR, GL_LINEAR); wrap(GL_CLAMP_TO_EDGE); }
 void Texture::createArray(int W, int H, int n, GLenum f, int lv) { destroy(); target = GL_TEXTURE_2D_ARRAY; w = W; h = H; d = n; fmt = f; levels = lv; glCreateTextures(target, 1, &id); glTextureStorage3D(id, lv, f, W, H, n); filter(lv > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR, GL_LINEAR); wrap(GL_REPEAT); }
-void Texture::create3D(int W, int H, int D, GLenum f) { destroy(); target = GL_TEXTURE_3D; w = W; h = H; d = D; fmt = f; levels = 1; glCreateTextures(target, 1, &id); glTextureStorage3D(id, 1, f, W, H, D); filter(GL_LINEAR, GL_LINEAR); wrap(GL_CLAMP_TO_EDGE); }
+void Texture::create3D(int W, int H, int D, GLenum f, int lv) { destroy(); target = GL_TEXTURE_3D; w = W; h = H; d = D; fmt = f; levels = lv; glCreateTextures(target, 1, &id); glTextureStorage3D(id, lv, f, W, H, D); filter(lv > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR, GL_LINEAR); wrap(GL_CLAMP_TO_EDGE); }
 void Texture::createCube(int S, GLenum f, int lv) { destroy(); target = GL_TEXTURE_CUBE_MAP; w = h = S; d = 6; fmt = f; levels = lv; glCreateTextures(target, 1, &id); glTextureStorage2D(id, lv, f, S, S); filter(lv > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR, GL_LINEAR); wrap(GL_CLAMP_TO_EDGE); }
 void Texture::aniso(float a) const { glTextureParameterf(id, GL_TEXTURE_MAX_ANISOTROPY, minv(a, gMaxAniso)); }
 

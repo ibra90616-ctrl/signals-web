@@ -18,7 +18,7 @@ struct Texture {
     GLuint id = 0; GLenum target = GL_TEXTURE_2D; int w = 0, h = 0, d = 1, levels = 1; GLenum fmt = 0;
     void create2D(int W, int H, GLenum f, int lv = 1);
     void createArray(int W, int H, int layers, GLenum f, int lv = 1);
-    void create3D(int W, int H, int D, GLenum f);
+    void create3D(int W, int H, int D, GLenum f, int lv = 1);
     void createCube(int S, GLenum f, int lv = 1);
     void filter(GLenum mn, GLenum mg) const { glTextureParameteri(id, GL_TEXTURE_MIN_FILTER, (GLint)mn); glTextureParameteri(id, GL_TEXTURE_MAG_FILTER, (GLint)mg); }
     void wrap(GLenum w) const { glTextureParameteri(id, GL_TEXTURE_WRAP_S, (GLint)w); glTextureParameteri(id, GL_TEXTURE_WRAP_T, (GLint)w); glTextureParameteri(id, GL_TEXTURE_WRAP_R, (GLint)w); }

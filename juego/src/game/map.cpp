@@ -47,7 +47,7 @@ void MapView::Impl::update(double dt) {
 }
 void MapView::Impl::frame(FrameDesc& f) {
     Renderer& R = Renderer::get(); BodyId b = SUN; double best = 0; for (int i = 1; i < BODY_COUNT; i++) { double p = px((BodyId)i) * (i == shown ? 1.25 : 1.); if (p > best) { best = p; b = (BodyId)i; } } if (best < 6) b = SUN; if (b != SUN && !Terrain::get().ready(b)) { ensure(b); b = SUN; }   // con relieve va un solo astro, el que se ve mas grande; el resto son esferas del cielo
-    if (b != shown || cut) { R.resetHistory(); f.cut = true; } shown = b; cut = false; dquat q = bodyRot(b, W.t); f.view.pos = rotInv(q, cam.pos - at(b)); f.view.fwd = rotInv(q, cam.z); f.view.up = rotInv(q, cam.y); f.view.fov = FOV; double alt = b == SUN ? 1e9 : length(f.view.pos) - body(b).radius; f.view.zn = maxv(.5, alt * .02); f.wet = 0; f.shadowR = 1e7; f.terrain = b != SUN; if (alt > 1.9e6) f.clouds = 0; skyFrame(f, R, b, W.t); f.terrain = b != SUN; { double k = b == SUN ? 1 : length2(at(b)) / sqr(1.496e11) * (body(b).atmTop > 0 ? 1 : 1.5); f.expMin = (float)(.016 * k); f.expMax = (float)(.03 * k); }
+    if (b != shown || cut) { R.resetHistory(); f.cut = true; } shown = b; cut = false; dquat q = bodyRot(b, W.t); f.view.pos = rotInv(q, cam.pos - at(b)); f.view.fwd = rotInv(q, cam.z); f.view.up = rotInv(q, cam.y); f.view.fov = FOV; double alt = b == SUN ? 1e9 : length(f.view.pos) - body(b).radius; f.view.zn = maxv(.5, alt * .02); f.wet = 0; f.shadowR = 1e7; f.terrain = b != SUN; skyFrame(f, R, b, W.t); f.terrain = b != SUN; { double k = b == SUN ? 1 : length2(at(b)) / sqr(1.496e11) * (body(b).atmTop > 0 ? 1 : 1.5); f.expMin = (float)(.016 * k); f.expMax = (float)(.03 * k); }
 }
 
 // ---------- Trayecto ----------

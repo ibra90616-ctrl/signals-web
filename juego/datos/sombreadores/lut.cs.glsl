@@ -1,5 +1,6 @@
 // Tablas de la atmosfera: MODO 0 transmitancia, 1 dispersion multiple, 2 cielo visto desde la camara.
 #include "comun.glsl"
+#define OZONO_VISTA vec3(1)
 #include "atm.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
 #if MODO == 2

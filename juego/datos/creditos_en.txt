@@ -2,7 +2,9 @@ BACKYARD TO MARS
 
 Game, engine, models, sound and physics made for this project.
 
-Uses public data from NASA and USGS (Moon, Mars, Mercury and Venus).
+Uses public data from NASA and USGS: Moon, Mars (Mars Global Surveyor MOLA and Viking), Mercury (MESSENGER: NASA / Johns Hopkins APL / Carnegie Institution of Washington) and Venus (Magellan: NASA / JPL), with maps by USGS Astrogeology.
+
+Earth clouds: Blue Marble, NASA Goddard Space Flight Center. Night lights: NASA and NOAA data.
 
 Earth colour: © ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. CC BY 4.0. Resampled for this game.
 

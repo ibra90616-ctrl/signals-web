@@ -104,6 +104,7 @@ def main():
             s = os.path.join(raiz, f); r = os.path.relpath(s, src); d = os.path.join(dst, r); os.makedirs(os.path.dirname(d), exist_ok=True); total += os.path.getsize(s)
             if r.startswith('modelos/') and f.endswith('.imp'): T.append((modelo, (s, d, N, cal)))
             elif r.startswith('planetas/') and f.endswith('_h.bin'): T.append((relieve, (s, d, N)))
+            elif r in ('planetas/tierra_nubes.jpg', 'planetas/tierra_luces.jpg'): shutil.copyfile(s, d)   # en gris y ya a su medida
             elif r.startswith('planetas/') and f.endswith('.jpg'): T.append((imagen, (s, d, N['color'], 2)))
             elif r.startswith('texturas/mat/') and f.endswith('.jpg'): t = 'cnm'.index(f[-5]); T.append((imagen, (s, d, N['mat'][t], 0 if t == 1 else 2)))
             elif r.startswith('texturas/desgaste') and f.endswith('.jpg'): T.append((imagen, (s, d, N['des'], 0)))

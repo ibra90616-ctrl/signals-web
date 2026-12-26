@@ -1,1 +1,1 @@
-in vec3 vC; out vec4 o; void main() { vec2 p = gl_PointCoord * 2. - 1.; float d = dot(p, p); o = vec4(vC * exp(-d * 2.6), 0.); }
+in vec3 vC; in float vR; out vec4 o; void main() { vec2 p = gl_PointCoord * 2. - 1.; float d = dot(p, p); if (d > 1.) discard; float n = exp(-d * 9.) + (vR > 5. ? .045 * (1. - d) * (1. - d) + .16 * exp(-min(abs(p.x), abs(p.y)) * 26.) * (1. - d) * (1. - d) * smoothstep(5., 9., vR) : 0.); o = vec4(vC * n, 0.); }

@@ -11,6 +11,9 @@ vec2 esfera(vec3 o, vec3 d, float r) { float b = dot(o, d), c = dot(o, o) - r * 
 // 0 intensidad media difusa, 1 flujo neto (por 3), 2 haz directo, 3 dispersion por km (gas rgb, gotas a), 4 absorcion por km. Todo por unidad de iluminancia solar.
 // Bajo las nubes uSol apunta al cenit (sirve para la oclusion del cielo): aca se usa siempre uSolReal.
 #define VENUS (aAbs.w > .5)
+#ifndef OZONO_VISTA
+#define OZONO_VISTA vec3(1., 1. - .8 * uCapa.y, 1.) // con tres colores, el ozono visto de costado desde el espacio tira a lila: ahi se afloja
+#endif
 float filaV(float h) { return pow(clamp((h - aOz.x) / (100. - aOz.x), 0., 1.), .62) * 127. + .5; }
 float colV(float mu) { return sqrt(clamp((mu + .12) / 1.12, 0., 1.)); }
 vec4 ven(float b, float y, float x) { return textureLod(tMulti, vec2(x, (b * 128. + y) / 640.), 0.); }
@@ -35,7 +38,7 @@ vec3 vetasV(vec3 o, vec3 d) {
 void medio(float h, out vec3 sR, out vec3 sM, out vec3 ex) {
     if (VENUS) { float y = filaV(h - aAbs.w); vec4 a = ven(3., y, .5); sR = a.rgb; sM = vec3(a.a); ex = a.rgb + a.a + ven(4., y, .5).rgb; return; }
     float dr = exp(-max(h, 0.) / aRay.w), dm = exp(-max(h, 0.) / aMie.w), dz = max(0., 1. - abs(h - aOz.w) / max(aExt.x, 1e-3));
-    sR = aRay.rgb * dr; sM = aMie.rgb * dm; ex = sR + sM + aAbs.rgb * dm + aOz.rgb * dz;
+    sR = aRay.rgb * dr; sM = aMie.rgb * dm; ex = sR + sM + aAbs.rgb * dm + aOz.rgb * dz * OZONO_VISTA;
 }
 vec2 uvTrans(float r, float mu) { float H = sqrt(max(RT * RT - RB * RB, 0.)), rho = sqrt(max(r * r - RB * RB, 0.)); float ds = r * r * (mu * mu - 1.) + RT * RT; float d = max(0., -r * mu + sqrt(max(ds, 0.))); float a = RT - r, b = rho + H; return vec2((d - a) / (b - a), rho / H); }
 // Transmitancia hacia el sol, con la sombra del planeta suavizada por el tamano del disco.
@@ -45,15 +48,15 @@ vec3 transSol(vec3 p, vec3 s) {
     float mh = -sqrt(max(0., 1. - RB * RB / (r * r))); vec3 t = texture(tTrans, uvTrans(max(r, RB + .001), max(mu, mh + .0005))).rgb; return t * smoothstep(-.0075, .0075, mu - mh);
 }
 vec3 solEn(vec3 p, vec3 s) { return uAtm.y > .5 ? transSol(p, s) : vec3(smoothstep(-.004, .004, dot(normalize(p), s) + sqrt(max(0., 1. - RB * RB / dot(p, p))))); } // lo mismo, tambien donde no hay aire
-vec3 multi(vec3 p, vec3 s) { float r = length(p); if (VENUS) { float y = filaV(r - RB - aAbs.w), x = colV(dot(p, uSolReal.xyz) / r); return max(ven(0., y, x).rgb - ven(1., y, x).rgb * .666667, 0.); } return texture(tMulti, vec2(dot(p, s) / r * .5 + .5, clamp((r - RB) / (RT - RB), 0., 1.))).rgb; }
+vec3 multi(vec3 p, vec3 s) { float r = length(p); if (VENUS) { float y = filaV(r - RB - aAbs.w), x = colV(dot(p, uSolReal.xyz) / r); return max(ven(0., y, x).rgb - ven(1., y, x).rgb * .666667, 0.); } return texture(tMulti, vec2(dot(p, s) / r * .5 + .5, clamp((r - RB) / (RT - RB), 0., 1.))).rgb * (uAtm.z < 1.5 ? vec3(.93, 1.04, 1.28) : vec3(1)); }
 float faseR(float c) { return .0596831 * (1. + c * c); }
 vec3 faseM(float c) { vec3 g = aG.rgb, g2 = g * g; return .1193662 * (1. - g2) * (1. + c * c) / ((2. + g2) * pow(max(1. + g2 - 2. * g * c, vec3(1e-4)), vec3(1.5))); }
 // Integra dispersion por unidad de iluminancia solar entre t0 y t1. Devuelve radiancia y transmitancia media.
 vec3 marchar(vec3 o, vec3 d, float t0, float t1, int n, vec3 s, float tem, out vec3 T) {
     if (VENUS) return marcharV(o, d, t0, t1, n, tem, T);
-    float c = dot(d, s); float pR = faseR(c); vec3 pM = faseM(c); vec3 L = vec3(0); T = vec3(1); float ant = t0;
+    float c = dot(d, s); float pR = faseR(c); vec3 pM = faseM(c); vec3 L = vec3(0); T = vec3(1); float ant = t0, h0 = length(o + d * t0) - RB, h1 = length(o + d * t1) - RB; int md = h1 < h0 * .6 ? 1 : h0 > 45. && h1 > 45. ? 2 : 0; // los pasos se juntan donde el aire es mas denso: cerca de la camara, al final o en el medio
     for (int i = 0; i < n; i++) {
-        float f = (float(i) + 1.) / float(n); float t = mix(t0, t1, f * f * .55 + f * .45), dt = t - ant; vec3 p = o + d * (ant + dt * tem); ant = t; vec3 sR, sM, ex; medio(length(p) - RB, sR, sM, ex);
+        float f = (float(i) + 1.) / float(n), x = 2. * f - 1.; f = md == 0 ? f * f * .55 + f * .45 : md == 1 ? 1. - (1. - f) * ((1. - f) * .7 + .3) : .5 + .5 * x * (abs(x) * .65 + .35); float t = mix(t0, t1, f), dt = t - ant; vec3 p = o + d * (ant + dt * tem); ant = t; vec3 sR, sM, ex; medio(length(p) - RB, sR, sM, ex);
         vec3 S = transSol(p, s) * (sR * pR + sM * pM) + multi(p, s) * (sR + sM); vec3 tr = exp(-ex * dt); L += T * (S - S * tr) / max(ex, vec3(1e-7)); T *= tr;
     }
     return L;

@@ -1,10 +1,10 @@
 #include "comun.glsl"
+#include "ciudad.glsl"
 struct Ch { vec4 p, uv, up, ex; }; layout(std430, binding = 0) readonly buffer Chs { Ch ch[]; };
 layout(binding = 0) uniform sampler2DArray tAlb; layout(binding = 1) uniform sampler2DArray tNrm; layout(binding = 2) uniform sampler2DArray tOrm; layout(binding = 7) uniform samplerCube tColor;
 in vec3 vPos, vN; in vec2 vM; in float vAgua, vAlt; flat in uint vI; in vec4 vCl, vPr;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec2 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec3 o3; layout(location = 4) out vec2 o4;
 uniform int uNZ; uniform vec4 uZona[24]; // zonas aplanadas: centro rel. camara + r1; (r2, tipo, 0, 0)
-uniform float uNoche;
 uniform vec4 uCapas[4]; // numero de capa de cada suelo, por nombre (TerrainView::setLayers): la lista de materiales puede cambiar de orden
 #define ROCA uCapas[0].x
 #define REGOLITO uCapas[0].y
@@ -73,5 +73,6 @@ void main() {
         alb *= .88 + .24 * mix(.5, g1 * .5 + g2 * .5, cerca); if (uAmb.w > 0. && cu < 1.5) { alb *= 1. - .45 * uAmb.w; rug = mix(rug, .35, uAmb.w * smoothstep(.45, .7, g2)); }
         if (cu > 1.5 && cu < 2.5 || cu > 3.5 && cu < 4.5) marca = 5.;
     }
+    if (cu < 1.5 && uCam.w > 5e3) emi += ciudades(up, uSolReal.xyz, max(length(gDx), length(gDy)) * .001) * smoothstep(5e3, 22e3, uCam.w);
     o0 = vec4(sqrt(clamp(alb, 0., 1.)), 1.); o1 = octE(n); o2 = vec4(rug, met, (marca + .25) / 8., 0); o3 = emi; o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
 }

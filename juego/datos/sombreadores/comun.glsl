@@ -19,6 +19,10 @@ layout(std140, binding = 0) uniform Cuadro {
     mat4 uSomb[4];  // cascadas de sombra
     vec4 uSombK[4]; // texel (m), radio (m), 1/profundidad, sesgo
     vec4 uLuces;    // cantidad de luces locales, sombra activa, calidad, zn
+    vec4 uNube;     // coseno y seno del giro del clima, corrimiento de su evolucion (km), brillo minimo de noche (ya expuesto)
+    vec4 uEspacio;  // brillo de las estrellas, de la Via Lactea, de las ciudades; w: cuanto se ve el Sol desde la camara
+    vec4 uLocal;    // direccion del lugar donde manda el tiempo elegido (xyz) y cuanto se nubla ahi
+    vec4 uCapa;     // altura de la base de las nubes (km sobre el nivel medio; sube con el terreno); cuanto se esta en el espacio (0 a 1)
 };
 float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 vec2 octW(vec2 v) { return (1. - abs(v.yx)) * vec2(v.x >= 0. ? 1. : -1., v.y >= 0. ? 1. : -1.); }
