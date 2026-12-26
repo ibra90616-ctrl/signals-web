@@ -16,7 +16,7 @@ public:
     explicit Cine(int w) : which_(w) {}
     void enter() override {
         const Place *p = A.place("patio"), *q = A.place("complejo"); if (!p || !q) { finish(); return; }
-        { Json j = W.save(); keep_ = j.dump(0); } ok_ = yard_.load(p->site, p->ground); Terrain::get().load(EARTH); fr_ = siteFrame(EARTH, p->lat, p->lon, p->yaw, ok_ ? yard_.r1 : 0, ok_ ? yard_.r2 : 0); W.vessels.clear(); T0_ = W.t;
+        { Json j = W.save(); keep_ = j.dump(0); } ok_ = yard_.load(p->site, p->ground); Terrain::get().load(EARTH); fr_ = siteFrame(EARTH, p->lat, p->lon, p->yaw, ok_ ? yard_.r1 : 0, ok_ ? yard_.r2 : 0); { std::vector<Obra> ob; if (ok_) ob.push_back(siteWorks(yard_, fr_, EARTH)); setObras(std::move(ob)); } W.vessels.clear(); T0_ = W.t;
         W.t = timeForHour(EARTH, p->lon, W.t, which_ ? 18.55 : 18.62); W.wx.wind = .1; A.fxClouds = .16f; Fx::get().reset(); CraftView::get().reset();   // media hora larga despues de que se fue el sol: el cielo queda azul y arriba todavia hay luz
         Craft c; for (auto& f : A.crafts()) if (f.stock && f.cat != "historia" && f.cat != "inventos" && f.level >= 3 && f.len > 20 && f.len < (which_ ? 130 : 95) && f.width < f.len * .4 && f.craft.stages() > 1) { c = f.craft; std::string n = f.path.substr(f.path.find_last_of("/\\") + 1); if (n.rfind(which_ ? "gigante" : "condor1.", 0) == 0) break; }
         if (c.parts.empty()) { finish(); return; }
@@ -30,7 +30,7 @@ public:
         if (Vessel* v = W.find(id_)) look_ = aim(rotInv(br_, v->r)); else look_ = normalize(fr_.B * dvec3(1, .05, .1));
     }
     dvec3 aim(const dvec3& c) const {                                // hacia donde mira la camara en esta toma; c: el cohete
-        dvec3 up = normalize(cam_); if (shot_ == 1) return normalize(c - cam_); if (shot_ == 2) return normalize(ground(foot_ + dvec3(-3.3, .12, 0), 1.42) - cam_);
+        dvec3 up = normalize(cam_); if (shot_ == 1) { const Vessel* v = App::get().world.find(id_); return normalize(c - normalize(c) * ((v ? maxv(v->len, 10.) : 40) * .17) - cam_); } /* un poco por debajo del cohete, para que entre la llama */ if (shot_ == 2) return normalize(ground(foot_ + dvec3(-3.3, .12, 0), 1.42) - cam_);
         dvec3 d = normalize(c - cam_), h = normalize(d - up * dot(d, up)); double el = std::asin(clampv(dot(d, up), -1., 1.)), a = clampv(el * (shot_ == 3 ? .72 : .62), 3 * DEG, 40 * DEG); return h * std::cos(a) + up * std::sin(a);
     }
     void leave() override { Audio::get().stopWorld(); Fx::get().reset(); if (!keep_.empty()) { Json j; if (Json::parse(keep_, j)) W.load(j); } else W.vessels.clear(); A.simRules(); if (T0_ > 0 && keep_.empty()) W.t = T0_; }
@@ -40,7 +40,7 @@ public:
         t_ += dt; if (out_) return; Vessel* v = W.find(id_); if (v) { ap_.update(W, *v, dt); W.update(dt); v = W.find(id_); } br_ = bodyRot(EARTH, W.t); Fx::get().events(W, W.events); W.events.clear(); CraftView::get().tick(W, dt);
         if (int n = shotAt(t_); n != shot_ && id_) cut(n);
         if (v) {
-            dvec3 c = rotInv(br_, v->r); if (shot_ == 1) { dmat3 E = enuBasis(normalize(c)); double u = clampv((t_ - 13) / 9.5, 0., 1.), L = maxv(v->len, 10.); cam_ = c + (E.c[0] * (2.3 - .5 * u) + E.c[1] * (-1.25 + .9 * u) - E.c[2] * (.55 - .35 * u)) * L; }   // del lado del mar: atras queda el horizonte donde se fue el sol
+            dvec3 c = rotInv(br_, v->r); if (shot_ == 1) { dmat3 E = enuBasis(normalize(c)); double u = clampv((t_ - 13) / 9.5, 0., 1.), L = maxv(v->len, 10.); cam_ = c + (E.c[0] * (3.0 - .5 * u) + E.c[1] * (-1.6 + .9 * u) - E.c[2] * (.66 - .35 * u)) * L; }   // del lado del mar: atras queda el horizonte donde se fue el sol
             dvec3 g = aim(c); look_ = shot_ == 0 || shot_ == 3 ? normalize(look_ + (g - look_) * minv(1., dt * .8)) : g;
             Audio& S = Audio::get(); dvec3 up = normalize(cam_); Audio::Listener l; l.pos = cam_; l.fwd = look_; l.up = up; l.air = 1; l.c = 343; l.zen = up; l.h = 1.4f; S.listener(l);
             if (v->powered()) { Audio::Engine e; e.key = 77; e.pos = c; e.dir = -(br_.conj() * v->nose()); e.vel = {}; e.thrust = (float)v->curThrust; e.throttle = 1; e.de = 3; e.ve = 2900; e.kind = EK_LIQUID; S.engine(e); }

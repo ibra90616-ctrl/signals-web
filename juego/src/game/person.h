@@ -10,6 +10,7 @@ struct PersonPose {
     static PersonPose mix(const PersonPose& a, const PersonPose& b, double k);
 };
 PersonPose poseStand(double t);                                                     // quieto, respirando
+PersonPose poseTalk(double t, double k, u32 seed);                                  // hablando: k = cuanto gesticula (0 callado .. 1 en plena frase)
 PersonPose poseWalk(double phase, double speed, double g, bool suit);               // phase: 0..1 = dos pasos
 PersonPose poseJump(double vz);
 PersonPose poseFloat(double t, const dvec3& push);                                  // sin peso; push: hacia donde empuja la mochila

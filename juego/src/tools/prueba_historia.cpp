@@ -1,6 +1,6 @@
 // Recorre la historia entera sin dibujar nada: acepta cada trabajo, compra lo que haga falta para el plano sugerido, paga el vuelo,
 // da los objetivos por cumplidos y cobra. Sirve para ver que ningun capitulo se trabe por piezas o por plata.
-// Uso: prueba_historia [recupera 0..1] [capitulo donde parar] [carpeta de usuario] [ranura 1..3]   (con carpeta deja la partida guardada ahi, lista para abrir en el juego)
+// Uso: prueba_historia [recupera 0..1] [capitulo donde parar] [carpeta de usuario] [ranura 1..3]   (con carpeta deja la partida guardada ahi, lista para abrir en el juego; CHARLA=1: con la charla del capitulo sin leer; SIN_NOMBRE=1: con la empresa sin bautizar)
 #include "game/story.h"
 #include "core/core.h"
 #include <cstdio>
@@ -12,7 +12,7 @@ int main(int argc, char** argv) {
     auto fly = [&](const SJob& j0, bool have, const Craft& c) { SJob j = j0; S.accept(j.id); double pr = 0, k = have ? S.cost(c, &pr) : 0, m0 = S.money; S.bill = FlightBill(); S.bill.parts = k - pr; S.bill.prop = pr; S.money -= k; if (S.money < 0) { S.debt -= S.money; S.money = 0; } S.trk = Tracker(); S.trk.goals = j.goals; S.trk.st.assign(j.goals.size(), 1); S.trk.val.assign(j.goals.size(), 0); S.trk.on = true; S.trk.first = 1; S.follow(A.world, .1); double r = (k - pr) * back; S.money += r; (void)m0; S.land(A.world); return k; };
     int last = -1; for (int step = 0; step < 400; step++) {
         if (S.chap != last) { last = S.chap; printf("\n== %d. %s   plata %s  deuda %s  %s\n", S.chap + 1, S.chapter().name[0].c_str(), cash(S.money).c_str(), cash(S.debt).c_str(), dayStr(A.world.t).c_str()); }
-        if (S.chap >= stop) { S.talk.clear(); if (S.chap >= 3 && S.company.empty()) S.company = "Taller Espacial del Sur"; S.save(); break; } const SJob* j = nullptr; for (auto& q : S.jobs) if (q.chap <= S.chap && !S.done.count(q.id)) { bool ok = true; for (auto& r : q.req) if (!S.done.count(r)) ok = false; if (ok) { j = &q; break; } }
+        if (S.chap >= stop) { if (!std::getenv("CHARLA")) S.talk.clear(); if (S.chap >= 3 && S.company.empty() && !std::getenv("SIN_NOMBRE")) S.company = "Taller Espacial del Sur"; S.save(); break; } S.talk.clear(); /* lo que ya se dijo en los capitulos de antes */ const SJob* j = nullptr; for (auto& q : S.jobs) if (q.chap <= S.chap && !S.done.count(q.id)) { bool ok = true; for (auto& r : q.req) if (!S.done.count(r)) ok = false; if (ok) { j = &q; break; } }
         if (!j) { printf("\nno quedan trabajos: %zu de %zu hechos, capitulo %s\n", S.done.size(), S.jobs.size(), S.chapter().id.c_str()); break; }
         Craft c; bool have = craft(j->craft, c); S.active = j->id; std::string buy; double need = 0; bool stuck = false;
         for (int g = 0; have && g < 40; g++) { auto m = S.missing(c); if (m.empty()) break; const SUp* u = S.partUp(*m[0]); if (!u) { printf("   !! %s usa %s, que todavia no se puede tener (%s)\n", j->craft.c_str(), m[0]->id.c_str(), S.partWhy(*m[0]).c_str()); bad++; break; }

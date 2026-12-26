@@ -8,8 +8,8 @@
 namespace ig {
 
 struct SPerson { std::string id, name[2], role[2], model; double h = 1; };
-struct SLine { std::string who, txt[2]; };                                                  // who vacio: cartel de capitulo
-struct SChapter { std::string id, name[2], desc[2], place; double hour = 12, money = 0, jump = 0; bool found = false; std::vector<SLine> intro, fin; };
+struct SLine { std::string who, txt[2], from[2]; };                                         // who vacio: cartel de capitulo; from: habla por radio desde ahi (vacio: esta en el lugar)
+struct SChapter { std::string id, name[2], desc[2], place; double hour = 12, money = 0, jump = 0; bool found = false; std::vector<SLine> intro, fin; std::vector<std::string> cast; };   // cast: quienes andan por ahi en la pantalla principal
 struct SJob {
     std::string id, who, name[2], desc[2], hint[2], craft; int chap = 0, days = 3; std::vector<std::string> req, finalReq, lend, give; std::vector<Goal> goals; double pay = 0, rep = 0; bool final = false, multi = false, people = false, gen = false; std::vector<SLine> fin;   // lend: piezas que pone el cliente; give: mejoras de regalo; multi: se puede cumplir en varios vuelos
 };
