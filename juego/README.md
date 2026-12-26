@@ -6,7 +6,7 @@ Juego de cohetes: del primer cohete de agua en el patio a los cohetes profesiona
 
 **[Descargar la versión de prueba 4 para Windows (98,3 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-prueba4.zip)**
 
-Prueba 3: los cohetes se pueden girar a mano sin que se partan (en Opciones → Juego se elige cuánto aguantan las uniones) y las esperas largas pasan solas. Si tenías una prueba anterior, borrá esa carpeta y usá esta: las partidas y los cohetes guardados se conservan.
+Prueba 4: en el taller hay dos maneras nuevas de armar, «Rápido» (elegís motores y boosters y el cohete se arma solo) y «Fácil» (las piezas se acomodan solas); el piloto automático te lleva a órbita, a la Luna y a Marte; hay 41 naves de fábrica y los paracaídas se ven enteros. Si tenías una prueba anterior, borrá esa carpeta y usá esta: las partidas y los cohetes guardados se conservan.
 
 1. Clic derecho en el zip → **Extraer todo**.
 2. Entrá a la carpeta "Del Patio a Marte" y abrí `delpatioamarte.exe`. No hay que instalar nada.
