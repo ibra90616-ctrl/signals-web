@@ -8,7 +8,7 @@ uniform vec4 uCen; uniform vec3 uDir; out vec3 vN, vT; out vec2 vUv; out float v
 void main() { vec3 r = normalize(cross(vec3(0, 0, 1), uDir)), u = cross(uDir, r), p = (aPos - uCen.xyz) / uCen.w; gl_Position = vec4(dot(p, r), dot(p, u), .5 + .49 * dot(p, uDir), 1); vN = octD(aNrm); vT = octD(aTan); vSg = (aMat.z & 1u) != 0u ? -1. : 1.; vUv = aUv; vAO = aCol.r; vMat = aMat.x; }
 #else
 #include "disperso.glsl"
-layout(location = 6) in uint aInst; uniform vec4 uCen[40]; uniform vec4 uCapaI[40]; uniform mat4 uLuz; out vec3 vPos; out vec2 vUv; out vec4 vCl, vPr; flat out vec4 vQ; flat out float vCapa, vSem;
+layout(location = 6) in uint aInst; uniform vec4 uCen[40]; uniform vec4 uCapaI[40]; uniform mat4 uLuz; out vec3 vPos; out vec2 vUv; out vec4 vCl, vPr; flat out vec4 vQ; flat out float vCapa, vSem; flat out vec4 vTin;
 void main() {
     Dis D = dis[aInst]; vec4 O = pag[aInst >> 6u], q = cuat(D.q); uint sp = D.d & 255u; vec4 E = uEsp[sp], C = uCen[sp]; vec3 b = O.xyz + D.p.xyz; vec2 os = unpackUnorm2x16(D.e); float s = D.p.w * encoge(length(b), O.w, os.x, E); vec3 c = b + gira(q, C.xyz * s), v =
 #ifdef SOMBRA
@@ -18,7 +18,7 @@ void main() {
 #endif
         m = gira(vec4(-q.xyz, q.w), v);
     float el = degrees(asin(clamp(m.z, -1., 1.))), az = atan(m.y, m.x) / (PI / 3.); int ia = int(floor(az + 6.5)) % 6, ie = el < 22. ? 0 : el < 55. ? 1 : 2; vec3 r = abs(m.z) > .9995 ? vec3(0, 1, 0) : normalize(cross(vec3(0, 0, 1), m)), u = cross(m, r); const vec2 K[6] = vec2[](vec2(-1, -1), vec2(1, -1), vec2(1, 1), vec2(-1, -1), vec2(1, 1), vec2(-1, 1)); vec2 k = K[gl_VertexID];
-    vUv = (vec2(ia, ie) + k * .5 + .5) / vec2(6, 3); vCapa = uCapaI[sp].x;
+    vUv = (vec2(ia, ie) + k * .5 + .5) / vec2(6, 3); vCapa = uCapaI[sp].x; vTin = vec4(unpackUnorm4x8(D.d).yzw, E.z); vTin.rgb *= vTin.rgb;
 #ifdef SOMBRA
     gl_Position = uLuz * vec4(c + (gira(q, r) * k.x + gira(q, u) * k.y) * C.w * s, 1);
 #else

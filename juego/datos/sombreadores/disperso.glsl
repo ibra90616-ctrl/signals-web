@@ -6,4 +6,4 @@ uniform vec4 uEsp[40];                                              // por espec
 vec4 cuat(uvec2 q) { return vec4(unpackSnorm2x16(q.x), unpackSnorm2x16(q.y)); }
 vec3 gira(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 // Cuanto se achica segun la distancia; 0 = no se dibuja. La poda saca primero las de orden alto y las que quedan crecen un poco.
-float encoge(float d, float V, float ord, vec4 E) { float w = 1. - smoothstep(V * .86, V, d); if (E.z < 2.5) { float f = clamp(E.w / max(d, .1), .28, 1.); w *= clamp((f * 1.07 - ord) / .07, 0., 1.); if (E.z < .5) w *= 1. + .6 * (1. - f); } return w; }
+float encoge(float d, float V, float ord, vec4 E) { float w = 1. - smoothstep(V * (E.z < .5 ? .45 : .86), V, d); if (E.z < 2.5) { float f = clamp(E.w / max(d, .1), .28, 1.); w *= clamp((f * 1.07 - ord) / .07, 0., 1.); if (E.z < .5) w *= 1. + .6 * (1. - f); else if (E.z > 1.5) w *= mix(1., inversesqrt(f), .85); } return w; } // los arboles que quedan tapan casi lo mismo que tapaban todos

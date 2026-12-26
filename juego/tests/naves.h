@@ -109,7 +109,7 @@ inline Craft cEstacion() {
 inline void orbita(BodyId b, double t, double alt, double inc, double raan, double u, dvec3& r, dvec3& v) { const Body& B = body(b); dquat Q = bodyRot(b, t); dquat P0 = Q * dquat::axisAngle({0, 0, 1}, -std::fmod(B.spin() * t, TAU)); double R = B.radius + alt, V = circularV(B.mu, R); dvec3 n = dquat::axisAngle({0, 0, 1}, raan) * dvec3(1, 0, 0), h = dquat::axisAngle(n, inc) * dvec3(0, 0, 1), m = cross(h, n); r = P0 * (n * std::cos(u) + m * std::sin(u)) * R; v = P0 * (m * std::cos(u) - n * std::sin(u)) * V; }
 // Terreno y sitio de pruebas: dos plataformas planas en la costa.
 inline void listo(std::initializer_list<BodyId> otros = {}) { Catalog::get().load(); auto& T = Terrain::get(); static bool plano = false; if (!plano) { plano = true; if (!T.ready(EARTH)) T.load(EARTH); T.addFlat(EARTH, 28.6 * DEG, -80.8 * DEG, 400, 900, 4); T.addFlat(EARTH, 28.6 * DEG, -80.62 * DEG, 400, 900, 5); } for (BodyId b : otros) if (!T.ready(b)) T.load(b); }
-static const LaunchSite PATIO{EARTH, 28.6 * DEG, -80.8 * DEG};
+static const LaunchSite PATIO{EARTH, 28.5912 * DEG, -80.8362 * DEG};
 inline double hora(int h = 16) { return dateToTime({2026, 6, 1, h, 0, 0}); }
 inline int cuenta(const World& w, Ev t, size_t desde = 0) { int n = 0; for (size_t i = desde; i < w.events.size(); i++) n += w.events[i].type == t; return n; }
 inline const SimEvent* primero(const World& w, Ev t, size_t desde = 0) { for (size_t i = desde; i < w.events.size(); i++) if (w.events[i].type == t) return &w.events[i]; return nullptr; }

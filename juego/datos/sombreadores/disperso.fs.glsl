@@ -1,4 +1,5 @@
 #include "comun.glsl"
+#include "hoja.glsl"
 struct Mat { vec4 t, p, e; }; layout(std430, binding = 1) readonly buffer Mats { Mat mats[]; };
 layout(binding = 0) uniform sampler2DArray tAlb; layout(binding = 1) uniform sampler2DArray tNrm; layout(binding = 2) uniform sampler2DArray tOrm;
 #ifdef SOMBRA
@@ -8,8 +9,8 @@ in vec3 vPos, vN, vT; in vec2 vUv; in vec4 vCl, vPr; in float vAlto; flat in uve
 layout(location = 0) out vec4 o0; layout(location = 1) out vec2 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec3 o3; layout(location = 4) out vec2 o4;
 void main() {
     Mat M = mats[vMat.x]; uint fl = floatBitsToUint(M.e.z); vec3 u = vec3(vUv * M.p.z, M.t.w), O = texture(tOrm, u).rgb; float sem = vTin.w, ao = vAO; if ((fl & 8u) != 0u) { if (O.b * (1. + .24 * max(textureQueryLod(tOrm, u.xy).y, 0.)) < .5) discard; O.b = 1.; }
-    vec3 c = texture(tAlb, u).rgb * M.t.rgb, m = textureLod(tAlb, vec3(.5, .5, M.t.w), 9.).rgb * M.t.rgb, T = vTin.rgb; bool hoja = (fl & 4u) != 0u; if (hoja) c *= mix(vec3(.84, .91, .80), vec3(1.16, 1.08, 1.02), fract(sem * 7.77));
-    if (vMat.y == 0u) c = mix(c, c / max(luma(m), .02) * T * 1.15, .55); // el pasto toma el color del campo donde crece
+    vec3 c = texture(tAlb, u).rgb * M.t.rgb, m = textureLod(tAlb, vec3(.5, .5, M.t.w), 9.).rgb * M.t.rgb, T = vTin.rgb; bool hoja = (fl & 4u) != 0u; if (hoja) { c *= mix(vec3(.84, .91, .80), vec3(1.16, 1.08, 1.02), fract(sem * 7.77)); if (vMat.y == 1u || vMat.y == 2u) c = tonoHoja(c, m, T); }
+    if (vMat.y == 0u) { float ar = smoothstep(.12, .24, luma(T)), k = max(mix(.55, .86, smoothstep(6., 45., length(vPos))), .94 * ar); c = mix(c, c / max(mix(vec3(luma(m)), m, max(k * .7, ar)), vec3(.015)) * T * mix(mix(1.15, 1.45, k), .72, ar), k); } // en arena o arcilla clara es pasto seco, color paja // el pasto toma el color del campo donde crece
     else if (vMat.y == 3u) { c = mix(c, c / max(luma(m), .02) * mix(vec3(luma(T)), T, .7) * (.80 + .5 * fract(sem * 5.3)), .72); c = mix(c, T, (1. - smoothstep(0., .10, vAlto)) * .75); } // piedras: tono del lugar y polvo al pie
     else if (!hoja) c = mix(c, T, (1. - smoothstep(0., .25, vAlto)) * .4);
     vec2 nm = (texture(tNrm, u).rg * 2. - 1.) * M.p.w; vec3 n = normalize(vN), t = normalize(vT - n * dot(n, vT)), b = cross(n, t) * vSg; if (!gl_FrontFacing) n = -n; n = normalize(t * nm.x + b * nm.y + n * sqrt(max(1. - dot(nm, nm), .05)));

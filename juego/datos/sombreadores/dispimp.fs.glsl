@@ -13,10 +13,11 @@ layout(binding = 3) uniform sampler2DArray tFA; layout(binding = 4) uniform samp
 #ifdef SOMBRA
 in vec2 vUv; flat in float vCapa; void main() { if (texture(tFA, vec3(vUv, vCapa)).a * (1. + .22 * max(textureQueryLod(tFA, vUv).y, 0.)) < .42) discard; }
 #else
-in vec3 vPos; in vec2 vUv; in vec4 vCl, vPr; flat in vec4 vQ; flat in float vCapa, vSem;
+in vec3 vPos; in vec2 vUv; in vec4 vCl, vPr; flat in vec4 vQ; flat in float vCapa, vSem; flat in vec4 vTin;
+#include "hoja.glsl"
 layout(location = 0) out vec4 o0; layout(location = 1) out vec2 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec3 o3; layout(location = 4) out vec2 o4;
 void main() {
-    vec3 u = vec3(vUv, vCapa); vec4 A = texture(tFA, u); if (A.a * (1. + .22 * max(textureQueryLod(tFA, vUv).y, 0.)) < .42) discard; vec4 B = texture(tFN, u) / A.a; vec3 c = A.rgb / A.a * mix(vec3(.84, .91, .80), vec3(1.16, 1.08, 1.02), fract(vSem * 7.77)), n = normalize(gira(vQ, B.rgb * 2. - 1.));
+    vec3 u = vec3(vUv, vCapa); vec4 A = texture(tFA, u); if (A.a * (1. + .22 * max(textureQueryLod(tFA, vUv).y, 0.)) < .42) discard; vec4 B = texture(tFN, u) / A.a; vec3 c = A.rgb / A.a * mix(vec3(.84, .91, .80), vec3(1.16, 1.08, 1.02), fract(vSem * 7.77)), n = normalize(gira(vQ, B.rgb * 2. - 1.)); vec4 K = textureLod(tFA, vec3((floor(vUv * vec2(6, 3)) + .5) / vec2(6, 3), vCapa), 4.); c = tonoHoja(c, K.rgb / max(K.a, .05), vTin.rgb);
     o0 = vec4(sqrt(clamp(c, 0., 1.)), clamp(B.a, 0., 1.)); o1 = octE(n); o2 = vec4(.85, 0., .125, 0.); o3 = vec3(0); o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
 }
 #endif

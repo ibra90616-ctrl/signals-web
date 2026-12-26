@@ -40,7 +40,7 @@ void main() {
     if (uRell > 0.) { float dia = min(luma(solEn(pk, s)), 1.), nv = max(dot(n, v), 0.), L = length(P), su = fract(m.b * 8. + .06) > .2 ? .3 * (1. - smoothstep(150., 1500., L)) : 1. - smoothstep(6e3, 2e4, L); c += (dif * .9 + f0 * .35) * uRell * su * mix(1., .15, dia) * (.3 + .7 * nv) * ao; } // naves (y un poco el suelo cercano) visibles donde no llega el Sol
     if (uAtm.z < 1.5 && uAmb.y < .5) { float nn = smoothstep(-.09, -.24, dot(uUp.xyz, uSolReal.xyz)); if (nn > 0.) c += (dif + f0 * .3) * vec3(.42, .60, 1.) * uNube.w * 9. * nn * (.35 + .65 * max(dot(n, uUp.xyz), 0.)) * ao * (1. - smoothstep(3e4, 2e5, uCam.w) * .8); } // luz de las estrellas y del aire: de noche el suelo no queda en negro
     if (uLuces.x > .5) c += mk == 4 ? lucesAgua(P, n, v, dif, clamp(r * r * r * r, 2e-4, .16)) : lucesLocales(P, n, v, dif, f0, r) * (.35 + .65 * ao);
-    if (atm && uAmb.y < .5) { float t1 = length(P) * .001, t0 = 0.; if (t1 > .03 && tramo(ck, d, t0, t1)) { vec3 T; vec3 L = marchar(ck, d, t0, t1, t1 - t0 < 4. ? 5 : t1 - t0 < 60. ? 9 : 14, s, ignT(gl_FragCoord.xy), T); c = c * T + L * E * velo(T); } }
+    if (atm && uAmb.y < .5) { float t1 = length(P) * .001, t0 = 0.; if (t1 > .03 && tramo(ck, d, t0, t1)) { vec3 T; vec3 L = marchar(ck, d, t0, t1, t1 - t0 < 4. ? 5 : t1 - t0 < 60. ? 9 : 14, s, ignT(gl_FragCoord.xy), T); L *= E * velo(T); c = c * T + L; c.g *= verdeAire(T, L); } }
     if (VENUS && uAmb.y < .5) c += vec3(3.35, .4, .01) * 5.7e-7 * uT.w * exp(-23300. * (1. / clamp(735. - 7.9 * (length(pk) - RB - aAbs.w), 200., 760.) - 1. / 735.)); // a 735 K todo brilla apenas, en rojo
     o = vec4(min(c, vec3(6e4)), 1);
 }

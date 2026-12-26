@@ -15,7 +15,7 @@ void TerrainView::init(int slots, int) {
     at(0, 3, GL_FLOAT, false, offsetof(TV, pos)); at(1, 1, GL_FLOAT, false, offsetof(TV, dh)); at(2, 2, GL_SHORT, true, offsetof(TV, n)); at(3, 2, GL_SHORT, true, offsetof(TV, nc)); glEnableVertexArrayAttrib(vao_, 4); glVertexArrayAttribIFormat(vao_, 4, 4, GL_UNSIGNED_BYTE, offsetof(TV, i)); glVertexArrayAttribBinding(vao_, 4, 0);
     glEnableVertexArrayAttrib(vao_, 6); glVertexArrayAttribIFormat(vao_, 6, 1, GL_UNSIGNED_INT, 0); glVertexArrayAttribBinding(vao_, 6, 1);
 }
-void TerrainView::destroy() { det_.destroy(); while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); tmp_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
+void TerrainView::destroy() { det_.destroy(); zon_.destroy(); while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); tmp_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
 
 void TerrainView::setBody(BodyId b) {
     if (b == body_) return; body_ = b; gen_++; { std::lock_guard<std::mutex> g(m_); done_.clear(); } nodes_.clear(); vis_.clear(); freeSlots_.clear(); for (int i = slots_ - 1; i >= 0; i--) freeSlots_.push_back(i); colorOk_ = false;
@@ -68,7 +68,7 @@ void TerrainView::select(int n, const dvec3& cam, std::vector<std::pair<double, 
 }
 void TerrainView::update(const dvec3& cam, const dvec3& fwd, double cone, double k, bool wait) {
     if (body_ == NO_BODY || body_ == SUN) return;
-    fwd_ = fwd; cone_ = cone; frame_++; if (body_ == EARTH) det_.poll(wait);
+    fwd_ = fwd; cone_ = cone; frame_++; if (body_ == EARTH) { det_.poll(wait); zon_.poll(wait); }
     if (nodes_.size() > 60000) { // poda ocasional del arbol
         while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         { std::lock_guard<std::mutex> l(m_); done_.clear(); }

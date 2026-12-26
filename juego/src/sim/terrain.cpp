@@ -43,7 +43,7 @@ bool Terrain::load(BodyId b) {
         for (int y = 0; y < m; y++) { u16* r = &F[(size_t)y * m]; const u16* u = y ? r - m : nullptr; for (int x = 0; x < m; x++) { size_t k = (size_t)y * m + x; u16 z16 = (u16)(lo[k] | (hi[k] << 8)), res = (u16)((z16 >> 1) ^ (u16)-(i16)(z16 & 1)); u16 pr = y == 0 ? (x == 0 ? 0 : r[x - 1]) : x == 0 ? u[0] : (u16)(r[x - 1] + u[x] - u[x - 1]); r[x] = (u16)(pr + res); } }
     } });
     if (!ok) { LOGE("relieve de %s danado", body(b).key); return false; } }
-    if (b == EARTH && !wn_) loadWater();
+    if (b == EARTH && !wn_) { loadWater(); loadCrops(); }
     loadInsets(b); D.n = n; if (b == EARTH) loadSoil(); LOGI("relieve de %s: %d px por cara, %d recortes (%.2f s)", body(b).key, n, (int)D.ins.size(), nowSeconds() - t0); return true;
 }
 
@@ -157,12 +157,12 @@ double Terrain::soilH(const dvec3& dir, double rel, double lambda) const {
         for (int j = 0; j < 4; j++) { const i16* r = F + (size_t)((iy - 1 + j) & m) * n; v += wy[j] * (wx[0] * r[(ix - 1) & m] + wx[1] * r[ix & m] + wx[2] * r[(ix + 1) & m] + wx[3] * r[(ix + 2) & m]); } o += c.w * v * S.esc[c.t] * minv(rel / S.rel[c.t], 1.5); }
     return o / std::sqrt(q);
 }
-double Terrain::detail(BodyId b, const dvec3& dir, double rel, double h, double lambda) const {
+double Terrain::detail(BodyId b, const dvec3& dir, double rel, double h, double lambda, double kh, double paso) const {   // kh: cuanto manda el relieve real de la zona, que tiene un punto cada `paso` metros: de ahi para arriba no se inventa nada
     double R = body(b).radius, tex = R * PI / 2 / 2048; dvec3 p = dir * R; double out = 0;
     if (b == EARTH) {
         double k = clampv(rel / 900.0, 0.0, 1.4), wl = tex * 1.1, a = rel * 0.075 * (0.35 + 0.65 * k), prev = 1; int o = 0; // cordilleras: crestas; llanuras: ondas suaves
-        if (suelo_.ok) { out = soilH(dir, rel, lambda); const double q = k > 0.35 ? 0.47 : 0.42; o = 5; wl /= 32; a *= q * q * q * q * q; }   // de 5 km a 200 m, relieve de verdad; el ruido sigue de ahi para abajo
-        for (; wl > lambda * 1.6 && o < 14; o++, wl *= 0.5) { double w = smoothstep(lambda * 1.6, lambda * 3.2, wl); double n = noise3(p / wl, 900u + (u32)o * 13u); double r = 1 - std::fabs(n) * 1.8; r = r * r * prev; double v = mixd(n * 0.9, r - 0.42, saturate(k * 1.3)); prev = clampv(mixd(1.0, r * 1.5, saturate(k)), 0.25, 1.1); out += a * v * w; a *= k > 0.35 ? 0.47 : 0.42; }
+        if (suelo_.ok) { out = soilH(dir, rel, lambda); if (kh > 0) out -= kh * soilH(dir, rel, maxv(lambda, 2 * paso)); const double q = k > 0.35 ? 0.47 : 0.42; o = 5; wl /= 32; a *= q * q * q * q * q; }   // de 5 km a 200 m, relieve de verdad; el ruido sigue de ahi para abajo
+        for (; wl > lambda * 1.6 && o < 14; o++, wl *= 0.5) { double w = smoothstep(lambda * 1.6, lambda * 3.2, wl); if (kh > 0) w *= 1 - kh * smoothstep(1.5 * paso, 3.5 * paso, wl); double n = noise3(p / wl, 900u + (u32)o * 13u); double r = 1 - std::fabs(n) * 1.8; r = r * r * prev; double v = mixd(n * 0.9, r - 0.42, saturate(k * 1.3)); prev = clampv(mixd(1.0, r * 1.5, saturate(k)), 0.25, 1.1); out += a * v * w; a *= k > 0.35 ? 0.47 : 0.42; }
         if (lambda < 60) out += 0.55 * noise3(p / 85.0, 51) * smoothstep(60.0, 20.0, lambda); if (lambda < 9) out += 0.07 * noise3(p / 9.0, 52); if (lambda < 2) out += 0.018 * noise3(p / 1.7, 53);
         return out;
     }
@@ -184,13 +184,14 @@ static bool inside(const Inset& I, const dvec3& dir, double R, double& e, double
 static double insetH(const Inset& I, double e, double n) {
     double x = (e / I.half * 0.5 + 0.5) * (I.n - 1), y = (n / I.half * 0.5 + 0.5) * (I.n - 1); int ix = clampv((int)x, 1, I.n - 3), iy = clampv((int)y, 1, I.n - 3); double wx[4], wy[4]; crw(x - ix, wx); crw(y - iy, wy); double v = 0; for (int j = 0; j < 4; j++) { const float* r = &I.h[(size_t)(iy - 1 + j) * I.n + ix - 1]; v += wy[j] * (wx[0] * r[0] + wx[1] * r[1] + wx[2] * r[2] + wx[3] * r[3]); } return v; }
 double Terrain::water(const dvec3& dir) const { // en los recortes manda su propia costa
-    double w = waterBase(dir), R = body(EARTH).radius; for (auto& I : d_[EARTH].ins) { double e, n, m; if (inside(I, dir, R, e, n, m)) w = mixd(w, insetH(I, e, n) < 0 ? 1 : 0, 1 - smoothstep(I.half - I.fade, I.half, m)); } return w;
+    double w = waterBase(dir), R = body(EARTH).radius; { Orilla o; if (shore(dir, w, o)) w = mixd(w, o.agua, o.k); } for (auto& I : d_[EARTH].ins) { double e, n, m; if (inside(I, dir, R, e, n, m)) w = mixd(w, insetH(I, e, n) < 0 ? 1 : 0, 1 - smoothstep(I.half - I.fade, I.half, m)); } return w;
 }
 void Terrain::setColor(BodyId b, int n, const std::vector<u8>& rgb) { Data& D = d_[b]; if (D.cn) return; D.col = rgb; D.cn = n; ver_++; }
 bool Terrain::color(BodyId b, const dvec3& dir, vec3& c) const {
     static const std::vector<float> G = [] { std::vector<float> g(256); for (int i = 0; i < 256; i++) g[(size_t)i] = srgbToLin(i / 255.f); return g; }(); const Data& D = d_[b]; double R = body(b).radius;
     auto bil = [&](const u8* p, int n, double x, double y) { int ix = clampv((int)std::floor(x), 0, n - 2), iy = clampv((int)std::floor(y), 0, n - 2); float fx = (float)saturate(x - ix), fy = (float)saturate(y - iy); vec3 o; for (int k = 0; k < 3; k++) { const u8* a = p + ((size_t)iy * n + ix) * 3 + k; const u8* q = a + (size_t)n * 3; float u = G[a[0]] + (G[a[3]] - G[a[0]]) * fx, v = G[q[0]] + (G[q[3]] - G[q[0]]) * fx; o[k] = u + (v - u) * fy; } return o; };
     if (D.cn) { double s, t; int f = face(dir, s, t), n = D.cn; c = bil(&D.col[(size_t)f * n * n * 3], n, (s * .5 + .5) * n - .5, (t * .5 + .5) * n - .5); }
+    if (b == EARTH && cropColor(dir, c)) return true;
     for (auto& I : D.ins) { double e, n, m; if (!I.cn || !inside(I, dir, R, e, n, m)) continue; float w = (float)(1 - smoothstep(I.half - I.fade, I.half, m)); c = c + (bil(I.rgb.data(), I.cn, (e / I.half * .5 + .5) * I.cn - .5, (n / I.half * .5 + .5) * I.cn - .5) - c) * w; return w > .5f; } return false;
 }
 double Terrain::height(BodyId b, const dvec3& dir, double lambda, double* rough) const {
@@ -198,8 +199,9 @@ double Terrain::height(BodyId b, const dvec3& dir, double lambda, double* rough)
     double dl = 5.0 / D.n; if (maxv(std::fabs(s), std::fabs(t)) > 1 - dl) { // cose las caras del cubo
         double sw = 0, sh = 0, sr = 0; for (int g = 0; g < 6; g++) { double a, c, r; if (!onFace(g, dir, a, c)) continue; double w = saturate((1 + dl - maxv(std::fabs(a), std::fabs(c))) / (2 * dl)); if (w <= 0) continue; sh += w * (g == f ? h : base(D, g, a, c, &r)); sr += w * (g == f ? rel : r); sw += w; } h = sh / sw; rel = sr / sw; }
     if (b == EARTH && wn_) { // costa y lagos coherentes con la mascara de agua
-        double w = waterBase(dir, rel); if (h < 250) { if (w > 0.5) h = minv(h, -0.6 - (w - 0.5) * 14); else if (h < 1.2) h = mixd(1.2 + (0.5 - w) * 3.0, h < 0.2 ? 0.8 : h, w < 0.02 && h < -1 ? 1.0 : 0.35); }
-        double lnd = 1 - smoothstep(0.35, 0.6, w); rel *= lnd; h += detail(b, dir, rel, h, lambda) * (lnd * 0.96 + 0.04);
+        double w = waterBase(dir, rel); Orilla o; const bool zona = shore(dir, w, o); if (o.kh > 0) { h = mixd(h, o.h, o.kh); rel *= 1 - .92 * o.kh * o.liso; } const double h0 = h; if (h < 250) { if (w > 0.5) h = minv(h, -0.6 - (w - 0.5) * 14); else if (h < 1.2) h = mixd(1.2 + (0.5 - w) * 3.0, h < 0.2 ? 0.8 : h, w < 0.02 && h < -1 ? 1.0 : 0.35); }
+        if (zona && h0 < 250) { const double L = std::fabs(o.d), y = o.d > 0 ? -.085 * std::cbrt(L * L) - .03 * minv(1., L) : .04 * minv(1., L) + 1.9 * (1 - std::exp(-L / 26)) + o.alto * smoothstep(20., 200., L); h = mixd(h, o.d > 0 ? mixd(y, minv(h0, y), o.mar * o.mar * smoothstep(300., 2400., L)) : mixd(y, maxv(h0, y), o.tierra), o.k); w = mixd(w, o.agua, o.k); }   // cerca de las bases la orilla sale de fotos de satelite; el fondo baja como en una playa de arena (perfil de Dean: la distancia a la 2/3)
+        double lnd = 1 - smoothstep(0.35, 0.6, w); rel *= lnd; h += detail(b, dir, rel, h, lambda, o.kh, o.paso) * ((lnd * 0.96 + 0.04) * mixd(1, .25 + .75 * o.tierra, o.k)); if (zona && o.d < 0 && h < 3) { const double fl = minv(.9, .05 - .03 * o.d); h = mixd(h, .5 * (h + fl + std::sqrt(sqr(h - fl) + .12)), o.k); } /* donde la foto muestra tierra no puede quedar un pozo bajo el nivel del mar */
     } else h += detail(b, dir, rel, h, lambda);
     if (rough) *rough = rel;
     for (auto& I : D.ins) { double e, n, m; if (!inside(I, dir, R, e, n, m)) continue; double v = insetH(I, e, n);

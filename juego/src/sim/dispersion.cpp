@@ -18,7 +18,7 @@ enum { PASTO = 0, HELECHO = 4, ARB_A, ARB_B, ARB_C, PALMERA, PALMITO = 11, PINO 
 const Species& species(int i) { return SP[clampv(i, 0, SPECIES - 1)]; }
 
 const ScatterLayer& scatterLayer(BodyId b, int L) {
-    static const ScatterLayer T[3] = {{128, 14, 2400}, {32, 12, 280}, {8, 16, 58}}, P[3] = {{128, 12, 1100}, {32, 12, 230}, {8, 12, 44}}; return (b == EARTH ? T : P)[clampv(L, 0, 2)];
+    static const ScatterLayer T[3] = {{128, 15, 2400}, {32, 12, 280}, {8, 16, 96}}, P[3] = {{128, 12, 1100}, {32, 12, 230}, {8, 12, 44}}; return (b == EARTH ? T : P)[clampv(L, 0, 2)];
 }
 int scatterSide(BodyId b, int L) { return (int)std::floor(body(b).radius * PI / 2 / scatterLayer(b, L).cell); }
 static u64 mk(int L, int f, int x, int y) { return (u64)L << 60 | (u64)f << 56 | (u64)(u32)y << 28 | (u32)x; }
@@ -45,10 +45,10 @@ struct Rk { double pr, p, lo, hi; };
 static Rk rockLaw(BodyId b, int L, double w) { static const double E[4] = {7, 1.2, .35, .07}; double hi = b == VENUS ? minv(E[L], 2.6) : E[L], lo = E[L + 1], a = rockDensity(b, lo, w), z = rockDensity(b, hi, w); auto& S = scatterLayer(b, L); double ar = S.cell / S.grid; Rk r; r.lo = lo; r.hi = hi; r.pr = maxv(0., a - z) * ar * ar * .8; /* .8: las celdas del cubo miden en promedio un 20 % menos */ r.p = clampv(std::log(maxv(a, 1e-12) / maxv(z, a * 1e-4)) / std::log(hi / lo), .6, 7.); return r; }
 
 // ---------- Que crece en la Tierra ----------
-struct Bio { double forest, veg, bare, open; vec3 c; };
+struct Bio { double forest, veg, bare, open, liso; vec3 c; }; // liso: arena o costra clara y pareja (playas, lagos secos), donde no crece ni se junta nada
 static Bio bio(const dvec3& dir, const dvec3& p, double slope) {
     const Terrain& T = Terrain::get(); Bio o; vec3 c(.06f, .07f, .045f); bool fine = T.color(EARTH, dir, c); o.c = c; double s = c.x + c.y + c.z + 1e-4, g = (2 * c.y - c.x - c.z) / s, br = .2126 * c.x + .7152 * c.y + .0722 * c.z; o.veg = smoothstep(.015, .15, g) * (1 - smoothstep(.16, .28, br));
-    double tree = smoothstep(.05, .20, g) * (1 - smoothstep(fine ? .046 : .055, fine ? .074 : .11, br)), n = noise3(p / 310, 7001) * .6 + noise3(p / 92, 7002) * .4; o.forest = fine ? smoothstep(.30, .62, tree + n * .22) : smoothstep(-.14, .14, tree - .5 + n * .75) * smoothstep(.02, .3, tree); o.forest *= 1 - smoothstep(.7, 1.1, slope); o.open = o.veg * (1 - o.forest); o.bare = 1 - o.veg; return o;
+    double tree = smoothstep(.05, .20, g) * (1 - smoothstep(fine ? .046 : .055, fine ? .074 : .11, br)), n = noise3(p / 310, 7001) * .6 + noise3(p / 92, 7002) * .4; o.forest = fine ? smoothstep(.30, .62, tree + n * .22) : smoothstep(-.14, .14, tree - .5 + n * .75) * smoothstep(.02, .3, tree); o.forest *= 1 - smoothstep(.7, 1.1, slope); o.open = o.veg * (1 - o.forest); o.bare = 1 - o.veg; o.liso = smoothstep(.20, .29, br) * (1 - smoothstep(.10, .35, slope)); return o;
 }
 static double H(u32& q) { q = q * 1664525u + 1013904223u; u32 x = q ^ q >> 15; x *= 0x2C1B3C6Du; return hash01(x ^ x >> 13); }
 void scatterCell(BodyId b, u64 key, ScatterCell& o) {
@@ -70,9 +70,9 @@ void scatterCell(BodyId b, u64 key, ScatterCell& o) {
             if (b == VENUS) w = smoothstep(.1, -.35, noise3(p / 74, 2240) + .5 * noise3(p / 23, 2241)) * .8 + w * .3; // cascotes sobre todo en los parches de tierra, no arriba de las losas
             static const int BS[6] = {0, 0, R_LUNA, R_MARTE, R_MERC, R_VENUS}, CN[6] = {0, 0, 4, 4, 3, 3}; piedra(minv(1., w), BS[b], CN[b], 1); if (sp < 0) continue; suelo(maxv(.4, .5 * s)); if (sl > .85) continue; tint = vec3(b == MOON ? .122f : b == MARS ? .3f : .09f); T.color(b, d, tint);
         } else {
-            suelo(L == 2 ? 0 : L == 1 ? .6 : 2.5); if (h < .3 || sl > 1.3) continue; Bio B = bio(d, p, sl); tint = B.c; double t = noise3(p / 520, 7010) + .45 * noise3(p / 140, 7011), costa = 1 - smoothstep(25., 70., h), cal = 1 - smoothstep(30., 33., lat); if (h < 1.1) B.forest *= .15; // orilla: solo pastos
+            suelo(L == 2 ? 0 : L == 1 ? .6 : 2.5); if (h < .3 || sl > 1.3) continue; Bio B = bio(d, p, sl); tint = B.c; double t = noise3(p / 520, 7010) + .45 * noise3(p / 140, 7011), costa = 1 - smoothstep(25., 70., h), cal = 1 - smoothstep(30., 33., lat); if (h < 1.1) B.forest *= .15; /* orilla: solo pastos */ if ((B.liso > 0 && H(q) < B.liso * .985) || (h < 1.5 && B.c.y > .13f)) continue; /* ni en la arena que moja el mar */
             if (L == 0) {
-                double pr = B.forest * .80 + B.open * .022 * smoothstep(-.1, .5, noise3(p / 260, 7012)); if (pick < pr) { double k = H(q); // bosque segun la region
+                double pr = B.forest * .86 + B.open * .022 * smoothstep(-.1, .5, noise3(p / 260, 7012)); if (pick < pr) { double k = H(q); // bosque segun la region
                     if (cal * costa > .5) sp = t < -.06 ? (k < .88 ? PINO + (int)(k * 3.4) : PALMERA + (int)((k - .88) * 24)) : t < .28 ? (k < .52 ? ROBLE + (int)(k * 5.7) : k < .86 ? PALMERA + (int)((k - .52) * 8.8) : PINO + (int)((k - .86) * 21)) : (k < .7 ? PALMERA + (int)(k * 4.2) : ROBLE + (int)((k - .7) * 9.9));
                     else if (lat < 23) sp = k < .7 ? ROBLE + (int)(k * 4.2) : PALMERA + (int)((k - .7) * 9.9); else if (lat > 52 || h > 1700) sp = PINO + minv(2, (int)(k * 3)); else sp = t < .05 ? PINO + (int)(k * 2.99) : ROBLE + (int)(k * 2.99);
                     s = .72 + .5 * rs; if (B.forest < .4) s *= .85; }

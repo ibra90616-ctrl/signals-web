@@ -1,0 +1,12 @@
+{"recortes": [
+{"zona": 0, "fino": 0, "capa": 0, "lat": 28.51, "lon": -80.745, "km": 409.6, "orilla": 2400.0},
+{"zona": 0, "fino": 0, "capa": 1, "lat": 28.51, "lon": -80.745, "km": 51.2, "orilla": 240.0},
+{"zona": 1, "fino": 0, "capa": 2, "lat": 25.99, "lon": -97.16, "km": 409.6, "orilla": 2400.0},
+{"zona": 1, "fino": 0, "capa": 3, "lat": 25.99, "lon": -97.16, "km": 51.2, "orilla": 240.0},
+{"zona": 2, "fino": 0, "capa": 4, "lat": 40.87, "lon": -119.1, "km": 409.6, "orilla": 2400.0, "alto_en": 0, "alto_b": 310016, "alto_n": 1024},
+{"zona": 2, "fino": 0, "capa": 5, "lat": 40.87, "lon": -119.1, "km": 51.2, "orilla": 240.0, "alto_en": 310016, "alto_b": 114994, "alto_n": 1024},
+{"zona": 0, "fino": 1, "capa": 0, "lat": 28.59, "lon": -80.6, "km": 12.8, "orilla": 240.0},
+{"zona": 0, "fino": 1, "capa": 1, "lat": 28.5912, "lon": -80.8362, "km": 12.8, "orilla": 240.0},
+{"zona": 0, "fino": 1, "capa": 2, "lat": 28.4069, "lon": -80.9615, "km": 12.8, "orilla": 240.0},
+{"zona": 1, "fino": 1, "capa": 3, "lat": 25.99, "lon": -97.16, "km": 12.8, "orilla": 240.0}
+]}

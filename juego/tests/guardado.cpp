@@ -15,7 +15,7 @@ static void idaVuelta(World& w, const char* que, double seguir = 4) {
 PRUEBA(guardado_vuelos) {
     listo({MOON}); { World w; w.t = hora(); Vessel* v = w.launch(cAgua(), PATIO); w.ignition(*v); w.advance(.045); idaVuelta(w, "agua soplando"); }
     { World w; w.t = hora(); Vessel* v = w.launch(cAlfa("motor_c6"), PATIO); w.ignition(*v); w.advance(1); idaVuelta(w, "modelo con motor", 12); }
-    { World w; w.t = hora(); w.wx.wind = .5; Vessel* v = w.launch(cLanzador(), PATIO); w.launch(cAlfa("motor_a8"), {EARTH, 28.6 * DEG, -80.62 * DEG}); w.advance(.5); idaVuelta(w, "lanzador en la mesa", 1); w.ignition(*v); w.advance(1); idaVuelta(w, "arrancando", 3); w.advance(20); idaVuelta(w, "subiendo", 4); v = w.active(); w.stage(*v); w.advance(.2); idaVuelta(w, "separando", 4); }
+    { World w; w.t = hora(); w.wx.wind = .5; Vessel* v = w.launch(cLanzador(), PATIO); w.launch(cAlfa("motor_a8"), {EARTH, 28.5768 * DEG, -80.6243 * DEG}); w.advance(.5); idaVuelta(w, "lanzador en la mesa", 1); w.ignition(*v); w.advance(1); idaVuelta(w, "arrancando", 3); w.advance(20); idaVuelta(w, "subiendo", 4); v = w.active(); w.stage(*v); w.advance(.2); idaVuelta(w, "separando", 4); }
     { World w; w.t = hora(); Vessel* v = w.launch(cPesado(), PATIO); w.ignition(*v); w.advance(12); idaVuelta(w, "con solidos y puntales", 3); v = w.active(); v->parts[3].sep = v->parts[3].is(PT::Decoupler); for (size_t i = 0; i < v->parts.size(); i++) if (v->parts[i].is(PT::Tank)) { v->booms.push_back((int)i); break; } w.advance(.5); SI(w.vessels.size() > 3); idaVuelta(w, "explotado", 5); }
 }
 PRUEBA(guardado_paradas) {
