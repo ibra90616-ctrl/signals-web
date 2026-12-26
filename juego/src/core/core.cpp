@@ -132,7 +132,7 @@ void Json::write(std::string& o, int ind, int lvl) const {
     auto nl = [&](int l) { if (ind) { o += '\n'; o.append((size_t)(ind * l), ' '); } };
     switch (t_) {
         case Null: o += "null"; break; case Bool: o += n_ != 0 ? "true" : "false"; break;
-        case Num: if (!std::isfinite(n_)) o += "0"; else if (n_ == std::floor(n_) && std::fabs(n_) < 1e15) o += strf("%lld", (long long)n_); else o += strf("%.17g", n_); break;
+        case Num: if (!std::isfinite(n_)) o += "0"; else if (n_ == std::floor(n_) && std::fabs(n_) < 1e15) o += strf("%lld", (long long)n_); else { char b[40]; for (int k = 15; k < 18; k++) { snprintf(b, sizeof b, "%.*g", k, n_); if (std::strtod(b, nullptr) == n_) break; } o += b; } break;   /* lo mas corto que se lee igual */
         case Str: jstr(o, s_); break;
         case Arr: { o += '['; bool simple = true; for (auto& e : a_) if (e.t_ == Arr || e.t_ == Obj) simple = false;
             for (size_t i = 0; i < a_.size(); i++) { if (i) o += ','; if (!simple) nl(lvl + 1); a_[i].write(o, ind, lvl + 1); } if (!simple && !a_.empty()) nl(lvl); o += ']'; break; }

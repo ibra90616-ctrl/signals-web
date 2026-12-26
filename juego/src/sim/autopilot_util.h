@@ -8,6 +8,12 @@ static const dvec3 ZZ(0, 0, 1); static const double G0 = 9.80665;
 inline double thrustNow(const Vessel& v, double pa) { return maxv(1., v.maxThrust(pa)); }
 inline bool burning(const Vessel& v) { for (auto& p : v.parts) if (p.thrust > 0 && !p.is(PT::Rcs)) return true; return false; }
 inline double tailDv(const Vessel& v) { double s = 0; for (auto& p : v.parts) if (p.is(PT::Engine) && p.thrust > 0) s += p.thrust * (p.e.spool * .10 + .01); return s / v.mass; }   // lo que todavia empuja despues del corte
+// Hasta donde se puede abrir el acelerador sin que el empuje, si pasa corrido del centro de masa, le gane a lo que la nave tiene para apuntar: cardanes, chorros y ruedas.
+inline double giroLim(const Vessel& v) {
+    dvec3 M(0), g(0), q(0); for (auto& p : v.parts) { if (p.k.torque > 0 && !p.dead && !p.off && v.charge > 0) { q.x += p.k.torque; q.y += p.k.torque; } if (!p.is(PT::Engine) || !p.active || p.dead || p.stby) continue; const double F = p.e.F * p.cfg.thr, s = p.cfg.gimbal ? (p.e.gimbal > 0 ? std::sin(p.e.gimbal) : p.e.vernier > 0 ? .13 * std::sin(p.e.vernier) : 0) : 0; const dvec3 a = p.at3({0, 0, p.L * .8}) - v.com; M += cross(a, p.rot * ZZ) * F; for (const dvec3& e : {dvec3(1, 0, 0), dvec3(0, 1, 0)}) { const dvec3 m = cross(a, p.rot * e) * (F * s); g.x += std::fabs(m.x); g.y += std::fabs(m.y); } }
+    for (auto& t : v.rcs) if (!v.parts[(size_t)t.part].off && v.propLeft(t.part, t.prop) > 1e-3) { const dvec3 m = cross(t.p - v.com, t.d * t.F); q.x += std::fabs(m.x) * .5; q.y += std::fabs(m.y) * .5; }
+    double k = 1; for (int a = 0; a < 2; a++) { const double f = std::fabs(M[a]) - .8 * g[a]; if (f > 1e-9) k = minv(k, .7 * q[a] / f); } return maxv(k, .02);
+}
 inline dvec3 pole(BodyId b, double t) { return normalize(bodyRot(b, t) * ZZ); }
 inline double rcsAxial(const Vessel& v) { double s = 0; for (auto& t : v.rcs) if (t.d.z > .3 && v.propLeft(t.part, t.prop) > 1e-3) s += t.F * t.d.z; return s; }   // empuje hacia adelante de los chorros
 // Giro mas rapido (rad/s) que se puede arrancar y frenar gastando a lo sumo la fraccion f del propelente de los chorros.

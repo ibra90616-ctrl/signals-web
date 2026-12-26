@@ -45,6 +45,14 @@ const PartDef* separadorPara(Corte::Clase k, double D, const Hay& hay) {
     switch (k) { case Corte::Booster: case Corte::Tanques: return buena({"separador_radial", "separador_radial_neumatico"}, hay); case Corte::Carga: return elige({"banda_marman", "separador_piro", "separador_neumatico"}); case Corte::Cabina: return elige({"separador_piro", "separador_neumatico"}); case Corte::Etapa: return D > 8 ? elige({"anillo_caliente", "separador_neumatico", "separador_piro"}) : elige({"separador_neumatico", "separador_piro"}); default: return elige({"separador_piro", "separador_neumatico"}); }
 }
 static double altoSep(const PartDef& d, double D) { return clampv(d.id == "anillo_caliente" ? .2 * D : d.id == "banda_marman" ? clampv(.06 * D, .03, .3) : d.id == "separador_piro" ? clampv(.085 * D, .06, .5) : clampv(.11 * D, .06, .6), d.l[0], d.l[1]); }
+std::vector<const PartDef*> separadoresComo(const CraftPart& p, const Hay& hay) {
+    std::vector<const PartDef*> v; const bool rad = p.def->rad == 1; for (auto& d : Catalog::get().parts) if (d.type == PT::Decoupler && (d.rad == 1) == rad && (&d == p.def || ((!hay || hay(d)) && p.D >= d.d[0] * .999 && p.D <= d.d[1] * 1.001))) v.push_back(&d); return v;
+}
+Hecho otroSep(Craft& c, int uid, const PartDef& d) {
+    const int i = c.index(uid); if (i < 0 || c.parts[(size_t)i].def->type != PT::Decoupler || d.type != PT::Decoupler) return no("Eso no es un separador.", "That is not a separator."); const PartDef* de = c.parts[(size_t)i].def; const int g = c.parts[(size_t)i].sym; int n = 0;
+    for (size_t k = 0; k < c.parts.size(); k++) { CraftPart& p = c.parts[k]; if (p.def != de || (p.uid != uid && (!g || p.sym != g))) continue; p.def = &d; p.D = clampv(p.D, d.d[0], d.d[1]); p.L = d.rad == 1 ? clampv(p.L, d.l[0], d.l[1]) : altoSep(d, p.D); n++; } c.layout();
+    return si(uid, n, n > 1 ? "Separadores cambiados" : "Separador cambiado", n > 1 ? "Separators changed" : "Separator changed");
+}
 
 // Como se llama lo que se lleva arriba, corto y con articulo.
 static std::array<std::string, 2> nombreCarga(const PartDef& d, int n) {

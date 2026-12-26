@@ -26,8 +26,8 @@ inline void pintaCohete(Craft& c, const Cohete& z, const Lata& t1, const Lata& t
 
 // ---------- La Luna ----------
 inline Craft nLunaSobrevuelo() { // 500 kg: camaras, antena y un motorcito para corregir el rumbo
-    Craft c; int b = c.add("seccion_reforzada", -1, {}, 1.5, .95), n = c.stack("nucleo_sonda", b, false, 1.5, .45), q = c.add("tanque_hidracina", b, dentro(.12), .72, .72), m = c.stack("motor_gota_xl", b, true); P(c, b).cfg.wall = 2; auto al = c.ring("panel_ala", n, 2, .22, PI / 2, .9, .8), pf = c.ring("panel_fijo", b, 4, .46, PI / 4, .8, .85); int an = c.add("antena_parabolica", b, piel(.5, 0), 1.1, 1.0);
-    c.ring("rcs_hidracina", b, 4, .85, 0); auto ca = c.ring("camara_bordo", n, 2, .22, PI, .2, .34); c.add("rastreador_estrellas", n, piel(.2, .5)); auto z = nueve(c, b, 1.5, 3.8, 8.2); c.layout(); c.autoStage();
+    Craft c; int b = c.add("seccion_reforzada", -1, {}, 1.5, .95), n = c.stack("nucleo_sonda", b, false, 1.5, .45), q = c.add("tanque_hidracina", b, dentro(.12), .72, .72), m = c.stack("motor_gota_xl", b, true); P(c, b).cfg.wall = 2; auto al = c.ring("panel_ala", n, 2, .22, PI / 2, .9, .8), pf = c.ring("panel_fijo", b, 4, .46, PI / 4, .8, .85); int an = c.add("antena_parabolica", b, piel(.5, 0), 1.1, 1.0), ba = c.add("bateria_litio", b, piel(.5, PI), .34, .25);   /* la bateria del otro lado hace de contrapeso de la antena */
+    pinta(c, {ba}, PLATA); c.ring("rcs_hidracina", b, 4, .85, 0); auto ca = c.ring("camara_bordo", n, 2, .22, PI, .2, .34); c.add("rastreador_estrellas", n, piel(.2, .5)); auto z = nueve(c, b, 1.5, 3.8, 8.2); c.layout(); c.autoStage();
     pinta(c, ORO); pinta(c, {n}, PLATA); pinta(c, {q}, PLATA); pinta(c, {m}, NEGRO); pinta(c, al, CELDAS); pinta(c, pf, CELDAS); pinta(c, {an}, {"liso", 0xf2f0ea, 0x17181c, 0xd9a93c, .2f}); pinta(c, ca, NEGRO); pinta(c, {z.sp, z.ad}, {"liso", 0x2a2c31, 0x8a8d92, 0xf2f0ea, .3f});
     pintaCohete(c, z, {"franjas_dos", 0xf1eee4, 0x2f7d5b, 0x17181c, .55f}, {"liso", 0xf1eee4, 0x2f7d5b, 0x17181c, .4f}, {"liso", 0x2f7d5b, 0xf1eee4, 0x17181c, .55f}, {"vaca", 0xf1eee4, 0x17181c, 0x2f7d5b, .35f}); return c;
 }

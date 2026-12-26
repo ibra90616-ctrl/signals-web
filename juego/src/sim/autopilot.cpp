@@ -82,9 +82,14 @@ bool Autopilot::planAscent(World& w, Vessel& v) {
 }
 
 // Pide la etapa siguiente cuando lo que se suelta ya no sirve. Devuelve verdadero si acaba de pedirla.
+bool tocaEtapa(const Vessel& v, const NextStage& n, double desde, bool cofia) {
+    if (!n.stage || desde < 1.2) return false; const double V = v.fl.speed;
+    if (n.due()) return !n.solo || (cofia && (v.fl.rho <= 0 || .5 * v.fl.rho * V * V * V < 1135) && v.fl.alt > (body(v.body).atmTop > 0 ? 80e3 : 100));   /* la cofia espera a que el aire ya no caliente */
+    if (n.media && thrustNow(v, v.fl.press) > G_MEDIA * G0 * v.mass) return true;
+    return n.ignites && !burning(v) && v.ctl.thr > 0 && desde > 4 && (!n.drops || !n.alive);
+}
 bool Autopilot::staging(World& w, Vessel& v, bool fairing) {
-    if (!p.autoStage || w.t - tst_ < 1.2) return false; if (w.t - tq_ > .1 || w.t < tq_) { nx_ = nextStage(v); tq_ = w.t; } bool go = false; if (!nx_.stage) return false; double V = v.fl.speed;
-    if (nx_.due()) { if (!nx_.solo) go = true; else go = fairing && (v.fl.rho <= 0 || .5 * v.fl.rho * V * V * V < 1135) && v.fl.alt > (body(v.body).atmTop > 0 ? 80e3 : 100); } else if (nx_.media && thrustNow(v, v.fl.press) > G_MEDIA * G0 * v.mass) go = true; else if (nx_.ignites && !burning(v) && v.ctl.thr > 0 && w.t - tst_ > 4 && (!nx_.drops || !nx_.alive)) go = true;
+    if (!p.autoStage || w.t - tst_ < 1.2) return false; if (w.t - tq_ > .1 || w.t < tq_) { nx_ = nextStage(v); tq_ = w.t; } const bool go = tocaEtapa(v, nx_, w.t - tst_, fairing);
     if (go) { w.stage(v); tst_ = w.t; tq_ = -1e9; } return go;
 }
 
@@ -121,8 +126,9 @@ void Autopilot::ascent(World& w, Vessel& v, double dt) {
 // Asienta el propelente con los chorros antes de encender. Verdadero si ya se puede encender.
 bool Autopilot::ullage(World&, Vessel& v) { if (!suelto(v) || v.settle > .3) { v.ctl.trans = dvec3(0); return true; } if (rcsAxial(v) < 8e-4 * v.mass) return true; v.ctl.rcs = true; v.ctl.trans = {0, 0, 1}; return false; }
 bool Autopilot::execNode(World& w, Vessel& v, double dt) {
-    if (nodes.empty()) return true; const Body& B = body(v.body); double t = w.t; auto& c = v.ctl; Maneuver& m = nodes[0]; double am = thrustNow(v, 0) / v.mass, md = 0, F = 0; for (auto& q : v.parts) if (q.is(PT::Engine) && q.active && !q.dead) { md += q.e.mdot() * q.cfg.thr; F += q.e.F * q.cfg.thr; } double ve = md > 0 ? F / md : 3000;
+    if (nodes.empty()) return true; const Body& B = body(v.body); double t = w.t; auto& c = v.ctl; Maneuver& m = nodes[0]; double am = thrustNow(v, 0) / v.mass, md = 0, F = 0; for (auto& q : v.parts) if (q.is(PT::Engine) && q.active && !q.dead) { md += q.e.mdot() * q.cfg.thr; F += q.e.F * q.cfg.thr; } double ve = md > 0 ? F / md : 3000; const double lg = giroLim(v);
     if (sub_ == 0) { // costear y apuntar
+        md *= lg; F *= lg; am *= lg;
         double dv = length(m.dv), ax = rcsAxial(v) / v.mass; const bool ch = ax > 1e-5 && (md <= 0 ? dv < ax * 2000 && (dv < .8 * dvChorros(v) || !nextStage(v).ignites) : dv < .35 * am && dv < ax * 240 && dv < .6 * dvChorros(v)); /* con los chorros solo si les alcanza el gas */ double th = ch ? dv / ax / 2 : v.mass / maxv(md, 1e-9) * (1 - std::exp(-dv / 2 / ve)); if (!ch && md > 0) { const double gl = p.gLimit * G0, ml = F / gl, d1 = v.mass > ml ? ve * std::log(v.mass / ml) : 0; if (dv / 2 > d1) th = maxv(0., v.mass - ml) / md + (dv / 2 - d1) / gl; } /* al aliviarse, el empuje se baja para no pasar de gLimit */ if (dv < .02) { nodes.erase(nodes.begin()); sub_ = 0; return nodes.empty(); } dvec3 r1, v1; kepler(B.mu, v.r, v.v, m.t - t, r1, v1); x_ = orbitAxes(r1, v1) * m.dv; c.sas = Sas::Direction; c.dir = normalize(x_); c.thr = 0; eta = m.t - th - t; if (md <= 0 && !ch) { if (nextStage(v).ignites && !nextStage(v).alive) { w.stage(v); return false; } fail(v, "No hay ningún motor listo para la maniobra.", "No engine is ready for the burn."); return false; }
         say(strf("Maniobra de %.1f m/s en %s", dv, durStr(eta).c_str()), strf("%.1f m/s burn in %s", dv, durStr(eta).c_str())); double off = std::acos(clampv(dot(v.nose(), c.dir), -1., 1.)); if (eta < 12 && !v.rcs.empty()) c.rcs = true; if (ch) { if (eta <= 0 && (off < 4 * DEG || eta < -20)) { sub_ = 3; vp_ = v.v; rp_ = v.r; tp_ = t0_ = t; best_ = dv; tm_ = 2 * dv / ax; } return false; } if (eta < 7) ullage(w, v); if (eta <= 0 && (off < 3 * DEG || eta < -20)) { if (!ullage(w, v)) { if (eta > -25) return false; fail(v, "El propelente no se asentó: no se puede encender.", "Propellant would not settle: cannot ignite."); return false; } if (v.settle < .2 && w.failures && !burning(v)) { if (suelto(v)) { fail(v, "Faltan chorros hacia adelante para asentar el propelente y encender.", "No forward thrusters to settle the propellant before ignition."); return false; } } c.trans = dvec3(0); sub_ = 1; vp_ = v.v; rp_ = v.r; tp_ = t; t0_ = t; } return false; }
     if (sub_ == 3) { // quema con los chorros: correcciones chicas, o naves que no tienen otro motor
@@ -130,7 +136,7 @@ bool Autopilot::execNode(World& w, Vessel& v, double dt) {
         if (rem < maxv(.012, 1e-4 * best_) || (t - t0_ > tm_ + 30 && rem < .05 * best_ + .05)) { c.trans = dvec3(0); sub_ = 2; t0_ = t; } else if (l.mas.z < 1e-6 || t - t0_ > 2 * tm_ + 90) fail(v, strf("La maniobra quedó corta: faltaron %.1f m/s.", rem), strf("The burn fell %.1f m/s short.", rem)); return false; }
     if (sub_ == 2) { c.thr = 0; c.trans = dvec3(0); if (burning(v) && t - t0_ < 6) return false; nodes.erase(nodes.begin()); sub_ = 0; return nodes.empty(); }   // la cola del corte todavia empuja
     // quema: descuenta el delta-v ya logrado (cambio de velocidad sin la gravedad)
-    double h = t - tp_; if (h > 0) { dvec3 g0 = rp_ * (-B.mu / std::pow(length(rp_), 3)), g1 = v.r * (-B.mu / std::pow(length(v.r), 3)); x_ -= v.v - vp_ - (g0 + g1) * (h / 2); vp_ = v.v; rp_ = v.r; tp_ = t; } double rem = dot(x_, normalize(length(x_) > 1 ? x_ : c.dir)), al = dot(x_, v.nose()); if (rem > 3) c.dir = normalize(x_); double a = maxv(am, 1e-6); if (burning(v) || seca_ < t0_) seca_ = t; c.thr = minv(al < a * 1.2 ? clampv(al / (a * 1.2), .015, 1.) : 1., maxv(.02, p.gLimit * G0 / a)); staging(w, v, true); eta = rem / a; say(strf("Quemando: faltan %.1f m/s", maxv(0., al)), strf("Burning: %.1f m/s to go", maxv(0., al)));
+    double h = t - tp_; if (h > 0) { dvec3 g0 = rp_ * (-B.mu / std::pow(length(rp_), 3)), g1 = v.r * (-B.mu / std::pow(length(v.r), 3)); x_ -= v.v - vp_ - (g0 + g1) * (h / 2); vp_ = v.v; rp_ = v.r; tp_ = t; } double rem = dot(x_, normalize(length(x_) > 1 ? x_ : c.dir)), al = dot(x_, v.nose()); if (rem > 3) c.dir = normalize(x_); double a = maxv(am, 1e-6); if (burning(v) || seca_ < t0_) seca_ = t; c.thr = minv(al < a * 1.2 ? clampv(al / (a * 1.2), .015, 1.) : 1., maxv(.02, minv(lg, p.gLimit * G0 / a))); staging(w, v, true); eta = rem / (a * lg); say(strf("Quemando: faltan %.1f m/s", maxv(0., al)), strf("Burning: %.1f m/s to go", maxv(0., al)));
     bool fin = al <= maxv(.02, v.curThrust / v.mass * dt * .55 + tailDv(v)); if (!fin && t - t0_ > 8 && t - seca_ > 3 && t - tst_ > 6) { fail(v, strf("La maniobra quedó corta: faltaron %.1f m/s.", al), strf("The burn fell %.1f m/s short.", al)); return false; } if (fin) { c.thr = 0; c.trans = dvec3(0); sub_ = 2; t0_ = t; } return false;
 }
 

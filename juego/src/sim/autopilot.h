@@ -41,6 +41,7 @@ double alturaLugar(const World& w, BodyId b, const dvec3& dirFija);   // altura 
 Maneuver planCircularize(BodyId b, double t, const dvec3& r, const dvec3& v, bool apo);
 Maneuver planChangeAlt(BodyId b, double t, const dvec3& r, const dvec3& v, bool atApo, double newAlt);     // lleva el lado opuesto a esa altura
 Maneuver planMatchPlane(BodyId b, double t, const dvec3& r, const dvec3& v, const dvec3& normal);
+bool tocaEtapa(const Vessel& v, const NextStage& n, double desde, bool cofia);   // ya conviene activar la etapa que sigue: lo que suelta esta vacio y no empuja, o no queda nada encendido; desde: segundos desde la etapa anterior
 bool planTransfer(BodyId b, double t, const dvec3& r, const dvec3& v, BodyId to, Maneuver& out, double* tArr = nullptr);   // salida hacia la Luna o hacia otro planeta (elige fecha cercana)
 bool planRendezvous(BodyId b, double t, const dvec3& r, const dvec3& v, const dvec3& tr, const dvec3& tv, std::vector<Maneuver>& out);
 bool planGeo(BodyId b, double t, const dvec3& r, const dvec3& v, std::vector<Maneuver>& out);        // orbita quieta sobre el ecuador (35 786 km en la Tierra): dos maniobras, la primera sube y la segunda redondea y endereza el plano

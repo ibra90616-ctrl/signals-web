@@ -43,7 +43,7 @@ struct Corte {
 std::vector<Corte> cortes(const Craft& c);                                             // de abajo hacia arriba
 Hecho corta(Craft& c, const Corte& k, const Hay& hay = {});                            // lo pone si no estaba; si estaba, lo saca. Deja las etapas en un orden que sirve aunque se ordenen a mano
 int cortaFaltan(Craft& c, const Hay& hay = {});                                        // pone todos los que faltan; devuelve cuantos
-const PartDef* separadorPara(Corte::Clase k, double D, const Hay& hay = {});           // que pieza se usa en ese lugar
+Hecho otroSep(Craft& c, int uid, const PartDef& d); /* cambia la clase de un separador y de sus copias sin mover nada mas */ std::vector<const PartDef*> separadoresComo(const CraftPart& p, const Hay& hay = {}); /* los que entran en ese lugar */ const PartDef* separadorPara(Corte::Clase k, double D, const Hay& hay = {});           // que pieza se usa en ese lugar
 
 // Un cohete entero a partir de pocas elecciones.
 struct Receta { int punta = 0, etapas = 2, motores = 9, familia = 0, boosters = 0; bool solidos = true; double porte = 1; };   // punta: 0 satelite con cofia, 1 capsula, 2 sonda con nariz; familia: que motores usa; porte: 1 = tanques justos para despegar bien
