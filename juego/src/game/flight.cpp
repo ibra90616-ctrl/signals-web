@@ -47,9 +47,23 @@ void FlightScene::addBarge(double lat, double lon) {
     SiteI s; s.p = &bargeP_; s.ok = s.def.load("barcaza"); s.fr = siteFrame(EARTH, lat, lon, 0, 0, 0); sites.push_back(std::move(s)); Json j = Json::array(); j.push(lat); j.push(lon); A.extra.set("barcaza", j); boxT = 0;
 }
 // Losa de aterrizaje mas cercana a la plataforma de salida (next: cada etapa a la suya); si no hay ninguna, un claro a 150 m.
+// Losa libre de una base para posarse (en el marco del planeta). 'desde': por cual empezar a mirar. Si estan todas ocupadas por naves ya posadas, un lugar al lado.
+dvec3 FlightScene::padFree(const SiteI& z, size_t desde) {
+    auto& q = z.def.pads; for (size_t i = 0; i < q.size(); i++) { const dvec3 p = z.fr.at(q[(desde + i) % q.size()]); bool ok = true; for (auto& o : W.vessels) if (o->id != W.focus && o->body == sitesBody && length2(fix(*o) - p) < sqr(o->len + 45.)) ok = false; if (ok) return normalize(p); }
+    const dvec3 p = z.fr.at(q[desde % q.size()]); return normalize(p + enuBasis(normalize(p)).c[0] * 150.);
+}
+// Adonde vuelve la nave cuando nadie eligio un lugar: la losa de la base de donde salio. Si salio de otro mundo o ya estaba en orbita, una zona de aterrizaje que quede debajo de su orbita: la del sur para las enormes;
+// las que bajan en paracaidas sin nada que amortigue el golpe caen al mar, frente a esa costa. Nulo: que baje donde sea.
 dvec3 FlightScene::landSpot(bool next) {
-    double R = length(padFix), bd = 60e3; const SiteI* z = nullptr; if (sitesBody == startB) for (auto& s : sites) if (s.ok && s.p != &bargeP_ && !s.def.pads.empty()) { double d = length(s.fr.o - padFix); if (d < bd) { bd = d; z = &s; } }
-    if (z) { auto& q = z->def.pads; dvec3 l = q[(size_t)padN_ % q.size()]; if (next) padN_++; return normalize(z->fr.at(l)); } return normalize(normalize(padFix) * R + enuBasis(normalize(padFix)).c[1] * 150.);
+    double R = length(padFix), bd = 60e3; const SiteI* z = nullptr; const Vessel* v = V(); const bool otro = v && v->body != startB; if (otro && v->body != EARTH) return dvec3(0);
+    if (!next && v && v->body == EARTH && sitesBody == EARTH && (otro || R > body(EARTH).radius + 60e3)) {
+        const dvec3 h = normalize(cross(v->r, v->v)), eje = bodyRot(EARTH, W.t) * dvec3(0, 0, 1); const double inc = std::acos(clampv(std::fabs(dot(h, eje)), 0., 1.)); double ancho = 0; for (auto& p : v->parts) if (!p.dead && p.def->type == PT::Tank) ancho = maxv(ancho, p.D); const bool enorme = ancho > 6.5; double bj = 1e9;
+        for (auto& s : sites) if (s.ok && s.p != &bargeP_ && s.p->land && !s.def.pads.empty()) { const double lat = std::fabs(s.p->lat) * DEG, j = maxv(0., lat - inc) * 1e3 + ((s.p->level > 3) == enorme ? 0 : 1); if (j < bj) { bj = j; z = &s; } }
+        if (z) { bool motor = false, blando = false; for (auto& p : v->parts) if (!p.dead) { const PT t = p.def->type; if (t == PT::Leg || t == PT::Flap || t == PT::CatchPin) motor = true; if (t == PT::Airbag || p.def->id == "retro_aterrizaje") blando = true; } if (motor || blando) return padFree(*z, 0); const dvec3 u = normalize(z->fr.o); return normalize(u + enuBasis(u).c[0] * (55e3 / body(EARTH).radius)); }
+        return dvec3(0);
+    }
+    if (sitesBody == startB) for (auto& s : sites) if (s.ok && s.p != &bargeP_ && !s.def.pads.empty()) { double d = length(s.fr.o - padFix); if (d < bd) { bd = d; z = &s; } }
+    if (z) { const size_t k = (size_t)padN_; if (next) padN_++; return padFree(*z, k); } return normalize(normalize(padFix) * R + enuBasis(normalize(padFix)).c[1] * 150.);
 }
 // Lanzador de los cohetes chicos: tubo con traba para los de agua, varilla para los de carton y riel para los grandes del desierto.
 // Calcula a que altura queda el cohete (corrige 'ls') y, con el cohete ya puesto, donde va el lanzador.
