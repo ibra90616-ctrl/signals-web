@@ -16,7 +16,7 @@ std::vector<StageStat> byIgnition(const BurnPlan& p, const std::function<bool(in
 // Que pasa si se activa la etapa siguiente. drops: suelta algo; solo: nada mas que cofia o torre de escape; alive: lo que se suelta todavia empuja; spent: lo que se suelta ya gasto sus motores o tanques; ignites: enciende algun motor.
 // media: lo que se suelta son motores prendidos que toman propelente de lo que queda arriba (etapa y media): conviene soltarlos cuando empujan de mas.
 constexpr double G_MEDIA = 5.5;   // aceleracion (g) a la que se sueltan
-struct NextStage { int stage = 0; bool drops = false, solo = false, alive = false, spent = false, ignites = false, media = false; double mass = 0, prop = 0; bool due() const { return stage && drops && !alive && (solo || (spent && prop < .012 * mass)); } };
+struct NextStage { int stage = 0; bool drops = false, solo = false, alive = false, spent = false, ignites = false, media = false; double mass = 0, prop = 0, push = 0 /* N que todavia hace lo que se suelta */; bool due() const { return stage && drops && !alive && (solo || (spent && prop < .012 * mass)); } };
 std::vector<char> seSuelta(const Vessel& v, int etapa);   // 1 en cada pieza que se va al activar esa etapa
 NextStage nextStage(const Vessel& v);
 std::array<std::string, 2> stageWords(const Vessel& v, int etapa);   // lo que hace esa etapa, en palabras: "Suelta los 2 boosters y enciende 1 motor" (cortes.cpp)

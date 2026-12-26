@@ -40,7 +40,7 @@ bool Autopilot::posar(World& w, Vessel& v, double dt) {
     const double hv = E.md > 0 ? propMotor(v) / (E.md * maxv(.05, m * g / maxv(1., E.mx(pa)))) : 0;   // segundos de vuelo quieto que quedan
     if (flota && hv < 14 && d >= 30) h = R - B.radius - abajo - pie_;   // no llega al lugar: baja donde esta
     const double hx = maxv(0., h - hc);
-    dvec3 otro = pa > 10 && v.fl.q > 20 ? delAire(v) : dvec3(0); if (fl) { double zm = 0; int n = 0; for (auto& q : v.parts) if (q.thrust > 0) zm += q.at3({0, 0, q.L * .8}).z, n++; if (n) otro += v.q * (cross(ZZ, v.trim) / (maxv(1., v.com.z - zm / n) * m)); }   /* un motor corrido del eje empuja un poco de costado para que no la tumbe */
+    dvec3 otro = pa > 10 && v.fl.q > 20 ? delAire(v) : dvec3(0); if (fl) { double zm = 0; int n = 0; for (auto& q : v.parts) if (q.thrust > 0) zm += q.at3({0, 0, q.zEmpuje()}).z, n++; if (n) otro += v.q * (cross(ZZ, v.trim) / (maxv(1., v.com.z - zm / n) * m)); }   /* un motor corrido del eje empuja un poco de costado para que no la tumbe */
     y_ += (otro - y_) * minv(1., dt / .3);   // lo que hace el aire
     double tm, av, vd = 0, Tv = 0; dvec3 ah;
     if (flota) { // con motor que puede flotar: frena de costado, espera arriba del lugar si hace falta y baja derecho

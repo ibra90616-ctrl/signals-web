@@ -40,6 +40,7 @@ struct VPart {
     double Ja = 0, Jm = 0, Jt = 0, JaU = 0, JaL = 0; int Ju = -1; dvec3 Jp, Jn; bool jside = false;                      // union con el padre: resistencia, lugar y normal hacia afuera del padre; Ju, JaU, JaL: pieza de arriba y compresion que aguanta cada lado
     bool is(PT t) const { return def->type == t; } bool corta() const { return is(PT::Decoupler) || (stage > 0 && is(PT::Struct) && def->id == "acople_modelo"); } double propMass() const { return ox + fu; }
     dvec3 at3(const dvec3& l) const { return pos + rot * l; } void specs();
+    double zEmpuje() const { return is(PT::SolidL) ? minv(.9 * D, .12 * L) : L * .8; }   // donde gira la tobera: arriba del motor liquido, en el fondo del acelerador solido
 };
 
 // Boca de acople: lugar, direccion hacia afuera y referencia de giro en ejes del vehiculo. busy: tiene algo enganchado (other: que pieza).
@@ -47,7 +48,7 @@ struct Port { int part = -1; dvec3 p, d, up; double D = 0; bool busy = false; in
 struct Liga { int a = 0, b = 0; std::string na, nb; u32 ia = 0, ib = 0; double ta = -1, tb = -1; dquat ra, rb; };   // acople hecho: uid de las dos bocas, y nombre, identidad, hora de despegue y giro de la boca en los ejes de cada nave antes de unirse
 
 enum class Sas : u8 { Off, Hold, Prograde, Retrograde, Normal, AntiNormal, RadialOut, RadialIn, Target, AntiTarget, Node, Direction };
-struct Controls { dvec3 rot, trans; double thr = 0; bool rcs = false, gear = false, brakes = false, lights = false, panels = false; Sas sas = Sas::Off; dvec3 dir; dquat att; double rollTo = NAN; dvec3 side; bool abort = false; double maxRate = 0; double drive = 0, steer = 0, agil = 1; };   // side: hacia donde tiene que mirar el eje X de la nave mientras apunta a 'dir' (cero: da igual); drive, steer: rovers, -1..1; agil: que tan nerviosa responde la orientacion automatica (1 tranquila, 2 para posarse y acoplar)
+struct Controls { dvec3 rot, trans; double thr = 0; bool rcs = false, gear = false, brakes = false, lights = false, panels = false; Sas sas = Sas::Off; dvec3 dir; dquat att; double rollTo = NAN; dvec3 side; bool abort = false; double maxRate = 0; double drive = 0, steer = 0, agil = 1, giro = 0; };   // giro: rad/s que tiene que girar sobre su eje mientras apunta a dir (asi queda derecha una etapa sin gobierno); side: hacia donde tiene que mirar el eje X de la nave mientras apunta a 'dir' (cero: da igual); drive, steer: rovers, -1..1; agil: que tan nerviosa responde la orientacion automatica (1 tranquila, 2 para posarse y acoplar)
 
 struct WaterSys { bool on = false; double V = 0, mw = 0, mair = 0, P = 0, T = 293, A = 0, cd = .97, tube = 0; int nozzle = -1; std::vector<int> bottles; };
 struct FlowGroup { std::vector<int> tanks, feeders; };
