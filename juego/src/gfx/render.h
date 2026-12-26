@@ -9,7 +9,7 @@ namespace ig {
 
 const dmat3& galMat();   // inercial -> galactico
 struct View { dvec3 pos; dvec3 fwd{0, 1, 0}, up{0, 0, 1}; double fov = 60 * DEG, zn = 0.08; dvec3 right() const { return normalize(cross(fwd, up)); } };
-struct Skin { vec3 c1{0.85f, 0.85f, 0.85f}, c2{0.02f, 0.02f, 0.025f}, c3{0.6f, 0.05f, 0.03f}; int design = -1; float v0 = 0, vs = 1; float wear = 0.5f, soot = 0; };
+struct Skin { vec3 c1{0.85f, 0.85f, 0.85f}, c2{0.02f, 0.02f, 0.025f}, c3{0.6f, 0.05f, 0.03f}; int design = -1; float v0 = 0, vs = 1; float wear = 0.5f, soot = 0; bool foam = false; };   // foam: la pintura tapa tambien la espuma
 struct MeshDraw {
     int mesh = 0; dvec3 pos; quat rot; float scale = 1, dz = 0, taper = 1, coneK = 0, zk = 1; Skin skin; float heat = 290, seed = 0, diam = 1; bool planar = false; float mirror = 1; u8 mark = 0; u64 key = 0; bool shadow = true;
 }; // zk: achatado en Z; coneK: correccion de la normal en conos; mark: 0 nada, 1 al pasar el raton, 2 seleccionado, 3 invalido, 4 fantasma

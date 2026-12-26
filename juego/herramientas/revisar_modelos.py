@@ -34,8 +34,8 @@ def main():
     cat = {e["id"]: e for e in json.load(open(os.path.join(RAIZ, "datos", "piezas.json"), encoding="utf8"))["piezas"]}; M = {}; malas = 0
     for a in A:
         for m in leer(a)[0]: M[m["n"]] = m; m["arch"] = os.path.basename(a)
-    con = {"motor", "solido", "solido_g", "hibrido", "boquilla", "escape"}; hechas = {n for n in M if n in cat}
-    print(f"{len(A)} paquetes, {len(M)} mallas, {len(hechas)}/{len(cat)} piezas del catalogo con modelo")
+    con = {"motor", "solido", "solido_g", "hibrido", "boquilla", "escape"}; hechas = {n for n in M if n in cat}; presta = {k for k, e in cat.items() if (e.get("x") or {}).get("malla") in M}
+    print(f"{len(A)} paquetes, {len(M)} mallas, {len(hechas | presta)}/{len(cat)} piezas del catalogo con modelo")
     for n in sorted(hechas):
         e, m = cat[n], M[n]; P = [(m["v"]["p"].astype(float), m, np.zeros(3), None)]
         for k in m["enganches"]:   # arma la pieza con sus partes moviles en reposo

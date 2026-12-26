@@ -107,6 +107,11 @@ bool Autopilot::limpiar(World& w, Vessel& v) {
     w.stage(v); suelta_--; tsu_ = t; tq_ = ts_ = -1e9; flota_ = -1; prende_ = false; gF_ = 0; say("Suelta la etapa que quedó debajo de las patas", "Dropping the stage hanging below the legs"); return true;
 }
 
+bool vuelveSola(const Vessel& v) {
+    if (v.debris || v.rest || v.held || v.nTouch || v.fl.ground || v.fl.alt < 1500 || !v.controllable()) return false; bool pata = false, motor = false, mando = false;
+    for (size_t i = 0; i < v.parts.size(); i++) { const VPart& p = v.parts[i]; if (p.dead) continue; pata |= p.is(PT::Leg) || p.is(PT::CatchPin); mando |= p.is(PT::Command); if (p.is(PT::Engine) && p.stage <= maxv(1, v.stage) && !p.stby && v.propLeft((int)i, p.e.prop) > .03 * v.propCap((int)i, p.e.prop)) motor = true; }
+    const Body& B = body(v.body); return pata && motor && mando && elements(B.mu, v.r, v.v).rp < B.radius + B.atmTop * .4;
+}
 void Autopilot::land(World& w, Vessel& v, double dt) {
     if (limpiar(w, v)) return;
     const Body& B = body(v.body); const double t = w.t, mu = B.mu; auto& c = v.ctl; dquat Q = bodyRot(v.body, t); dvec3 om = bodyOmega(v.body, t), u = normalize(v.r);

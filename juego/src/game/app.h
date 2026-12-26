@@ -25,7 +25,8 @@ struct Scene { virtual ~Scene() {} virtual void enter() {} virtual void leave() 
 // Lugares donde se puede empezar un vuelo (datos/lugares.json).
 struct Place { std::string id, name[2], desc[2], site, ground; BodyId body = EARTH; double lat = 0, lon = 0, yaw = 0, alt = 0, inc = 0; int level = 0; double maxL = 0, maxD = 0; bool orbit = false, land = false; std::string near; int mode = 0; };   // maxL y maxD: lo que entra; near: nave de catalogo que ya esta ahi; land: losas para aterrizar, no se despega desde ahi
 // Cohetes guardados y de catalogo.
-struct CraftFile { std::string path, name, note[2]; bool stock = false; double mass = 0, len = 0, width = 0; int parts = 0, level = 0; Craft craft; int cell = -1; };
+constexpr int NAVES_N = 12;   // miniaturas de cohetes por lado del atlas
+struct CraftFile { std::string path, name, note[2], cat; int year = 0; bool stock = false; double mass = 0, len = 0, width = 0; int parts = 0, level = 0; Craft craft; int cell = -1; };
 
 struct FlightStart { Craft craft; std::string place; double hour = -1; Weather wx; float clouds = .35f; bool resume = false; u32 vessel = 0; bool pilot = false; };   // pilot: al despegar, el piloto automatico lo lleva a orbita; hour: -1 = la hora que sea; resume: seguir con una nave que ya esta en el mundo
 
@@ -38,7 +39,7 @@ public:
     void applySettings(); void simRules(); void settingsUi(bool& open); void guideUi(bool& open); bool confirm(int id, const std::string& title, const std::string& text, const std::string& yes); void ask(int id) { ask_ = id; }                      // confirm: true cuando se acepta; antes hay que llamar a ask(id)
     bool window(Rect& r, float w, float h, const std::string& title, const char* icon, bool* open = nullptr);                                                                                            // ventana centrada con el fondo oscurecido; deja en r el interior
     // cohetes
-    std::vector<CraftFile>& crafts(bool reload = false); bool saveCraft(const Craft& c, std::string* err = nullptr); void deleteCraft(const std::string& path); void craftThumb(CraftFile& c); Texture craftAtlas, partAtlas; vec4 cellUv(int cell, int n) const; int partCell(const PartDef& d); void thumbsPump(double budgetMs); Texture faceAtlas; int faceCell(const std::string& model, double size = 1);   // faceCell: retrato de una persona, -1 si falta el modelo
+    std::vector<CraftFile>& crafts(bool reload = false); bool saveCraft(const Craft& c, std::string* err = nullptr); void deleteCraft(const std::string& path); void craftThumb(CraftFile& c); void craftPhoto(const CraftFile& c); Texture craftBig; std::string bigOf_; Texture craftAtlas, partAtlas; vec4 cellUv(int cell, int n) const; int partCell(const PartDef& d); void thumbsPump(double budgetMs); Texture faceAtlas; int faceCell(const std::string& model, double size = 1);   // faceCell: retrato de una persona, -1 si falta el modelo
     // partidas
     bool saveWorld(const std::string& file); bool loadWorld(const std::string& file); std::vector<std::pair<std::string, std::string>> saves() const; Json extra = Json::object();   // extra: progreso de la historia
     double hud = 1; bool hideUi = false, pauseReq = false; int shots = 0; std::string shotPath; bool test = false; double clock = 0;

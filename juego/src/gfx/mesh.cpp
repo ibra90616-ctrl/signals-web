@@ -95,7 +95,7 @@ void MeshLib::loadMaterials() {
     std::string s, err; Json j; if (!fs::readText(fs::data("materiales.json"), s) || !Json::parse(s, j, &err)) fatal("materiales.json: %s", err.c_str());
     layers.clear(); for (auto& l : j["capas"].arr()) layers.push_back(l.str());
     auto layerOf = [&](const std::string& n) { for (size_t i = 0; i < layers.size(); i++) if (layers[i] == n) return (int)i; LOGW("capa desconocida %s", n.c_str()); return 0; };
-    static const std::pair<const char*, u32> F[] = {{"pintura", MF_PAINT}, {"vidrio", MF_GLASS}, {"follaje", MF_FOLIAGE}, {"recorte", MF_CUTOUT}, {"emisivo", MF_EMISSIVE}, {"doble", MF_TWOSIDED}, {"laca", MF_CLEARCOAT}, {"agua", MF_WATER}, {"tela", MF_FABRIC}, {"calco", MF_DECAL}};
+    static const std::pair<const char*, u32> F[] = {{"pintura", MF_PAINT}, {"vidrio", MF_GLASS}, {"follaje", MF_FOLIAGE}, {"recorte", MF_CUTOUT}, {"emisivo", MF_EMISSIVE}, {"doble", MF_TWOSIDED}, {"laca", MF_CLEARCOAT}, {"agua", MF_WATER}, {"tela", MF_FABRIC}, {"calco", MF_DECAL}, {"espuma", MF_FOAM}};
     for (auto& p : j["materiales"].items()) {
         const Json& m = p.second; Material a; a.name = p.first; a.layer = layerOf(m["capa"].str("liso")); if (m["color"].type() == Json::Str) a.tint = srgb((u32)strtoul(m["color"].str().c_str(), nullptr, 16));
         a.tint = a.tint * (float)m["brillo"].num(1); a.rough = (float)m["rug"].num(1); a.metal = (float)m["metal"].num(-1); a.uvScale = 1.f / (float)m["tam"].num(1); a.normal = (float)m["relieve"].num(1); a.emissive = (float)m["emision"].num(0); a.aux = (float)m["aux"].num(0); a.wear = m["vejez"].i(0);

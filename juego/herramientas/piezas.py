@@ -83,15 +83,15 @@ P("camara_externa", "Cámara carenada", "Shrouded camera", A, "camara", 2, .035,
 
 # ===== NARICES Y COFIAS =====
 A = "narices"
-P("nariz_conica", "Nariz cónica", "Conical nose", A, "nariz", 3, [.2, 20, 3.7], [.2, 60, 6], 0, 60000, 1100, 14, forma="cono", mat="aluminio", pared=.004)
-P("nariz_ogival", "Nariz ogival", "Ogive nose", A, "nariz", 3, [.2, 20, 3.7], [.2, 60, 7], 0, 70000, 1100, 14, forma="ojiva", mat="aluminio", pared=.004)
+P("nariz_conica", "Nariz cónica", "Conical nose", A, "nariz", 3, [.2, 25, 3.7], [.2, 60, 6], 0, 60000, 1100, 14, forma="cono", mat="aluminio", pared=.004)
+P("nariz_ogival", "Nariz ogival", "Ogive nose", A, "nariz", 3, [.2, 25, 3.7], [.2, 60, 7], 0, 70000, 1100, 14, forma="ojiva", mat="aluminio", pared=.004)
 P("nariz_haack", "Nariz Haack de compuesto", "Composite Haack nose", A, "nariz", 3, [.2, 20, 3.7], [.2, 60, 8], 0, 140000, 1000, 14, forma="haack", mat="carbono", pared=.006)
 P("nariz_acero", "Nariz de acero inoxidable", "Stainless steel nose", A, "nariz", 4, [1, 20, 9], [1, 60, 13], 0, 180000, 1500, 18, forma="ojiva", mat="inox", pared=.004)
 P("nariz_carga", "Punta con puerta de carga", "Cargo door nose", A, "nariz", 4, [1, 20, 9], [1, 60, 17], 0, 420000, 1500, 18, forma="ojiva", mat="inox", pared=.005, puerta=1, puerta_ang=110, cascara=1)
 P("nariz_acelerador", "Nariz inclinada de acelerador", "Slanted booster nose", A, "nariz", 3, [.2, 12, 1.6], [.2, 20, 3], 0, 30000, 1000, 14, forma="oblicua", mat="compuesto", pared=.005)
 P("nariz_roma", "Nariz roma de reentrada", "Blunt reentry nose", A, "nariz", 3, [.1, 12, 1.2], [.1, 10, 1.1], 0, 90000, 2600, 16, forma="roma", mat="ablativo", pared=.02)
 P("aguja_aerodinamica", "Aguja aerodinámica", "Aerospike spike", A, "aguja", 3, [.1, 6, .6], [.3, 12, 2.2], 45, 25000, 1900, 14)
-P("cofia", "Cofia de carga útil", "Payload fairing", A, "cofia", 3, [.4, 20, 5.2], [1, 60, 13], 0, 900000, 1000, 10, mat="sandwich", forma="ojiva")
+P("cofia", "Cofia de carga útil", "Payload fairing", A, "cofia", 3, [.4, 25, 5.2], [1, 60, 13], 0, 900000, 1000, 10, mat="sandwich", forma="ojiva")
 P("cofia_ancha", "Cofia ensanchada", "Hammerhead fairing", A, "cofia", 3, [.4, 20, 3.7], [1, 60, 13], 0, 1100000, 1000, 10, mat="sandwich", forma="ancha", ancho=1.4)
 
 # ===== TANQUES =====
@@ -142,7 +142,7 @@ M("motor_gota", "Gota — hidracina 440 N", "Gota — 440 N hydrazine", 3, .16, 
 M("motor_gota_xl", "Gota XL — hidracina 3 kN", "Gota XL — 3 kN hydrazine", 3, .32, .65, 9, 420000, "n2h4", 3.1, 238, 0, 20, 70, .29, "mono", .1, 0, 5000, .08, vac=1)
 M("motor_suspiro", "Suspiro — iónico de xenón", "Suspiro — xenon ion", 4, .65, .55, 45, 8000000, "xe", .00237, 3500, 0, 0, 0, .55, "ionico", .2, 8, 100000, 5, vac=1, kw=60)
 M("motor_nucleo", "Quilla — térmico nuclear", "Quilla — nuclear thermal", 5, 2.1, 6.4, 3400, 250000000, "lh2", 111, 900, 0, 70, 300, 1.95, "nuclear", .3, 4, 60, 12, vac=1)
-M("motor_aeropua", "Aeropúa — tobera de altura variable", "Aeropua — altitude compensating", 4, 3.2, 1.9, 3400, 24000000, "lh2_lox", 1180, 436, 345, 58, 58, 3.0, "generador", .5, 0, 2, 2.0, puntual=1)
+M("motor_aeropua", "Aeropúa — tobera de altura variable", "Aeropua — altitude compensating", 4, 3.2, 1.9, 3400, 24000000, "lh2_lox", 1180, 436, 345, 58, 58, 3.0, "generador", .5, 3, 2, 2.0, puntual=1)   # no se inclina: abre mas un lado del anillo que el otro, y eso empuja de costado como tres grados de cardan
 # Clases historicas que faltaban: alcohol, generador de gas clasico, hipergolicos de lanzador, cuatro camaras y sosten de hidrogeno.
 M("motor_alambique", "Alambique — alcohol y oxígeno", "Alambique — alcohol and oxygen", 3, 1.3, 3.0, 860, 650000, "etoh_lox", 393, 241, 215, 21.9, 3.6, .746, "generador", .6, 0, 1, 2.6)
 M("motor_yunque", "Yunque — generador de gas clásico", "Yunque — classic gas generator", 3, 1.5, 2.7, 960, 900000, "rp1_lox", 1030, 292, 262, 48.5, 8, 1.15, "generador", .9, 9, 1, 1.8)
@@ -163,6 +163,7 @@ P("motor_propio", "Motor de diseño propio", "Your own engine design", A, "motor
 # ===== SOLIDOS =====
 A = "solidos"
 P("acelerador_delgado", "Acelerador sólido delgado", "Slim solid booster", A, "solido_g", 3, [.2, 5, 1.6], [1, 60, 17], 0, 0, 900, 12, isp=279, isp_sl=248, tb=94, fm=.905, grano="neutro", card=0)
+P("acelerador_corto", "Booster corto de despegue", "Short take-off booster", A, "solido_g", 3, [.1, 1.5, .42], [.5, 10, 3.4], 0, 0, 900, 12, isp=232, isp_sl=212, tb=3.2, fm=.62, grano="cruz", card=0, malla="acelerador_delgado")
 P("acelerador_monolitico", "Acelerador monolítico de carbono", "Monolithic carbon booster", A, "solido_g", 3, [.5, 8, 3.4], [2, 60, 11.5], 0, 0, 900, 12, isp=279, isp_sl=247, tb=130, fm=.925, grano="regresivo", card=6)
 P("acelerador_segmentado", "Acelerador de segmentos de acero", "Segmented steel booster", A, "solido_g", 4, [1, 12, 3.71], [6, 90, 38], 0, 0, 1000, 16, isp=268, isp_sl=242, tb=124, fm=.865, grano="silla", card=8, seg=1)
 P("motor_estrella", "Estrella — motor de apogeo", "Estrella — kick motor", A, "solido_g", 3, [.2, 3, 1.24], [.3, 4.5, 1.75], 0, 0, 1000, 12, isp=292, isp_sl=0, tb=65, fm=.94, grano="neutro", card=0, vac=1)
@@ -172,13 +173,13 @@ P("retro_aterrizaje", "Retrocohete de toque suave", "Soft-landing retro", A, "so
 
 # ===== ESTRUCTURA =====
 A = "estructura"
-P("interetapa", "Interetapa", "Interstage", A, "interetapa", 3, [.2, 20, 3.7], [.2, 20, 5], 0, 0, 700, 10, mat="carbono", d2=3.7)
+P("interetapa", "Interetapa", "Interstage", A, "interetapa", 3, [.2, 25, 3.7], [.2, 20, 5], 0, 0, 700, 10, mat="carbono", d2=3.7)
 P("interetapa_celosia", "Interetapa de celosía", "Open truss interstage", A, "interetapa", 3, [.3, 15, 3], [.2, 10, 1.6], 0, 0, 900, 10, mat="acero", d2=3, abierta=1)
 P("adaptador", "Adaptador cónico", "Conical adapter", A, "adaptador", 3, [.2, 25, 5], [.1, 20, 2], 0, 0, 700, 11, d2=3.7, mat="aluminio", pared=.005)
 P("faldon", "Faldón de motores", "Engine skirt", A, "faldon", 3, [.3, 25, 3.7], [.2, 12, 2.2], 0, 0, 1300, 14, mat="aluminio")
 P("faldon_inox", "Faldón de acero", "Steel engine skirt", A, "faldon", 4, [.3, 25, 9], [.2, 12, 4.5], 0, 0, 1500, 16, mat="inox")
 P("placa_motores", "Estructura de empuje multimotor", "Multi-engine thrust structure", A, "placa_motores", 3, [.3, 25, 3.7], [.1, 4, .9], 0, 0, 1300, 16, mat="aluminio", nmax=37)
-P("seccion_reforzada", "Sección con larguerillos", "Stringer-stiffened section", A, "estructura", 3, [.2, 20, 3.7], [.1, 20, 2], 0, 0, 750, 14, mat="aluminio", cascara=1)
+P("seccion_reforzada", "Sección con larguerillos", "Stringer-stiffened section", A, "estructura", 3, [.2, 25, 3.7], [.1, 20, 2], 0, 0, 750, 14, mat="aluminio", cascara=1)
 P("viga_celosia", "Viga de celosía", "Truss beam", A, "estructura", 3, [.2, 6, 1], [.5, 40, 4], 60, 20000, 900, 16, mat="acero", celosia=1)
 P("nodo_multiple", "Nodo de seis caras", "Six-way hub", A, "estructura", 3, [.2, 5, 1.2], [.2, 5, 1.2], 90, 25000, 800, 16, mat="aluminio", seis=1)
 P("pilon_radial", "Pilón lateral", "Radial pylon", A, "estructura", 3, [.1, 3, .4], [.2, 8, 1.6], 55, 16000, 800, 16, rad=1, mat="acero", pilon=1)

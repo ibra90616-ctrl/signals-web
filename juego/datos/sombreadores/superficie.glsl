@@ -7,7 +7,7 @@ Sup superficie(bool frente) {
     vec2 uv = (fl & 4u) != 0u ? vUv * M.p.z : um * M.p.z + vec2(sem * 7.31, sem * 3.17); float cap = M.t.w; vec4 A = texture(tAlb, vec3(uv, cap)); vec3 O = texture(tOrm, vec3(uv, cap)).rgb; vec2 nm = texture(tNrm, vec3(uv, cap)).rg * 2. - 1.; S.alfa = 1.;
     if ((fl & 8u) != 0u) { S.alfa = O.b * (1. + .24 * max(textureQueryLod(tOrm, uv).y, 0.)); O.b = 1.; }
     S.alb = A.rgb * M.t.rgb; if ((fl & 4u) != 0u) S.alb *= mix(vec3(.84, .91, .80), vec3(1.16, 1.08, 1.02), fract(sem * 7.77)); S.rug = clamp(O.r * M.p.x, .04, 1.); S.met = M.p.y >= 0. ? M.p.y : O.g; float ao = vCol.r; S.emi = vec3(0); S.laca = (fl & 64u) != 0u ? 1. : 0.;
-    bool pint = (fl & 1u) != 0u; float dif = I.ext2.y;
+    bool tapa = I.ext2.y > 1.5, cub = tapa && (fl & 1024u) != 0u, pint = (fl & 1u) != 0u || cub; float dif = tapa ? I.ext2.y - 2. : I.ext2.y; if (cub) { S.alb = A.rgb * 1.04; S.rug *= .82; }   // cub: espuma pintada
     if (pint) { // color del jugador + diseno
         vec3 c = mix(I.c1.rgb, I.c2.rgb, suave(.45, .55, vCol.b));
         if (I.c1.w >= 0.) {

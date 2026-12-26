@@ -18,7 +18,7 @@ public:
         const Place *p = A.place("patio"), *q = A.place("complejo"); if (!p || !q) { finish(); return; }
         { Json j = W.save(); keep_ = j.dump(0); } ok_ = yard_.load(p->site, p->ground); Terrain::get().load(EARTH); fr_ = siteFrame(EARTH, p->lat, p->lon, p->yaw, ok_ ? yard_.r1 : 0, ok_ ? yard_.r2 : 0); W.vessels.clear(); T0_ = W.t;
         W.t = timeForHour(EARTH, p->lon, W.t, which_ ? 18.55 : 18.62); W.wx.wind = .1; A.fxClouds = .16f; Fx::get().reset(); CraftView::get().reset();   // media hora larga despues de que se fue el sol: el cielo queda azul y arriba todavia hay luz
-        Craft c; for (auto& f : A.crafts()) if (f.stock && f.level >= 3 && f.len > 20 && f.len < (which_ ? 130 : 95) && f.width < f.len * .4 && f.craft.stages() > 1) { c = f.craft; std::string n = f.path.substr(f.path.find_last_of("/\\") + 1); if (n.rfind(which_ ? "gigante" : "condor1.", 0) == 0) break; }
+        Craft c; for (auto& f : A.crafts()) if (f.stock && f.cat != "historia" && f.cat != "inventos" && f.level >= 3 && f.len > 20 && f.len < (which_ ? 130 : 95) && f.width < f.len * .4 && f.craft.stages() > 1) { c = f.craft; std::string n = f.path.substr(f.path.find_last_of("/\\") + 1); if (n.rfind(which_ ? "gigante" : "condor1.", 0) == 0) break; }
         if (c.parts.empty()) { finish(); return; }
         LaunchSite s; s.body = EARTH; s.lat = q->lat; s.lon = q->lon; s.yaw = q->yaw; Vessel* v = W.launch(c, s, 1); if (!v) { finish(); return; }
         id_ = v->id; W.focus = id_; W.failures = false; ApParams ap; ap.alt = 250000; ap.inc = 28.6 * DEG; ap_.start(AP::Ascent, ap, W, *v); v->release = true; W.ignition(*v);

@@ -12,7 +12,7 @@ void VPart::specs() { // motor o solido segun el tamano: se calcula al armar y a
     if (d.type == PT::Hybrid) { double k = sqr(D / d.d[2]); s.isp = d.xn("isp"); s.ispSl = d.xn("isp_sl"); s.Fmax = d.xn("F") * k; s.prop = ph.prop; s.It = s.prop * s.isp * 9.80665; s.tb = s.It / s.Fmax; s.de = .45 * D; }
 }
 Vessel Vessel::fromCraft(const Craft& c) {
-    Vessel s; s.name = c.name; size_t n = c.parts.size(); std::vector<int> map(n, -1); auto tierra = [&](int i) { PT t = c.parts[(size_t)i].def->type; return t == PT::Launcher || t == PT::Clamp; };
+    Vessel s; s.name = c.name; s.plan = c.plan; size_t n = c.parts.size(); std::vector<int> map(n, -1); auto tierra = [&](int i) { PT t = c.parts[(size_t)i].def->type; return t == PT::Launcher || t == PT::Clamp; };
     for (size_t i = 0; i < n; i++) if (!tierra((int)i)) {
         const CraftPart& p = c.parts[i]; map[i] = (int)s.parts.size(); VPart v; v.def = p.def; v.ph = p.ph; v.cfg = p.cfg; v.paint = p.paint; v.uid = p.uid; v.parent = p.parent; v.stage = p.stage; v.sym = p.sym; v.groups = p.groups; v.at = p.at; v.pos = p.pos; v.rot = p.rot; v.D = p.D; v.L = p.L; v.D2 = p.D2; v.target = p.target; v.tpos = p.tpos; v.soot = p.paint.soot; v.mirror = p.mirror;
         const PartDef& d = *p.def; v.dry = v.ph.dry; double trip = d.xn("trip"); if (trip > 0) v.dry += 95 * (p.cfg.crew < 0 ? trip : p.cfg.crew);

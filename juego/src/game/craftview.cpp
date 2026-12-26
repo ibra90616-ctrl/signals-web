@@ -31,8 +31,8 @@ static const dvec3 X0(1, 0, 0), Y0(0, 1, 0), Z0(0, 0, 1);
 static dquat tilt(const dvec2& g) { dvec3 d(std::sin(g.x), std::sin(g.y), 0); double k = length(d); if (k < 1e-9) return {}; return AX(normalize(cross(Z0, d)), std::asin(minv(k, 1.))); }   // lleva +Z hacia la fuerza
 
 void placePart(const PartRef& r, const Pose& s, std::vector<Piece>& out) {
-    auto& M = MeshLib::get(); const PartDef& d = *r.def; const Mesh* m = M.find(d.id); if (!m) m = M.find("cubesat"); if (!m) return;
-    const float S = (float)(r.D / d.d[2]); auto fit = [&](Piece& p, double L, double Ld) { double w = Ld * S; if (Ld <= 0) return; p.zk = 1; if (p.m->kmin > 0 && L < w * p.m->kmin && L > 0) p.zk = (float)(L / (w * p.m->kmin)); p.dz = (float)(L - w * p.zk); };
+    auto& M = MeshLib::get(); const PartDef& d = *r.def; const Mesh* m = M.find(d.malla ? d.malla->id : d.id); if (!m) m = M.find("cubesat"); if (!m) return;
+    const float S = (float)(r.D / (d.malla ? d.malla : &d)->d[2]); auto fit = [&](Piece& p, double L, double Ld) { double w = Ld * S; if (Ld <= 0) return; p.zk = 1; if (p.m->kmin > 0 && L < w * p.m->kmin && L > 0) p.zk = (float)(L / (w * p.m->kmin)); p.dz = (float)(L - w * p.zk); };
     Piece b; b.m = m; b.p = r.pos; b.q = r.rot; b.s = S; b.main = true; b.mirror = r.mirror ? -1.f : 1.f; if (m->baseLen > 0) fit(b, r.L, m->baseLen);
     if (m->centered) b.p = b.p - b.q * dvec3(0, 0, b.dz * .5); else if (const double an = m->extra["ancla"].num(0); an > 0) b.p = b.p - b.q * dvec3(0, 0, b.dz * an);   /* brazos que se agarran de arriba y crecen hacia el suelo */
     if (d.cone() && r.D2 > 0) { b.taper = (float)((r.D2 / r.D) / (d.d2 / d.d[2])); b.coneK = (float)((d.d2 - d.d[2]) / (2 * maxv(1e-6, d.l[2])) - (r.D2 - r.D) / (2 * maxv(1e-6, r.L))); }
@@ -99,7 +99,7 @@ void drawPart(std::vector<MeshDraw>& out, const PartRef& r, const Pose& s, u64 k
     placePart(rr, s, ps); const int des = P.design.empty() ? -1 : M.designId(P.design); const Design* D = des >= 0 ? &M.designs[(size_t)des] : nullptr; const bool pl = finLike(d);
     for (auto& p : ps) {
         if (p.hide || !p.m->lods) continue; MeshDraw m; m.mesh = p.m->id; m.pos = p.p; m.rot = quat(p.q); m.scale = p.s; m.dz = p.dz; m.taper = p.taper; m.coneK = p.coneK; m.zk = p.zk; m.mirror = p.mirror; m.diam = (float)maxv(r.D, .01); m.mark = s.mark; m.key = key ? key + (u64)p.sub : 0;
-        m.skin.c1 = srgb(P.c[0]); m.skin.c2 = srgb(P.c[1]); m.skin.c3 = srgb(P.c[2]); m.skin.wear = P.wear; m.skin.soot = clampv(P.soot + s.soot, 0.f, 1.f); m.heat = p.hot ? maxv(s.hot, s.heat) : s.heat; m.seed = (float)hash01(hash3(r.uid, 17, 3)); m.planar = pl;
+        m.skin.c1 = srgb(P.c[0]); m.skin.c2 = srgb(P.c[1]); m.skin.c3 = srgb(P.c[2]); m.skin.wear = P.wear; m.skin.foam = r.cfg && r.cfg->paint; m.skin.soot = clampv(P.soot + s.soot, 0.f, 1.f); m.heat = p.hot ? maxv(s.hot, s.heat) : s.heat; m.seed = (float)hash01(hash3(r.uid, 17, 3)); m.planar = pl;
         if (D && (p.main || p.m->paintable)) { double L = maxv(r.L, 1e-3), C = maxv(PI * r.D * maxv((double)D->per, .01), 1e-3); m.skin.design = des; double z0 = p.m->centered ? L * .5 : 0; if (D->mode == 0) { m.skin.vs = (float)(p.zk / L); m.skin.v0 = (float)(z0 / L); } else if (D->mode == 1) { m.skin.vs = (float)(p.zk / C); m.skin.v0 = (float)std::fmod((r.zc + z0) / C, 64.); } else if (D->mode == 2) { m.skin.vs = (float)(p.zk / C); m.skin.v0 = (float)(z0 / C); } else { m.skin.vs = (float)(p.zk / C); m.skin.v0 = (float)(1 - (L - z0) / C); } }
         if (p.sub == 8 && d.type == PT::Bottle) { double h = r.L * (.10 + .86 * std::pow((double)clampv(s.water, 0.f, 1.f), .92)) / p.zk; m.skin.soot = (float)(-1 - h); m.skin.wear = 0; }
         out.push_back(m);
@@ -154,7 +154,7 @@ bool hitPart(const PartRef& p, const dvec3& ro, const dvec3& rd, double& t, dvec
         if (ok) { t = best; lp = o + d * best; } return ok; }
     bool lat = p.ph->lateral || p.def->type == PT::Rover || p.def->type == PT::Satellite || (p.def->rad == 1);
     if (lat) {
-        const Mesh* m = MeshLib::get().find(p.def->id); dvec3 lo, hi; double S = p.D / p.def->d[2]; if (m) { lo = dvec3(m->box.lo) * S; hi = dvec3(m->box.hi) * S; double dz = m->baseLen > 0 ? p.L - m->baseLen * S : 0; if (m->axX) hi.x += dz; else if (m->centered) { lo.z -= dz / 2; hi.z += dz / 2; } else hi.z += dz; } else { lo = {0, -p.D / 2, -p.L / 2}; hi = {maxv(p.ph->depth, .01), p.D / 2, p.L / 2}; }
+        const PartDef& dm = p.def->malla ? *p.def->malla : *p.def; const Mesh* m = MeshLib::get().find(dm.id); dvec3 lo, hi; double S = p.D / dm.d[2]; if (m) { lo = dvec3(m->box.lo) * S; hi = dvec3(m->box.hi) * S; double dz = m->baseLen > 0 ? p.L - m->baseLen * S : 0; if (m->axX) hi.x += dz; else if (m->centered) { lo.z -= dz / 2; hi.z += dz / 2; } else hi.z += dz; } else { lo = {0, -p.D / 2, -p.L / 2}; hi = {maxv(p.ph->depth, .01), p.D / 2, p.L / 2}; }
         double e = minv(p.D, p.L) * .02; lo = lo - dvec3(e); hi = hi + dvec3(e); double t0 = -1e30, t1 = 1e30; for (int k = 0; k < 3; k++) { double a = (&o.x)[k], b = (&d.x)[k], l = (&lo.x)[k], h = (&hi.x)[k]; if (std::fabs(b) < 1e-12) { if (a < l || a > h) return false; continue; } double u = (l - a) / b, v = (h - a) / b; if (u > v) std::swap(u, v); t0 = maxv(t0, u); t1 = minv(t1, v); } if (t0 > t1 || t1 < 0) return false; keep(t0 > 0 ? t0 : t1);
     } else {
         const int N = p.def->type == PT::Nose || p.def->type == PT::Fairing || p.def->type == PT::Capsule || p.def->type == PT::Tank || p.def->type == PT::Bottle ? 10 : 1; auto R = [&](double z) { return N == 1 ? mixd(p.ph->rb, p.ph->rt, z / maxv(p.L, 1e-9)) : radiusAt(*p.def, *p.ph, z); };

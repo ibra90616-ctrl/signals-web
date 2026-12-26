@@ -10,7 +10,8 @@ class Menu : public Scene {
 public:
     void enter() override {
         okSite_ = site_.load("complejo"); const Place* p = A.place("complejo"); double la = p ? p->lat : 28.6 * DEG, lo = p ? p->lon : -80.6 * DEG; Terrain::get().load(EARTH); fr_ = siteFrame(EARTH, la, lo, p ? p->yaw : 0, site_.r1, site_.r2); time0_ = timeForSun(EARTH, la, lo, A.world.t, 5 * DEG, true);
-        for (auto& c : A.crafts()) if (c.stock && c.len > 40 && c.len < 95 && c.width < c.len * .4) { craft_ = c.craft; if (c.len > 50) break; } Audio::get().stopWorld(); Audio::get().music(Audio::Track::Menu); Fx::get().reset(); Renderer::get().resetHistory();
+        { std::vector<const CraftFile*> v; for (auto& c : A.crafts()) if (c.stock && c.len > 48 && c.len < 95 && c.width < c.len * .3) v.push_back(&c); if (!v.empty()) craft_ = v[A.test ? 0 : (size_t)(std::fmod(nowSeconds() * 1e3, 1e9)) % v.size()]->craft; }   // cada vez espera otro en la plataforma
+        Audio::get().stopWorld(); Audio::get().music(Audio::Track::Menu); Fx::get().reset(); Renderer::get().resetHistory();
     }
     void update(double dt) override { t_ += dt; }
     void frame(FrameDesc& f) override {

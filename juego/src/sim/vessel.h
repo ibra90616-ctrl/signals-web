@@ -64,7 +64,7 @@ struct Flight {                                              // instrumentos
 
 class Vessel {
 public:
-    u32 id = 0; std::string name; BodyId body = EARTH; dvec3 r, v; dquat q; dvec3 w;       // w en ejes del vehiculo
+    u32 id = 0; std::string name; FlightPlan plan; BodyId body = EARTH; dvec3 r, v; dquat q; dvec3 w;       // w en ejes del vehiculo
     std::vector<VPart> parts; Controls ctl; Flight fl; int stage = 0, stages = 0; bool debris = false; u32 been = 0; /* astros que piso, un bit por BodyId: al acoplarse las naves comparten el recuerdo */
     double mass = 0; dvec3 com; dmat3 I, Iinv; double radius = 1, len = 1, t0 = -1;          // t0: hora del despegue
     bool coast = false, held = false, release = false, rail = false, rest = false, onRails = false; dvec3 pinP, railD; dquat pinQ; double railL = 0, railS = 0, railV = 0; // sujeto a la plataforma (pinP, pinQ: origen y ejes en el marco fijo) o a una guia de largo railL

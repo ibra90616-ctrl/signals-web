@@ -108,11 +108,17 @@ void FlightScene::quickSave() { keepPlan(); if (S.on) A.extra.set("historia", S.
 void FlightScene::quickLoad() { if (A.loadWorld(S.on ? S.slot + "-rapida" : "rapida")) { if (S.on) S.sync(); afterLoad(); ap = Autopilot(); park_.clear(); known_.clear(); nodesIn(A, ap, nav); A.toast(T("Partida cargada", "Game loaded"), "folder-open", th::ok); } else A.toast(T("No hay ninguna partida rápida", "There is no quick save"), "triangle-alert", th::warn); }
 // Cada nave tiene su piloto: los de las que no se estan mirando siguen trabajando.
 bool FlightScene::boosterCan(const Vessel& v) const { bool leg = false, mot = false, cmd = false; for (auto& p : v.parts) { if (p.dead) continue; if (p.is(PT::Leg) || p.is(PT::CatchPin)) leg = true; if (p.is(PT::Engine) && p.stage <= maxv(1, v.stage)) mot = true; if (p.is(PT::Command)) cmd = true; } return leg && mot && cmd; }
+// Con que arranca el panel del piloto: la orbita para la que fue pensada la nave, si la trae; si no, una baja.
+void FlightScene::pilotInit(const Vessel& v) {
+    if (apInit) return; apInit = true; const Body& B = body(v.body); apP = ApParams(); apP.alt = B.atmTop > 0 ? (v.body == EARTH ? 220e3 : B.atmTop + 60e3) : 30e3; if (v.body != EARTH || v.plan.alt <= 0 || v.fl.alt > 20e3) return;
+    apP.alt = v.plan.alt; if (v.plan.inc >= 0) apP.inc = v.plan.inc; apP.reserve = v.plan.reserve; backTo = v.plan.reserve > 0 ? 1 : 0;
+}
 void FlightScene::others(double dt) {
     for (auto it = park_.begin(); it != park_.end();) {
         Vessel* o = W.find(it->first); if (!o || it->first == W.focus) { it = park_.erase(it); continue; } Autopilot& k = it->second; if (k.mode == AP::Off) { ++it; continue; } k.update(W, *o, dt); if (!k.done && !k.failed) { ++it; continue; }
+        if (k.failed && k.mode == AP::Off && vuelveSola(*o) && !otra_.count(o->id)) { otra_.insert(o->id); const dvec3 d = k.dondeCae(W, *o); if (length2(d) > .5) { ApParams q; q.site = d; q.hasSite = true; k.start(AP::Return, q, W, *o); say(o->name + T(": no le alcanza para volver a la base; baja derecho donde está", ": not enough to fly back to base; it lands right below"), "undo-2", th::warn); ++it; continue; } }   // no llega a la base: que por lo menos se pose
         say(o->name + ": " + k.msg[gLang ? 1 : 0], k.failed ? "triangle-alert" : "circle-check", k.failed ? th::warn : th::ok); k.stop(*o); if (k.nodes.empty()) it = park_.erase(it); else ++it; }
-    bool up = ap.mode == AP::Ascent && ap.p.reserve > 0; if (!up && known_.empty()) return; for (auto& o : W.vessels) { if (!o || known_.count(o->id)) continue; known_.insert(o->id); if (!up || o->id == W.focus || o->debris || !o->controllable() || !boosterCan(*o)) continue;
+    const bool sube = ap.mode == AP::Ascent; for (auto& o : W.vessels) { if (!o || known_.count(o->id)) continue; known_.insert(o->id); if (o->id == W.focus || o->debris || !o->controllable() || !boosterCan(*o) || !(sube ? ap.p.reserve > 0 : vuelveSola(*o))) continue;   // con el piloto de subida manda lo elegido en su panel; a mano, la que puede volver vuelve
         sendHome(*o); }
 }
 void FlightScene::sendHome(Vessel& o) {
@@ -152,7 +158,7 @@ void FlightScene::lift() {   // el momento del despegue
 }
 void FlightScene::stageKey() {
     Vessel* v = V(); if (!v) return;
-    if (ph == Ph::Pad) { if (v->stages < 1) { warn(T("Este cohete no tiene nada que encender", "This rocket has nothing to ignite"), 1); return; } if (st.pilot && v->held && !apWait_) { if (!apInit) { apInit = true; apP = ApParams(); apP.alt = 220e3; } apWait_ = true; apQ_ = apP; } bool small = !v->held; if (!A.set.countdown) { if (v->held) { ph = Ph::Count; cnt = 3; } else lift(); return; } ph = Ph::Count; cnt = cnt0 = v->ws.V > 0 ? 5 : small ? 3 : 10; pumpN = 0; cntI = 99; W.warp = 1; if (!small) say(T("Cuenta regresiva en marcha", "Countdown started"), "clock", th::blue); return; }
+    if (ph == Ph::Pad) { if (v->stages < 1) { warn(T("Este cohete no tiene nada que encender", "This rocket has nothing to ignite"), 1); return; } if (st.pilot && v->held && !apWait_) { pilotInit(*v); apWait_ = true; apQ_ = apP; } bool small = !v->held; if (!A.set.countdown) { if (v->held) { ph = Ph::Count; cnt = 3; } else lift(); return; } ph = Ph::Count; cnt = cnt0 = v->ws.V > 0 ? 5 : small ? 3 : 10; pumpN = 0; cntI = 99; W.warp = 1; if (!small) say(T("Cuenta regresiva en marcha", "Countdown started"), "clock", th::blue); return; }
     if (ph == Ph::Count) { cnt = minv(cnt, lit || !v->held ? .02 : 3.02); return; }
     if (phT < .6) return; if (!v->controllable()) { warn(T("Nadie escucha la orden: falta cabina, computadora o batería", "No one is listening: missing cockpit, computer or battery"), 1); return; } if (v->stage >= v->stages) { warn(T("No quedan etapas", "No stages left"), 1); return; } W.stage(*v); Audio::get().play(Snd::StageClick, .8f);
 }

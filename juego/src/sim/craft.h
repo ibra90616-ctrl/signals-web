@@ -31,8 +31,9 @@ bool separates(const PartDef& d);                                // corta la uni
 bool sideAxial(const PartDef& d);                                // pieza rad 2 que al costado se monta paralela al eje
 std::vector<Node> partNodes(const CraftPart& p);
 
+struct FlightPlan { double alt = 0, inc = -1, reserve = 0; };   // para que orbita se penso la nave (alt 0: ninguna; inc < 0: la mas facil) y que parte del propelente guarda la primera etapa para volver
 struct Craft {
-    std::string name = "Sin nombre", note, author; std::vector<CraftPart> parts; int nextUid = 1, nextSym = 1;
+    std::string name = "Sin nombre", note, author; FlightPlan plan; std::vector<CraftPart> parts; int nextUid = 1, nextSym = 1;
     int add(const std::string& id, int parent, const Attach& at, double D = 0, double L = 0, double D2 = 0);   // devuelve el indice; -1 si no existe la pieza
     int stack(const std::string& id, int parent, bool below, double D = 0, double L = 0, double D2 = 0);       // atajo: apila arriba o abajo de otra
     std::vector<int> ring(const std::string& id, int parent, int n, double z, double az0, double D = 0, double L = 0); // atajo: n copias alrededor

@@ -695,6 +695,1508 @@
   }
  },
  {
+  "id": "real_a4",
+  "name": ["A-4 (1946)","A-4 (1946)"],
+  "desc": ["El abuelo de todos. Nació como arma en la guerra; después, con instrumentos en la punta donde iba el explosivo, fue el primero en tocar el espacio y en fotografiar la Tierra desde arriba. Alcohol, oxígeno y timones de grafito metidos en la llama.","The grandfather of them all. It was born as a weapon of war; later, with instruments in the nose instead of explosives, it was the first to touch space and to photograph the Earth from above. Alcohol, oxygen and graphite vanes in the flame."],
+  "cat": "historia",
+  "lugar": "desierto",
+  "trabajos": [],
+  "medido": {
+   "masa": 12419.6518,
+   "largo": 14.5,
+   "piezas": 11,
+   "costo": 3601471,
+   "dv": 2849,
+   "alto": 189494,
+   "vel": 1725,
+   "mach": 5.4,
+   "g": 12,
+   "aire": 524,
+   "lejos": 851
+  }
+ },
+ {
+  "id": "real_redstone",
+  "name": ["Mercury Redstone (1961)","Mercury Redstone (1961)"],
+  "desc": ["Quince minutos de vuelo: sube derecho, seis minutos sin peso y al agua con paracaídas. Cuando se apaga el motor, soltá la torre y después la cápsula.","A fifteen-minute flight: straight up, six minutes weightless and into the water under a parachute. When the engine stops, drop the tower and then the capsule."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "etapas": [150,160,170]
+  },
+  "medido": {
+   "masa": 30166.2362,
+   "largo": 24.4,
+   "piezas": 17,
+   "costo": 35419690,
+   "dv": 3604,
+   "alto": 308532,
+   "vel": 2168,
+   "mach": 7.39,
+   "g": 16,
+   "aire": 1174,
+   "lejos": 11597,
+   "toque": 6.4
+  }
+ },
+ {
+  "id": "real_sputnik",
+  "name": ["Sputnik (1957)","Sputnik (1957)"],
+  "desc": ["Una esfera de 58 centímetros con cuatro antenas y una radio que hacía bip. El cohete que la subió era un misil: un cuerpo central y cuatro bloques cónicos, veinte cámaras prendidas a la vez.","A 58-centimeter sphere with four antennas and a radio that went beep. The rocket that lifted it was a missile: a core and four conical blocks, twenty chambers lit at once."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 215000,
+   "inc": 1.1362093430483085
+  },
+  "medido": {
+   "masa": 268088.7186,
+   "largo": 29.88,
+   "piezas": 51,
+   "costo": 15234955,
+   "dv": 10471,
+   "orbita": 207,
+   "inc": 65.2,
+   "sobra": 2933,
+   "dvOrbita": 0,
+   "subida": 322,
+   "g": 6.8,
+   "q": 32
+  }
+ },
+ {
+  "id": "real_vostok",
+  "name": ["Vostok (1961)","Vostok (1961)"],
+  "desc": ["La primera persona en el espacio dio una vuelta y volvió en una bola de metal que caía sola, sin gobierno. En la de verdad el piloto saltaba a siete mil metros y bajaba con su propio paracaídas.","The first person in space went around once and came back in a metal ball that fell on its own, unguided. In the real one the pilot bailed out at seven thousand meters and came down on a personal parachute."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 1.1344640137963142,
+   "luego": "bajar"
+  },
+  "medido": {
+   "masa": 284974.2732,
+   "largo": 37.49,
+   "piezas": 71,
+   "costo": 52570977,
+   "dv": 10531,
+   "orbita": 200,
+   "inc": 65,
+   "sobra": 2407,
+   "dvOrbita": 1241,
+   "subida": 587,
+   "g": 4,
+   "q": 32
+  }
+ },
+ {
+  "id": "real_soyuz",
+  "name": ["Soyuz (1967)","Soyuz (1967)"],
+  "desc": ["La familia que más veces voló. Tres módulos: el de arriba para vivir, la campana que baja y el de abajo con motor y paneles. Las cuatro patas se abren como una flor cuando se sueltan.","The family that has flown the most. Three modules: the top one to live in, the bell that comes home and the bottom one with engine and panels. The four side blocks open like a flower when they let go."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 220000,
+   "inc": 0.9012880257298718,
+   "luego": "bajar"
+  },
+  "medido": {
+   "masa": 307292.4496,
+   "largo": 49.7,
+   "piezas": 65,
+   "costo": 116953883,
+   "dv": 10276,
+   "orbita": 218,
+   "inc": 51.6,
+   "sobra": 1944,
+   "dvOrbita": 420,
+   "subida": 565,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "real_atlas",
+  "name": ["Mercury Atlas (1962)","Mercury Atlas (1962)"],
+  "desc": ["Chapa de acero más fina que una moneda: vacío y sin presión se arruga solo. Prende los tres motores juntos, a los dos minutos suelta los dos de afuera y sigue con el del medio.","Steel skin thinner than a coin: empty and unpressurized it crumples under its own weight. It lights all three engines at once, drops the outer two after two minutes and keeps going on the middle one."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5672320068981571,
+   "luego": "bajar"
+  },
+  "medido": {
+   "masa": 117549.2724,
+   "largo": 29.59,
+   "piezas": 26,
+   "costo": 69530032,
+   "dv": 9251,
+   "orbita": 200,
+   "inc": 32.5,
+   "sobra": 143,
+   "dvOrbita": 82,
+   "subida": 342,
+   "g": 6.2,
+   "q": 44
+  }
+ },
+ {
+  "id": "real_gemini",
+  "name": ["Gemini Titán II (1965)","Gemini Titan II (1965)"],
+  "desc": ["Dos asientos y propelentes que se encienden solos al tocarse: nada de chispa ni de oxígeno helado, pero son veneno. Con esta nave se aprendió a encontrarse en órbita.","Two seats and propellants that ignite on contact: no spark, no freezing oxygen, but pure poison. This is the ship that taught everyone how to meet up in orbit."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5044001538263612,
+   "luego": "bajar"
+  },
+  "medido": {
+   "masa": 149540.0313,
+   "largo": 33.45,
+   "piezas": 34,
+   "costo": 46849841,
+   "dv": 9414,
+   "orbita": 186,
+   "inc": 28.9,
+   "sobra": 400,
+   "dvOrbita": 349,
+   "subida": 338,
+   "g": 7.1,
+   "q": 36
+  }
+ },
+ {
+  "id": "real_saturno1b",
+  "name": ["Saturno IB (1968)","Saturn IB (1968)"],
+  "desc": ["Ocho tanques flacos alrededor de uno gordo, porque ya tenían las máquinas para hacer caños de ese ancho. Ocho motores abajo e hidrógeno arriba.","Eight skinny tanks around a fat one, because they already had the machines to build pipes that wide. Eight engines below and hydrogen on top."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5515240436302081,
+   "luego": "bajar"
+  },
+  "medido": {
+   "masa": 584187.6449,
+   "largo": 66.15,
+   "piezas": 51,
+   "costo": 162083021,
+   "dv": 10276,
+   "orbita": 199,
+   "inc": 31.6,
+   "sobra": 2040,
+   "dvOrbita": 475,
+   "subida": 616,
+   "g": 4.1,
+   "q": 23
+  }
+ },
+ {
+  "id": "real_saturno5",
+  "name": ["Saturno V (1969)","Saturn V (1969)"],
+  "desc": ["Ciento diez metros para llevar tres personas a la Luna. El módulo lunar viaja escondido en el cono: en camino, la cápsula se suelta, da la vuelta, se acopla y lo saca. Dos ya van sentados en él.","A hundred and ten meters to take three people to the Moon. The lunar module rides hidden in the cone: on the way, the capsule lets go, turns around, docks and pulls it out. Two of them are already sitting inside."],
+  "cat": "historia",
+  "lugar": "gigantes",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 190000,
+   "inc": 0.5672320068981571
+  },
+  "medido": {
+   "masa": 2936581.3048,
+   "largo": 111.15,
+   "piezas": 64,
+   "costo": 417519298,
+   "dv": 15746,
+   "orbita": 189,
+   "inc": 32.5,
+   "sobra": 106028,
+   "dvOrbita": 6368,
+   "subida": 635,
+   "g": 4.2,
+   "q": 28
+  }
+ },
+ {
+  "id": "real_kosmos",
+  "name": ["Kosmos 3M (1967)","Kosmos 3M (1967)"],
+  "desc": ["El caballito de batalla: más de cuatrocientos vuelos con satélites chicos. Dos etapas de ácido y combustible que se encienden solos apenas se tocan.","The workhorse: more than four hundred flights with small satellites. Two stages of acid and fuel that light the moment they touch."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 600000,
+   "inc": 1.1519173063162575
+  },
+  "medido": {
+   "masa": 109130.8715,
+   "largo": 34.19,
+   "piezas": 27,
+   "costo": 227816282,
+   "dv": 9817,
+   "orbita": 597,
+   "inc": 66,
+   "sobra": 386,
+   "dvOrbita": 351,
+   "subida": 3266,
+   "g": 4,
+   "q": 32
+  }
+ },
+ {
+  "id": "real_proton",
+  "name": ["Protón (1968)","Proton (1968)"],
+  "desc": ["Un tanque gordo y seis flacos alrededor que no son boosters: nunca se sueltan. Se hizo así para que cada pieza entrara en un vagón de tren. Subió estaciones espaciales enteras.","One fat tank and six skinny ones around it that are not boosters: they never let go. It was made that way so every piece would fit on a train car. It lifted whole space stations."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.9005898940290741
+  },
+  "medido": {
+   "masa": 691853.2532,
+   "largo": 59.05,
+   "piezas": 43,
+   "costo": 265332058,
+   "dv": 9508,
+   "orbita": 199,
+   "inc": 51.6,
+   "sobra": 339,
+   "dvOrbita": 34,
+   "subida": 577,
+   "g": 3.7,
+   "q": 30
+  }
+ },
+ {
+  "id": "real_n1",
+  "name": ["N1 (1969)","N1 (1969)"],
+  "desc": ["El gigante soviético para ir a la Luna: treinta motores en la base. Lo lanzaron cuatro veces y ninguna llegó arriba. El quinto intento es tuyo.","The Soviet Moon giant: thirty engines at the base. It was launched four times and never made it. The fifth try is yours."],
+  "cat": "historia",
+  "lugar": "gigantes",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 220000,
+   "inc": 0.9040805525330626
+  },
+  "medido": {
+   "masa": 2813466.3136,
+   "largo": 105.5,
+   "piezas": 112,
+   "costo": 670387933,
+   "dv": 16105,
+   "orbita": 219,
+   "inc": 51.8,
+   "sobra": 59220,
+   "dvOrbita": 6425,
+   "subida": 731,
+   "g": 4,
+   "q": 32
+  }
+ },
+ {
+  "id": "real_zenit",
+  "name": ["Zenit (1985)","Zenit (1985)"],
+  "desc": ["Un motor de cuatro cámaras abajo y casi nadie en la rampa: se para, se carga y despega solo en una hora y media.","One four-chamber engine at the bottom and almost nobody on the pad: it stands up, fuels up and launches itself in an hour and a half."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.9005898940290741
+  },
+  "medido": {
+   "masa": 450459.3778,
+   "largo": 57.26,
+   "piezas": 21,
+   "costo": 430508145,
+   "dv": 9307,
+   "orbita": 200,
+   "inc": 51.6,
+   "sobra": 134,
+   "dvOrbita": 7,
+   "subida": 424,
+   "g": 4,
+   "q": 32
+  }
+ },
+ {
+  "id": "real_energia",
+  "name": ["Energía (1987)","Energia (1987)"],
+  "desc": ["El más fuerte de su época: hidrógeno en el medio, cuatro boosters de queroseno y la carga colgada de un costado. Voló dos veces y nunca más.","The strongest of its day: hydrogen in the middle, four kerosene boosters and the payload hanging off its side. It flew twice and never again."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.9005898940290741
+  },
+  "medido": {
+   "masa": 2303921.4468,
+   "largo": 62.66,
+   "piezas": 61,
+   "costo": 306512076,
+   "dv": 10141,
+   "orbita": 193,
+   "inc": 51.8,
+   "sobra": 30826,
+   "dvOrbita": 319,
+   "subida": 396,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "real_europeo88",
+  "name": ["Cuatro Vientos","Four Winds"],
+  "desc": ["De la clase del lanzador europeo de 1988: cuatro boosters hechos con los mismos tanques y motores que el cuerpo del medio. Durante años, la mitad de los satélites de televisión subió en uno así.","In the class of Europe's 1988 launcher: four boosters made from the same tanks and engines as the core. For years, half of all TV satellites rode up on one like it."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 483122.3574,
+   "largo": 57.47,
+   "piezas": 68,
+   "costo": 121839500,
+   "dv": 12165,
+   "orbita": 200,
+   "inc": 28.7,
+   "sobra": 6042,
+   "dvOrbita": 2894,
+   "subida": 737,
+   "g": 4.2,
+   "q": 25
+  }
+ },
+ {
+  "id": "real_europeo96",
+  "name": ["Dos Columnas","Two Columns"],
+  "desc": ["De la clase del lanzador europeo pesado de 1996: dos columnas de combustible sólido dan casi todo el empuje y un solo motor de hidrógeno sigue nueve minutos más.","In the class of Europe's heavy 1996 launcher: two solid-fuel columns give nearly all the thrust and a single hydrogen engine carries on for nine more minutes."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 772700.0222,
+   "largo": 51.53,
+   "piezas": 32,
+   "costo": 771203171,
+   "dv": 12166,
+   "orbita": 200,
+   "inc": 28.7,
+   "sobra": 11980,
+   "dvOrbita": 2815,
+   "subida": 737,
+   "g": 3.8,
+   "q": 35
+  }
+ },
+ {
+  "id": "real_nueve",
+  "name": ["Nueve Hermanos","Nine Brothers"],
+  "desc": ["De la clase del cohete mediano estadounidense de 1990: un cuerpo fino con nueve boosters. Seis se encienden en el suelo y tres ya en el aire. En uno así salieron los primeros rovers a Marte.","In the class of the American medium rocket of 1990: a slim body with nine boosters. Six light on the ground and three in the air. The first Mars rovers left on one like it."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 190000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 230133.2338,
+   "largo": 38.36,
+   "piezas": 90,
+   "costo": 261238782,
+   "dv": 12641,
+   "orbita": 190,
+   "inc": 28.7,
+   "sobra": 1242,
+   "dvOrbita": 3563,
+   "subida": 780,
+   "g": 5.7,
+   "q": 44
+  }
+ },
+ {
+  "id": "real_h2a",
+  "name": ["H-IIA (2001)","H-IIA (2001)"],
+  "desc": ["Japonés, todo de hidrógeno y oxígeno, con dos boosters sólidos que lo ayudan a arrancar. De los más puntuales del mundo.","Japanese, all hydrogen and oxygen, with two solid boosters to get it moving. One of the most punctual rockets in the world."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5305800926062761
+  },
+  "medido": {
+   "masa": 291604.1545,
+   "largo": 52.55,
+   "piezas": 32,
+   "costo": 436151775,
+   "dv": 11932,
+   "orbita": 200,
+   "inc": 30.4,
+   "sobra": 5436,
+   "dvOrbita": 2317,
+   "subida": 766,
+   "g": 2.9,
+   "q": 39
+  }
+ },
+ {
+  "id": "real_lm2f",
+  "name": ["Larga Marcha 2F (2003)","Long March 2F (2003)"],
+  "desc": ["El que lleva gente desde China. Propelentes que esperan meses en el tanque sin congelar nada, y una torre de escape arriba de la cofia por si algo sale mal.","The one that carries crews from China. Propellants that wait in the tank for months without freezing anything, and an escape tower on top of the fairing in case something goes wrong."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.7330382858376184,
+   "luego": "bajar"
+  },
+  "medido": {
+   "masa": 479308.2414,
+   "largo": 62.05,
+   "piezas": 83,
+   "costo": 151952140,
+   "dv": 9612,
+   "orbita": 200,
+   "inc": 42,
+   "sobra": 247,
+   "dvOrbita": 96,
+   "subida": 1080,
+   "g": 5.4,
+   "q": 25
+  }
+ },
+ {
+  "id": "real_lm5",
+  "name": ["Larga Marcha 5 (2016)","Long March 5 (2016)"],
+  "desc": ["Gordo y con cuatro boosters de queroseno. Subió los módulos de una estación y trajo piedras de la Luna, incluso del lado que no se ve.","Wide, with four kerosene boosters. It lifted the modules of a station and helped bring rocks from the Moon, even from the side we never see."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.7243116395776468
+  },
+  "medido": {
+   "masa": 858737.3296,
+   "largo": 55.75,
+   "piezas": 65,
+   "costo": 319573784,
+   "dv": 13386,
+   "orbita": 200,
+   "inc": 41.5,
+   "sobra": 18855,
+   "dvOrbita": 3743,
+   "subida": 577,
+   "g": 4.7,
+   "q": 28
+  }
+ },
+ {
+  "id": "real_lvm3",
+  "name": ["LVM3 (2017)","LVM3 (2017)"],
+  "desc": ["El más pesado de la India. Despega solo con los dos boosters: los motores del medio se encienden casi dos minutos después, ya en el aire.","India's heaviest. It lifts off on the two boosters alone: the core engines light almost two minutes later, already in flight."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 638070.5653,
+   "largo": 44,
+   "piezas": 36,
+   "costo": 195888520,
+   "dv": 12035,
+   "orbita": 200,
+   "inc": 28.7,
+   "sobra": 7851,
+   "dvOrbita": 2556,
+   "subida": 794,
+   "g": 3.3,
+   "q": 31
+  }
+ },
+ {
+  "id": "real_sls",
+  "name": ["SLS (2022)","SLS (2022)"],
+  "desc": ["El que volvió a mandar una nave para gente alrededor de la Luna. Cuatro motores de hidrógeno en el medio y los dos boosters sólidos más grandes que volaron.","The one that sent a crew ship around the Moon again. Four hydrogen engines in the core and the two biggest solid boosters ever flown."],
+  "cat": "historia",
+  "lugar": "gigantes",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 2603311.2137,
+   "largo": 98.85,
+   "piezas": 54,
+   "costo": 404020688,
+   "dv": 14553,
+   "orbita": 197,
+   "inc": 28.7,
+   "sobra": 69333,
+   "dvOrbita": 4328,
+   "subida": 470,
+   "g": 4,
+   "q": 29
+  }
+ },
+ {
+  "id": "real_juno",
+  "name": ["Juno I (1958)","Juno I (1958)"],
+  "desc": ["El primer satélite de Estados Unidos. Un Redstone estirado y, en la punta, un tacho giratorio con quince cohetitos en tres tandas. Se apaga abajo, sube solo hasta lo más alto y recién ahí prende lo demás.","America's first satellite. A stretched Redstone and, at the tip, a spinning tub with fifteen little rockets in three rounds. It shuts down, coasts to the very top, and only there lights the rest."],
+  "cat": "historia",
+  "lugar": "mediano",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 360000,
+   "inc": 0.5794493116621174
+  },
+  "medido": {
+   "masa": 28647.3936,
+   "largo": 19.7,
+   "piezas": 48,
+   "costo": 42486493,
+   "dv": 10118,
+   "orbita": 359,
+   "inc": 33.6,
+   "sobra": 0,
+   "dvOrbita": 0,
+   "subida": 429,
+   "g": 40.5,
+   "q": 29
+  }
+ },
+ {
+  "id": "real_vanguard",
+  "name": ["Vanguard (1958)","Vanguard (1958)"],
+  "desc": ["Flaco y sin aletas, para subir una pelotita de kilo y medio. Aquel satélite sigue dando vueltas: es lo más viejo que hay en órbita.","Slim and finless, all to lift a one-and-a-half-kilo ball. That satellite is still going around: it is the oldest thing in orbit."],
+  "cat": "historia",
+  "lugar": "mediano",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 650000,
+   "inc": 0.598647933434055
+  },
+  "medido": {
+   "masa": 10036.4067,
+   "largo": 22.47,
+   "piezas": 31,
+   "costo": 19503851,
+   "dv": 10840,
+   "orbita": 650,
+   "inc": 34.7,
+   "sobra": 0,
+   "dvOrbita": 0,
+   "subida": 770,
+   "g": 17.8,
+   "q": 29
+  }
+ },
+ {
+  "id": "real_scout",
+  "name": ["Scout (1960)","Scout (1960)"],
+  "desc": ["Cuatro etapas de combustible sólido, una arriba de la otra. Sin tanques, sin bombas, sin carga de último momento: más de cien vuelos en treinta y cuatro años.","Four solid stages, one on top of the other. No tanks, no pumps, no last-minute fuelling: more than a hundred flights in thirty-four years."],
+  "cat": "historia",
+  "lugar": "mediano",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 500000,
+   "inc": 0.6632251157578453
+  },
+  "medido": {
+   "masa": 20790.1979,
+   "largo": 24.06,
+   "piezas": 27,
+   "costo": 10427182,
+   "dv": 10068,
+   "orbita": 499,
+   "inc": 38.7,
+   "sobra": 0,
+   "dvOrbita": 0,
+   "subida": 625,
+   "g": 13.7,
+   "q": 90
+  }
+ },
+ {
+  "id": "real_lambda",
+  "name": ["Lambda 4S (1970)","Lambda 4S (1970)"],
+  "desc": ["El primer satélite de Japón. Dos boosters cortitos que duran siete segundos, tres etapas y un motor redondo que se prende en el punto más alto. Falló cuatro veces antes de lograrlo.","Japan's first satellite. Two short boosters that last seven seconds, three stages, and a round motor that lights at the highest point. It failed four times before it made it."],
+  "cat": "historia",
+  "lugar": "mediano",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 350000,
+   "inc": 0.5410520681182421
+  },
+  "medido": {
+   "masa": 7653.5687,
+   "largo": 17.26,
+   "piezas": 41,
+   "costo": 663412,
+   "dv": 11859,
+   "orbita": 350,
+   "inc": 31.1,
+   "sobra": 0,
+   "dvOrbita": 0,
+   "subida": 362,
+   "g": 30.9,
+   "q": 190
+  }
+ },
+ {
+  "id": "real_ss520",
+  "name": ["SS-520 (2018)","SS-520 (2018)"],
+  "desc": ["El cohete más chico que puso algo en órbita: nueve metros y medio, menos que un colectivo, para una caja de cuatro kilos.","The smallest rocket ever to put something in orbit: nine and a half metres, shorter than a bus, for a four-kilo box."],
+  "cat": "historia",
+  "lugar": "mediano",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 190000,
+   "inc": 0.5410520681182421
+  },
+  "medido": {
+   "masa": 2439.7355,
+   "largo": 9.48,
+   "piezas": 21,
+   "costo": 366952,
+   "dv": 10766,
+   "orbita": 190,
+   "inc": 31.5,
+   "sobra": 0,
+   "dvOrbita": 0,
+   "subida": 247,
+   "g": 43.2,
+   "q": 252
+  }
+ },
+ {
+  "id": "real_diamant",
+  "name": ["Diamant A (1965)","Diamant A (1965)"],
+  "desc": ["Con él Francia fue el tercer país en poner un satélite con cohete propio. La primera etapa no tiene bombas: la empuja la presión de los tanques.","With it France became the third country to launch a satellite on its own rocket. The first stage has no pumps: tank pressure does the pushing."],
+  "cat": "historia",
+  "lugar": "mediano",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 530000,
+   "inc": 0.598647933434055
+  },
+  "medido": {
+   "masa": 18365.2686,
+   "largo": 19.65,
+   "piezas": 27,
+   "costo": 24875799,
+   "dv": 10531,
+   "orbita": 529,
+   "inc": 34.7,
+   "sobra": 0,
+   "dvOrbita": 0,
+   "subida": 543,
+   "g": 21.7,
+   "q": 32
+  }
+ },
+ {
+  "id": "real_lm1",
+  "name": ["Larga Marcha 1 (1970)","Long March 1 (1970)"],
+  "desc": ["La bola de facetas que lleva en la punta transmitía una canción por radio. Dos etapas de propelente líquido que se prende solo al tocarse, y arriba un motor sólido que gira como un trompo.","The faceted ball in its nose broadcast a song by radio. Two stages of liquids that ignite on contact, and on top a solid motor that spins like a top."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 440000,
+   "inc": 0.7155849933176751
+  },
+  "medido": {
+   "masa": 81897.8171,
+   "largo": 29.33,
+   "piezas": 40,
+   "costo": 149676358,
+   "dv": 11639,
+   "orbita": 440,
+   "inc": 41.7,
+   "sobra": 0,
+   "dvOrbita": 0,
+   "subida": 671,
+   "g": 20.9,
+   "q": 31
+  }
+ },
+ {
+  "id": "real_titan3c",
+  "name": ["Titan IIIC (1965)","Titan IIIC (1965)"],
+  "desc": ["Dos tubos de doscientas veintiséis toneladas que se prenden y no hay forma de apagar. El cohete del medio espera callado y arranca en el aire, casi dos minutos después.","Two tubes of two hundred and twenty-six tonnes each that light and cannot be put out. The rocket in the middle waits quietly and starts in the air, almost two minutes later."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 625788.1396,
+   "largo": 46.26,
+   "piezas": 43,
+   "costo": 94118486,
+   "dv": 9743,
+   "orbita": 200,
+   "inc": 28.7,
+   "sobra": 1618,
+   "dvOrbita": 379,
+   "subida": 932,
+   "g": 3.5,
+   "q": 36
+  }
+ },
+ {
+  "id": "real_pslv",
+  "name": ["PSLV (1993)","PSLV (1993)"],
+  "desc": ["India mezcla: abajo sólido, después líquido, después sólido otra vez y arriba dos motorcitos finos. Con uno de estos llegó a la Luna.","India mixes it up: solid at the bottom, then liquid, then solid again, and two fine little engines on top. One of these reached the Moon."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 600000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 314287.3913,
+   "largo": 45.99,
+   "piezas": 76,
+   "costo": 98591440,
+   "dv": 10731,
+   "orbita": 600,
+   "inc": 28.7,
+   "sobra": 909,
+   "dvOrbita": 916,
+   "subida": 3423,
+   "g": 4.3,
+   "q": 62
+  }
+ },
+ {
+  "id": "real_lucero",
+  "name": ["Lucero (clase 2012)","Evening Star (2012 class)"],
+  "desc": ["De la clase de los lanzadores chicos europeos: tres etapas sólidas que se gastan en cinco minutos y un motorcito líquido que acomoda la órbita con paciencia.","From the class of small European launchers: three solid stages gone in five minutes and a tiny liquid engine that patiently trims the orbit."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 700000,
+   "inc": 1.5707963267948966
+  },
+  "medido": {
+   "masa": 136036.2353,
+   "largo": 31.07,
+   "piezas": 23,
+   "costo": 98848905,
+   "dv": 9869,
+   "orbita": 700,
+   "inc": 90.1,
+   "sobra": 27,
+   "dvOrbita": 24,
+   "subida": 3764,
+   "g": 4.6,
+   "q": 62
+  }
+ },
+ {
+  "id": "real_nova",
+  "name": ["Nova C-8 (idea de 1960)","Nova C-8 (1960 idea)"],
+  "desc": ["El plan para ir derecho a la Luna, bajar y volver sin acoplar nada: ocho de los motores más grandes abajo y ocho de hidrógeno arriba. Se quedó en papel porque encontrarse en órbita salía más barato. Acá vuela.","The plan to go straight to the Moon, land and return without docking anything: eight of the biggest engines at the bottom and eight hydrogen ones above. It stayed on paper because meeting in orbit was cheaper. Here it flies."],
+  "cat": "historia",
+  "lugar": "gigantes",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 190000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 4519425.8784,
+   "largo": 114.5,
+   "piezas": 54,
+   "costo": 630054362,
+   "dv": 12402,
+   "orbita": 190,
+   "inc": 28.7,
+   "sobra": 98578,
+   "dvOrbita": 3087,
+   "subida": 540,
+   "g": 4.7,
+   "q": 29
+  }
+ },
+ {
+  "id": "real_wac",
+  "name": ["WAC Corporal (1945)","WAC Corporal (1945)"],
+  "desc": ["El primer cohete de Estados Unidos que pasó los setenta kilómetros. Un empujón de un segundo con un cohete de barco y después un minuto de ácido y anilina. Soltá el de abajo apenas se apague.","The first American rocket past seventy kilometres. A one-second kick from a naval rocket and then a minute of acid and aniline. Drop the bottom one as soon as it burns out."],
+  "cat": "historia",
+  "lugar": "desierto",
+  "trabajos": [],
+  "vuelo": {
+   "etapas": [1]
+  },
+  "medido": {
+   "masa": 623.7062,
+   "largo": 7.12,
+   "piezas": 18,
+   "costo": 893706,
+   "dv": 2565,
+   "alto": 86871,
+   "vel": 1131,
+   "mach": 3.76,
+   "g": 30,
+   "aire": 938,
+   "lejos": 33287,
+   "toque": 5.9
+  }
+ },
+ {
+  "id": "real_canopus",
+  "name": ["Canopus II (1969)","Canopus II (1969)"],
+  "desc": ["Argentina, diciembre de 1969: arriba iba Juan, un mono caí de un kilo y medio. Subió ochenta y dos kilómetros, bajó en paracaídas y vivió para contarlo. Soltá el motor cuando esté por llegar arriba.","Argentina, December 1969: riding on top was Juan, a capuchin monkey weighing a kilo and a half. He climbed eighty-two kilometres, came down under a parachute and lived to tell the tale. Drop the motor near the top."],
+  "cat": "historia",
+  "lugar": "desierto",
+  "trabajos": [],
+  "vuelo": {
+   "etapas": [120]
+  },
+  "medido": {
+   "masa": 272.7545,
+   "largo": 4.5,
+   "piezas": 13,
+   "costo": 13907,
+   "dv": 2184,
+   "alto": 87388,
+   "vel": 1449,
+   "mach": 4.92,
+   "g": 14,
+   "aire": 1444,
+   "lejos": 11537,
+   "toque": 3.5
+  }
+ },
+ {
+  "id": "real_rigel",
+  "name": ["Rigel (1973)","Rigel (1973)"],
+  "desc": ["Un Canopus abajo y un Orión flaquito arriba. Pasó los trescientos kilómetros. Esperá unos segundos entre una etapa y otra: con tanto aire, la de arriba se cocina.","A Canopus below and a skinny Orion above. It went past three hundred kilometres. Wait a few seconds between stages: in thick air the upper one cooks."],
+  "cat": "historia",
+  "lugar": "desierto",
+  "trabajos": [],
+  "vuelo": {
+   "etapas": [17,22,200]
+  },
+  "medido": {
+   "masa": 378.0631,
+   "largo": 6.71,
+   "piezas": 20,
+   "costo": 23262,
+   "dv": 3412,
+   "alto": 325124,
+   "vel": 2408,
+   "mach": 8.02,
+   "g": 27,
+   "aire": 1500,
+   "lejos": 128119,
+   "toque": 0
+  }
+ },
+ {
+  "id": "real_vsb30",
+  "name": ["VSB-30 (2004)","VSB-30 (2004)"],
+  "desc": ["Brasil lo fabrica y Europa lo compra: cuatrocientos kilos de experimentos y seis minutos sin peso, sin pagar un viaje a la estación.","Brazil builds it and Europe buys it: four hundred kilos of experiments and six minutes of weightlessness without paying for a trip to the station."],
+  "cat": "historia",
+  "lugar": "desierto",
+  "trabajos": [],
+  "vuelo": {
+   "etapas": [12,14,90]
+  },
+  "medido": {
+   "masa": 2548.6192,
+   "largo": 12.58,
+   "piezas": 22,
+   "costo": 532871,
+   "dv": 2729,
+   "alto": 266394,
+   "vel": 2063,
+   "mach": 6.7,
+   "g": 14,
+   "aire": 1397,
+   "lejos": 7802,
+   "toque": 5
+  }
+ },
+ {
+  "id": "real_littlejoe",
+  "name": ["Little Joe (1959)","Little Joe (1959)"],
+  "desc": ["Un tubo con ocho cohetes adentro para probar la torre de escape sin gastar un lanzador caro. En uno viajó Sam, un mono rhesus, y volvió bien. Soltá la torre y después la cápsula.","A tube with eight rockets inside, to test the escape tower without wasting an expensive launcher. Sam, a rhesus monkey, rode one and came back fine. Drop the tower and then the capsule."],
+  "cat": "historia",
+  "lugar": "desierto",
+  "trabajos": [],
+  "vuelo": {
+   "etapas": [60,110,120]
+  },
+  "medido": {
+   "masa": 12352.5749,
+   "largo": 14.37,
+   "piezas": 20,
+   "costo": 31158546,
+   "dv": 1781,
+   "alto": 78659,
+   "vel": 1128,
+   "mach": 3.83,
+   "g": 16,
+   "aire": 774,
+   "lejos": 27045,
+   "toque": 6.7
+  }
+ },
+ {
+  "id": "real_dcx",
+  "name": ["DC-X (1993)","DC-X (1993)"],
+  "desc": ["Doce metros de cono que subían, se corrían de costado y volvían a posarse de cola: fue el primero. Usá el piloto: quedarse flotando y después aterrizar con motor.","Twelve metres of cone that went up, slid sideways and came back down on its tail: it was the first. Use the autopilot: hover, then land with the engine."],
+  "cat": "historia",
+  "lugar": "desierto",
+  "trabajos": [],
+  "medido": {
+   "masa": 18877.2026,
+   "largo": 12.15,
+   "piezas": 20,
+   "costo": 52746172,
+   "dv": 2673,
+   "alto": 106318,
+   "vel": 1105,
+   "mach": 3.6,
+   "g": 0,
+   "aire": 454,
+   "lejos": 5108
+  }
+ },
+ {
+  "id": "real_once",
+  "name": ["Once Minutos (clase 2015)","Eleven Minutes (2015 class)"],
+  "desc": ["De la clase de los paseos cortos al espacio: seis personas, cien kilómetros, tres minutos de flotar y a casa. Cortá el motor cuando el punto más alto pase los cien y soltá la cápsula: el cohete vuelve solo. Una tecla más y quedan listos los paracaídas.","From the class of short space rides: six people, a hundred kilometres, three minutes of floating and home. Cut the engine when the highest point passes a hundred and release the capsule: the rocket flies itself back. One more key and the parachutes are ready."],
+  "cat": "historia",
+  "lugar": "complejo",
+  "trabajos": [],
+  "medido": {
+   "masa": 40573.1699,
+   "largo": 17.51,
+   "piezas": 30,
+   "costo": 143655376,
+   "dv": 3176,
+   "alto": 162283,
+   "vel": 1511,
+   "mach": 4.97,
+   "g": 9,
+   "aire": 527,
+   "lejos": 2226
+  }
+ },
+ {
+  "id": "real_dragon",
+  "name": ["Sea Dragon (idea de 1962)","Sea Dragon (1962 idea)"],
+  "desc": ["El cohete más grande que alguien se tomó en serio: dieciocho mil toneladas, acero de astillero y un solo motor donde entra una casa de siete pisos. Iba a despegar flotando en el mar; acá sale de la plataforma de gigantes.","The biggest rocket anyone took seriously: eighteen thousand tonnes, shipyard steel and a single engine with room for a seven-storey house. It was to lift off floating in the sea; here it leaves from the giants' pad."],
+  "cat": "historia",
+  "lugar": "gigantes",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 230000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 18072082.8018,
+   "largo": 158.77,
+   "piezas": 21,
+   "costo": 12611056648,
+   "dv": 9596,
+   "orbita": 229,
+   "inc": 28.7,
+   "sobra": 18279,
+   "dvOrbita": 48,
+   "subida": 398,
+   "g": 4,
+   "q": 33
+  }
+ },
+ {
+  "id": "inv_picaflor",
+  "name": ["Picaflor","Hummingbird"],
+  "desc": ["Doce toneladas de fibra de carbono y nueve motorcitos con bombas eléctricas. Lleva un satélite del tamaño de una heladera adonde haga falta.","Twelve tonnes of carbon fibre and nine tiny engines with electric pumps. It takes a fridge-sized satellite wherever it is needed."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 500000,
+   "inc": 1.6999506914424771
+  },
+  "medido": {
+   "masa": 13179.4992,
+   "largo": 17.02,
+   "piezas": 46,
+   "costo": 18112599,
+   "dv": 9784,
+   "orbita": 500,
+   "inc": 97.4,
+   "sobra": 20,
+   "dvOrbita": 123,
+   "subida": 3152,
+   "g": 4,
+   "q": 33
+  }
+ },
+ {
+  "id": "inv_malvon",
+  "name": ["Malvón","Geranium"],
+  "desc": ["Siete tubos de combustible sólido iguales, como flores en una maceta. Seis arrancan juntos y el del medio espera.","Seven identical solid-fuel tubes, like flowers in a pot. Six start together and the one in the middle waits."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 400000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 178601.3116,
+   "largo": 19.27,
+   "piezas": 62,
+   "costo": 50265783,
+   "dv": 10463,
+   "orbita": 403,
+   "inc": 28.7,
+   "sobra": 0,
+   "dvOrbita": 0,
+   "subida": 446,
+   "g": 7.2,
+   "q": 108
+  }
+ },
+ {
+  "id": "inv_nandu",
+  "name": ["Ñandú","Rhea"],
+  "desc": ["Corre como loco y no sabe frenar: cinco escalones de combustible sólido y, recién arriba, un motorcito que se deja manejar.","Runs like mad and cannot brake: solid fuel all the way up and, only at the top, a small engine that takes orders."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 500000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 326109.508,
+   "largo": 41.4,
+   "piezas": 51,
+   "costo": 81088763,
+   "dv": 10043,
+   "orbita": 500,
+   "inc": 28.7,
+   "sobra": 462,
+   "dvOrbita": 343,
+   "subida": 3260,
+   "g": 5.6,
+   "q": 68
+  }
+ },
+ {
+  "id": "inv_mamboreta",
+  "name": ["Mamboretá","Mantis"],
+  "desc": ["Un banco de pruebas con patas. Despega, se queda flotando y se posa: con el piloto automático primero, y después a ver si te sale a mano.","A test rig with legs. It lifts off, hovers and lands: with the autopilot first, and then see if you can do it by hand."],
+  "cat": "inventos",
+  "lugar": "desierto",
+  "trabajos": [],
+  "medido": {
+   "masa": 1391.7098,
+   "largo": 2.46,
+   "piezas": 20,
+   "costo": 4859412,
+   "dv": 2967,
+   "alto": 19151,
+   "vel": 343,
+   "mach": 1.16,
+   "g": 4,
+   "aire": 294,
+   "lejos": 2196
+  }
+ },
+ {
+  "id": "inv_condor27",
+  "name": ["Cóndor 27","Condor 27"],
+  "desc": ["Tres primeras etapas del Cóndor 9 atadas: veintisiete motores a la vez. La del medio va aflojada para que le quede propelente cuando las otras se van.","Three Condor 9 first stages strapped together: twenty-seven engines at once. The middle one is throttled down so it still has propellant when the others leave."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 220000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 1446791.1051,
+   "largo": 76.18,
+   "piezas": 74,
+   "costo": 278424956,
+   "dv": 11256,
+   "orbita": 220,
+   "inc": 28.7,
+   "sobra": 24470,
+   "dvOrbita": 1994,
+   "subida": 518,
+   "g": 4,
+   "q": 31
+  }
+ },
+ {
+  "id": "inv_ceibo",
+  "name": ["Ceibo","Coral Tree"],
+  "desc": ["Siete motores de metano, siete metros de ancho y cuatro patas. La primera etapa vuelve y se posa mientras la segunda sigue viaje.","Seven methane engines, seven metres wide and four legs. The first stage flies home and lands while the second carries on."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 250000,
+   "inc": 0.5009094953223726,
+   "reserva": 0.17
+  },
+  "medido": {
+   "masa": 1252012.6898,
+   "largo": 70.22,
+   "piezas": 44,
+   "costo": 489791410,
+   "dv": 11554,
+   "orbita": 248,
+   "inc": 28.7,
+   "sobra": 9449,
+   "dvOrbita": 839,
+   "subida": 3060,
+   "g": 4,
+   "q": 27
+  }
+ },
+ {
+  "id": "inv_tresmarias",
+  "name": ["Tres Marías","Orion's Belt"],
+  "desc": ["Tres tanques naranjas de hidrógeno sin pintar, porque la pintura pesa. Al despegar se prende fuego por afuera y es normal.","Three orange hydrogen tanks left unpainted, because paint weighs. At lift-off it catches fire on the outside, and that is normal."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 220000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 703945.07,
+   "largo": 63.95,
+   "piezas": 45,
+   "costo": 755703971,
+   "dv": 10737,
+   "orbita": 219,
+   "inc": 28.7,
+   "sobra": 6383,
+   "dvOrbita": 1057,
+   "subida": 1152,
+   "g": 4.1,
+   "q": 21
+  }
+ },
+ {
+  "id": "inv_paloborracho",
+  "name": ["Palo Borracho","Bottle Tree"],
+  "desc": ["Un solo tubo sólido de seiscientas toneladas abajo, una etapa de hidrógeno más gorda arriba y tres personas en la punta. Se maneja como quien lleva una escoba parada en la palma.","A single six-hundred-tonne solid tube below, a fatter hydrogen stage above and three people at the tip. It flies like a broom balanced on your palm."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 877069.7598,
+   "largo": 93.86,
+   "piezas": 40,
+   "costo": 167340919,
+   "dv": 11034,
+   "orbita": 200,
+   "inc": 28.7,
+   "sobra": 5843,
+   "dvOrbita": 1280,
+   "subida": 647,
+   "g": 4.1,
+   "q": 42
+  }
+ },
+ {
+  "id": "inv_deuntiron",
+  "name": ["De un Tirón","In One Go"],
+  "desc": ["Una sola etapa hasta la órbita, sin tirar nada. Siete motores sin campana que se acomodan solos a la altura. Llega con lo justo.","A single stage all the way to orbit, dropping nothing. Seven bell-less engines that adapt themselves to altitude. It gets there with nothing to spare."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 190000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 506915.9681,
+   "largo": 43.43,
+   "piezas": 28,
+   "costo": 352840984,
+   "dv": 9503,
+   "orbita": 183,
+   "inc": 28.7,
+   "sobra": 291,
+   "dvOrbita": 3,
+   "subida": 286,
+   "g": 7.8,
+   "q": 29
+  }
+ },
+ {
+  "id": "inv_cincoesquinas",
+  "name": ["Cinco Esquinas","Five Corners"],
+  "desc": ["Cinco cohetes iguales de queroseno, uno en el medio y uno en cada esquina. La fábrica hace una sola cosa y la hace bien.","Five identical kerosene rockets, one in the middle and one on each corner. The factory makes only one thing and makes it well."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 767798.5247,
+   "largo": 48.33,
+   "piezas": 63,
+   "costo": 295622292,
+   "dv": 9516,
+   "orbita": 200,
+   "inc": 28.7,
+   "sobra": 892,
+   "dvOrbita": 0,
+   "subida": 731,
+   "g": 4,
+   "q": 21
+  }
+ },
+ {
+  "id": "inv_yacare",
+  "name": ["Yacaré","Caiman"],
+  "desc": ["Propelentes que se prenden al tocarse, tres etapas y ninguna chispa. Es viejo, es feo, huele mal y nunca falla.","Propellants that ignite on contact, three stages and not one spark. It is old, ugly, smelly and it never fails."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 667869.2816,
+   "largo": 60.22,
+   "piezas": 36,
+   "costo": 201794843,
+   "dv": 9837,
+   "orbita": 200,
+   "inc": 28.7,
+   "sobra": 2014,
+   "dvOrbita": 316,
+   "subida": 654,
+   "g": 3.7,
+   "q": 29
+  }
+ },
+ {
+  "id": "inv_huemul",
+  "name": ["Huemul","Andean Deer"],
+  "desc": ["Para llevar gente sin apuro: un núcleo con dos ayudantes, una etapa de hidrógeno suave y torre de escape por las dudas.","For carrying people without rush: a core with two helpers, a gentle hydrogen stage and an escape tower just in case."],
+  "cat": "inventos",
+  "lugar": "complejo",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 640185.8463,
+   "largo": 60.03,
+   "piezas": 61,
+   "costo": 193048044,
+   "dv": 11104,
+   "orbita": 200,
+   "inc": 28.7,
+   "sobra": 9487,
+   "dvOrbita": 1967,
+   "subida": 736,
+   "g": 5.2,
+   "q": 29
+  }
+ },
+ {
+  "id": "inv_lobizon",
+  "name": ["Lobizón","Werewolf"],
+  "desc": ["El séptimo hijo: siete cohetes atados, sesenta y tres motores y tres mil quinientas toneladas. Si alguno se apaga, ni se nota.","The seventh son: seven rockets strapped together, sixty-three engines and three and a half thousand tonnes. If one goes out, nobody notices."],
+  "cat": "inventos",
+  "lugar": "gigantes",
+  "trabajos": [],
+  "vuelo": {
+   "ap": "ascenso",
+   "alt": 200000,
+   "inc": 0.5009094953223726
+  },
+  "medido": {
+   "masa": 3493602.41,
+   "largo": 103.78,
+   "piezas": 149,
+   "costo": 544357860,
+   "dv": 10296,
+   "orbita": 199,
+   "inc": 28.7,
+   "sobra": 30681,
+   "dvOrbita": 828,
+   "subida": 630,
+   "g": 4.1,
+   "q": 31
+  }
+ },
+ {
+  "id": "inv_saturnito",
+  "name": ["Saturnito","Little Saturn"],
+  "desc": ["El cohete de la Luna a escala uno en cien, de cartón y con un solo motor. Pesa como un paquete de yerba y sube cuatro cuadras.","The Moon rocket at one to a hundred, made of cardboard with a single motor. It weighs about as much as a bag of sugar and climbs four blocks."],
+  "cat": "inventos",
+  "lugar": "club",
+  "trabajos": [],
+  "medido": {
+   "masa": 0.6821,
+   "largo": 1.14,
+   "piezas": 16,
+   "costo": 105,
+   "dv": 210,
+   "alto": 511,
+   "vel": 155,
+   "mach": 0.46,
+   "g": 16,
+   "aire": 149,
+   "lejos": 562,
+   "toque": 4.7
+  }
+ },
+ {
+  "id": "inv_sifones",
+  "name": ["Siete Sifones","Seven Siphons"],
+  "desc": ["Siete botellas en fila india, todas con agua y aire. Más alto que vos, y salpica hasta la casa del vecino.","Seven bottles in single file, all with water and air. Taller than you are, and it splashes all the way to the neighbour's house."],
+  "cat": "inventos",
+  "lugar": "patio",
+  "trabajos": [],
+  "medido": {
+   "masa": 4.9827,
+   "largo": 2.86,
+   "piezas": 21,
+   "costo": 35,
+   "alto": 119,
+   "vel": 86,
+   "mach": 0.25,
+   "g": 36,
+   "aire": 33,
+   "lejos": 101,
+   "toque": 5.7
+  }
+ },
+ {
+  "id": "inv_bichito",
+  "name": ["Bichito de Luz","Glowworm"],
+  "desc": ["Ya está en órbita. Sus motores empujan con lo que pesa una hoja de papel, pero no paran en meses. Abrí los paneles, apuntá y tené paciencia: al final va más rápido que todos.","It is already in orbit. Its engines push with the weight of a sheet of paper, but they do not stop for months. Open the panels, point it and be patient: in the end it goes faster than anyone."],
+  "cat": "inventos",
+  "lugar": "orbita",
+  "trabajos": [],
+  "medido": {
+   "masa": 3968.5749,
+   "largo": 3.3,
+   "piezas": 24,
+   "costo": 161206956,
+   "dv": 18027
+  }
+ },
+ {
+  "id": "inv_yaguarete",
+  "name": ["Yaguareté","Jaguar"],
+  "desc": ["Armada en órbita: cuatro personas, un reactor y tres motores nucleares que calientan hidrógeno. Le alcanza para ir a Marte, frenar y volver. Tiene una boca adelante para acoplarle lo que quieras bajar.","Assembled in orbit: four people, a reactor and three nuclear engines that heat hydrogen. It has enough to go to Mars, brake and come back. There is a port up front to dock whatever you want to take down."],
+  "cat": "inventos",
+  "lugar": "orbita",
+  "trabajos": [],
+  "medido": {
+   "masa": 155186.8585,
+   "largo": 62.65,
+   "piezas": 33,
+   "costo": 1717021518,
+   "dv": 8530
+  }
+ },
+ {
   "id": "gigante_entero",
   "name": ["Quebracho","Axebreaker"],
   "desc": ["No se tira nada. El propulsor de treinta y tres motores pega la vuelta solo y la torre lo ataja en el aire; la nave reparte cuarenta toneladas de satélites, entra de panza sobre las losetas y se para justo antes de tocar el suelo. Al subir elegí que la primera etapa vuelva a la base; en órbita, \"etapa\" abre la bodega y suelta la carga. Para volver, marcá un lugar en el mapa y pedí el aterrizaje automático: espera solo la vuelta que pasa cerca.","Nothing gets thrown away. The thirty-three-engine booster turns around on its own and the tower catches it in mid-air; the ship hands out forty tonnes of satellites, comes in belly first on its tiles and stands up right before touching the ground. For the climb, choose to bring the first stage back to base; in orbit, \"stage\" opens the bay and releases the cargo. To come home, pick a spot on the map and ask for the automatic landing: it waits by itself for the orbit that passes close by."],

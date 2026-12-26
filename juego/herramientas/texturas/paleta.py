@@ -54,9 +54,9 @@ tobera_cobre canales c98a63 .4 1 1 1
 tobera_negra canales 55565a .4 1.2 1 .8
 hollin liso 141312 1 1.8 0 .6
 grafito liso 2a2a2c 1 1.3 .1 .5
-espuma_naranja espuma c8763a 1.5 1 0 1
-espuma_blanca espuma eceae2 1.5 1 0 .8
-espuma_rosa espuma d79a90 1 1 0 .6
+espuma_naranja espuma c8763a 1.5 1 0 1 espuma
+espuma_blanca espuma eceae2 1.5 1 0 .8 espuma
+espuma_rosa espuma d79a90 1 1 0 .6 espuma
 corcho corcho ffffff .5 1.1 0 1
 mli_oro mli e2a83a .35 1 1 1
 mli_plata mli e6e8ec .35 .9 1 1

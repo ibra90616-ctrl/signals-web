@@ -155,6 +155,7 @@ inline Craft nEstacionNucleo() {
 }
 inline Craft nGigante() { Craft c = cSuperpesado(100000); pinta(c, {"liso", 0xc9ccd0, 0x17181c, 0xe2571e, .45f}); for (auto& p : c.parts) { const std::string& id = p.def->id; int i = (int)(&p - c.parts.data()); if (id == "tanque_inox") pinta(c, {i}, {p.L > 40 ? "facetas" : "letras_patio", 0xc9ccd0, 0x17181c, 0xe2571e, .55f}); if (id == "nariz_acero") pinta(c, {i}, {"base_oscura", 0xd4d7da, 0x2a2c31, 0xe2571e, .4f}); if (id == "contenedor") pinta(c, {i}, {"franja", 0xc9ccd0, 0xe2571e, 0x17181c, .45f}); if (id == "contrapeso") pinta(c, {i}, {"diana", 0xe2571e, 0xf4f2ec, 0x17181c, .3f}); if (p.def->type == PT::Tank && p.L > 40) c.parts[(size_t)i].paint.soot = .35f; } return c; }
 
+inline std::vector<Ficha> inventados();   // los de fantasia con numeros posibles: inventados.h
 inline std::vector<Ficha> reales();   // copias de cohetes de verdad e inventados grandes: estan en reales.h
 inline const std::vector<Ficha>& flota() {
     static const std::vector<Ficha> F = [] { std::vector<Ficha> v = {
@@ -187,7 +188,7 @@ inline const std::vector<Ficha>& flota() {
         {"tanquero", "Aguatero", "Water Boy", "gigantes", "complejo", "No lleva carga: lleva propelente. Más de veinte toneladas para llenarle el tanque a otro.", "It carries no cargo, just propellant: over twenty tonnes to top up someone else's tank.", nTanquero, {"surtidor"}, {{}, 250e3, 28.7 * DEG, 0, "acoplar"}},
         {"estacion_nucleo", "Rancho", "Homestead", "gigantes", "complejo", "Un hábitat con cinco bocas, esclusa, alas solares y chorros. El primer cuarto de la casa nueva.", "A habitat with five ports, an airlock, solar wings and thrusters. The first room of the new house.", nEstacionNucleo, {"propia"}, {{}, 300e3, 28.7 * DEG, 0, "soltar"}},
         {"gigante", "Ombú", "Ombu", "gigantes", "gigantes", "Treinta y tres motores, cinco mil toneladas y cien toneladas de carga. No es un árbol, pero parece.", "Thirty-three engines, five thousand tonnes and a hundred tonnes of cargo. It isn't a tree, but it looks like one.", nGigante, {"cienton"}, {{}, 200e3, 26.1 * DEG}},
-    }; for (auto& r : reales()) v.push_back(r); return v; }();
+    }; for (auto& r : reales()) v.push_back(r); for (auto& r : inventados()) v.push_back(r); return v; }();
     return F;
 }
 inline const Ficha* ficha(const std::string& id) { for (auto& f : flota()) if (id == f.id) return &f; return nullptr; }

@@ -61,6 +61,7 @@ Mision mision(const Ficha& f, bool entera = true) {
 // Lo que se muestra en el catalogo: datos medidos volando.
 void medirNave(const Ficha& f, const Craft& c, Json& m) {
     (void)c; if (f.r.alt > 0) { Mision v = mision(f, false); if (v.orbita) { m.set("orbita", std::round(v.pe / 1000)); m.set("inc", std::round(v.inc * 10) / 10); m.set("sobra", std::round(v.prop)); m.set("dvOrbita", std::round(v.dv)); m.set("subida", std::round(v.t)); m.set("g", std::round(v.g * 10) / 10); m.set("q", std::round(v.q / 1000)); } return; }
+    if (!strcmp(f.lugar, "orbita")) return;   /* ya esta arriba: alcanza con lo que dice la cuenta */
     Medida v = vuelo(f, .15); m.set("alto", std::round(v.alto)); m.set("vel", std::round(v.vel)); m.set("mach", std::round(v.mach * 100) / 100); m.set("g", std::round(v.g)); m.set("aire", std::round(v.t)); m.set("lejos", std::round(v.lejos)); if (v.roturas == 0) m.set("toque", std::round(v.toque * 10) / 10); }
 
 void revisar(const char* cat, double estab) {
@@ -87,7 +88,7 @@ static void volar(const char* id) {
 // Copias de cohetes reales: tienen que llegar a su orbita sin romperse. g: tope de aceleracion (los de verdad tampoco eran suaves).
 static void copia(const char* id, double g = 6, double q = 45, double arriba = 20) {
     listo({EARTH}); const Ficha& f = *ficha(id); Craft c = nave(f); CraftStats st = craftStats(c); for (auto& n : st.notes) if (n.level > 1) { INFO("%s: %s", id, n.es.c_str()); SI(false); } Mision m = mision(f); INFO("%s: %.1f t, %.1f m, %d piezas; %.0f x %.0f km a %.1f grados en %.0f s, %.2f t en orbita con %.2f t de propelente y %.0f m/s; q %.0f kPa, %.1f g; %s", id, st.mass / 1000, st.len, st.parts, m.pe / 1000, m.ap / 1000, m.inc, m.t, m.masa / 1000, m.prop / 1000, m.dv, m.q / 1000, m.g, m.msg.c_str());
-    SI(m.orbita); SI(m.fin); SI(m.pe > f.r.alt - 15e3); SI(m.ap < f.r.alt + arriba * 1e3); if (std::isfinite(f.r.inc)) CERCA(m.inc, f.r.inc / DEG, .5); SI(m.g < g); SI(m.q < q * 1e3);
+    SI(m.orbita); SI(m.fin); SI(m.pe > f.r.alt - 15e3); SI(m.ap < f.r.alt + arriba * 1e3); if (std::isfinite(f.r.inc)) CERCA(m.inc, f.r.inc / DEG, arriba > 100 ? 1. : .5); /* la última etapa sólida no se puede cortar ni corregir */ SI(m.g < g); SI(m.q < q * 1e3);
 }
 PRUEBA(real_sputnik) { copia("real_sputnik", 8, 45, 80); }
 PRUEBA(real_vostok) { copia("real_vostok"); }
@@ -96,6 +97,85 @@ PRUEBA(real_atlas) { copia("real_atlas", 9); }
 PRUEBA(real_gemini) { copia("real_gemini", 8); }
 PRUEBA(real_saturno1b) { copia("real_saturno1b"); }
 PRUEBA(real_saturno5) { copia("real_saturno5"); }
+PRUEBA(real_kosmos) { copia("real_kosmos"); }
+PRUEBA(real_proton) { copia("real_proton"); }
+PRUEBA(real_n1) { copia("real_n1"); }
+PRUEBA(real_zenit) { copia("real_zenit"); }
+PRUEBA(real_energia) { copia("real_energia"); }
+PRUEBA(real_europeo88) { copia("real_europeo88"); }
+PRUEBA(real_europeo96) { copia("real_europeo96"); }
+PRUEBA(real_nueve) { copia("real_nueve"); }
+PRUEBA(real_h2a) { copia("real_h2a"); }
+PRUEBA(real_lm1) { copia("real_lm1", 24, 45, 40000); }
+PRUEBA(real_lm2f) { copia("real_lm2f"); }
+PRUEBA(real_lm5) { copia("real_lm5"); }
+PRUEBA(real_lvm3) { copia("real_lvm3"); }
+PRUEBA(real_sls) { copia("real_sls"); }
+PRUEBA(real_titan3c) { copia("real_titan3c"); }
+PRUEBA(real_pslv) { copia("real_pslv", 6, 80); }
+PRUEBA(real_lucero) { copia("real_lucero", 6, 80); }
+PRUEBA(real_nova) { copia("real_nova"); }
+PRUEBA(real_dragon) { copia("real_dragon"); }
+// Los chicos con ultimas etapas solidas: no se pueden apagar, asi que la orbita sale estirada; de verdad tambien.
+PRUEBA(real_juno) { copia("real_juno", 48, 45, 1500); }
+PRUEBA(real_vanguard) { copia("real_vanguard", 24, 45, 9000); }
+PRUEBA(real_scout) { copia("real_scout", 18, 120, 3500); }
+PRUEBA(real_lambda) { copia("real_lambda", 40, 240, 9000); }
+PRUEBA(real_ss520) { copia("real_ss520", 55, 300, 7000); }
+PRUEBA(real_diamant) { copia("real_diamant", 28, 45, 6500); }
+// Inventados.
+PRUEBA(inv_picaflor) { copia("inv_picaflor"); }
+PRUEBA(inv_malvon) { copia("inv_malvon", 9, 130, 1500); }
+PRUEBA(inv_nandu) { copia("inv_nandu", 7, 85, 60); }
+PRUEBA(inv_condor27) { copia("inv_condor27"); }
+PRUEBA(inv_ceibo) { copia("inv_ceibo"); }
+PRUEBA(inv_tresmarias) { copia("inv_tresmarias"); }
+PRUEBA(inv_paloborracho) { copia("inv_paloborracho"); }
+PRUEBA(inv_deuntiron) { copia("inv_deuntiron", 9); }
+PRUEBA(inv_cincoesquinas) { copia("inv_cincoesquinas"); }
+PRUEBA(inv_yacare) { copia("inv_yacare"); }
+PRUEBA(inv_huemul) { copia("inv_huemul"); }
+PRUEBA(inv_lobizon) { copia("inv_lobizon"); }
+
+// Derecho para arriba, sin piloto, soltando cada etapa a la hora de la receta: la altura tiene que ser la que alcanzaron los de verdad.
+static void recto(const char* id, double lo, double hi, double toque = 12) {
+    listo({EARTH}); const Ficha& f = *ficha(id); Craft c = nave(f); CraftStats st = craftStats(c); for (auto& n : st.notes) if (n.level > 1) { INFO("%s: %s", id, n.es.c_str()); SI(false); } const Medida m = vuelo(f, .15); INFO("%s: %.4g kg, %.2f m; sube %.1f km, %.0f m/s (M %.1f), %.1f g, q %.0f kPa; cae a %.1f km y toca a %.1f m/s a los %.0f s; %d roturas", id, st.mass, st.len, m.alto / 1000, m.vel, m.mach, m.g, m.q / 1000, m.lejos / 1000, m.toque, m.t, m.roturas); SI(m.alto > lo * 1000); SI(m.alto < hi * 1000); if (toque > 0) SI(m.toque < toque);
+}
+PRUEBA(real_a4) { recto("real_a4", 170, 206, 0); }   // 20 de junio de 1944: 176 km. Caia entero, no traia paracaidas
+PRUEBA(real_redstone) { recto("real_redstone", 270, 330); }   // el vuelo de verdad salio inclinado: 187 km
+PRUEBA(real_wac) { recto("real_wac", 70, 95); }   // 70-80 km
+PRUEBA(real_canopus) { recto("real_canopus", 80, 100); }   // 82-100 km
+PRUEBA(real_rigel) { recto("real_rigel", 290, 340); }   // 310-320 km
+PRUEBA(real_vsb30) { recto("real_vsb30", 240, 280); }   // 240-270 km
+PRUEBA(real_littlejoe) { recto("real_littlejoe", 60, 95); }
+PRUEBA(inv_saturnito) { recto("inv_saturnito", .35, .7, 8); }
+PRUEBA(inv_sifones) { recto("inv_sifones", .06, .2, 12); }
+
+// Saltan, se quedan flotando y se posan de cola en otro lugar.
+static void salta(const char* id, double alto) {
+    listo({EARTH}); const Ficha& f = *ficha(id); Craft c = nave(f); LaunchSite s; int modo = 0; sitio(f.lugar, s, modo); World w; w.t = hora(); w.wx.wind = .2; Vessel* v = w.launch(c, s, modo); const u32 id_ = v->id; w.focus = id_; const double a0 = v->fl.alt, t0 = w.t; v->ctl.sas = Sas::Direction; v->ctl.dir = normalize(v->r); v->ctl.thr = 1; w.ignition(*v);
+    int malas = 0; double toque = 0; auto da = [&] { w.update(1 / 30.); for (auto& e : w.events) malas += e.type == Ev::Break || e.type == Ev::Crush || e.type == Ev::Explode || e.type == Ev::Burst || e.type == Ev::Melt; w.events.clear(); v = w.find(id_); return v != nullptr; };
+    while (v && w.t - t0 < 60 && v->fl.alt - a0 < alto) { const double m = v->mass, F = v->curThrust / maxv(.05, v->ctl.thr); v->ctl.dir = normalize(v->r); v->ctl.thr = v->fl.vs > 8 && F > 0 ? clampv(m * 9.8 / F, .1, 1.) : 1; if (!da()) break; } SI(v != nullptr); if (!v) return; SI(v->fl.alt - a0 >= alto);
+    Autopilot ap; ap.start(AP::Hover, ApParams(), w, *v); double t1 = w.t, h0 = 0, dh = 0; while (w.t - t1 < 25 && !ap.failed && v) { ap.update(w, *v, 1 / 30.); if (!da()) break; if (w.t - t1 > 15) { if (h0 == 0) h0 = v->fl.alt; dh = maxv(dh, std::fabs(v->fl.alt - h0)); } } SI(v != nullptr && !ap.failed); SI(dh < 1); if (!v) return;
+    const std::string flota_ = ap.msg[0]; ap.stop(*v); ap.start(AP::Land, ApParams(), w, *v); t1 = w.t; while (w.t - t1 < 120 && !ap.done && !ap.failed && v) { ap.update(w, *v, 1 / 30.); const double vs = v->fl.vs; const bool aire = !v->nTouch; if (!da()) break; if (aire && v->nTouch) toque = maxv(toque, -vs); } SI(v != nullptr && ap.done); if (!v) return; const double derecha = dot(v->q * dvec3(0, 0, 1), normalize(v->r));
+    INFO("%s: %.0f kg; %s; %s Toca a %.1f m/s y queda parada (%.3f), %d roturas", id, v->mass, flota_.c_str(), ap.msg[0].c_str(), toque, derecha, malas); SI(derecha > .98); SI(toque < 3); SI(malas == 0);
+}
+PRUEBA(real_dcx) { salta("real_dcx", 60); }
+PRUEBA(inv_mamboreta) { salta("inv_mamboreta", 40); }
+
+// Paseo corto al espacio volado a mano: corta el motor cuando la punta pasa los cien kilometros, suelta la capsula y arma los paracaidas; el cohete vuelve solo.
+PRUEBA(real_once) { // real: 105-107 km; el cohete se posa a los siete minutos y medio, la capsula a los diez y pico
+    listo({EARTH}); const Ficha& f = *ficha("real_once"); Craft c = nave(f); LaunchSite s, z; int modo = 0, mz = 0; sitio(f.lugar, s, modo); sitio("zona", z, mz); World w; w.t = hora(); w.wx.wind = .15; Vessel* v = w.launch(c, s, modo); const u32 id = v->id; w.focus = id; const double t0 = w.t; v->ctl.sas = Sas::Hold; v->ctl.att = v->q; v->ctl.thr = 1; w.ignition(*v); const Body& B = body(EARTH);
+    int malas = 0; double tope = 0, tc = 0, tb = 0, toca = 0; u32 b = 0; int paso = 0; Autopilot ap; bool casa = false;
+    while (w.t - t0 < 1200) { if (paso == 0 && w.t - t0 > 30 && elements(B.mu, v->r, v->v).ra - B.radius > 104e3) { v->ctl.thr = 0; paso = 1; tc = w.t; } if (paso == 1 && w.t - tc > 6) { w.stage(*v); paso = 2; tc = w.t; } if (paso == 2 && w.t - tc > 4) { w.stage(*v); paso = 3; }
+        if (paso >= 2 && !b) for (auto& o : w.vessels) if (o->id != id && puedeVolver(*o)) { b = o->id; SI(vuelveSola(*o)); ApParams q; q.site = geoDir(z.lat, z.lon); q.hasSite = true; ap.start(AP::Return, q, w, *o); INFO("se separan a %.1f km con %.0f kg de propelente en el cohete", o->fl.alt / 1000, [&] { double k = 0; for (auto& x : o->parts) if (x.is(PT::Tank)) k += x.propMass(); return k; }()); }
+        if (b && !ap.done && !ap.failed) if (Vessel* o = w.find(b)) ap.update(w, *o, .05); w.advance(.05); for (auto& e : w.events) if (e.vessel == id || e.vessel == b) malas += e.type == Ev::Break || e.type == Ev::Crush || e.type == Ev::Explode || e.type == Ev::Burst || e.type == Ev::Melt || e.type == Ev::ChuteTorn; w.events.clear(); const double vs = v->fl.vs; const bool aire = !v->nTouch; v = w.find(id); if (!v) break; if (aire && v->nTouch && paso == 3) toca = maxv(toca, -vs); tope = maxv(tope, v->fl.alt); if (ap.done && tb == 0) tb = w.t; if (v->rest && (ap.done || ap.failed)) break; }
+    SI(v != nullptr); if (!v) return; INFO("Once Minutos: %.1f km; el cohete: %s (%.0f s); la capsula toca a %.1f m/s a los %.0f s, %.1f g; %d roturas", tope / 1000, ap.msg[0].c_str(), tb - t0, toca, w.t - t0, v->fl.gmax, malas); casa = ap.done; SI(casa); SI(tope > 100e3); SI(tope < 112e3); SI(toca < 9); SI(malas == 0);
+}
+// Las que ya empiezan en orbita: alcanza con que tengan con que ir a donde dice la nota.
+PRUEBA(inv_espacio) {
+    listo({EARTH}); struct E { const char* id; double dv; }; for (E e : {E{"inv_bichito", 12000}, E{"inv_yaguarete", 7800}}) { Craft c = nave(*ficha(e.id)); CraftStats st = craftStats(c); INFO("%s: %.0f kg, %.1f m, %.0f m/s en %.1f dias de empuje", e.id, st.mass, st.len, st.plan.dv(), st.plan.time() / 86400); SI(st.plan.dv() > e.dv); SI(st.control); }
+}
 
 PRUEBA(flota_condor1) { volar("condor1"); }
 PRUEBA(flota_cubesats) { volar("condor1_cubesats"); }
@@ -112,7 +192,7 @@ PRUEBA(flota_capsula) { volar("capsula_orbita"); }
 PRUEBA(flota_archivos) {
     listo({EARTH}); const char* e = std::getenv("NAVES"); const std::string dir = fs::data("naves/"), cuales = e ? strf(",%s,", e) : ""; Json ant = leerJson(dir + "indice.json"), ind = Json::array(); int mal = 0;
     for (auto& f : flota()) {
-        Craft c = nave(f); Json j = c.save(), rec = Json::object(); j.set("nombre_en", f.en); j.set("nota_en", f.nota_en); const std::string arch = dir + f.id + ".json"; Json viejo; for (auto& k : ant.arr()) if (k["id"].str() == f.id) viejo = k;
+        Craft c = nave(f); Json j = c.save(), rec = Json::object(); j.set("nombre_en", f.en); j.set("nota_en", f.nota_en); j.set("cat", f.cat); const std::string arch = dir + f.id + ".json"; Json viejo; for (auto& k : ant.arr()) if (k["id"].str() == f.id) viejo = k;
         if (!f.r.etapas.empty()) { Json t = Json::array(); for (double x : f.r.etapas) t.push(x); rec.set("etapas", t); } if (f.r.alt > 0) { rec.set("ap", "ascenso"); rec.set("alt", f.r.alt); if (std::isfinite(f.r.inc)) rec.set("inc", f.r.inc); } if (f.r.reserva > 0) rec.set("reserva", f.r.reserva); if (*f.r.luego) rec.set("luego", f.r.luego); if (rec.size()) j.set("vuelo", rec);
         const bool toca = e && (cuales == ",1," || cuales.find(std::string(",") + f.id + ",") != std::string::npos); if (!toca) { Json h = leerJson(arch); bool igual = h["piezas"].dump() == j["piezas"].dump() && h["nombre_en"].str() == f.en; Craft d; std::string er; bool carga = d.load(h, &er); if (!igual || !carga) { mal++; INFO("%s: el archivo no es el que arma el generador %s", f.id, er.c_str()); } if (!viejo.isNull()) ind.push(viejo); continue; }
         CraftStats st = craftStats(c); Json m = Json::object(); m.set("masa", std::round(st.mass * 1e4) / 1e4); m.set("largo", std::round(st.len * 100) / 100); m.set("piezas", st.parts); m.set("costo", std::round(st.cost)); if (st.plan.dv() > 0) m.set("dv", std::round(st.plan.dv())); medirNave(f, c, m);
