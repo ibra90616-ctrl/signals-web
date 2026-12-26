@@ -1,17 +1,31 @@
 // Nubes de la Tierra: la misma forma sirve para el volumen, para las sombras en el suelo y para verlas de lejos. Alturas y distancias en km.
 // uNube = (coseno y seno del giro del mapa del clima, reloj de la evolucion en km, brillo minimo de la noche ya expuesto); uLocal = (direccion del lugar donde manda el tiempo elegido, cuanto se nubla ahi)
-layout(binding = 14) uniform samplerCube tClima; layout(binding = 15) uniform sampler3D tRuido;
+#include "mosaico.glsl"
+layout(binding = 14) uniform samplerCube tClima; layout(binding = 15) uniform sampler3D tRuido; layout(binding = 30) uniform sampler2DArray tNubD; // detalle fino, de fotos de satelite (herramientas/planetas/nubes_detalle.py)
 #define NUB_B uCapa.x
 #define NUB_T (uCapa.x + 8.55)
 #define NUB_K 24.
+#define NUB_LEJOS 200. // desde esta altura (km) solo queda la capa de lejos; entra de a poco desde 70
 vec3 giraN(vec3 d) { return vec3(uNube.x * d.x + uNube.y * d.y, uNube.x * d.y - uNube.y * d.x, d.z); }
 float lodR(float fp, float tile) { return log2(max(fp / tile * float(textureSize(tRuido, 0).x), 1.)); }
 vec4 climaL(vec3 d, float fp) { // de lejos o para lo grueso: sin deshilachar
     vec4 w = textureLod(tClima, giraN(d), max(0., log2(max(fp, 1e-4) * float(textureSize(tClima, 0).x) / 10008.))); float k = 1. - smoothstep(.016, .070, length(d - uLocal.xyz)); if (k > 0.) { float m = textureLod(tRuido, giraN(d) * RB / 131., lodR(fp, 131.)).g; w.rg = mix(w.rg, clamp(uLocal.w * vec2(1. + (m - .48) * 3.2, 1.), 0., 1.), k); } return w;
 }
-vec4 clima(vec3 d, float fp) { // el mapa real tiene una celda cada 10 km: el ruido le deshilacha los bordes
-    if (fp < 6.) { vec4 q = textureLod(tRuido, giraN(d) * RB / 43., lodR(fp, 43.)), q2 = textureLod(tRuido, giraN(d) * RB / 11.7 + .3, lodR(fp, 11.7)); d = normalize(d + ((q.gba - .478) * .0052 + (q2.gba - .478) * .0016) * (1. - smoothstep(2., 6., fp))); } return climaL(d, fp);
+// El mapa real tiene una celda cada 10 km: la forma fina (hileras, celdas, yunques, hebras) sale de fotos de satelite. En cada zona la foto se corta en un umbral: queda tapada la misma fraccion que dice el mapa. g: direccion ya girada.
+float nubD = .5, nubX = 0.; // lo ultimo que leyo nubeFina: 0 lo mas ralo del campo, 1 lo mas tupido; y cuanto paso del umbral
+float nubeFina(vec4 w, vec3 g, float fp) {
+    float M = w.r; nubX = 0.; if (M < .004) return 0.; const float SU[6] = float[6](.22, .22, .26, .24, .36, .40); Celdas k = mosaico(g, 36.); vec3 p = k.w * k.w; p /= p.x + p.y + p.z; float D = 0., su = 0., l = max(0., log2(max(fp, 1e-4) * 2.));
+    for (int j = 0; j < 3; j++) { if (p[j] < .004) continue; vec3 c = k.c[j], h = azarC(k.h[j]); vec4 q = textureLod(tClima, c, 3.); float la = abs(c.z), z = float(k.h[j].x & 255u) / 255.; int t = q.g > .40 ? la < .40 ? z < .7 ? 4 : 3 : z < .62 ? 5 : 2 : q.g > .15 ? la < .60 ? z < .4 ? 2 : z < .7 ? 3 : 0 : z < .5 ? 2 : z < .8 ? 5 : 3 : z < .5 ? 0 : z < .8 ? 1 : 3; vec2 b = q.ba * 2. - 1.;
+        D += p[j] * textureLod(tNubD, vec3(uvCelda(g, c, t == 5 ? .5 * atan(b.y, b.x + 1e-4) + (h.x - .5) * .5 : h.x * 6.2832, h.yz, RB / 512.), float(t)), l).r; su += p[j] * SU[t]; }
+    D = clamp(.5 + (D - .5) / length(p), 0., 1.); nubD = D; float pi = mix(.62, 1., smoothstep(.12, .75, M)), c = clamp(M / pi, 0., 1.), s = mix(su, .5, smoothstep(2., 14., fp)), e = mix(1. + s, -.3 * s, c); nubX = smoothstep(e - s, e + s, D); return nubX * pi; // pi: lo mas tapado que llega a estar; de muy lejos vuelve a ser el promedio
 }
+// Velo de cirros: las hebras de la foto estiradas a lo largo de las bandas del clima. Devuelve su espesor optico.
+float veloL(vec4 w, vec3 g, float fp) {
+    float m = smoothstep(.02, .34, w.g + (textureLod(tRuido, g * RB / 611., 0.).g - .48) * .55); if (m <= 0.) return 0.; Celdas k = mosaico(g, 20.); vec3 p = k.w * k.w; p /= p.x + p.y + p.z; float D = 0., l = max(0., log2(max(fp, 1e-4) * 1.05));
+    for (int j = 0; j < 3; j++) { if (p[j] < .004) continue; vec3 c = k.c[j], h = azarC(k.h[j]); vec2 b = textureLod(tClima, c, 4.).ba * 2. - 1.; D += p[j] * textureLod(tNubD, vec3(uvCelda(g, c, .5 * atan(b.y, b.x + 1e-4) + (h.x - .5) * .35, h.yz, RB / 960.), 5.), l).r; }
+    D = clamp(.5 + (D - .5) / length(p), 0., 1.); return m * pow(clamp((D - .92 + .72 * m) / .95, 0., 1.), 1.5) * 5.5;
+}
+vec4 clima(vec3 d, float fp) { vec4 w = climaL(d, fp); w.r = nubeFina(w, giraN(d), fp); return w; }
 float cubre(float M) { return 1. - exp(-M * 2.7); }
 float techo(vec4 w) { return NUB_B + .90 + 1.5 * w.r + 5.6 * smoothstep(.50, .95, w.r * .6 + w.g * .5); }
 // q: punto ya girado; H: altura; fp: lado del pixel a esa distancia; fino: con los bordes comidos en coliflor

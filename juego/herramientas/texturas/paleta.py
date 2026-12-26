@@ -4,7 +4,7 @@ Columnas: nombre, capa, color, metros por textura, rugosidad x, metal (-1 = de l
 import json, os
 P = """
 librea pintura ffffff 1.2 .8 0 .5 pintura
-librea_inox placas e9edf0 4 .75 1 .7 pintura
+librea_inox placas e9edf0 4 .62 1 .7 pintura
 librea_mate liso ffffff 1 1.3 0 .3 pintura
 pintura_blanca pintura f2f3f2 1.2 .8 0 .5 pintura
 pintura_negra pintura 1a1b1d 1.2 .85 0 .5

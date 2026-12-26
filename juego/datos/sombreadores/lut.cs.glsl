@@ -3,7 +3,7 @@
 #define OZONO_VISTA vec3(1)
 #include "atm.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
-#if MODO == 2
+#if MODO >= 1
 layout(rgba32f, binding = 0) writeonly uniform image2D oImg;
 #else
 layout(rgba16f, binding = 0) writeonly uniform image2D oImg;

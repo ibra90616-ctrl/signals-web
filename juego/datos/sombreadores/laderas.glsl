@@ -1,0 +1,7 @@
+// Surcos y filos de las laderas: lo que el agua talla entre el ultimo dato del relieve y el pixel. Las ondas corren a lo largo de la curva de nivel, asi los surcos bajan por la ladera, y cada tanda sigue la pendiente que dejo la anterior: salen valles con afluentes. Solo cambia la luz y el color, no donde se pisa.
+// p: direccion * radio (km); g: pendiente (tangente, m/m); hu: lado del pixel (km); fina: ondas mas largas que esto (km) ya las trae la malla; mon: cuan montanoso es. Devuelve lo que se suma a la pendiente (xyz) y el tono (w: -1 fondo, 1 filo)
+vec4 surcos(vec3 p, vec3 up, vec3 g, float hu, float fina, float mon) {
+    vec4 o = vec4(0); float l = 4.8, fz = .62; for (int i = 0; i < 8; i++, l *= .5) { float k = 1. - smoothstep(l * .16, l * .40, hu); if (k <= .01) break; float s = length(g); k *= 1. - smoothstep(fina, fina * 2.2, l); if (k > .01 && s > .01) {
+            vec3 d = cross(up, g) / s, x = p / l, c = floor(x), r = x - c, u = r * r * (3. - 2. * r); ivec3 q = ivec3(c); vec4 a = vec4(0);
+            for (int j = 0; j < 8; j++) { ivec3 e = ivec3(j & 1, j >> 1 & 1, j >> 2); uint h = azar3(q + e, 71u + uint(i)); vec3 b = mix(1. - u, u, vec3(e)); float t = dot(r - vec3(e), d) * (4.2 + float(h & 255u) * .011) + float(h >> 22) * .00614; a += b.x * b.y * b.z * vec4(-sin(t) * d, cos(t)); }
+            float n = clamp(max(s, .16 * mon), 0., .8) * k * fz; o += vec4(a.xyz * n, a.w * k * fz); g += a.xyz * n * .8; } fz *= .84; } return o; }

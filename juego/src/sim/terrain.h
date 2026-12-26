@@ -15,13 +15,20 @@ class FlatList { public: static constexpr int MAX = 256; const FlatZone* begin()
 // h: n x n muestras en [-half, half], fila 0 al sur (en la Tierra, negativo = agua). rgb: foto aerea del mismo cuadrado, cn x cn, sRGB (puede faltar).
 struct Inset { std::string name; dvec3 dir; dmat3 enu; int n = 0, cn = 0; double half = 0, fade = 0; std::vector<float> h; std::vector<u8> rgb; };
 
+// Detalle real del suelo de la Tierra (herramientas/planetas/suelo_detalle.py): el relieve de dieciseis paisajes, 102,4 km de lado con un punto cada 100 m, y el mapa que dice cual va en cada lugar.
+// Se reparten por celdas (mosaico.glsl, la misma cuenta en terrain.cpp) y cada lugar los sube o los baja segun lo aspero que es el relieve grueso ahi: el llano queda llano.
+struct Suelo {
+    static constexpr int NC = 16, N = 1024, NIV = 5, CELDAS = 140; static constexpr double LADO = 102400; std::vector<i16> h[NC][NIV]; float esc[NC] = {}, rel[NC] = {}, lejos[NC] = {}, cerca[NC] = {}; // esc: metros por unidad; rel: aspereza del lugar de donde salio; lejos y cerca: rango del color de cada foto
+    int cn = 0; std::vector<u8> mapa; std::atomic<bool> ok{false}; };   // mapa: seis caras de cn x cn, RGB (paisaje, contraste del color, libre)
+
 class Terrain : NoCopy {
 public:
     static Terrain& get();
     bool load(BodyId b);                       // bloqueante (reparte entre hilos); falso si faltan los datos
     bool ready(BodyId b) const { return d_[b].n > 0; }
     // Altitud (m sobre el radio medio) del suelo solido. lambda: longitud de onda minima del detalle.
-    double height(BodyId b, const dvec3& dir, double lambda = 1.0) const;
+    double height(BodyId b, const dvec3& dir, double lambda = 1.0, double* rough = nullptr) const;   // rough: aspereza del relieve grueso (m en unos 10 km), ya sin el agua
+    const Suelo& soil() const { return suelo_; } int demSize(BodyId b) const { return d_[b].n; } void demFace(BodyId b, int f, int y0, int y1, float* out) const;   // filas [y0, y1) del relieve grueso, con un punto de mas en cada borde: (n + 2) por fila
     double water(const dvec3& dir) const;      // Tierra: fraccion de agua 0..1
     Ground ground(BodyId b, const dvec3& dir) const;
     double surfaceAlt(BodyId b, const dvec3& dir) const; // max(suelo, agua)
@@ -39,7 +46,7 @@ public:
     static dvec3 dirOf(int f, double s, double t);
 private:
     struct Data { std::atomic<int> n{0}; int border = 0, m = 0; float lo = 0, step = 1; std::vector<u16> f[6]; FlatList flat; std::vector<Inset> ins; std::vector<u8> col; std::atomic<int> cn{0}; } d_[BODY_COUNT]; std::atomic<int> ver_{0};
-    int wn_ = 0; std::vector<u8> w_; double waterBase(const dvec3& dir) const; void loadInsets(BodyId b);
+    Suelo suelo_; void loadSoil(); double soilH(const dvec3& dir, double rel, double lambda) const; int wn_ = 0; std::vector<u32> wi_; std::vector<u8> w_; void loadWater(); int waterAt(int f, int x, int y) const { const u32 k = wi_[((size_t)f * (wn_ / 32) + (size_t)(y >> 5)) * (wn_ / 32) + (size_t)(x >> 5)]; return k < 256 ? (int)k : w_[(size_t)(k - 256) * 1024 + (size_t)((y & 31) * 32 + (x & 31))]; } double waterBase(const dvec3& dir, double rel = 60) const; void loadInsets(BodyId b); static bool loadWave(Data& D, const std::vector<u8>& buf, int& n);
     double base(const Data& D, int f, double s, double t, double* rel) const;
     double detail(BodyId b, const dvec3& dir, double rel, double h, double lambda) const;
 };

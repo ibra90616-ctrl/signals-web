@@ -9,7 +9,7 @@
 namespace ig {
 
 GLuint gEmptyVao = 0;
-static float gMaxAniso = 1;
+static float gMaxAniso = 1; bool gSoftGL = false;
 
 static void APIENTRY dbg(GLenum src, GLenum type, GLuint id, GLenum sev, GLsizei, const GLchar* msg, const void*) {
     (void)src; (void)id; if (sev == GL_DEBUG_SEVERITY_NOTIFICATION) return;
@@ -20,6 +20,7 @@ static void APIENTRY dbg(GLenum src, GLenum type, GLuint id, GLenum sev, GLsizei
 }
 void initDevice() {
     glCreateVertexArrays(1, &gEmptyVao);
+    { const char* r = (const char*)glGetString(GL_RENDERER); std::string s = r ? r : ""; gSoftGL = s.find("llvmpipe") != std::string::npos || s.find("softpipe") != std::string::npos || s.find("SwiftShader") != std::string::npos; }
     glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &gMaxAniso); if (gMaxAniso < 1) gMaxAniso = 1;
     glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
@@ -101,6 +102,20 @@ bool savePNG(const std::string& path, int w, int h, int c, const u8* px, bool fl
 }
 bool saveJPG(const std::string& path, int w, int h, int c, const u8* px, int q) { std::vector<u8> out; if (!stbi_write_jpg_to_func(wr, &out, w, h, c, px, q)) return false; return fs::writeAtomic(path, out.data(), out.size()); }
 
+// BC7, modo 6: una recta de color por bloque, con extremos de 8 bits y 16 pasos, y transparencia incluida. El doble de grande que BC1 pero sin bloques ni bandas en lo liso (el mar de noche, el cielo).
+static void bc7Block(u8* o, const u8* b) {
+    static const int W[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64}; float m[4] = {}, q[16][4], C[10] = {}; for (int i = 0; i < 16; i++) for (int c = 0; c < 4; c++) m[c] += b[i * 4 + c] / 16.f;
+    for (int i = 0; i < 16; i++) { for (int c = 0; c < 4; c++) q[i][c] = b[i * 4 + c] - m[c]; const float* v = q[i]; int k = 0; for (int c = 0; c < 4; c++) for (int d = c; d < 4; d++) C[k++] += v[c] * v[d]; }
+    float x[4] = {.6f, .7f, .55f, .4f}; for (int it = 0; it < 6; it++) { float y[4] = {C[0] * x[0] + C[1] * x[1] + C[2] * x[2] + C[3] * x[3], C[1] * x[0] + C[4] * x[1] + C[5] * x[2] + C[6] * x[3], C[2] * x[0] + C[5] * x[1] + C[7] * x[2] + C[8] * x[3], C[3] * x[0] + C[6] * x[1] + C[8] * x[2] + C[9] * x[3]}; float l = std::sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2] + y[3] * y[3]); if (l < 1e-6f) break; for (int c = 0; c < 4; c++) x[c] = y[c] / l; }
+    float lo = 1e9f, hi = -1e9f, t[16]; for (int i = 0; i < 16; i++) { t[i] = q[i][0] * x[0] + q[i][1] * x[1] + q[i][2] * x[2] + q[i][3] * x[3]; lo = minv(lo, t[i]); hi = maxv(hi, t[i]); }
+    int E[2][4], P[2] = {}; auto pone = [&](int e, const float* v) { float be = 1e30f; for (int p = 0; p < 2; p++) { int r[4]; float er = 0; for (int c = 0; c < 4; c++) { r[c] = clampv((int)std::lround((v[c] - p) * .5f), 0, 127); float d = (float)(r[c] * 2 + p) - v[c]; er += d * d; } if (er < be) { be = er; P[e] = p; for (int c = 0; c < 4; c++) E[e][c] = r[c]; } } };
+    float A[4], B[4]; for (int c = 0; c < 4; c++) { A[c] = m[c] + x[c] * lo; B[c] = m[c] + x[c] * hi; } int id[16];
+    for (int it = 0; it < 2; it++) {
+        pone(0, A); pone(1, B); float a[4], d[4], dd = 0; for (int c = 0; c < 4; c++) { a[c] = (float)(E[0][c] * 2 + P[0]); d[c] = (float)(E[1][c] * 2 + P[1]) - a[c]; dd += d[c] * d[c]; } for (int i = 0; i < 16; i++) { float s = 0; for (int c = 0; c < 4; c++) s += (b[i * 4 + c] - a[c]) * d[c]; id[i] = dd > 0 ? clampv((int)(s / dd * 15 + .5f), 0, 15) : 0; }
+        if (it || dd <= 0) break; float aa = 0, ab = 0, bb = 0, ax[4] = {}, bx[4] = {}; for (int i = 0; i < 16; i++) { float w = W[id[i]] / 64.f, u = 1 - w; aa += u * u; ab += u * w; bb += w * w; for (int c = 0; c < 4; c++) { ax[c] += u * b[i * 4 + c]; bx[c] += w * b[i * 4 + c]; } } float de = aa * bb - ab * ab; if (de < 1e-4f) break; for (int c = 0; c < 4; c++) { A[c] = clampv((ax[c] * bb - bx[c] * ab) / de, 0.f, 255.f); B[c] = clampv((bx[c] * aa - ax[c] * ab) / de, 0.f, 255.f); } }   // extremos por minimos cuadrados
+    if (id[0] > 7) { for (int c = 0; c < 4; c++) std::swap(E[0][c], E[1][c]); std::swap(P[0], P[1]); for (int& i : id) i = 15 - i; }
+    u64 v[2] = {}; int k = 0; auto mete = [&](u64 a, int n) { v[k >> 6] |= a << (k & 63); if ((k & 63) + n > 64) v[1] |= a >> (64 - (k & 63)); k += n; }; mete(64, 7); for (int c = 0; c < 4; c++) { mete((u64)E[0][c], 7); mete((u64)E[1][c], 7); } mete((u64)P[0], 1); mete((u64)P[1], 1); for (int i = 0; i < 16; i++) mete((u64)id[i], i ? 4 : 3); memcpy(o, v, 16);
+}
 std::vector<u8> compressBC(const u8* px, int w, int h, int mode) {
     int bw = maxv(1, (w + 3) / 4), bh = maxv(1, (h + 3) / 4), bs = mode == 1 ? 8 : 16; std::vector<u8> out((size_t)bw * bh * bs);
     auto rows = [&](int a, int b) {
@@ -108,11 +123,14 @@ std::vector<u8> compressBC(const u8* px, int w, int h, int mode) {
             u8 blk[64]; for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) memcpy(blk + (y * 4 + x) * 4, px + ((size_t)minv(by * 4 + y, h - 1) * w + minv(bx * 4 + x, w - 1)) * 4, 4);
             u8* o = &out[((size_t)by * bw + bx) * bs];
             if (mode == 5) { u8 rg[32]; for (int i = 0; i < 16; i++) { rg[i * 2] = blk[i * 4]; rg[i * 2 + 1] = blk[i * 4 + 1]; } stb_compress_bc5_block(o, rg); }
-            else stb_compress_dxt_block(o, blk, mode == 3, STB_DXT_NORMAL);
+            else if (mode == 7) bc7Block(o, blk); else stb_compress_dxt_block(o, blk, mode == 3, STB_DXT_NORMAL);
         }
     };
     if (bh > 32) Jobs::get().parallelFor(bh, 16, rows); else rows(0, bh);
     return out;
+}
+std::vector<u8> compressBC4(const u8* px, int w, int h) {
+    const int bw = maxv(1, (w + 3) / 4), bh = maxv(1, (h + 3) / 4); std::vector<u8> o((size_t)bw * bh * 8); for (int by = 0; by < bh; by++) for (int bx = 0; bx < bw; bx++) { u8 b[16]; for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) b[y * 4 + x] = px[(size_t)minv(by * 4 + y, h - 1) * w + minv(bx * 4 + x, w - 1)]; stb_compress_bc4_block(&o[((size_t)by * bw + bx) * 8], b); } return o;
 }
 std::vector<u8> downsample2(const u8* s, int w, int h, bool srgb) {
     static float lut[256]; static bool init = false; if (!init) { for (int i = 0; i < 256; i++) lut[i] = srgbToLin(i / 255.f); init = true; }

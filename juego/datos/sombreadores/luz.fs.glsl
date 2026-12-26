@@ -2,11 +2,13 @@
 #include "comun.glsl"
 #include "atm.glsl"
 #include "pbr.glsl"
+#include "agua.glsl"
 #include "nube.glsl"
 #include "ciudad.glsl"
 #include "astros.glsl"
 layout(binding = 8) uniform sampler2D g0; layout(binding = 9) uniform sampler2D g1; layout(binding = 10) uniform sampler2D g2; layout(binding = 11) uniform sampler2D g3; layout(binding = 12) uniform sampler2D gz; layout(binding = 13) uniform sampler2D tAO;
 uniform float uRell; // luz de relleno en el vacio, en brillo de pantalla
+#include "reflejo.glsl"
 in vec2 vUv; out vec4 o;
 // Venus: la luz del cielo cambia con la altura del suelo lejano y, cerca, las sombras de la luz cenital hacen de oclusion bajo los objetos.
 float luzV(vec3 P, vec3 n, vec3 pk, vec3 ck) {
@@ -14,6 +16,11 @@ float luzV(vec3 P, vec3 n, vec3 pk, vec3 ck) {
     for (int c = 0; c < 4; c++) { if (uSombK[c].y <= 0.) continue; vec4 h = uSomb[c] * vec4(P + uUp.xyz * uSombK[c].x * 2.5, 1.); vec3 u = h.xyz; u.xy = u.xy * .5 + .5; vec2 m = abs(u.xy - .5); if (max(m.x, m.y) > .46 || u.z < 0. || u.z > 1.) continue;
         float a = ignT(gl_FragCoord.xy) * 6.2832, ca = cos(a), sa = sin(a), e = .5 / uSombK[c].y; mat2 R = mat2(ca, sa, -sa, ca); o = 0.; for (int i = 0; i < 12; i++) { vec2 q = R * VOG[i] * e; o += texture(tSombra, vec4(u.xy + q * .6, float(c), u.z)) + texture(tSombra, vec4(u.xy + q.yx * 3.2, float(c), u.z)); } o /= 24.; break; }
     return k * mix(1., .22 + .78 * o, w);
+}
+// Las luces de cerca sobre el agua: facetas de Beckmann, que no brillan hacia atras a kilometros como haria un metal.
+vec3 lucesAgua(vec3 p, vec3 n, vec3 v, vec3 dif, float al2) {
+    vec3 s = vec3(0); int N = int(uLuces.x); for (int i = 0; i < N; i++) { LuzG L = luces[i]; vec3 d = L.p.xyz - p; float d2 = dot(d, d), R = L.p.w; if (d2 > R * R) continue; vec3 l = d / sqrt(d2); float w = 1. - (d2 * d2) / (R * R * R * R), at = w * w / max(d2, .01); if (L.c.w > .5) at *= smoothstep(L.d.w, mix(L.d.w, 1., .35), dot(-l, L.d.xyz)); if (at > 0.) s += (brilloAgua(n, v, l, max(al2, .004)) + dif * max(dot(n, l), 0.) / PI) * L.c.rgb * at; }
+    return s * uT.w;
 }
 void main() {
     float z = texture(gz, vUv).r; vec3 d = rayo(vUv), ck = uCam.xyz; bool atm = uAtm.y > .5; vec3 E = uSolE.rgb; vec3 c;
@@ -23,13 +30,17 @@ void main() {
         if (VENUS && atm) L *= vetasV(ck, d); { float br = luma(L * E) / max(uT.w, 1e-9), ve = clamp(1. - (log2(max(br, 1e-9)) * .30103 + 7.) / 3.6, 0., 1.); ve = mix(ve * ve, exp(-luma(L * E) * 30.), smoothstep(2e4, 6e4, uCam.w)); c = L * E + astros(d, T, ve); } if (VENUS) c += vec3(3.35, .4, .01) * 4.6e-7 * uT.w * exp(-max(uCam.w, 0.) / 14e3) * (1. - T); o = vec4(min(c, vec3(6e4)), 0); return;
     }
     vec4 a = texture(g0, vUv), m = texture(g2, vUv); vec3 alb = a.rgb * a.rgb, n = octD(texture(g1, vUv).rg), P = posDe(vUv, z), v = -d; float ao = a.a * texture(tAO, vUv).r, r = m.r, met = m.g; int mk = int(m.b * 8. + .5); vec3 f0 = mix(vec3(mk == 4 ? .02 : .04), alb, met), dif = alb * (1. - met); vec3 pk = ck + P * .001;
-    vec3 s = uSol.xyz, sun = E; float sh = 1.; if (uAmb.y < .5) { sun *= solEn(pk, s); if (uAtm.z < 1.5 && uAtm.y > .5) sun *= sombraNube(pk, s, length(P) * .001 * 2. / (uRes.y * length(vec3(uVPn[0][1], uVPn[1][1], uVPn[2][1])))); }
-    float nl = dot(n, s); vec3 dir = vec3(0); if (luma(sun) > 0. && (nl > 0. || mk == 1 || mk == 2)) { sh = sombra(P, mk == 1 ? s : n, gl_FragCoord.xy); dir = brdf(n, v, s, dif, f0, r); if (mk == 1) dir += dif * vec3(.9, 1.05, .45) * max(-nl * .55 + .12, 0.) / PI; if (mk == 2) dir += dif * max(-nl * .35, 0.) / PI; if (m.a > .05 && nl > 0.) { vec3 h = normalize(v + s); float F = .04 + .96 * pow(1. - max(dot(v, h), 0.), 5.); dir += D_ggx(max(dot(n, h), 0.), .012) * V_smith(max(dot(n, v), 1e-3), nl, .012) * F * nl * m.a * .25; } }
-    c = texture(g3, vUv).rgb + dir * sun * sh; c += ambiente(n, v, dif, f0, r, ao) * (VENUS && uAmb.y < .5 ? luzV(P, n, pk, ck) : 1.); if (m.a > .05) { float F = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.); c += textureLod(tAmb, reflect(-v, n), .4).rgb * F * m.a * ao * uAmb.x; }
+    vec3 s = uSol.xyz, sun = E; float sh = 1.; if (uAmb.y < .5) { sun *= solEn(pk, s); if (uAtm.z < 1.5 && uAtm.y > .5 && uAtm.w >= 0.) sun *= sombraNube(pk, s, length(P) * .001 * 2. / (uRes.y * length(vec3(uVPn[0][1], uVPn[1][1], uVPn[2][1])))); }
+    float nl = dot(n, s); vec3 dir = vec3(0); if (luma(sun) > 0. && (nl > 0. || mk == 1 || mk == 2)) { sh = sombra(P, mk == 1 ? s : n, gl_FragCoord.xy); dir = mk == 4 ? brilloAgua(n, v, s, clamp(r * r * r * r, 2e-4, .16)) + dif * max(dot(normalize(pk), s), 0.) / PI : brdf(n, v, s, dif, f0, r); if (mk == 1) dir += dif * vec3(.9, 1.05, .45) * max(-nl * .55 + .12, 0.) / PI; if (mk == 2) dir += dif * max(-nl * .35, 0.) / PI; if (m.a > .05 && nl > 0.) { vec3 h = normalize(v + s); float F = .04 + .96 * pow(1. - max(dot(v, h), 0.), 5.); dir += D_ggx(max(dot(n, h), 0.), .012) * V_smith(max(dot(n, v), 1e-3), nl, .012) * F * nl * m.a * .25; } }
+    c = texture(g3, vUv).rgb + dir * sun * sh; bool capa = m.a > .05; vec3 R = reflect(-v, n); vec4 rf = vec4(0); float az = ignT(gl_FragCoord.xy + 3.7);
+    if (mk == 4) { // el agua: el rayo no puede salir hacia abajo, y al ras se ven las caras de ola que miran hacia aca
+        vec3 up = normalize(pk); float al2 = clamp(r * r * r * r, 1e-4, .16), al = sqrt(al2), ru = dot(R, up); R = normalize(R + up * (max(-2. * ru, 0.) + .85 * al * (1. - smoothstep(.0, .5, abs(ru))))); if (uCam.w < 2e4) rf = reflejo(P, up, R, min(r, .55), az);
+        c += texture(tIrr, up).rgb * dif * uAmb.x + mix(textureLod(tAmb, R, r * 3.2).rgb * uAmb.x, rf.rgb, rf.a) * fresnelAgua(max(dot(n, v), .0), al2);
+    } else { if (capa || r < .45 || (met > .3 && r < .62)) rf = reflejo(P, n, R, capa ? .12 : r, az); float kv = VENUS && uAmb.y < .5 ? luzV(P, n, pk, ck) : 1.; c += ambienteR(P, n, v, R, dif, f0, r, ao, capa ? vec4(0) : rf) * kv; if (capa) { float F = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.); c += mix(entorno(P, R, .4) * ao * uAmb.x, rf.rgb, rf.a) * F * m.a; } }
     if (uRell > 0.) { float dia = min(luma(solEn(pk, s)), 1.), nv = max(dot(n, v), 0.), L = length(P), su = fract(m.b * 8. + .06) > .2 ? .3 * (1. - smoothstep(150., 1500., L)) : 1. - smoothstep(6e3, 2e4, L); c += (dif * .9 + f0 * .35) * uRell * su * mix(1., .15, dia) * (.3 + .7 * nv) * ao; } // naves (y un poco el suelo cercano) visibles donde no llega el Sol
     if (uAtm.z < 1.5 && uAmb.y < .5) { float nn = smoothstep(-.09, -.24, dot(uUp.xyz, uSolReal.xyz)); if (nn > 0.) c += (dif + f0 * .3) * vec3(.42, .60, 1.) * uNube.w * 9. * nn * (.35 + .65 * max(dot(n, uUp.xyz), 0.)) * ao * (1. - smoothstep(3e4, 2e5, uCam.w) * .8); } // luz de las estrellas y del aire: de noche el suelo no queda en negro
-    if (uLuces.x > .5) c += lucesLocales(P, n, v, dif, f0, r) * (.35 + .65 * ao);
-    if (atm && uAmb.y < .5) { float t1 = length(P) * .001, t0 = 0.; if (t1 > .03 && tramo(ck, d, t0, t1)) { vec3 T; vec3 L = marchar(ck, d, t0, t1, t1 - t0 < 4. ? 5 : t1 - t0 < 60. ? 9 : 14, s, ignT(gl_FragCoord.xy), T); c = c * T + L * E; } }
+    if (uLuces.x > .5) c += mk == 4 ? lucesAgua(P, n, v, dif, clamp(r * r * r * r, 2e-4, .16)) : lucesLocales(P, n, v, dif, f0, r) * (.35 + .65 * ao);
+    if (atm && uAmb.y < .5) { float t1 = length(P) * .001, t0 = 0.; if (t1 > .03 && tramo(ck, d, t0, t1)) { vec3 T; vec3 L = marchar(ck, d, t0, t1, t1 - t0 < 4. ? 5 : t1 - t0 < 60. ? 9 : 14, s, ignT(gl_FragCoord.xy), T); c = c * T + L * E * velo(T); } }
     if (VENUS && uAmb.y < .5) c += vec3(3.35, .4, .01) * 5.7e-7 * uT.w * exp(-23300. * (1. / clamp(735. - 7.9 * (length(pk) - RB - aAbs.w), 200., 760.) - 1. / 735.)); // a 735 K todo brilla apenas, en rojo
     o = vec4(min(c, vec3(6e4)), 1);
 }

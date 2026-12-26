@@ -16,6 +16,18 @@ vec3 ambiente(vec3 n, vec3 v, vec3 dif, vec3 f0, float r, float ao) {
     float nv = max(dot(n, v), 1e-3); vec3 R = reflect(-v, n); vec3 irr = texture(tIrr, n).rgb, esp = textureLod(tAmb, R, r * 5.).rgb; vec3 e = envBRDF(f0, r, nv);
     float aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return (irr * dif * ao + esp * e * aoE) * uAmb.x;
 }
+layout(binding = 28) uniform samplerCube tVivo;   // lo que rodea a la nave propia; rgb ya multiplicado por lo que tapa (alfa)
+layout(binding = 29) uniform samplerCube tVivoD;  // a que distancia del centro esta, y cuanto tapa
+// Radiancia que llega por el rayo R al punto P: el cielo de la sonda y, si P es de la nave propia, la torre, la mesa y lo demas que tiene al lado. El rayo avanza a pasos cada vez mas largos y suma lo que cruza: en cada paso mira, desde el centro del cubo, a que distancia esta lo que hay en esa direccion.
+vec3 entorno(vec3 P, vec3 R, float lod) {
+    vec3 c = textureLod(tAmb, R, lod).rgb; float r = uVivo[0].w; if (r <= 0. || lod > 3.3) return c; vec3 q = P - uVivo[0].xyz, A = uVivo[1].xyz; float h = dot(q, A), w = (1. - smoothstep(1.03, 1.2, length(q - A * h) / r)) * (1. - smoothstep(1.02, 1.1, abs(h) / uVivo[1].w)); if (w <= 0.) return c;
+    float t = r * .25 + .02, T = 1., f0 = 0.; vec3 L = vec3(0); for (int i = 0; i < 11; i++, t *= 1.55) { vec3 p = q + R * t; float l = length(p); vec2 d = textureLod(tVivoD, p, lod + .7).rg; if (d.y < .004) { f0 = 0.; continue; } float D = d.x / d.y, f = smoothstep(-.12, .12, l / D - 1.) * (1. - smoothstep(.75, 1.5, l / D - 1.)), g = max(f - f0, 0.); f0 = f; if (g < .01) continue; vec4 k = textureLod(tVivo, p * (D / l), lod); L += k.rgb * g * T; T *= 1. - clamp(k.a * g, 0., 1.); if (T < .03) break; }
+    return mix(c, c * T + L, w);
+}
+// Lo mismo con el rayo ya elegido y con lo que se vio en pantalla (rf: color y cuanto se le cree).
+vec3 ambienteR(vec3 P, vec3 n, vec3 v, vec3 R, vec3 dif, vec3 f0, float r, float ao, vec4 rf) {
+    float nv = max(dot(n, v), 1e-3), aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return texture(tIrr, n).rgb * dif * ao * uAmb.x + mix(entorno(P, R, r * 5.) * aoE * uAmb.x, rf.rgb, rf.a) * envBRDF(f0, r, nv);
+}
 const vec2 VOG[12] = vec2[](vec2(-.326, -.406), vec2(-.840, -.074), vec2(-.696, .457), vec2(-.203, .621), vec2(.962, -.195), vec2(.473, -.480), vec2(.519, .767), vec2(.185, -.893), vec2(.507, .064), vec2(.896, .412), vec2(-.322, -.933), vec2(-.792, -.598));
 float sombra(vec3 p, vec3 n, vec2 px) { // p relativo a la camara
     if (uLuces.y < .5) return 1.; float nl = clamp(dot(n, uSol.xyz), 0., 1.);

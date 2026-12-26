@@ -32,9 +32,13 @@ PLANETAS Y ESTRELLAS / PLANETS AND STARS
 - Luna: relieve LOLA de la sonda LRO y color de Clementine. Marte: relieve MOLA de Mars Global Surveyor y color de
   Viking. Mercurio: MESSENGER. Venus: radar de Magellan (el color es una interpretación). NASA / USGS Astrogeology
   Science Center, dominio público.
-- Color de la Tierra: (c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed
-  by ESA WorldCover consortium. Licencia CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Reducido y
-  recortado para el juego / Resampled for this game.
+- Color de la Tierra, detalle del suelo, agua y tipos de paisaje: (c) ESA WorldCover project 2021 / Contains modified
+  Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Licencia CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Salen del compuesto anual de Sentinel-2 y del mapa de cobertura
+  2021 v200, reducidos, recortados y modificados para el juego / Resampled, cropped and modified for this game.
+- Nubes de la Tierra: Blue Marble (NASA Goddard Space Flight Center) y detalle fino de fotos de los satélites GOES-R
+  (NOAA). Dominio público / Public domain.
+- Luces de noche: promedios mensuales del sensor VIIRS (NASA / NOAA, Earth Observation Group). Dominio público.
 - Relieve de la Tierra: Terrain Tiles (Mapzen / Tilezen, Amazon Web Services Open Data), armado con:
   * ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science
     Foundation awards 1043681, 1559691, and 1542736;

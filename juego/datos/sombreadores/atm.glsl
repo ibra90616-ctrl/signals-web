@@ -52,6 +52,8 @@ vec3 multi(vec3 p, vec3 s) { float r = length(p); if (VENUS) { float y = filaV(r
 float faseR(float c) { return .0596831 * (1. + c * c); }
 vec3 faseM(float c) { vec3 g = aG.rgb, g2 = g * g; return .1193662 * (1. - g2) * (1. + c * c) / ((2. + g2) * pow(max(1. + g2 - 2. * g * c, vec3(1e-4)), vec3(1.5))); }
 // Integra dispersion por unidad de iluminancia solar entre t0 y t1. Devuelve radiancia y transmitancia media.
+// Desde arriba, la camara resta parte del velo azul del aire, como el contraste de las fotos de la estacion. Solo donde hay poco aire de por medio: en el horizonte no toca nada, y el borde del planeta sigue al cielo.
+float velo(vec3 T) { return 1. - uCapa.z * luma(T); }
 vec3 marchar(vec3 o, vec3 d, float t0, float t1, int n, vec3 s, float tem, out vec3 T) {
     if (VENUS) return marcharV(o, d, t0, t1, n, tem, T);
     float c = dot(d, s); float pR = faseR(c); vec3 pM = faseM(c); vec3 L = vec3(0); T = vec3(1); float ant = t0, h0 = length(o + d * t0) - RB, h1 = length(o + d * t1) - RB; int md = h1 < h0 * .6 ? 1 : h0 > 45. && h1 > 45. ? 2 : 0; // los pasos se juntan donde el aire es mas denso: cerca de la camara, al final o en el medio

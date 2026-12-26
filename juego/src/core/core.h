@@ -42,6 +42,8 @@ bool remove(const std::string& p);
 void setUserDir(const std::string& p); const std::string& userDir(); // partidas y opciones
 }
 bool inflateLzma(const u8* src, size_t n, u8* dst, size_t dstN);
+bool leeOnda(const u8* src, size_t len, int N, std::vector<float>& a, int chico = 0);   // relieve comprimido (onda.cpp): N x N numeros, N potencia de dos
+struct Fotos { int n = 0, capas = 0, canales = 0; std::vector<u8> px; const u8* capa(int k) const { return &px[(size_t)n * n * (size_t)(k * canales)]; } }; bool leeFotos(const std::vector<u8>& b, Fotos& o, int solo = -1, int chico = 0);   // varias capas de n x n; canales intercalados. solo: una capa nada mas; chico: a que lado achicarlas (mucho mas rapido)
 bool inflateZlib(const u8* src, size_t n, u8* dst, size_t dstN);   // tambien acepta un bloque LZMA (empieza con 'L')
 
 // ---------- JSON ----------

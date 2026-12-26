@@ -21,37 +21,55 @@ dvec3 Terrain::dirOf(int f, double s, double t) {
     return normalize(d);
 }
 
+// Formato de onda.py: 'IGHO', puntos por cara y seis flujos. El borde de cada cara (para interpolar sin mirar a las vecinas) se arma aca.
+bool Terrain::loadWave(Data& D, const std::vector<u8>& buf, int& n) {
+    memcpy(&n, &buf[4], 4); if (n < 64 || n > 8192 || (n & (n - 1))) return false; size_t off[6], len[6], p = 8; for (int i = 0; i < 6; i++) { u32 l; if (p + 4 > buf.size()) return false; memcpy(&l, &buf[p], 4); off[i] = p + 4; len[i] = l; p += 4 + (size_t)l; if (p > buf.size()) return false; }
+    std::vector<float> H[6]; std::atomic<bool> ok{true}; float lo[6], hi[6]; Jobs::get().parallelFor(6, 1, [&](int a, int z) { for (int i = a; i < z; i++) { if (!leeOnda(&buf[off[i]], len[i], n, H[i])) { ok = false; continue; } lo[i] = hi[i] = H[i][0]; for (float v : H[i]) { lo[i] = minv(lo[i], v); hi[i] = maxv(hi[i], v); } } }); if (!ok) return false;
+    const int bo = 4, m = n + 2 * bo; D.border = bo; D.m = m; D.lo = std::floor(*std::min_element(lo, lo + 6)); D.step = maxv(.5f, (*std::max_element(hi, hi + 6) - D.lo) / 65000.f);
+    Jobs::get().parallelFor(6, 1, [&](int a, int z) { for (int f = a; f < z; f++) { auto& F = D.f[f]; F.resize((size_t)m * m); for (int y = 0; y < m; y++) for (int x = 0; x < m; x++) { double v; int i = x - bo, j = y - bo; if (i >= 0 && j >= 0 && i < n && j < n) v = H[f][(size_t)j * n + i]; else {
+        double s, t; int g = face(dirOf(f, (i + .5) / n * 2 - 1, (j + .5) / n * 2 - 1), s, t); double u = clampv((s + 1) * .5 * n - .5, 0., n - 1.001), w = clampv((t + 1) * .5 * n - .5, 0., n - 1.001); int k = (int)u, l = (int)w; const float* q = &H[g][(size_t)l * n + k]; v = mixd(mixd(q[0], q[1], u - k), mixd(q[n], q[n + 1], u - k), w - l); }
+        F[(size_t)y * m + x] = (u16)clampv((v - D.lo) / D.step + .5, 0., 65535.); } } }); return true;
+}
 bool Terrain::load(BodyId b) {
     if (b == SUN) return false; static std::mutex mx; std::lock_guard<std::mutex> lk(mx); Data& D = d_[b]; if (D.n) return true; double t0 = nowSeconds();   // el mapa carga relieves desde otro hilo
    
-    std::vector<u8> buf; if (!fs::read(fs::data(strf("planetas/%s_h.bin", body(b).key)), buf) || buf.size() < 24 || memcmp(buf.data(), "IGHT", 4)) { LOGE("falta el relieve de %s", body(b).key); return false; }
-    int n, bo; memcpy(&n, &buf[4], 4); memcpy(&bo, &buf[8], 4); memcpy(&D.lo, &buf[12], 4); memcpy(&D.step, &buf[16], 4); int m = n; n = m - 2 * bo; D.border = bo; D.m = m;
+    std::vector<u8> buf; if (!fs::read(fs::data(strf("planetas/%s_h.bin", body(b).key)), buf) || buf.size() < 48 || (memcmp(buf.data(), "IGHT", 4) && memcmp(buf.data(), "IGHO", 4))) { LOGE("falta el relieve de %s", body(b).key); return false; }
+    int n = 0; if (buf[3] == 'O') { if (!loadWave(D, buf, n)) { LOGE("relieve de %s danado", body(b).key); return false; } } else {
+    int bo; memcpy(&n, &buf[4], 4); memcpy(&bo, &buf[8], 4); memcpy(&D.lo, &buf[12], 4); memcpy(&D.step, &buf[16], 4); int m = n; n = m - 2 * bo; D.border = bo; D.m = m;
     size_t off[6], len[6], p = 20; for (int i = 0; i < 6; i++) { u32 l; memcpy(&l, &buf[p], 4); off[i] = p + 4; len[i] = l; p += 4 + l; }
     std::atomic<bool> ok{true}; size_t N = (size_t)m * m;
     Jobs::get().parallelFor(6, 1, [&](int a, int z) { for (int i = a; i < z; i++) {
         std::vector<u8> t(N * 2); if (!inflateZlib(&buf[off[i]], len[i], t.data(), t.size())) { ok = false; continue; } auto& F = D.f[i]; F.resize(N); const u8 *lo = t.data(), *hi = lo + N;
         for (int y = 0; y < m; y++) { u16* r = &F[(size_t)y * m]; const u16* u = y ? r - m : nullptr; for (int x = 0; x < m; x++) { size_t k = (size_t)y * m + x; u16 z16 = (u16)(lo[k] | (hi[k] << 8)), res = (u16)((z16 >> 1) ^ (u16)-(i16)(z16 & 1)); u16 pr = y == 0 ? (x == 0 ? 0 : r[x - 1]) : x == 0 ? u[0] : (u16)(r[x - 1] + u[x] - u[x - 1]); r[x] = (u16)(pr + res); } }
     } });
-    if (!ok) { LOGE("relieve de %s danado", body(b).key); return false; }
-    if (b == EARTH && w_.empty()) {
-        std::vector<u8> wb; if (fs::read(fs::data("planetas/tierra_w.png"), wb)) { int w, h, c; u8* px = stbi_load_from_memory(wb.data(), (int)wb.size(), &w, &h, &c, 1); if (px) { wn_ = w; w_.assign(px, px + (size_t)w * h); stbi_image_free(px); } }
-    }
-    loadInsets(b); D.n = n; LOGI("relieve de %s: %d px por cara, %d recortes (%.2f s)", body(b).key, n, (int)D.ins.size(), nowSeconds() - t0); return true;
+    if (!ok) { LOGE("relieve de %s danado", body(b).key); return false; } }
+    if (b == EARTH && !wn_) loadWater();
+    loadInsets(b); D.n = n; if (b == EARTH) loadSoil(); LOGI("relieve de %s: %d px por cara, %d recortes (%.2f s)", body(b).key, n, (int)D.ins.size(), nowSeconds() - t0); return true;
 }
 
 static inline void crw(double f, double* w) { double f2 = f * f, f3 = f2 * f; w[0] = -0.5 * f3 + f2 - 0.5 * f; w[1] = 1.5 * f3 - 2.5 * f2 + 1; w[2] = -1.5 * f3 + 2 * f2 + 0.5 * f; w[3] = 0.5 * f3 - 0.5 * f2; }
 double Terrain::base(const Data& D, int f, double s, double t, double* rel) const {
-    double x = (s + 1) * 0.5 * D.n - 0.5 + D.border, y = (t + 1) * 0.5 * D.n - 0.5 + D.border; int ix = clampv((int)std::floor(x), 1, D.m - 3), iy = clampv((int)std::floor(y), 1, D.m - 3);
+    double x = (s + 1) * 0.5 * D.n - 0.5 + D.border, y = (t + 1) * 0.5 * D.n - 0.5 + D.border; const int e = maxv(1, D.n / 2048), ix = clampv((int)std::floor(x), e, D.m - 2 - e), iy = clampv((int)std::floor(y), e, D.m - 2 - e);   // e: la aspereza se mide siempre sobre unos 10 km
     double wx[4], wy[4]; crw(x - ix, wx); crw(y - iy, wy); double h = 0; const u16* F = D.f[f].data() + (size_t)(iy - 1) * D.m + (ix - 1);
     for (int j = 0; j < 4; j++) { const u16* r = F + (size_t)j * D.m; h += wy[j] * (wx[0] * r[0] + wx[1] * r[1] + wx[2] * r[2] + wx[3] * r[3]); }
     if (rel) { // aspereza local: desnivel en 3x3 alrededor de cada uno de los cuatro nodos vecinos, interpolado. Tiene que ser continua: multiplica al detalle, y un salto entre pixeles seria un escalon en el suelo.
-        double fx = saturate(x - ix), fy = saturate(y - iy), q[4]; for (int k = 0; k < 4; k++) { const u16* r = F + (size_t)(k >> 1) * D.m + (k & 1); int mn = 65535, mx = 0; for (int j = 0; j < 3; j++, r += D.m) for (int i = 0; i < 3; i++) { int v = r[i]; mn = v < mn ? v : mn; mx = v > mx ? v : mx; } q[k] = mx - mn; }
+        double fx = saturate(x - ix), fy = saturate(y - iy), q[4]; for (int k = 0; k < 4; k++) { const u16* r = F + (size_t)((k >> 1) + 1) * D.m + (k & 1) + 1; int mn = 65535, mx = 0; for (int j = -e; j <= e; j += e) for (int i = -e; i <= e; i += e) { int v = r[(ptrdiff_t)j * D.m + i]; mn = v < mn ? v : mn; mx = v > mx ? v : mx; } q[k] = mx - mn; }
         *rel = 1.5 * D.step * mixd(mixd(q[0], q[1], fx), mixd(q[2], q[3], fx), fy); }
     return D.lo + h * D.step;
 }
-double Terrain::waterBase(const dvec3& dir) const {
-    if (w_.empty()) return 0; double s, t; int f = face(dir, s, t); double x = (s + 1) * 0.5 * wn_ - 0.5, y = (t + 1) * 0.5 * wn_ - 0.5; int ix = clampv((int)std::floor(x), 0, wn_ - 2), iy = clampv((int)std::floor(y), 0, wn_ - 2); double fx = saturate(x - ix), fy = saturate(y - iy);
-    const u8* p = &w_[((size_t)f * wn_ + iy) * wn_ + ix]; return (mixd(mixd(p[0], p[1], fx), mixd(p[wn_], p[wn_ + 1], fx), fy)) / 255.0;
+// Agua: que parte de cada punto del mapa es mar o lago (satelite). Casi todo es agua o tierra parejas: se guarda en cuadros de 32 x 32 y los parejos ocupan un solo numero.
+void Terrain::loadWater() {
+    std::vector<u8> b; if (!fs::read(fs::data("planetas/tierra_agua.igf"), b)) { LOGE("falta planetas/tierra_agua.igf"); return; } int n = 0;
+    for (int f = 0; f < 6; f++) { Fotos F; if (!leeFotos(b, F, f) || F.canales != 1) { LOGE("planetas/tierra_agua.igf danado"); w_.clear(); wi_.clear(); return; } n = F.n; const int m = n / 32; if (!f) wi_.assign((size_t)6 * m * m, 0);
+        for (int j = 0; j < m; j++) for (int i = 0; i < m; i++) { const u8* p = &F.px[(size_t)j * 32 * n + (size_t)i * 32]; int lo = 255, hi = 0; for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { const int v = p[(size_t)y * n + x]; lo = minv(lo, v); hi = maxv(hi, v); } u32& k = wi_[((size_t)f * m + j) * m + i];
+            if (hi < 14) k = 0; else if (lo > 241) k = 255; else { k = 256 + (u32)(w_.size() / 1024); for (int y = 0; y < 32; y++) w_.insert(w_.end(), p + (size_t)y * n, p + (size_t)y * n + 32); } } }
+    wn_ = n;
+}
+// La costa entre punto y punto del mapa: recortada donde el terreno es aspero, lisa donde es llano y arenoso. La misma cuenta esta en costa.glsl.
+double Terrain::waterBase(const dvec3& dir, double rel) const {
+    if (!wn_) return 0; double s, t; int f = face(dir, s, t); double x = (s + 1) * 0.5 * wn_ - 0.5, y = (t + 1) * 0.5 * wn_ - 0.5; int ix = clampv((int)std::floor(x), 0, wn_ - 2), iy = clampv((int)std::floor(y), 0, wn_ - 2); double fx = saturate(x - ix), fy = saturate(y - iy);
+    double w = mixd(mixd(waterAt(f, ix, iy), waterAt(f, ix + 1, iy), fx), mixd(waterAt(f, ix, iy + 1), waterAt(f, ix + 1, iy + 1), fx), fy) / 255.0; if (w < .04 || w > .96) return w;
+    double n = 0, a = 1, wl = 2600; const dvec3 p = dir * body(EARTH).radius; for (int o = 0; o < 4; o++, wl *= .5, a *= .55) n += a * noise3(p / wl, 1500u + (u32)o); return saturate(w + n * 4 * w * (1 - w) * (.06 + .22 * smoothstep(8., 160., rel)));
 }
 // Crateres: una celda por escala y dos capas desplazadas. El centro se elige para que el crater entero quepa en la celda.
 // dd: profundidad respecto del radio; al: estiramiento a lo largo de 'eje' (los secundarios caen rasantes y quedan alargados).
@@ -104,10 +122,46 @@ static double venusDetail(const dvec3& dir, const dvec3& p, double R, double rel
         double m = smoothstep(-.22, .12, noise3(p / 74.0, 2240) + .5 * noise3(p / 23.0, 2241)); out += .16 * noise3(p / 13.0, 2242) * smoothstep(14.0, 5.0, lambda); if (lambda < 1.4 && m > 0) { double gr, q = slabs(dir, R, gr); out += .20 * q * m * smoothstep(1.4, .75, lambda); } }
     return out;
 }
+void Terrain::demFace(BodyId b, int f, int y0, int y1, float* o) const { const Data& D = d_[b]; for (int y = y0; y < y1; y++) for (int x = -1; x <= D.n; x++) *o++ = D.lo + D.step * D.f[f][(size_t)(y + D.border) * D.m + (size_t)(x + D.border)]; }
+
+// ---- Detalle real del suelo ----
+// Misma cuenta que mosaico() y uvCelda() en mosaico.glsl: si se cambia una, cambia la otra.
+struct Celda { dvec3 u, v; double w, du, dv; int t; };
+static void pcg3(u32* v) { for (int i = 0; i < 3; i++) v[i] = v[i] * 1664525u + 1013904223u; v[0] += v[1] * v[2]; v[1] += v[2] * v[0]; v[2] += v[0] * v[1]; for (int i = 0; i < 3; i++) v[i] ^= v[i] >> 16; v[0] += v[1] * v[2]; v[1] += v[2] * v[0]; v[2] += v[0] * v[1]; }
+static void mosaico(const Suelo& S, const dvec3& d, Celda k[3]) {
+    static const int UV[4][2][9] = {{{0, 1, 0, 0, 0, 1, 1, 0, 0}, {0, 0, 1, 1, 0, 0, 0, 1, 0}}, {{0, 1, 0, 0, -1, 0, 0, 0, 1}, {0, 0, 1, 0, 0, 1, 1, 0, 0}}, {{0, 0, 1, 0, 0, -1, 1, 0, 0}, {1, 0, 0, 1, 0, 0, 0, 1, 0}}, {{1, 0, 0, -1, 0, 0, 0, 1, 0}, {0, 1, 0, 0, 1, 0, 0, 0, 1}}}; constexpr double ORO = 1.61803399, n = Suelo::CELDAS;
+    static const std::array<std::array<dvec3, 3>, 4> CR = [] { std::array<std::array<dvec3, 3>, 4> r; for (size_t c = 0; c < 4; c++) { dvec3 A[3]; for (int j = 0; j < 3; j++) A[j] = {UV[c][0][j * 3] + ORO * UV[c][1][j * 3], UV[c][0][j * 3 + 1] + ORO * UV[c][1][j * 3 + 1], UV[c][0][j * 3 + 2] + ORO * UV[c][1][j * 3 + 2]}; r[c] = {cross(A[1], A[2]), cross(A[2], A[0]), cross(A[0], A[1])}; } return r; }();
+    const int s[3] = {d.x < 0 ? -1 : 1, d.y < 0 ? -1 : 1, d.z < 0 ? -1 : 1}; dvec3 q(std::fabs(d.x), std::fabs(d.y), std::fabs(d.z)); double m = (q.x + q.y + q.z) * .57735027, b = q.x * .35682209 + q.z * .93417236, e = q.x * .93417236 + q.y * .35682209, f = q.y * .93417236 + q.z * .35682209; const size_t c = m >= maxv(b, maxv(e, f)) ? 0 : b >= maxv(e, f) ? 1 : e >= f ? 2 : 3;
+    double l[3] = {dot(q, CR[c][0]), dot(q, CR[c][1]), dot(q, CR[c][2])}, g = n / (l[0] + l[1] + l[2]); int i[3]; double r[3]; for (int j = 0; j < 3; j++) { l[j] *= g; i[j] = (int)std::floor(l[j]); r[j] = l[j] - i[j]; } const bool u = r[0] + r[1] + r[2] < 1.5; double sw = 0;
+    struct Memo { i32 k[4] = {-1, 0, 0, 0}; const Suelo* s = nullptr; Celda c; }; static thread_local Memo M[64];   // los puntos vecinos caen siempre en las mismas celdas
+    for (int j = 0; j < 3; j++) {
+        i32 P[3] = {}, Q[3] = {}; for (int a = 0; a < 3; a++) { int gg = i[a] + ((a == j) == u ? 1 : 0); for (int x = 0; x < 3; x++) { P[x] += UV[c][0][a * 3 + x] * gg; Q[x] += UV[c][1][a * 3 + x] * gg; } } u32 h[3]; for (int x = 0; x < 3; x++) h[x] = (u32)(P[x] * s[x] + 512 * (Q[x] * s[x]) + 400000);
+        Memo& z = M[(h[0] * 7u + h[1] * 13u + h[2] * 29u) & 63]; if (z.s != &S || z.k[0] != (i32)h[0] || z.k[1] != (i32)h[1] || z.k[2] != (i32)h[2]) { for (int x = 0; x < 3; x++) z.k[x] = (i32)h[x]; z.s = &S; pcg3(h);
+            dvec3 o = normalize(dvec3(s[0] * (P[0] + ORO * Q[0]), s[1] * (P[1] + ORO * Q[1]), s[2] * (P[2] + ORO * Q[2]))), ex = normalize(std::fabs(o.z) < .985 ? dvec3(-o.y, o.x, 0) : dvec3(0, -o.z, o.y)), no = cross(o, ex); const double an = (h[0] >> 8) / 16777216. * 6.2832, ca = std::cos(an), sa = std::sin(an), K = 6371000. / Suelo::LADO; z.c.u = (ex * ca + no * sa) * K; z.c.v = (ex * sa - no * ca) * K; z.c.du = (h[1] >> 8) / 16777216.; z.c.dv = (h[2] >> 8) / 16777216.;
+            double a, t; int fa = Terrain::face(o, a, t), x = clampv((int)((a + 1) * .5 * S.cn), 0, S.cn - 1), y = clampv((int)((t + 1) * .5 * S.cn), 0, S.cn - 1); z.c.t = minv<int>(S.mapa[(((size_t)fa * S.cn + y) * S.cn + x) * 3], Suelo::NC - 1); }
+        k[j] = z.c; double w = saturate(u ? r[j] : 1 - r[j]); k[j].w = w * w; sw += w * w; }
+    for (int j = 0; j < 3; j++) k[j].w /= sw;
+}
+void Terrain::loadSoil() {
+    Suelo& S = suelo_; std::vector<u8> b, m; std::string tx, err; Json j; if (!fs::read(fs::data("planetas/suelo_relieve.bin"), b) || !fs::read(fs::data("planetas/tierra_paisaje.png"), m) || !fs::readText(fs::data("planetas/suelo.json"), tx) || !Json::parse(tx, j, &err) || b.size() < 80 || memcmp(b.data(), "IGHO", 4)) { LOGW("falta el detalle del suelo"); return; }
+    int w = 0, h = 0, c = 0; u8* px = stbi_load_from_memory(m.data(), (int)m.size(), &w, &h, &c, 3); if (!px || h != w * 6) { if (px) stbi_image_free(px); LOGW("mapa de paisajes danado"); return; } S.cn = w; S.mapa.assign(px, px + (size_t)w * h * 3); stbi_image_free(px);
+    size_t off[Suelo::NC], len[Suelo::NC], p = 8; for (int i = 0; i < Suelo::NC; i++) { u32 l; if (p + 4 > b.size()) return; memcpy(&l, &b[p], 4); off[i] = p + 4; len[i] = l; p += 4 + (size_t)l; if (p > b.size()) return; } std::atomic<bool> ok{true};
+    Jobs::get().parallelFor(Suelo::NC, 1, [&](int a, int z) { for (int i = a; i < z; i++) { std::vector<float> H; if (!leeOnda(&b[off[i]], len[i], Suelo::N, H)) { ok = false; continue; } float mx = 1; for (float v : H) mx = maxv(mx, std::fabs(v)); const float e = S.esc[i] = mx / 32000.f; int n = Suelo::N;
+        for (int L = 0; L < Suelo::NIV; L++, n /= 2) { auto& O = S.h[i][L]; O.resize((size_t)n * n); for (size_t k = 0; k < O.size(); k++) O[k] = (i16)std::lround(H[k] / e); std::vector<float> G((size_t)(n / 2) * (n / 2)); for (int y = 0; y < n / 2; y++) for (int x = 0; x < n / 2; x++) { const float* q = &H[(size_t)y * 2 * n + (size_t)x * 2]; G[(size_t)y * (n / 2) + x] = (q[0] + q[1] + q[n] + q[n + 1]) * .25f; } H = std::move(G); } } }); if (!ok) { LOGW("detalle del suelo danado"); return; }
+    for (int i = 0; i < Suelo::NC; i++) { S.lejos[i] = (float)j["lejos"][(size_t)i].num(.5); S.cerca[i] = (float)j["cerca"][(size_t)i].num(.5); double la = j["lugar"][(size_t)i][(size_t)0].num(), lo = j["lugar"][(size_t)i][(size_t)1].num(), su = 0; for (int y = -4; y <= 4; y++) for (int x = -4; x <= 4; x++) { double s, t, r; int f = face(geoDir((la + y * .1) * DEG, (lo + x * .1 / std::cos(la * DEG)) * DEG), s, t); base(d_[EARTH], f, s, t, &r); su += r; } S.rel[i] = (float)maxv(su / 81, 12.); }
+    S.ok = true;
+}
+double Terrain::soilH(const dvec3& dir, double rel, double lambda) const {
+    const Suelo& S = suelo_; int L = lambda <= 100 ? 0 : maxv(0, (int)std::lround(std::log2(lambda / 100))); if (L >= Suelo::NIV) return 0; Celda k[3]; mosaico(S, dir, k); const int n = Suelo::N >> L, m = n - 1; double o = 0, q = 0;
+    for (auto& c : k) { q += c.w * c.w; if (c.w < .004) continue; const i16* F = S.h[c.t][L].data(); double x = (dot(dir, c.u) + c.du) * n - .5, y = (dot(dir, c.v) + c.dv) * n - .5, fx = std::floor(x), fy = std::floor(y), wx[4], wy[4], v = 0; crw(x - fx, wx); crw(y - fy, wy); const int ix = (int)fx, iy = (int)fy;
+        for (int j = 0; j < 4; j++) { const i16* r = F + (size_t)((iy - 1 + j) & m) * n; v += wy[j] * (wx[0] * r[(ix - 1) & m] + wx[1] * r[ix & m] + wx[2] * r[(ix + 1) & m] + wx[3] * r[(ix + 2) & m]); } o += c.w * v * S.esc[c.t] * minv(rel / S.rel[c.t], 1.5); }
+    return o / std::sqrt(q);
+}
 double Terrain::detail(BodyId b, const dvec3& dir, double rel, double h, double lambda) const {
     double R = body(b).radius, tex = R * PI / 2 / 2048; dvec3 p = dir * R; double out = 0;
     if (b == EARTH) {
         double k = clampv(rel / 900.0, 0.0, 1.4), wl = tex * 1.1, a = rel * 0.075 * (0.35 + 0.65 * k), prev = 1; int o = 0; // cordilleras: crestas; llanuras: ondas suaves
+        if (suelo_.ok) { out = soilH(dir, rel, lambda); const double q = k > 0.35 ? 0.47 : 0.42; o = 5; wl /= 32; a *= q * q * q * q * q; }   // de 5 km a 200 m, relieve de verdad; el ruido sigue de ahi para abajo
         for (; wl > lambda * 1.6 && o < 14; o++, wl *= 0.5) { double w = smoothstep(lambda * 1.6, lambda * 3.2, wl); double n = noise3(p / wl, 900u + (u32)o * 13u); double r = 1 - std::fabs(n) * 1.8; r = r * r * prev; double v = mixd(n * 0.9, r - 0.42, saturate(k * 1.3)); prev = clampv(mixd(1.0, r * 1.5, saturate(k)), 0.25, 1.1); out += a * v * w; a *= k > 0.35 ? 0.47 : 0.42; }
         if (lambda < 60) out += 0.55 * noise3(p / 85.0, 51) * smoothstep(60.0, 20.0, lambda); if (lambda < 9) out += 0.07 * noise3(p / 9.0, 52); if (lambda < 2) out += 0.018 * noise3(p / 1.7, 53);
         return out;
@@ -139,14 +193,15 @@ bool Terrain::color(BodyId b, const dvec3& dir, vec3& c) const {
     if (D.cn) { double s, t; int f = face(dir, s, t), n = D.cn; c = bil(&D.col[(size_t)f * n * n * 3], n, (s * .5 + .5) * n - .5, (t * .5 + .5) * n - .5); }
     for (auto& I : D.ins) { double e, n, m; if (!I.cn || !inside(I, dir, R, e, n, m)) continue; float w = (float)(1 - smoothstep(I.half - I.fade, I.half, m)); c = c + (bil(I.rgb.data(), I.cn, (e / I.half * .5 + .5) * I.cn - .5, (n / I.half * .5 + .5) * I.cn - .5) - c) * w; return w > .5f; } return false;
 }
-double Terrain::height(BodyId b, const dvec3& dir, double lambda) const {
+double Terrain::height(BodyId b, const dvec3& dir, double lambda, double* rough) const {
     const Data& D = d_[b]; if (!D.n) return 0; double s, t, rel, R = body(b).radius; int f = face(dir, s, t); double h = base(D, f, s, t, &rel);
     double dl = 5.0 / D.n; if (maxv(std::fabs(s), std::fabs(t)) > 1 - dl) { // cose las caras del cubo
         double sw = 0, sh = 0, sr = 0; for (int g = 0; g < 6; g++) { double a, c, r; if (!onFace(g, dir, a, c)) continue; double w = saturate((1 + dl - maxv(std::fabs(a), std::fabs(c))) / (2 * dl)); if (w <= 0) continue; sh += w * (g == f ? h : base(D, g, a, c, &r)); sr += w * (g == f ? rel : r); sw += w; } h = sh / sw; rel = sr / sw; }
-    if (b == EARTH && !w_.empty()) { // costa y lagos coherentes con la mascara de agua
-        double w = waterBase(dir); if (h < 250) { if (w > 0.5) h = minv(h, -0.6 - (w - 0.5) * 14); else if (h < 1.2) h = mixd(1.2 + (0.5 - w) * 3.0, h < 0.2 ? 0.8 : h, w < 0.02 && h < -1 ? 1.0 : 0.35); }
-        double lnd = 1 - smoothstep(0.35, 0.6, w); h += detail(b, dir, rel * lnd, h, lambda) * (lnd * 0.96 + 0.04);
+    if (b == EARTH && wn_) { // costa y lagos coherentes con la mascara de agua
+        double w = waterBase(dir, rel); if (h < 250) { if (w > 0.5) h = minv(h, -0.6 - (w - 0.5) * 14); else if (h < 1.2) h = mixd(1.2 + (0.5 - w) * 3.0, h < 0.2 ? 0.8 : h, w < 0.02 && h < -1 ? 1.0 : 0.35); }
+        double lnd = 1 - smoothstep(0.35, 0.6, w); rel *= lnd; h += detail(b, dir, rel, h, lambda) * (lnd * 0.96 + 0.04);
     } else h += detail(b, dir, rel, h, lambda);
+    if (rough) *rough = rel;
     for (auto& I : D.ins) { double e, n, m; if (!inside(I, dir, R, e, n, m)) continue; double v = insetH(I, e, n);
         dvec3 pp = dir * R; if (lambda < 40) v += 0.35 * noise3(pp / 48.0, 61); if (lambda < 6) v += 0.05 * noise3(pp / 7.0, 62); h = mixd(h, v, 1 - smoothstep(I.half - I.fade, I.half, m)); }
     for (auto& z : D.flat) { double d = length(dir - z.dir) * R; if (d < z.r2) h = mixd(h, z.h, 1 - smoothstep(z.r1, z.r2, d)); }

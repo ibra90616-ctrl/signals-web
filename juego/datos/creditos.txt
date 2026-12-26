@@ -4,9 +4,9 @@ Juego, motor, modelos, sonidos y física hechos para este proyecto.
 
 Con datos públicos de NASA y USGS: Luna, Marte (Mars Global Surveyor MOLA y Viking), Mercurio (MESSENGER: NASA / Johns Hopkins APL / Carnegie Institution of Washington) y Venus (Magallanes: NASA / JPL), con mapas de USGS Astrogeology.
 
-Nubes de la Tierra: Blue Marble, NASA Goddard Space Flight Center. Luces de noche: datos de NASA y NOAA.
+Nubes de la Tierra: Blue Marble, NASA Goddard Space Flight Center, con detalle de los satélites GOES-R de NOAA. Luces de noche: sensor VIIRS, NASA y NOAA.
 
-Color de la Tierra: © ESA WorldCover project 2021. Contiene datos modificados de Copernicus Sentinel (2021), procesados por el consorcio ESA WorldCover. CC BY 4.0. Reducido para el juego.
+Color, suelo y agua de la Tierra: © ESA WorldCover project 2021. Contiene datos modificados de Copernicus Sentinel (2021), procesados por el consorcio ESA WorldCover. CC BY 4.0. Reducido y modificado para el juego.
 
 Relieve de la Tierra: Terrain Tiles (Mapzen / Tilezen), con datos de USGS (3DEP, GMTED2010, SRTM), NOAA (ETOPO1), ArcticDEM (DigitalGlobe, National Science Foundation), Geoscience Australia, offene Daten Österreichs, gobierno de Canadá (Open Government Licence – Canada), Copernicus EU-DEM, INEGI, Land Information New Zealand, Kartverket y Environment Agency del Reino Unido.
 

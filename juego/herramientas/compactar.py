@@ -4,18 +4,18 @@ El juego lee la copia sin cambiar una linea de codigo: mismos nombres, mismos fo
 Uso: compactar.py <datos> <salida> [--nivel 1|2|3]      (3 = lo mas chico; empaquetar.sh sube de nivel solo si no entra)
 Que hace con cada cosa:
   modelos/*.imp        redondea posiciones a menos de un milimetro y normales a 0,1 grados, y saca el nivel de detalle intermedio
-  planetas/*_h.bin     relieve a la mitad de resolucion, con las alturas redondeadas a 8 m (el detalle fino lo inventa el juego igual)
+  planetas/*           van igual: relieve, color, agua y luces ya salen comprimidos con ondas (herramientas/planetas/onda.py)
   imagenes             misma medida en pixeles, mas comprimidas: a cada archivo se le da un tope de peso y se usa la mejor calidad que entra
   texturas/calcos.png  letreros a 2048 px y 256 colores
-Modelos y relieve se comprimen con LZMA, que el juego sabe leer (src/core/lzma.cpp): un cuarto menos que con zlib. Los modelos quedan en la version 2 del formato: numeros
+Los modelos se comprimen con LZMA, que el juego sabe leer (src/core/lzma.cpp): un cuarto menos que con zlib. Los modelos quedan en la version 2 del formato: numeros
 enteros en vez de decimales y un solo flujo por clase de dato para todo el paquete (ver 'modelo' aca y MeshLib::parse en el juego). Todo lo demas va igual."""
 import io, json, lzma, os, shutil, struct, sys, zlib
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
-# rd, rd2: divisor del relieve (Tierra, Luna y Marte; Mercurio y Venus) | rp: paso de altura en m | topes en kB: color de planetas, materiales (color, normales, mascara), desgaste | k: calcos en px | cerca: hasta cuantos vertices se deja un solo nivel | lejos: desde cuantos se saca el nivel fino
-NIVEL = {1: dict(rd=2, rd2=2, rp=8, color=270, mat=(60, 112, 30), des=380, k=2048, cerca=4000, lejos=1 << 30), 2: dict(rd=2, rd2=4, rp=8, color=230, mat=(48, 90, 24), des=300, k=2048, cerca=9000, lejos=1 << 30), 3: dict(rd=4, rd2=4, rp=8, color=150, mat=(30, 52, 16), des=160, k=1024, cerca=12000, lejos=30000)}
+# topes en kB: materiales (color, normales, mascara), desgaste | k: calcos en px | cerca: hasta cuantos vertices se deja un solo nivel | lejos: desde cuantos se saca el nivel fino
+NIVEL = {1: dict(mat=(60, 112, 30), des=380, k=2048, cerca=4000, lejos=1 << 30), 2: dict(mat=(48, 90, 24), des=300, k=2048, cerca=9000, lejos=1 << 30), 3: dict(mat=(30, 52, 16), des=160, k=1024, cerca=12000, lejos=30000)}
 VERT = np.dtype([('p', '<f4', 3), ('n', '<i2', 2), ('t', '<i2', 2), ('uv', '<f4', 2), ('c', 'u1', 4), ('m', 'u1'), ('z', 'u1'), ('f', 'u1'), ('q', 'u1')])
 
 def z(d, formas=((3, 0, 0), (0, 0, 0))):   # bloque LZMA: 'L', un byte con los parametros y el flujo crudo; se queda con la mejor de varias maneras de comprimir
@@ -62,27 +62,6 @@ def modelo(a):
     for q_ in sal: d = b''.join(q_); c = z(d); b += struct.pack('<II', len(d), len(c)) + c
     open(dst, 'wb').write(b); return dst
 
-# ---------- Relieve ----------
-def direccion(f, s, t):   # igual que Terrain::dirOf
-    u = np.ones_like(s); d = [(u, -t, -s), (-u, -t, s), (s, u, t), (s, -u, -t), (s, -t, u), (-s, -t, -u)][f]; return np.stack(d, -1)
-def cara(d):   # inversa de la anterior
-    a = np.abs(d); e = a.argmax(-1); M = np.take_along_axis(d, e[..., None], -1)[..., 0]; f = e * 2 + (M < 0); d = d / np.abs(M)[..., None]; x, y, w = d[..., 0], d[..., 1], d[..., 2]
-    s = np.choose(f, [-w, w, x, x, x, -x]); t = np.choose(f, [-y, -y, w, -w, -y, -y]); return f, s, t
-def relieve(a):
-    src, dst, N = a; b = open(src, 'rb').read(); assert b[:4] == b'IGHT', src; m, bo, lo, st = struct.unpack_from('<iiff', b, 4); p = 20; n = m - 2 * bo; k = N['rd2'] if os.path.basename(src)[:3] in ('mer', 'ven') else N['rd']; H = []
-    for _ in range(6):
-        c, = struct.unpack_from('<I', b, p); t = np.frombuffer(zlib.decompress(b[p + 4:p + 4 + c]), 'u1').reshape(2, m, m); p += 4 + c; v = t[0].astype('u2') | (t[1].astype('u2') << 8); r = (v >> 1) ^ (0 - (v & 1)).astype('u2')
-        # deshace la prediccion: fila 0 acumulada; columna 0 acumulada; lo demas es la suma en dos direcciones
-        H.append(np.cumsum(np.cumsum(r, axis=0, dtype='u2'), axis=1, dtype='u2')[bo:-bo, bo:-bo].astype('f4'))
-    g = n // k; R = np.stack([h.reshape(g, k, g, k).mean((1, 3)) for h in H])
-    if os.path.basename(src).startswith('tierra'): z0 = (-60 - lo) / st; hondo = R < z0; R = np.where(hondo, z0 - np.round((z0 - R) * st / 200) * 200 / st, R)   # el fondo del mar no se ve: escalones de 200 m
-    M = g + 2 * bo; q = (np.arange(M) - bo + .5) / g * 2 - 1; S, T = np.meshgrid(q, q); fuera = (np.abs(S) > 1) | (np.abs(T) > 1); paso = max(st, float(N['rp'])); sal = b'IGHT' + struct.pack('<iiff', M, bo, lo, paso)
-    for f in range(6):   # el borde de cada cara se toma de las caras vecinas
-        E = np.zeros((M, M), 'f4'); E[bo:-bo, bo:-bo] = R[f]; F, s, t = cara(direccion(f, S[fuera], T[fuera])); x, y = np.clip((s + 1) * .5 * g - .5, 0, g - 1.001), np.clip((t + 1) * .5 * g - .5, 0, g - 1.001); i, j = x.astype(int), y.astype(int); u, w = x - i, y - j
-        E[fuera] = (R[F, j, i] * (1 - u) + R[F, j, i + 1] * u) * (1 - w) + (R[F, j + 1, i] * (1 - u) + R[F, j + 1, i + 1] * u) * w; h = np.clip(np.round(E * st / paso), 0, 65535).astype('u2'); pr = np.zeros_like(h); pr[0, 1:] = h[0, :-1]; pr[1:, 0] = h[:-1, 0]; pr[1:, 1:] = h[1:, :-1] + h[:-1, 1:] - h[:-1, :-1]
-        r = (h - pr).astype('u2'); v = ((r << 1) ^ (0 - (r >> 15)).astype('u2')).astype('u2'); c = z((v & 255).astype('u1').tobytes() + (v >> 8).astype('u1').tobytes()); sal += struct.pack('<I', len(c)) + c
-    open(dst, 'wb').write(sal); return dst
-
 # ---------- Imagenes ----------
 TABLAS = {}
 def jpg(im, q, sub):   # como 'quality', pero el promedio de cada bloque se guarda fino: cuesta poco y evita que cambie el tono y que aparezcan manchas de color en lo liso
@@ -107,9 +86,6 @@ def main():
         for f in fs:
             s = os.path.join(raiz, f); r = os.path.relpath(s, src); d = os.path.join(dst, r); os.makedirs(os.path.dirname(d), exist_ok=True); total += os.path.getsize(s)
             if r.startswith('modelos/') and f.endswith('.imp'): T.append((modelo, (s, d, N, cal)))
-            elif r.startswith('planetas/') and f.endswith('_h.bin'): T.append((relieve, (s, d, N)))
-            elif r in ('planetas/tierra_nubes.jpg', 'planetas/tierra_luces.jpg'): shutil.copyfile(s, d)   # en gris y ya a su medida
-            elif r.startswith('planetas/') and f.endswith('.jpg'): T.append((imagen, (s, d, N['color'], 2)))
             elif r.startswith('texturas/mat/') and f.endswith('.jpg'): t = 'cnm'.index(f[-5]); T.append((imagen, (s, d, N['mat'][t], 0 if t == 1 else 2)))
             elif r.startswith('texturas/desgaste') and f.endswith('.jpg'): T.append((imagen, (s, d, N['des'], 0)))
             elif r == 'texturas/calcos.png': T.append((calcos, (s, d, N)))

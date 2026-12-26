@@ -15,7 +15,7 @@ void TerrainView::init(int slots, int) {
     at(0, 3, GL_FLOAT, false, offsetof(TV, pos)); at(1, 1, GL_FLOAT, false, offsetof(TV, dh)); at(2, 2, GL_SHORT, true, offsetof(TV, n)); at(3, 2, GL_SHORT, true, offsetof(TV, nc)); glEnableVertexArrayAttrib(vao_, 4); glVertexArrayAttribIFormat(vao_, 4, 4, GL_UNSIGNED_BYTE, offsetof(TV, i)); glVertexArrayAttribBinding(vao_, 4, 0);
     glEnableVertexArrayAttrib(vao_, 6); glVertexArrayAttribIFormat(vao_, 6, 1, GL_UNSIGNED_INT, 0); glVertexArrayAttribBinding(vao_, 6, 1);
 }
-void TerrainView::destroy() { while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); tmp_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
+void TerrainView::destroy() { det_.destroy(); while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); tmp_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
 
 void TerrainView::setBody(BodyId b) {
     if (b == body_) return; body_ = b; gen_++; { std::lock_guard<std::mutex> g(m_); done_.clear(); } nodes_.clear(); vis_.clear(); freeSlots_.clear(); for (int i = slots_ - 1; i >= 0; i--) freeSlots_.push_back(i); colorOk_ = false;
@@ -25,9 +25,9 @@ void TerrainView::setBody(BodyId b) {
 
 TerrainView::Ready TerrainView::build(BodyId b, Node nd, int id, u32 gen) {
     const Terrain& T = Terrain::get(); Ready r; r.node = id; r.gen = gen; double R = ig::body(b).radius, inv = 2.0 / (1 << nd.level), a0 = -1 + nd.x * inv, b0 = -1 + nd.y * inv, st = inv / N, sp = nd.size / N; const int W = N + 1, G = N + 3;
-    std::vector<dvec3> P((size_t)G * G), D((size_t)G * G); std::vector<double> H((size_t)G * G); std::vector<float> wa; double hmin = 1e9, hmax = -1e9; bool earth = b == EARTH; if (earth) wa.assign((size_t)G * G, 0.f);
+    std::vector<dvec3> P((size_t)G * G), D((size_t)G * G); std::vector<double> H((size_t)G * G), As((size_t)G * G); std::vector<float> wa; double hmin = 1e9, hmax = -1e9; bool earth = b == EARTH; if (earth) wa.assign((size_t)G * G, 0.f);
     dvec3 cd = Terrain::dirOf(nd.face, warp(a0 + inv / 2), warp(b0 + inv / 2));
-    for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) { size_t k = (size_t)j * G + i; dvec3 d = Terrain::dirOf(nd.face, warp(a0 + (i - 1) * st), warp(b0 + (j - 1) * st)); double h = T.height(b, d, sp); if (earth && h < 0) { double w = T.water(d); if (w > 0.25) { wa[k] = (float)std::sqrt(minv(-h, 200.0) / 200.0); h = 0; } } D[k] = d; H[k] = h; P[k] = d * (R + h); if (i > 0 && j > 0 && i <= W && j <= W) { hmin = minv(hmin, h); hmax = maxv(hmax, h); } }
+    for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) { size_t k = (size_t)j * G + i; dvec3 d = Terrain::dirOf(nd.face, warp(a0 + (i - 1) * st), warp(b0 + (j - 1) * st)); double h = T.height(b, d, sp, &As[k]); if (earth && h < 0) { double w = T.water(d); if (w > 0.25) { wa[k] = (float)std::sqrt(minv(-h, 200.0) / 200.0); h = 0; } } D[k] = d; H[k] = h; P[k] = d * (R + h); if (i > 0 && j > 0 && i <= W && j <= W) { hmin = minv(hmin, h); hmax = maxv(hmax, h); } }
     // Malla del nivel padre para el morfado
     const int M = N / 2 + 3; std::vector<dvec3> C((size_t)M * M); for (int j = 0; j < M; j++) for (int i = 0; i < M; i++) { size_t k = (size_t)(1 + (j - 1) * 2 + 0) * G + (size_t)(1 + (i - 1) * 2); dvec3 d; int gi = 1 + (i - 1) * 2, gj = 1 + (j - 1) * 2; if (gi >= 0 && gj >= 0 && gi < G && gj < G) d = D[k]; else d = Terrain::dirOf(nd.face, warp(a0 + (gi - 1) * st), warp(b0 + (gj - 1) * st)); double h = nd.level ? T.height(b, d, sp * 2) : T.height(b, d, sp); if (earth && h < 0 && T.water(d) > 0.25) h = 0; C[(size_t)j * M + i] = d * (R + h); }
     double hc = T.height(b, cd, sp); r.center = cd * (R + hc); r.alt = hc; r.hmin = hmin; r.hmax = hmax; r.v.resize(V); double rad = 0; double sk = maxv(sp * 3.0, nd.size * 0.012 + (hmax - hmin) * 0.06);
@@ -35,9 +35,9 @@ TerrainView::Ready TerrainView::build(BodyId b, Node nd, int id, u32 gen) {
     for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) {
         size_t k = (size_t)(j + 1) * G + (i + 1); TV& v = r.v[(size_t)j * W + i]; dvec3 p = P[k] - r.center; v.pos = vec3(p); rad = maxv(rad, length(p)); dvec3 n = normalize(cross(P[k + 1] - P[k - 1], P[k + G] - P[k - G])); if (dot(n, D[k]) < 0) n = -n; v.n = octEncode(vec3(n));
         int ci = i / 2 + 1, cj = j / 2 + 1; auto c = [&](int x, int y) -> const dvec3& { return C[(size_t)y * M + x]; }; dvec3 q; if (!(i & 1) && !(j & 1)) q = c(ci, cj); else if ((i & 1) && !(j & 1)) q = (c(ci, cj) + c(ci + 1, cj)) * 0.5; else if (!(i & 1)) q = (c(ci, cj) + c(ci, cj + 1)) * 0.5; else q = (((i / 2) ^ (j / 2)) & 1) ? (c(ci, cj) + c(ci + 1, cj + 1)) * 0.5 : (c(ci + 1, cj) + c(ci, cj + 1)) * 0.5;
-        v.dh = (float)(dot(q, D[k]) - (R + H[k])); int x0 = maxv(ci - 1, 0), x1 = minv(ci + 1, M - 1), y0 = maxv(cj - 1, 0), y1 = minv(cj + 1, M - 1); dvec3 m = normalize(cross(c(x1, cj) - c(x0, cj), c(ci, y1) - c(ci, y0))); if (dot(m, D[k]) < 0) m = -m; v.nc = octEncode(vec3(m)); v.i = (u8)i; v.j = (u8)j; v.skirt = 0; v.water = earth ? (u8)clampv((int)std::lround(wa[k] * 255), wa[k] > 0 ? 4 : 0, 255) : 0;
+        v.dh = (float)(dot(q, D[k]) - (R + H[k])); int x0 = maxv(ci - 1, 0), x1 = minv(ci + 1, M - 1), y0 = maxv(cj - 1, 0), y1 = minv(cj + 1, M - 1); dvec3 m = normalize(cross(c(x1, cj) - c(x0, cj), c(ci, y1) - c(ci, y0))); if (dot(m, D[k]) < 0) m = -m; v.nc = octEncode(vec3(m)); v.i = (u8)i; v.j = (u8)j; v.asp = (u8)std::lround(std::sqrt(clampv(As[k] / 4000, 0., 1.)) * 255); v.water = earth ? (u8)clampv((int)std::lround(wa[k] * 255), wa[k] > 0 ? 4 : 0, 255) : 0;
     }
-    for (int e = 0; e < 4; e++) for (int i = 0; i < W; i++) { int k = e == 0 ? i : e == 1 ? N * W + i : e == 2 ? i * W : i * W + N; TV v = r.v[(size_t)k]; v.pos = v.pos - vec3(D[(size_t)(v.j + 1) * G + v.i + 1] * sk); v.skirt = 1; r.v[(size_t)(W * W + e * W + i)] = v; }
+    for (int e = 0; e < 4; e++) for (int i = 0; i < W; i++) { int k = e == 0 ? i : e == 1 ? N * W + i : e == 2 ? i * W : i * W + N; TV v = r.v[(size_t)k]; v.pos = v.pos - vec3(D[(size_t)(v.j + 1) * G + v.i + 1] * sk); r.v[(size_t)(W * W + e * W + i)] = v; }
     r.radius = rad + sk; return r;
 }
 void TerrainView::request(int n) {
@@ -49,7 +49,9 @@ void TerrainView::pollUploads(int maxN) {
     for (auto& r : t) { if (r.gen != gen_) continue; if (freeSlots_.empty()) evict(); Node& nd = nodes_[(size_t)r.node]; if (freeSlots_.empty()) { nd.state = 0; full_ = true; continue; } nd.slot = freeSlots_.back(); freeSlots_.pop_back(); vb_.update((size_t)nd.slot * V * sizeof(TV), V * sizeof(TV), r.v.data()); nd.center = r.center; nd.radius = r.radius; nd.hmin = r.hmin; nd.hmax = r.hmax; nd.alt = r.alt; nd.state = 2; nd.used = frame_;
         nd.up = normalize(nd.center); double inv = 2.0 / (1 << nd.level), a = -1 + nd.x * inv, b = -1 + nd.y * inv; dvec3 p = Terrain::dirOf(nd.face, warp(a + inv * 0.5), warp(b + inv * 0.5)), q = Terrain::dirOf(nd.face, warp(a + inv * 0.5 + 1e-5), warp(b + inv * 0.5)); nd.ex = normalize(q - p); double arc = ig::body(body_).radius * PI / 4; nd.uvx = std::fmod((a + 1) * arc, 1024.0); nd.uvy = std::fmod((b + 1) * arc, 1024.0); }
     if (colorState_ == 2 && !colorOk_ && !colorData_.empty()) { // color del planeta listo
-        int S = 4096, lv = Texture::mips(S) - 2; color_.createCube(S, GL_COMPRESSED_SRGB_S3TC_DXT1_EXT, lv); color_.aniso(4); for (int f = 0; f < 6; f++) { size_t off = 0; for (int m = 0, w = S; m < lv; m++, w /= 2) { size_t sz = (size_t)maxv(1, w / 4) * maxv(1, w / 4) * 8; glCompressedTextureSubImage3D(color_.id, m, 0, 0, f, w, w, 1, GL_COMPRESSED_SRGB_S3TC_DXT1_EXT, (GLsizei)sz, &colorData_[(size_t)f][off]); off += sz; } } colorData_.clear(); colorOk_ = true; colorState_ = 0;
+        const int S = colorN_, lv = Texture::mips(S) - 2; const GLenum fm = gSoftGL ? GL_SRGB8_ALPHA8 : GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM; color_.createCube(S, fm, lv); color_.aniso(gSoftGL ? 1 : 8);
+        for (int f = 0; f < 6; f++) { size_t off = 0; for (int m = 0, w = S; m < lv; m++, w /= 2) { const size_t sz = (size_t)(w / 4) * (w / 4) * (gSoftGL ? 64 : 16); const u8* p = &colorData_[(size_t)f][off]; if (gSoftGL) glTextureSubImage3D(color_.id, m, 0, 0, f, w, w, 1, GL_RGBA, GL_UNSIGNED_BYTE, p); else glCompressedTextureSubImage3D(color_.id, m, 0, 0, f, w, w, 1, fm, (GLsizei)sz, p); off += sz; } }
+        colorData_.clear(); colorOk_ = true; colorState_ = 0;
     }
 }
 void TerrainView::evict() { // libera las mallas menos usadas que no esten a la vista
@@ -66,7 +68,7 @@ void TerrainView::select(int n, const dvec3& cam, std::vector<std::pair<double, 
 }
 void TerrainView::update(const dvec3& cam, const dvec3& fwd, double cone, double k, bool wait) {
     if (body_ == NO_BODY || body_ == SUN) return;
-    fwd_ = fwd; cone_ = cone; frame_++;
+    fwd_ = fwd; cone_ = cone; frame_++; if (body_ == EARTH) det_.poll(wait);
     if (nodes_.size() > 60000) { // poda ocasional del arbol
         while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         { std::lock_guard<std::mutex> l(m_); done_.clear(); }
@@ -112,14 +114,23 @@ void TerrainView::setLayers(Shader& s) const { // numeros de las capas de suelo 
 void TerrainView::bindColor(int unit) const { // mientras se descomprime el mapa, el color medio del cuerpo
     if (colorOk_) { color_.bind(unit); return; } static const u8 M[BODY_COUNT][3] = {{255, 255, 255}, {92, 96, 78}, {97, 95, 92}, {160, 112, 76}, {96, 91, 85}, {92, 87, 82}}; if (!tmp_.id) tmp_.createCube(1, GL_SRGB8_ALPHA8); u8 p[24]; for (int i = 0; i < 24; i++) p[i] = i % 4 == 3 ? 255 : M[clampv((int)body_, 0, BODY_COUNT - 1)][i % 4]; glTextureSubImage3D(tmp_.id, 0, 0, 0, 0, 1, 1, 6, GL_RGBA, GL_UNSIGNED_BYTE, p); tmp_.bind(unit);
 }
+// Color de los planetas: <cuerpo>_c.igf (seis caras). La Tierra lleva ademas el agua en el cuarto canal, para que la costa salga punto por punto. Comprimido para la placa (BC7) queda guardado en la carpeta del usuario; si el mapa cambia se rehace solo.
+bool planetFace(BodyId b, int f, int n, Image& im) { // una cara achicada a n x n, para los astros vistos de lejos
+    std::vector<u8> s; Fotos F; if (!fs::read(fs::data(strf("planetas/%s_c.igf", body(b).key)), s) || !leeFotos(s, F, f, n) || F.canales < 3) return false; im.w = im.h = F.n; im.n = 4; im.px.resize((size_t)F.n * F.n * 4); for (size_t i = 0; i < (size_t)F.n * F.n; i++) { memcpy(&im.px[i * 4], &F.px[i * (size_t)F.canales], 3); im.px[i * 4 + 3] = 255; } return true;
+}
 void TerrainView::loadColor(BodyId b) {
-    while (colorState_ == 1) std::this_thread::sleep_for(std::chrono::milliseconds(2)); colorState_ = 1; colorData_.assign(6, {}); avgN_ = 512; avg_.assign((size_t)6 * avgN_ * avgN_ * 3, 128); auto left = std::make_shared<std::atomic<int>>(6); std::string key = ig::body(b).key;
-    for (int f = 0; f < 6; f++) Jobs::get().push([this, f, key, left, bb = b] {
-        const int S = 4096; int lv = Texture::mips(S) - 2; size_t want = 0; for (int m = 0, w = S; m < lv; m++, w /= 2) want += (size_t)maxv(1, w / 4) * maxv(1, w / 4) * 8; auto& o = colorData_[(size_t)f]; std::string src = fs::data(strf("planetas/%s_c%d.jpg", key.c_str(), f)), cf = fs::userDir().empty() ? "" : fs::userDir() + strf("cache/%s_c%d_v3.bc", key.c_str(), f); const int A = avgN_; size_t an = (size_t)A * A * 3;
-        u64 fir = 14695981039346656037ull; { std::vector<u8> j; if (fs::read(src, j)) for (u8 v : j) fir = (fir ^ v) * 1099511628211ull; } // huella del JPG: si el mapa cambia, la copia comprimida se rehace sola
-        if (!cf.empty() && fs::read(cf, o) && o.size() == want + an + 8 && !memcmp(&o[want + an], &fir, 8)) { memcpy(&avg_[(size_t)f * an], &o[want], an); }
-        else { o.clear(); Image im; if (!loadImage(src, im, 4) || im.w != S) { LOGE("falta %s", src.c_str()); im.w = im.h = S; im.px.assign((size_t)S * S * 4, 110); } int w = S; for (int m = 0; m < lv; m++) { if (w == A) for (int i = 0; i < A * A; i++) for (int c = 0; c < 3; c++) avg_[(size_t)f * an + (size_t)i * 3 + c] = im.px[(size_t)i * 4 + c]; auto bc = compressBC(im.px.data(), w, w, 1); o.insert(o.end(), bc.begin(), bc.end()); if (m + 1 < lv) { im.px = downsample2(im.px.data(), w, w, true); w /= 2; } } o.insert(o.end(), avg_.begin() + (long)((size_t)f * an), avg_.begin() + (long)((size_t)(f + 1) * an)); for (int i = 0; i < 8; i++) o.push_back((u8)(fir >> (8 * i))); if (!cf.empty()) { fs::writeAtomic(cf, o.data(), o.size()); for (int v = 1; v < 3; v++) { std::string old = fs::userDir() + strf("cache/%s_c%d_v%d.bc", key.c_str(), f, v); if (fs::exists(old)) fs::remove(old); } } }
-        if (--*left == 0) { Terrain::get().setColor(bb, avgN_, avg_); colorState_ = 2; } });
+    while (colorState_ == 1) std::this_thread::sleep_for(std::chrono::milliseconds(2)); colorState_ = 1; colorData_.assign(6, {}); avgN_ = 512; avg_.assign((size_t)6 * avgN_ * avgN_ * 3, 128); std::string key = ig::body(b).key; double t0 = nowSeconds();
+    struct Src { std::vector<u8> c, w; u64 fir = 14695981039346656037ull; std::atomic<int> left{6}; bool mal = false; }; auto s = std::make_shared<Src>(); u32 N = 0; if (fs::read(fs::data("planetas/" + key + "_c.igf"), s->c) && s->c.size() > 16) memcpy(&N, &s->c[4], 4); if (N < 1024 || N > 8192 || (N & (N - 1))) { LOGE("falta planetas/%s_c.igf", key.c_str()); s->mal = true; N = 1024; }
+    if (b == EARTH && !fs::read(fs::data("planetas/tierra_agua.igf"), s->w)) s->w.clear(); for (auto* v : {&s->c, &s->w}) for (u8 x : *v) s->fir = (s->fir ^ x) * 1099511628211ull; colorN_ = (int)N; colorW_ = !s->w.empty();
+    for (int f = 0; f < 6; f++) Jobs::get().push([this, f, key, s, t0, S = (int)N, bb = b] {
+        const int lv = Texture::mips(S) - 2, A = avgN_; const size_t bp = gSoftGL ? 64 : 16, an = (size_t)A * A * 3; size_t want = 0; for (int m = 0, w = S; m < lv; m++, w /= 2) want += (size_t)(w / 4) * (w / 4) * bp; auto& o = colorData_[(size_t)f]; const std::string cf = fs::userDir().empty() ? "" : fs::userDir() + strf(gSoftGL ? "cache/%s_c%d_v4s.bc" : "cache/%s_c%d_v4.bc", key.c_str(), f);
+        if (!cf.empty() && fs::read(cf, o) && o.size() == want + an + 8 && !memcmp(&o[want + an], &s->fir, 8)) memcpy(&avg_[(size_t)f * an], &o[want], an);
+        else {
+            o.clear(); std::vector<u8> px((size_t)S * S * 4, 110); Fotos F; if (!s->mal && leeFotos(s->c, F, f) && F.canales >= 3) for (size_t i = 0; i < (size_t)S * S; i++) { memcpy(&px[i * 4], &F.px[i * (size_t)F.canales], 3); px[i * 4 + 3] = 0; } if (colorW_ && leeFotos(s->w, F, f) && F.n == S && F.canales == 1) for (size_t i = 0; i < (size_t)S * S; i++) px[i * 4 + 3] = F.px[i]; F = {};
+            for (int m = 0, w = S; m < lv; m++) { if (w == A) for (int i = 0; i < A * A; i++) for (int c = 0; c < 3; c++) avg_[(size_t)f * an + (size_t)i * 3 + c] = px[(size_t)i * 4 + c]; if (gSoftGL) o.insert(o.end(), px.begin(), px.end()); else { auto bc = compressBC(px.data(), w, w, 7); o.insert(o.end(), bc.begin(), bc.end()); } if (m + 1 < lv) { px = downsample2(px.data(), w, w, true); w /= 2; } }
+            o.insert(o.end(), avg_.begin() + (long)((size_t)f * an), avg_.begin() + (long)((size_t)(f + 1) * an)); for (int i = 0; i < 8; i++) o.push_back((u8)(s->fir >> (8 * i))); if (!cf.empty() && !s->mal) { fs::writeAtomic(cf, o.data(), o.size()); for (int v = 1; v < 4; v++) { std::string old = fs::userDir() + strf("cache/%s_c%d_v%d.bc", key.c_str(), f, v); if (fs::exists(old)) fs::remove(old); } }
+        }
+        if (--s->left == 0) { Terrain::get().setColor(bb, avgN_, avg_); LOGI("color de %s: %d px por cara (%.1f s)", key.c_str(), S, nowSeconds() - t0); colorState_ = 2; } });
 }
 vec3 TerrainView::averageColor(const dvec3& dir) const { vec3 c(0.2f); if (body_ > SUN) Terrain::get().color(body_, dir, c); return c; }
 

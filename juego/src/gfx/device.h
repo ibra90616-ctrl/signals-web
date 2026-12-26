@@ -86,9 +86,11 @@ bool savePNG(const std::string& path, int w, int h, int comps, const u8* px, boo
 bool saveJPG(const std::string& path, int w, int h, int comps, const u8* px, int q);
 // Compresion por bloques en CPU (en paralelo). mode: 1=BC1, 5=BC5 (dos canales), 3=BC3
 std::vector<u8> compressBC(const u8* rgba, int w, int h, int mode);
+std::vector<u8> compressBC4(const u8* gris, int w, int h);   // un canal
 std::vector<u8> downsample2(const u8* rgba, int w, int h, bool srgb);
 std::vector<u8> normalDownsample2(const u8* rgba, int w, int h);
 
+extern bool gSoftGL; // sin placa de video (pruebas): las texturas nuevas van sin comprimir, que por programa se leen diez veces mas rapido
 extern GLuint gEmptyVao; // para triangulos de pantalla completa
 inline void drawFullscreen() { glBindVertexArray(gEmptyVao); glDrawArrays(GL_TRIANGLES, 0, 3); }
 void initDevice();

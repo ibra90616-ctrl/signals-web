@@ -4,9 +4,9 @@ Game, engine, models, sound and physics made for this project.
 
 Uses public data from NASA and USGS: Moon, Mars (Mars Global Surveyor MOLA and Viking), Mercury (MESSENGER: NASA / Johns Hopkins APL / Carnegie Institution of Washington) and Venus (Magellan: NASA / JPL), with maps by USGS Astrogeology.
 
-Earth clouds: Blue Marble, NASA Goddard Space Flight Center. Night lights: NASA and NOAA data.
+Earth clouds: Blue Marble, NASA Goddard Space Flight Center, with detail from NOAA's GOES-R satellites. Night lights: VIIRS sensor, NASA and NOAA.
 
-Earth colour: © ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. CC BY 4.0. Resampled for this game.
+Earth colour, ground and water: © ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. CC BY 4.0. Resampled and modified for this game.
 
 Earth relief: Terrain Tiles (Mapzen / Tilezen), with data from USGS (3DEP, GMTED2010, SRTM), NOAA (ETOPO1), ArcticDEM (DigitalGlobe, National Science Foundation), Geoscience Australia, offene Daten Österreichs, Open Government Licence – Canada, Copernicus EU-DEM, INEGI, Land Information New Zealand, Kartverket and the UK Environment Agency.
 
