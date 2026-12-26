@@ -4,9 +4,15 @@ Juego de cohetes: del primer cohete de agua en el patio a los cohetes profesiona
 
 ## Bajar el juego (Windows)
 
-**[Descargar la versión de prueba 4 para Windows (98,3 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-prueba4.zip)**
+**[Descargar la versión 1 para Windows (98,1 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.0.0.zip)**
 
-Prueba 4: en el taller hay dos maneras nuevas de armar, «Rápido» (elegís motores y boosters y el cohete se arma solo) y «Fácil» (las piezas se acomodan solas); el piloto automático te lleva a órbita, a la Luna y a Marte; hay 41 naves de fábrica y los paracaídas se ven enteros. Si tenías una prueba anterior, borrá esa carpeta y usá esta: las partidas y los cohetes guardados se conservan.
+Versión 1, el modo libre completo:
+
+- **Taller con tres maneras de armar:** «Rápido» (elegís motores, etapas y boosters y el cohete se arma solo), «Fácil» (las piezas se acomodan solas) y «Todas las piezas» (279 piezas, sin ayuda). Los separadores se ponen con un clic en «Separadores».
+- **100 naves listas para volar:** del cohete de botella a la nave gigante, con 41 réplicas de cohetes reales y 17 inventados.
+- **16 lugares para lanzar y 2 zonas de aterrizaje:** patio, club, desierto, tres plataformas, órbita, la Estación Espacial Internacional, la Luna, Marte, Mercurio y Venus.
+- **Piloto automático:** sube a órbita, viaja a la Luna y a Marte, se acopla, vuelve y aterriza: con motor, con paracaídas, de panza o atrapado por la torre.
+- **Modo historia (adelanto de la versión 2):** ya se puede jugar, pero todavía no está terminado.
 
 1. Clic derecho en el zip → **Extraer todo**.
 2. Entrá a la carpeta "Del Patio a Marte" y abrí `delpatioamarte.exe`. No hay que instalar nada.
