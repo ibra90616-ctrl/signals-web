@@ -4,7 +4,9 @@ Juego de cohetes: del primer cohete de agua en el patio a los cohetes profesiona
 
 ## Bajar el juego (Windows)
 
-**[Descargar la versión 1 para Windows (98,1 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.0.0.zip)**
+**[Descargar la versión 1.0.1 para Windows (98,1 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.0.1.zip)**
+
+Nuevo en la 1.0.1: los motores vuelven a encender aunque la nave haya pasado mucho rato en el espacio.
 
 Versión 1, el modo libre completo:
 

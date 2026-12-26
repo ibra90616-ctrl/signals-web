@@ -17,6 +17,7 @@ struct Collider { dvec3 c; dmat3 B; dvec3 h; double mu = .7; };
 struct Weather { double wind = .15, dir = .6; };             // 0 calmo .. 1 tormenta; rumbo hacia donde sopla
 
 enum class ES : u8 { Off, Start, Run, Stop, Dead };
+enum class Falta : u8 { Nada, Motor, Etapa, Encendidos, Propelente, Bateria, Roto };   // por que no hay ningun motor para encender
 struct Geo {                                                 // geometria aerodinamica ya resuelta
     u8 kind = 0;                                             // 0 nada, 1 cuerpo de revolucion, 2 aleta, 3 rejilla, 4 flap, 5 bulto, 6 losetas pegadas a la piel (no agregan frente: cda es hacia donde miran, th la mitad del arco que tapan y rn el radio del casco)
     double A = 0, fine = 1, dA = 0, th = 0, Et = 0, Eb = 0, zp = 0, Ap = 0, Sw = 0, AR = 1, cs = 1, S = 0, Kb = 1, tc = .02, le = 0, slot = 0; dvec3 cp; bool nose = false, blunt = false, nobase = false; double rn = 1, rough = 1e-5; dvec3 cda;   // cda: bultos, area de arrastre por eje
@@ -35,7 +36,7 @@ struct VPart {
     double dep = 0, want = 0, hold = 0, boca = 0; dvec3 cdir; bool armed = false, torn = false;     // boca: del paracaidas hasta la punta abierta del tubo que lo guarda; despliegue: patas, paneles, paracaidas...
     double defl = 0; dvec3 hw; dvec2 tgt; PartK k;                                         // aletas moviles; momento de ruedas de reaccion; mando pedido (-1..1)
     dvec3 F, M;                                                                           // fuerza y momento externos de este paso (respecto del com propio), ejes del vehiculo
-    bool flip = false, onSide = false, off = false, stby = false, mirror = false;                         // flip: tras un acople el arbol se recorre al reves y 'at' dice como se engancha el PADRE en esta pieza; onSide: cuelga del costado de otra; off: apagada a mano; stby: motor en espera mientras la nave esta acoplada a otra que manda; mirror: copia reflejada, el flap se pliega para el otro lado
+    bool flip = false, onSide = false, off = false, stby = false, mirror = false, suave = false;                         // suave: arranque en ralenti con el propelente flotando; flip: tras un acople el arbol se recorre al reves y 'at' dice como se engancha el PADRE en esta pieza; onSide: cuelga del costado de otra; off: apagada a mano; stby: motor en espera mientras la nave esta acoplada a otra que manda; mirror: copia reflejada, el flap se pliega para el otro lado
     int ownNode() const { return flip ? at.pn : at.cn; } int parNode() const { return flip ? at.cn : at.pn; }   // nudo propio y nudo del padre de la union, sin importar el sentido
     double Ja = 0, Jm = 0, Jt = 0, JaU = 0, JaL = 0; int Ju = -1; dvec3 Jp, Jn; bool jside = false;                      // union con el padre: resistencia, lugar y normal hacia afuera del padre; Ju, JaU, JaL: pieza de arriba y compresion que aguanta cada lado
     bool is(PT t) const { return def->type == t; } bool corta() const { return is(PT::Decoupler) || (stage > 0 && is(PT::Struct) && def->id == "acople_modelo"); } double propMass() const { return ox + fu; }
@@ -56,7 +57,7 @@ struct Effector { int part = 0; u8 kind = 0; dvec3 b; double u = 0, lo = -1, hi 
 
 struct CatchTower;
 struct Env {                                                 // lo que el mundo le presta al paso; t y rot corresponden al final del paso
-    double t = 0; dquat rot; dvec3 om; Weather wx; const std::vector<Collider>* boxes = nullptr; const std::vector<Obstacle>* rocks = nullptr; const CatchTower* tower = nullptr; std::vector<SimEvent>* ev = nullptr; bool failures = true, cuida = true; double resist = 2; dvec3 sun; double solar = 0;   // cuida: el mando a mano afloja antes de romper algo; resist: cuantas veces mas que la cota de calculo aguantan las uniones (0: no se rompen); sun: direccion inercial (cero a la sombra), solar: W/m2
+    double t = 0; dquat rot; dvec3 om; Weather wx; const std::vector<Collider>* boxes = nullptr; const std::vector<Obstacle>* rocks = nullptr; const CatchTower* tower = nullptr; std::vector<SimEvent>* ev = nullptr; bool failures = true, cuida = true, limita = true; double resist = 2; dvec3 sun; double solar = 0;   // limita: los encendidos de cada motor estan contados; cuida: el mando a mano afloja antes de romper algo; resist: cuantas veces mas que la cota de calculo aguantan las uniones (0: no se rompen); sun: direccion inercial (cero a la sombra), solar: W/m2
 };
 struct Flight {                                              // instrumentos
     double alt = 0, agl = 0, speed = 0, vs = 0, hs = 0, ospeed = 0, mach = 0, q = 0, aoa = 0, gload = 0, gmax = 0, qmax = 0, vmax = 0, altmax = 0, tmax = 0, twr = 0, thrust = 0, rho = 0, press = 0, heat = 0; bool ground = false, water = false; double lat = 0, lon = 0, pitch = 0, heading = 0, roll = 0; dvec3 up; double met = 0;
@@ -97,6 +98,11 @@ public:
     double drawProp(int part, int prop, double dm);           // saca propelente de los tanques conectados; devuelve la fraccion lograda
     double propLeft(int part, int prop) const; double propCap(int part, int prop) const;
     double ventea(double kg, int k = -1); double ventT = -1e9; int ventP = -1;            // abre las valvulas de purga y tira propelente afuera (del tanque k, o del que mas tenga); ventT, ventP: hasta cuando se ve salir y de que pieza
+    bool flota(int k) const;                                 // el propelente anda suelto en los tanques de ese motor: si arranca asi, traga gas
+    double empujaChorros() const;                            // lo que pueden empujar hacia adelante los chorros de control (N)
+    bool pide() const;                                       // hay un motor listo esperando para encender: el tiempo tiene que correr normal
+    int rearma(double pa, bool limita, Falta& por);          // si no quedo ningun motor listo, prepara de nuevo los que ya se usaron y todavia sirven; devuelve cuantos, o en 'por' lo que falta
+    double reserva() const { return .1 * chargeMax; }        // carga que la computadora se guarda: por debajo se duerme todo lo que esta de mas
     bool controllable() const; bool powered() const { for (auto& p : parts) if (p.thrust > 0) return true; return false; }
     dvec3 origin() const { return r - q * com; } dvec3 worldAt(const dvec3& local) const { return r + q * (local - com); }
     dvec3 velAt(const dvec3& local) const { return v + q * cross(w, local - com); }
@@ -104,7 +110,7 @@ public:
     dvec3 sasDir(const Env& e, bool& ok) const;              // direccion inercial que pide el piloto automatico simple
     dvec3 target; bool hasTarget = false;                    // posicion inercial relativa al cuerpo del objetivo elegido
     dvec3 nodeDir;
-    double maxThrust(double pa) const; double curThrust = 0; dvec3 acc, alp; dvec3 lastU, trim, mctl, wMano, airD; double cedeK = 0; double wAero = 0, settle = 1, tRest = 0, minGap = 1e9; int nStep = 0; double loadK = 1; dvec3 aFelt, aInst;   // aFelt: aceleracion sentida, ejes del vehiculo; aInst: lo que marca el acelerometro (filtro de 30 ms); airD: rumbo contra el aire en el paso anterior, para mantener el angulo de ataque cayendo de panza
+    double maxThrust(double pa) const; double curThrust = 0; dvec3 acc, alp; dvec3 lastU, trim, mctl, wMano, airD; double cedeK = 0; double wAero = 0, settle = 1, junta = 0, tRest = 0, minGap = 1e9; int nStep = 0; double loadK = 1; dvec3 aFelt, aInst;   // aFelt: aceleracion sentida, ejes del vehiculo; aInst: lo que marca el acelerometro (filtro de 30 ms); airD: rumbo contra el aire en el paso anterior, para mantener el angulo de ataque cayendo de panza
     double cpZ = 0; // centro de presion instantaneo (z del vehiculo)
     Ground gc; double gcT = -1; dvec3 gcD; u8 mandos = 0;  // suelo recordado bajo la nave; mandos: posicion anterior de patas, frenos, luces y paneles
     std::vector<Effector> eff; double groundR = 0, groundT = -1e9; dvec3 groundN; double sleepT = 0, flatT = 0; int nTouch = 0; double thrW = 0;

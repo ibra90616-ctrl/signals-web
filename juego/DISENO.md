@@ -85,7 +85,10 @@ opcionales; caminar en primera persona por el centro espacial, la Luna y Marte; 
   aterrizar sola mientras la segunda sigue a órbita).
 - **Agua**: expansión adiabática del aire, Bernoulli en la boquilla, fase de tubo, fase de aire. Botellas que revientan.
 - **Sólidos**: curvas de empuje por geometría de grano. **Líquidos**: termoquímica por combinación, ciclo, presión de cámara,
-  relación de expansión, separación de flujo, cavitación, encendidos limitados.
+  relación de expansión, separación de flujo, cavitación. Sin gravedad el propelente flota: antes de encender lo
+  asientan solos los chorros de control y, si la nave no tiene, el motor arranca en ralentí.
+  Encendidos contados solo si se prenden en Opciones; la computadora se guarda una reserva
+  de batería, así ninguna nave queda sorda por esperar.
 - **Aerodinámica**: Barrowman + resistencia por Mach + flujo cruzado; momentos por fuerza aplicada en cada pieza.
 - **Calor**: Sutton-Graves, radiación, ablación. **Atmósferas**: US Standard 1976 + termosfera, Marte; Luna sin aire.
 - **Órbitas**: cónicas parcheadas con propagador universal; efemérides keplerianas de Tierra, Luna y Marte a escala 1:1.

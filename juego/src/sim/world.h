@@ -15,7 +15,7 @@ class World : NoCopy {
 public:
     void nivela(BodyId b, double lat, double lon, double r1, double r2);   // empareja el suelo para apoyar una nave
     void suelos();                                                          // vuelve a emparejar lo que trajo una partida guardada
-    double t = 0; Weather wx; std::vector<std::unique_ptr<Vessel>> vessels; std::vector<SimEvent> events; std::vector<Collider> boxes; BodyId boxBody = EARTH; std::vector<Obstacle> rocks; BodyId rockBody = NO_BODY; std::vector<CatchTower> towers; std::vector<GroundProp> props; std::vector<Plano> planos; u32 focus = 0; bool failures = true, cuida = true; double resist = 2; double warp = 1; bool paused = false;
+    double t = 0; Weather wx; std::vector<std::unique_ptr<Vessel>> vessels; std::vector<SimEvent> events; std::vector<Collider> boxes; BodyId boxBody = EARTH; std::vector<Obstacle> rocks; BodyId rockBody = NO_BODY; std::vector<CatchTower> towers; std::vector<GroundProp> props; std::vector<Plano> planos; u32 focus = 0; bool failures = true, cuida = true, limita = true; double resist = 2; double warp = 1; bool paused = false;
     Vessel* add(Vessel&& v); Vessel* find(u32 id); Vessel* active() { return find(focus); } void clear();
     // Pone el cohete en su lugar de despegue. mode: 0 automatico, 1 mesa con sujecion, 2 guia o varilla, 3 suelto sobre el suelo
     Vessel* launch(const Craft& c, const LaunchSite& s, int mode = 0);

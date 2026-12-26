@@ -12,7 +12,7 @@ void World::suelos() { for (auto& k : planos) pone(k); }
 void World::clear() { vessels.clear(); events.clear(); props.clear(); pend_.clear(); apart_.clear(); soft_.clear(); nocap_.clear(); boxes.clear(); rocks.clear(); for (auto& k : towers) k.arm[0] = k.arm[1] = k.av[0] = k.av[1] = 0, k.close = false, k.who = 0; focus = 0; warp = 1; acc_ = 0; }
 
 Env World::env(const Vessel& v, double tt) const {
-    Env e; e.t = tt; e.rot = bodyRot(v.body, tt); e.om = bodyOmega(v.body, tt); e.wx = wx; e.boxes = v.body == boxBody && !boxes.empty() ? &boxes : nullptr; e.rocks = v.body == rockBody && !rocks.empty() ? &rocks : nullptr; for (auto& k : towers) if (k.body == v.body && length(rotInv(e.rot, v.r) - k.o) < v.radius + 400) e.tower = &k; e.failures = failures; e.cuida = cuida; e.resist = resist; double d = 0; if (v.body == SUN) { d = maxv(length(v.r), 1e9); e.sun = v.r * (-1 / d); e.solar = 1361 * sqr(1.495978707e11 / d); return e; }   // en viaje entre planetas la nave ve el Sol desde donde esta
+    Env e; e.t = tt; e.rot = bodyRot(v.body, tt); e.om = bodyOmega(v.body, tt); e.wx = wx; e.boxes = v.body == boxBody && !boxes.empty() ? &boxes : nullptr; e.rocks = v.body == rockBody && !rocks.empty() ? &rocks : nullptr; for (auto& k : towers) if (k.body == v.body && length(rotInv(e.rot, v.r) - k.o) < v.radius + 400) e.tower = &k; e.failures = failures; e.limita = limita; e.cuida = cuida; e.resist = resist; double d = 0; if (v.body == SUN) { d = maxv(length(v.r), 1e9); e.sun = v.r * (-1 / d); e.solar = 1361 * sqr(1.495978707e11 / d); return e; }   // en viaje entre planetas la nave ve el Sol desde donde esta
     dvec3 s = sunDirFixed(v.body, tt, &d); e.sun = e.rot * s; e.solar = 1361 * sqr(1.495978707e11 / d); double c = dot(v.r, e.sun), R = body(v.body).radius; if (c < 0 && length2(v.r) - c * c < R * R) e.solar = 0; return e;
 }
 
@@ -112,7 +112,7 @@ void World::advance(double dt) {
     }
 }
 void World::update(double real) {
-    if (paused) return; real = minv(real, .1); Vessel* f = active(); if (f) warp = minv(warp, maxWarp(*f)); if (warp <= 4) { advance(real * warp); return; }
+    if (paused) return; real = minv(real, .1); Vessel* f = active(); if (f) { warp = minv(warp, maxWarp(*f)); if (warp > 4 && f->pide()) warp = 1; /* con el tiempo acelerado un motor no puede arrancar */ } if (warp <= 4) { advance(real * warp); return; }
     double left = real * warp; while (left > 1e-9) { double dt = minv(left, warp > 1e4 ? 600. : warp > 500 ? 30. : 2.); if (f && f->body != SUN && !f->rest && !f->held && !f->rail) { const Body& B = body(f->body); if (B.atmTop > 0) { double x = timeToRadius(B.mu, f->r, f->v, B.radius + B.atmTop, false); if (std::isfinite(x) && x < dt) { dt = maxv(x, .02); warp = 1; left = dt; } } } t += dt; for (auto& v : vessels) { if (railsOk(*v)) { rails(*v, dt); soi(*v); } else if (dt < 5) { Env e = env(*v, t); e.ev = &events; int n = (int)std::ceil(dt / .04); for (int i = 0; i < n && !v->parts.empty(); i++) { e.t = t - dt + dt * (i + 1) / n; e.rot = bodyRot(v->body, e.t); v->step(e, dt / n); } v->cuts.clear(); v->why.clear(); } else v->parts.clear(); } torres(dt); prune(); left -= dt; f = active(); if (f && !railsOk(*f)) { warp = minv(warp, 4.); break; } }
 }
 

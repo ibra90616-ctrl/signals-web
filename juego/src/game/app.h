@@ -15,7 +15,7 @@ enum class Act : int { PitchDn, PitchUp, YawL, YawR, RollL, RollR, ThrUp, ThrDn,
 struct ActInfo { const char *id, *es, *en; int key, pad; }; const ActInfo& actInfo(Act a);
 
 struct Settings {
-    int lang = -1, w = 1600, h = 900, quality = 2, joints = 1; bool full = true, vsync = true; float ui = 1, fov = 60, sens = 1; bool invY = false, shake = true, hints = true, countdown = true, guard = true, failures = true; RenderCfg gfx; float fx = 1; int build = 1; bool autoSep = true, autoDrop = false;   /* poner los separadores solo en el taller; soltar solas las etapas vacias volando a mano */  // build: como se arma en el taller: 0 rapido, 1 facil, 2 todas las piezas
+    int lang = -1, w = 1600, h = 900, quality = 2, joints = 1; bool full = true, vsync = true; float ui = 1, fov = 60, sens = 1; bool invY = false, shake = true, hints = true, countdown = true, guard = true, failures = true, limitIgn = false; RenderCfg gfx; float fx = 1; int build = 1; bool autoSep = true, autoDrop = false;   /* poner los separadores solo en el taller; soltar solas las etapas vacias volando a mano */  // build: como se arma en el taller: 0 rapido, 1 facil, 2 todas las piezas
     float vMaster = .8f, vSfx = 1, vMusic = .55f, vUi = .6f, vAmb = .8f; int keys[(int)Act::COUNT]{}, pads[(int)Act::COUNT]{};
     Settings(); void preset(int q); void load(); void save() const;
 };

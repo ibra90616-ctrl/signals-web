@@ -169,7 +169,7 @@ double Vessel::drawProp(int k, int pr, double dm) {
     for (int f : G.feeders) if (need > 1e-12) from(groups[(size_t)f]); const bool cab = cabecera(k, pr) > 0, antes = parts[(size_t)k].is(PT::Engine) && settle < .2 && !fl.ground; if (cab) cual = antes; if (need > 1e-12) from(G); if (cab && need > 1e-12) { cual = !antes; from(G); } return clampv(1 - need / dm, 0., 1.);   // los de cabecera se guardan para el final, salvo que lo de los grandes ande flotando
 }
 double Vessel::maxThrust(double pa) const { double s = 0; for (auto& p : parts) if (p.is(PT::Engine) && p.active && !p.dead) s += maxv(0., p.e.F * p.cfg.thr - pa * p.e.areaEff()); else if (p.tb >= 0 && p.thrust > 0) s += p.thrust; return s; }
-bool Vessel::controllable() const { for (auto& p : parts) if (!p.dead) { if ((p.is(PT::Capsule) || p.is(PT::Rover)) && p.def->xn("trip") > 0 && p.cfg.crew != 0) return true; if ((p.is(PT::Command) || (p.is(PT::Rover) && p.def->xn("trip") <= 0)) && charge > 0) return true; } return false; }
+bool Vessel::controllable() const { for (auto& p : parts) if (!p.dead) { if ((p.is(PT::Capsule) || p.is(PT::Rover)) && p.def->xn("trip") > 0 && p.cfg.crew != 0) return true; if (p.is(PT::Command) || (p.is(PT::Rover) && p.def->xn("trip") <= 0)) return true; /* la computadora tiene su pila propia: aunque no quede carga para nada mas, sigue escuchando */ } return false; }
 
 // ---------- Etapas ----------
 void Vessel::emit(Env& e, Ev t, int k, double size, const std::string& s) {
