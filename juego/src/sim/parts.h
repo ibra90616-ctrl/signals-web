@@ -15,7 +15,7 @@ struct PropInfo {
     double tnt, cost, cstar, gamma, molar; bool cryo; vec3 c1, c2; float glow, smoke; // equivalente TNT, $/kg, c* m/s, gamma, masa molar g/mol, colores de llama (nucleo, borde), brillo, humo
     double bulk() const { return of > 0 ? (1 + of) / (of / rhoOx + 1 / rhoF) : rhoF; }
 };
-const PropInfo& propInfo(int p); int propId(const std::string& s);
+const PropInfo& propInfo(int p); int propId(const std::string& s); struct PartDef; std::vector<int> tankProps(const PartDef& d);   // tankProps: lo que se puede cargar en ese tanque
 
 // ---------- Tipos ----------
 enum class PT : u8 { Bottle, WaterCoupler, WaterNozzle, Fin, Nose, Ballast, Chute, Timer, Cargo, Camera, Sensor, Tube, Adapter, Struct, SolidS, Guide, Bay, Hybrid, AirBrake, Decoupler, Spike, Fairing, Tank, Pressurant,

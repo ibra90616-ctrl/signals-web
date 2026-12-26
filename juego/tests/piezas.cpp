@@ -9,6 +9,11 @@ PRUEBA(piezas_masas_reales) {
     k.prop = P_LH2LOX; auto et = de("tanque_descarte", 8.4, 46.9, k); INFO("Tanque externo: %.0f t, %.1f t seco", et.prop / 1000, et.dry / 1000); CERCA(et.prop / 1000, 735, 130); SI(et.dry > 18000 && et.dry < 40000);
     auto ce = de("tanque_globo", 3.05, 8.6, k); INFO("Centaur: %.1f t, %.0f kg", ce.prop / 1000, ce.dry); CERCA(ce.prop / 1000, 20.8, 4); auto fa = de("cofia", 5.2, 13.1); INFO("Cofia F9: %.0f kg", fa.dry); CERCA(fa.dry, 1900, 500);
 }
+PRUEBA(piezas_propelente_elegido) {   // cada tanque acepta lo que ofrece el taller y nada mas
+    Catalog::get().load(); int n = 0; for (auto& d : Catalog::get().parts) { if (d.type != PT::Tank) continue; auto L = tankProps(d); SI(!L.empty()); for (int q : L) { PartCfg k; k.prop = q; SI(partPhys(d, d.d[2], d.l[2], 0, k).propId == q); n++; } }
+    PartCfg k; auto a = de("tanque_hidracina", 1, 1.5, k); k.prop = P_MMHNTO; auto b = de("tanque_hidracina", 1, 1.5, k); SI(a.propId == P_N2H4 && b.propId == P_MMHNTO); INFO("%d combinaciones; hidracina %.0f kg, hipergolico %.0f kg", n, a.prop, b.prop); SI(b.prop > a.prop * 1.05);
+    k.prop = P_LH2LOX; SI(de("tanque_xenon", .4, .5, k).propId == P_XE && de("tanque_hidracina", 1, 1.5, k).propId == P_N2H4);
+}
 PRUEBA(piezas_solidos) {
     Catalog::get().load(); auto* s = Catalog::get().find("acelerador_segmentado"); SolidSpec a = solidSpec(*s, 3.71, 38); INFO("SRB: %.0f t, %.1f MN medio, %.0f s", a.prop / 1000, a.It / a.tb / 1e6, a.tb); CERCA(a.prop / 1000, 500, 40); CERCA(a.It / a.tb / 1e6, 11, 1.6);
     for (const char* id : {"motor_c6", "motor_g80", "motor_m1939"}) { auto& q = Catalog::get().find(id)->sol; double I = 0, mx = 0; for (int i = 0; i < 4000; i++) { double t = q.tb * (i + .5) / 4000, f = solidThrust(q, t); I += f * q.tb / 4000; mx = maxv(mx, f); } INFO("%s: impulso %.1f de %.1f N s, maximo %.1f de %.1f N", id, I, q.It, mx, q.Fmax); CERCA(I / q.It, 1, .03); CERCA(mx / q.Fmax, 1, .12); CERCA(solidBurned(q, q.tb), 1, 1e-6); }
