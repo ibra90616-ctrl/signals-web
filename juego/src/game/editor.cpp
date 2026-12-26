@@ -76,7 +76,7 @@ Snap Editor::findSnap(const dvec3& ro, const dvec3& rd, vec2 m) {
             if (n.kind == NK::Slot && !u.in->down[key::LAlt]) for (size_t z = 0; z < N.size(); z++) if (N[z].kind == NK::Slot && nodeFree(c, (int)i, (int)z, shell)) s.slots.push_back((int)z);
         }
     }
-    double t; dvec3 lp; int i = pick(ro, rd, t, lp); if (i < 0) return s; const CraftPart& P = c.parts[(size_t)i]; bool side = !P.ph.lateral && lp.z > P.L * .002 && lp.z < P.L * .998; bool surf = h.surf() && h.type != PT::Launcher, wrap = !surf && h.stack() && !shell && (h.type == PT::Tank || h.type == PT::SolidL || h.type == PT::Tube || h.type == PT::Struct) && P.def->level >= 3 && side;
+    double t; dvec3 lp; int i = pick(ro, rd, t, lp); if (i < 0 && !s.ok) for (float R : {12.f, 24.f, 38.f, 54.f}) { if (i >= 0 || (R > 30 && !h.surf())) break; for (int k = 0; k < 16 && i < 0; k++) { double a = k * TAU / 16; i = pick(ro, ray(m + vec2((float)std::cos(a), (float)std::sin(a)) * R), t, lp); } }   /* al lado de un tubo fino tambien vale */ if (i < 0) return s; const CraftPart& P = c.parts[(size_t)i]; bool side = !P.ph.lateral && lp.z > P.L * .002 && lp.z < P.L * .998; bool surf = h.surf() && h.type != PT::Launcher, wrap = !surf && h.stack() && !shell && (h.type == PT::Tank || h.type == PT::SolidL || h.type == PT::Tube || h.type == PT::Struct) && P.def->level >= 3 && side;
     if (!surf && !wrap) return s; if (s.ok && bd < 60 && !(surf && h.rad == 1)) return s; if (P.ph.lateral && h.rad != 1) return s; if (P.def->type == PT::Engine && h.type != PT::Rcs) return s;
     Snap q; q.ok = true; q.target = i; q.D = 2 * maxv(P.ph.rb, P.ph.rt); q.wrap = wrap; Attach& a = q.at; a.kind = AK::Surface; a.pn = 0; a.z = P.ph.lateral ? lp.z : lp.z; a.az = std::atan2(lp.y, lp.x); a.frac = .5; Craft hh = sized(q); double hl = hh.parts[0].L;
     if (snapAng && !P.ph.lateral) { double st0 = PI / 12; a.az = std::round(a.az / st0) * st0; bool ax = h.rad == 1 || sideAxial(h); double z0 = hl / 2, z1 = P.L - hl / 2, tol = minv(maxv(P.L * .06, hl * .22), P.L * .25); if (wrap) { z0 = minv(P.L * .3, hl * .3); z1 = P.L * .7; } if (ax && z1 > z0) { for (double g : {z0, P.L / 2, z1}) if (std::fabs(a.z - g) < tol) a.z = g; } else if (ax && std::fabs(z1 - z0) < P.L * .5) a.z = P.L / 2; else { double g = P.L / 24; a.z = std::round(a.z / g) * g; } for (auto& o : c.parts) if (o.parent == i && o.at.kind == AK::Surface && o.def == held.parts[0].def && std::fabs(o.at.z - a.z) < tol * .7) a.z = o.at.z; }
@@ -136,6 +136,10 @@ void Editor::frame(FrameDesc& f) {
     for (auto& p : c.parts) { if (hidden(p)) continue; u8 mk = p.uid == sel ? 2 : p.uid == hov ? 1 : selS && p.sym == selS ? 2 : hovS && p.sym == hovS && !holding ? 1 : 0; if (holding && mk == 1) mk = 0; put(p, mk, 1ull << 40); } for (auto& l : loose) for (auto& p : l.parts) put(p, p.uid == hov ? 1 : 4, 2ull << 40);
     if (holding) { Craft h = sized(snap); if (snap.ok && (snap.target >= 0 || c.parts.empty())) { Craft t = c; std::vector<int> ad; merge(t, h, snap, &ad); t.layout(); for (int i : ad) put(t.parts[(size_t)i], 1, 3ull << 40); } else if (Ui::get().mouse.x > 420 || moved) { h.parts[0].at.off = tgtDrop(); h.parts[0].at.turn = turn; h.layout(); for (auto& p : h.parts) put(p, 4, 3ull << 40); } }
     for (auto& d : ds) R.add(d);
+}
+std::string Editor::info() {
+    std::string s = strf("taller: %zu piezas, %zu sueltas, en la mano %d, elegida %s, simetria %d, deshacer %zu, rehacer %zu, masa %.2f, dv %.0f |", c.parts.size(), loose.size(), holding ? (int)held.parts.size() : 0, c.index(sel) >= 0 ? c.parts[(size_t)c.index(sel)].def->id.c_str() : "-", symN, undo_.size(), redo_.size(), st.mass, st.plan.dv());
+    std::map<std::string, int> n; for (auto& p : c.parts) n[p.def->id]++; for (auto& k : n) s += strf(" %s x%d", k.first.c_str(), k.second); return s;
 }
 std::unique_ptr<Scene> makeEditor() { return std::make_unique<Editor>(); }
 

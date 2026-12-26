@@ -20,7 +20,7 @@ struct Settings {
     Settings(); void preset(int q); void load(); void save() const;
 };
 
-struct Scene { virtual ~Scene() {} virtual void enter() {} virtual void leave() {} virtual void update(double dt) = 0; virtual void frame(FrameDesc& f) = 0; virtual void ui() = 0; virtual void back() {} };   // frame: camara y todo lo que se dibuja; back: tecla Escape
+struct Scene { virtual ~Scene() {} virtual void enter() {} virtual void leave() {} virtual void update(double dt) = 0; virtual void frame(FrameDesc& f) = 0; virtual void ui() = 0; virtual void back() {} virtual std::string info() { return ""; } };   // frame: camara y todo lo que se dibuja; back: tecla Escape; info: resumen para los guiones de prueba
 
 // Lugares donde se puede empezar un vuelo (datos/lugares.json).
 struct Place { std::string id, name[2], desc[2], site, ground; BodyId body = EARTH; double lat = 0, lon = 0, yaw = 0, alt = 0, inc = 0; int level = 0; double maxL = 0, maxD = 0; bool orbit = false, land = false; std::string near; int mode = 0; };   // maxL y maxD: lo que entra; near: nave de catalogo que ya esta ahi; land: losas para aterrizar, no se despega desde ahi

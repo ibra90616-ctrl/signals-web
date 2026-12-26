@@ -9,7 +9,7 @@ struct Snap { bool ok = false, node = false, wrap = false; int target = -1; Atta
 
 class Editor : public Scene {
 public:
-    void enter() override; void leave() override; void update(double dt) override; void frame(FrameDesc& f) override; void ui() override; void back() override;
+    void enter() override; void leave() override; void update(double dt) override; void frame(FrameDesc& f) override; void ui() override; void back() override; std::string info() override;
 private:
     App& A = App::get(); Story& S = Story::get(); Craft& c = App::get().design; double costAll = 0, costProp = 0; std::vector<const PartDef*> locked; float jobH_ = 0; bool jobOpen_ = true; std::vector<Craft> loose; Craft held, heldSrc; bool holding = false, fresh = false, dragging = false, moved = false; dquat turn; double heldK = 1; Snap snap;
     int symN = 1; bool mirror = false, snapAng = true, autoSize = true, xray = false, autoSt = true, markers = true, dims = false; int sel = 0, hov = 0, tab = 0, cat = 0, env = -1; bool lib = false, launch = false, setts = false, lab = false; std::string find;

@@ -1,6 +1,7 @@
 // Ignis — menu principal: una plataforma de verdad al atardecer de fondo, y los accesos al taller, las partidas y las opciones.
 #include "game/story.h"
 #include "plat/steam.h"
+#include "plat/system.h"
 
 namespace ig {
 
@@ -24,7 +25,7 @@ public:
         y += 254; const float w = 400, h = 52; auto item = [&](const char* s, const char* ic, bool main = false, bool en = true) { Rect r{x, y, w, h}; y += h + 7; return u.button(r, s, main ? Btn::Main : Btn::Ghost, ic, false, en, 21); };
         if (item(T("Modo historia", "Story mode"), "book-open", true)) { story_ = true; slots_ = Story::get().slots(); kill_ = 0; } if (item(T("Modo libre: taller", "Free mode: workshop"), "wrench")) A.go(makeEditor()); if (item(T("Lanzar un cohete ya armado", "Launch a ready-made rocket"), "rocket")) { extern bool gOpenLibrary; gOpenLibrary = true; A.go(makeEditor()); }
         bool sh = false; for (auto& v : A.world.vessels) if (v && !v->debris) sh = true; if (item(T("Seguir una nave en vuelo", "Follow a ship in flight"), "satellite", false, sh)) { FlightStart s; s.resume = true; A.go(makeFlight(std::move(s))); } if (item(T("Partidas guardadas", "Saved games"), "folder-open")) load_ = true;
-        if (item(T("Cómo se juega", "How to play"), "graduation-cap")) guide_ = true; if (item(T("Logros", "Achievements"), "trophy")) ach_ = true; if (item(T("Opciones", "Settings"), "settings")) set_ = true; if (item(T("Créditos", "Credits"), "users")) cred_ = true; if (item(T("Salir", "Quit"), "log-out")) A.ask(1); u.text(x, u.H - 44, T("Versión 1.0", "Version 1.0"), 14, th::faint); if (story_) stories();
+        if (item(T("Cómo se juega", "How to play"), "graduation-cap")) guide_ = true; if (item(T("Logros", "Achievements"), "trophy")) ach_ = true; if (item(T("Opciones", "Settings"), "settings")) set_ = true; if (item(T("Créditos", "Credits"), "users")) cred_ = true; if (item(T("Salir", "Quit"), "log-out")) A.ask(1); u.text(u.W - 24, u.H - 34, strf(T("Versión %s", "Version %s"), sys::version()), 14, rgb(0xffffff, .45f), Fnt::R, Al::R); if (story_) stories();
         if (set_) A.settingsUi(set_); if (load_) loads(); if (cred_) credits(); if (ach_) achievements(); if (guide_) A.guideUi(guide_); if (A.confirm(1, T("¿Salir del juego?", "Quit the game?"), T("Lo que esté en vuelo queda guardado solo.", "Anything in flight is saved automatically."), T("Salir", "Quit"))) { A.saveWorld("autoguardado"); A.quit(); }
     }
     void loads() {
