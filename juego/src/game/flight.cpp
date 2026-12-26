@@ -108,6 +108,10 @@ void FlightScene::quickSave() { keepPlan(); if (S.on) A.extra.set("historia", S.
 void FlightScene::quickLoad() { if (A.loadWorld(S.on ? S.slot + "-rapida" : "rapida")) { if (S.on) S.sync(); afterLoad(); ap = Autopilot(); park_.clear(); known_.clear(); nodesIn(A, ap, nav); A.toast(T("Partida cargada", "Game loaded"), "folder-open", th::ok); } else A.toast(T("No hay ninguna partida rápida", "There is no quick save"), "triangle-alert", th::warn); }
 // Cada nave tiene su piloto: los de las que no se estan mirando siguen trabajando.
 bool FlightScene::boosterCan(const Vessel& v) const { bool leg = false, mot = false, cmd = false; for (auto& p : v.parts) { if (p.dead) continue; if (p.is(PT::Leg) || p.is(PT::CatchPin)) leg = true; if (p.is(PT::Engine) && p.stage <= maxv(1, v.stage)) mot = true; if (p.is(PT::Command)) cmd = true; } return leg && mot && cmd; }
+// Como puede volver lo que se suelta: 0 no puede, 1 solo a la torre (pasadores y sin patas), 2 a la base o al mar.
+int FlightScene::boosterHow(const Vessel& v) const {
+    for (int s = v.stage + 1; s <= v.stages; s++) { const auto d = seSuelta(v, s); bool pata = false, pas = false, mot = false, cmd = false; for (size_t i = 0; i < v.parts.size() && i < d.size(); i++) { const VPart& p = v.parts[i]; if (!d[i] || p.dead) continue; pata |= p.is(PT::Leg); pas |= p.is(PT::CatchPin); mot |= p.is(PT::Engine); cmd |= p.is(PT::Command); } if (mot && cmd && (pata || pas)) return pata ? 2 : 1; } return 0;
+}
 // Con que arranca el panel del piloto: la orbita para la que fue pensada la nave, si la trae; si no, una baja.
 void FlightScene::pilotInit(const Vessel& v) {
     if (apInit) return; apInit = true; const Body& B = body(v.body); apP = ApParams(); apP.alt = B.atmTop > 0 ? (v.body == EARTH ? 220e3 : B.atmTop + 60e3) : 30e3; if (v.body != EARTH || v.plan.alt <= 0 || v.fl.alt > 20e3) return;

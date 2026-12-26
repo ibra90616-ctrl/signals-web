@@ -44,6 +44,7 @@ struct Emp {
 };
 inline Emp emp(const Vessel& v) { Emp e; for (auto& p : v.parts) if (p.is(PT::Engine) && p.active && !p.dead && !p.stby) { double k = p.cfg.thr; e.F += p.e.F * k; e.A += p.e.areaEff(); e.mn = maxv(e.mn, p.e.thrMin); e.md += p.e.mdot() * k; e.sp = maxv(e.sp, p.e.spool); e.n++; } return e; }
 inline std::vector<int> vivos(const Vessel& v) { std::vector<int> o; for (size_t i = 0; i < v.parts.size(); i++) { const VPart& p = v.parts[i]; if (!p.is(PT::Engine) || p.dead || p.stby || (p.stage > maxv(1, v.stage) && !p.active) || (p.rot * ZZ).z < .9 || (p.es == ES::Off && p.ign <= 0) || v.propLeft((int)i, p.e.prop) <= 1e-3 * v.propCap((int)i, p.e.prop)) continue; o.push_back((int)i); } return o; }
+constexpr double PESO_PANZA = 350, PESO_TOPE = 560;   // masa sobre superficie de frenado (kg/m2) con que conviene entrar de panza, y la que ya funde los flaps
 inline double propMotor(const Vessel& v) { double s = 0; std::vector<int> vio; for (int i : vivos(v)) { int g = v.parts[(size_t)i].group * 100 + v.parts[(size_t)i].e.prop; if (std::find(vio.begin(), vio.end(), g) != vio.end()) continue; vio.push_back(g); s += v.propLeft(i, v.parts[(size_t)i].e.prop); } return s; }
 // Deja andando los n motores mas centrados y mejor repartidos; devuelve cuanto quedo corrido el empuje (m).
 inline double elegir(Vessel& v, const std::vector<int>& L, int n, bool aplica = true) {

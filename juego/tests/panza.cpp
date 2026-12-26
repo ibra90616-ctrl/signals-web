@@ -1,4 +1,5 @@
 // Nave gigante que vuelve de panza: como la sostienen los flaps, a mano con el SAS, el calor con y sin losetas, y el piloto que la baja desde orbita hasta el suelo o la torre.
+#include "sim/facil.h"
 #include "panza.h"
 #include "sim/autopilot_util.h"
 using namespace ig;
@@ -49,6 +50,17 @@ PRUEBA(panza_orbita_torre) { // lo mismo con el piloto de reentrada y pasadores:
 
 PRUEBA(panza_cargada) { // vuelve con todo el propelente que le sobro de la subida y entrando lejos de la linea del lugar: los cambios de lado la alargan y tiene que llegar igual, sin pasarse y sin gastar de mas al final; a la torre llega pesada, frena tarde y se tiene que parar de costado antes de los brazos
     listo({EARTH}); struct Entra { double viento, lat, lon, V, gama, rumbo, lleno; bool torre; }; for (const Entra& e : {Entra{.531, 3.7327, -135.8633, 7476.6, -1.3827, 54.7296, .03022, false}, {.421, -13.1729, -163.1163, 7474.1, -.8023, 58.0971, .02853, false}, {.083, 1.4509, -142.2457, 7455., -1.0826, 56.1559, .04106, true}}) { Panza j(e.viento); j.echa(cEntera(vacia(e.torre, e.lleno)), e.lat * DEG, e.lon * DEG, 125e3, e.V, e.gama * DEG, e.rumbo * DEG, 66 * DEG); j.corre(AP::Land, aLugar(meta(j, e.torre)), 4000); posada(j, e.torre, e.torre ? .8 : 3, 22e3); SI(j.gmax < 4.6); } }
+
+PRUEBA(panza_pesada) { // subio sin carga y le sobra mucho propelente: antes de entrar tira lo que haria que los flaps pasen de lo que aguantan; con demasiada carga adentro lo dice y se queda en la orbita
+    listo({EARTH}); for (double carga : {0., 130e3}) { Panza j(.35); dvec3 r, v; orbita(EARTH, j.w.t, 250e3, 28 * DEG, 40 * DEG, 0, r, v); GustoEntera G = vacia(false, .14); if (carga > 0) G.lleno = .03, G.carga = carga; j.pone(cEntera(G), EARTH, r, v, fromMat3(orbitAxes(r, v)), 1); const double m0 = j.v()->mass; double m1 = m0; j.corre(AP::Land, aLugar(j.losa), 3 * 86400., [&](Vessel& k) { if (k.fl.alt > 139e3) m1 = k.mass; return true; });
+        if (carga > 0) { SI(j.ap.failed); SI(j.ap.msg[0].find("Pesa demasiado") == 0); SI(j.v() && j.v()->mass == m0 && j.v()->fl.alt > 240e3); INFO("%s", j.ap.msg[0].c_str()); } else { posada(j, false, 3, 8e3); SI(m0 > 320e3); SI(m1 < 240e3); INFO("de %.0f a %.0f t antes de entrar", m0 / 1000, m1 / 1000); } } }
+
+PRUEBA(panza_facil) { // la nave de acero armada con el modo facil, en cualquier orden: la equilibra el tanque de la punta, la computadora va guardada, las patas adentro del faldon, y vuelve de la orbita al lugar
+    listo({EARTH}); const std::vector<std::vector<std::pair<const char*, int>>> orden = {{{"tanque_inox", 0}, {"nariz_acero", 0}, {"flap_trasero", 0}, {"flap_delantero", 0}, {"escudo_losetas", 0}, {"losetas_punta", 0}, {"motor_centella", 3}, {"pata_pesada", 0}, {"rcs_metano", 0}, {"nucleo_sonda", 0}}, {{"tanque_inox", 0}, {"motor_centella", 6}, {"nucleo_sonda", 0}, {"rcs_metano", 0}, {"pata_pesada", 0}, {"nariz_acero", 0}, {"escudo_losetas", 0}, {"losetas_punta", 0}, {"flap_delantero", 0}, {"flap_trasero", 0}}};
+    for (auto& o : orden) { Craft k; k.parts.clear(); for (auto& [id, n] : o) { const facil::Hecho h = facil::pone(k, *Catalog::get().find(id), n); SI(h.ok); if (!h.ok) INFO("%s: %s", id, h.es.c_str()); }
+        int cab = 0, mando = 0, dentro = 0, patas = 0, rcs = 0, lomo = 0; for (auto& p : k.parts) { cab += p.def->id == "tanque_cabecera"; if (p.def->type == PT::Command) mando += p.at.kind == AK::Inside; if (p.def->type == PT::Leg) patas++, dentro += k.parts[(size_t)p.parent].def->type == PT::Skirt; if (p.def->type == PT::Rcs) rcs++, lomo += std::cos(p.at.az) < 0; if (p.def->type == PT::Tank && p.def->id != "tanque_cabecera") p.cfg.fill = .035; }
+        SI(cab == 1); SI(mando == 1); SI(patas == 6 && dentro == 6); SI(rcs == 8 && lomo == 8); k.layout(); k.autoStage(); INFO("cabecera %d, mando adentro %d, patas %d (%d en el faldon), chorros %d (%d en el lomo)", cab, mando, patas, dentro, rcs, lomo);
+        Panza j(.25); dvec3 r, v; orbita(EARTH, j.w.t, 250e3, 28 * DEG, 40 * DEG, 0, r, v); j.pone(k, EARTH, r, v, fromMat3(orbitAxes(r, v)), 1); j.corre(AP::Land, aLugar(j.losa), 3 * 86400.); posada(j, false, 3, 2e3); } }
 
 PRUEBA(panza_justa) { // con poco propelente en la orbita: si no alcanza para enderezarse lo dice antes de quemar nada, y con apenas mas de lo que pide llega y se posa
     listo({EARTH}); for (double lleno : {.0018, .0027}) { Panza j(.35); dvec3 r, v; orbita(EARTH, j.w.t, 300e3, 28 * DEG, 40 * DEG, 0, r, v); j.pone(cEntera(vacia(false, lleno)), EARTH, r, v, fromMat3(orbitAxes(r, v)), 1); const double q0 = j.queda(); j.corre(AP::Land, aLugar(j.losa), 3 * 86400.);

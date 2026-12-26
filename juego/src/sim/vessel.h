@@ -96,6 +96,7 @@ public:
     double cabecera(int part, int prop) const;               // propelente en tanques de cabecera, que alimentan los motores sin asentar
     double drawProp(int part, int prop, double dm);           // saca propelente de los tanques conectados; devuelve la fraccion lograda
     double propLeft(int part, int prop) const; double propCap(int part, int prop) const;
+    double ventea(double kg, int k = -1); double ventT = -1e9; int ventP = -1;            // abre las valvulas de purga y tira propelente afuera (del tanque k, o del que mas tenga); ventT, ventP: hasta cuando se ve salir y de que pieza
     bool controllable() const; bool powered() const { for (auto& p : parts) if (p.thrust > 0) return true; return false; }
     dvec3 origin() const { return r - q * com; } dvec3 worldAt(const dvec3& local) const { return r + q * (local - com); }
     dvec3 velAt(const dvec3& local) const { return v + q * cross(w, local - com); }
