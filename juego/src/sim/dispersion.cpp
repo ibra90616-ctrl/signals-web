@@ -14,8 +14,9 @@ static const Species SP[SPECIES] = {
     {"roca_marte_a", SpKind::Rock, {-.47f, -.57f, -.1f}, {1.06f, .6f, .85f}}, {"roca_marte_b", SpKind::Rock, {-.91f, -.54f, -.1f}, {.42f, .37f, .67f}}, {"roca_marte_c", SpKind::Rock, {-1.48f, -.96f, -.1f}, {1.04f, .74f, .68f}}, {"roca_marte_d", SpKind::Rock, {-.4f, -.62f, -.1f}, {.61f, .49f, .36f}},
     {"roca_venus_a", SpKind::Rock, {-.84f, -1.96f, -.1f}, {1.93f, .86f, .31f}}, {"roca_venus_b", SpKind::Rock, {-1.15f, -.76f, -.1f}, {.91f, .82f, .57f}}, {"roca_venus_c", SpKind::Rock, {-.91f, -.83f, -.1f}, {.76f, .67f, .18f}},
     {"roca_mercurio_a", SpKind::Rock, {-.64f, -.58f, -.1f}, {.58f, .94f, .99f}}, {"roca_mercurio_b", SpKind::Rock, {-.89f, -.45f, -.1f}, {.84f, .96f, 1.12f}}, {"roca_mercurio_c", SpKind::Rock, {-.45f, -.61f, -.1f}, {.55f, .55f, .35f}},
-    {"cesped_a", SpKind::Grass, {-.42f, -.43f, 0}, {.44f, .34f, .09f}}, {"cesped_b", SpKind::Grass, {-.34f, -.41f, 0}, {.48f, .45f, .07f}}, {"cesped_c", SpKind::Grass, {-.37f, -.41f, 0}, {.42f, .45f, .11f}}};
-enum { PASTO = 0, HELECHO = 4, ARB_A, ARB_B, ARB_C, PALMERA, PALMITO = 11, PINO = 13, ROBLE = 16, TRONCO = 19, R_TIERRA = 20, R_LUNA = 23, R_MARTE = 27, R_VENUS = 31, R_MERC = 34, CESPED = 37 };
+    {"cesped_a", SpKind::Grass, {-.42f, -.43f, 0}, {.44f, .34f, .09f}}, {"cesped_b", SpKind::Grass, {-.34f, -.41f, 0}, {.48f, .45f, .07f}}, {"cesped_c", SpKind::Grass, {-.37f, -.41f, 0}, {.42f, .45f, .11f}},
+    {"mantillo_a", SpKind::Litter, {-.55f, -.6f, 0}, {.57f, .56f, .07f}}, {"mantillo_b", SpKind::Litter, {-.59f, -.53f, 0}, {.58f, .59f, .07f}}};
+enum { PASTO = 0, HELECHO = 4, ARB_A, ARB_B, ARB_C, PALMERA, PALMITO = 11, PINO = 13, ROBLE = 16, TRONCO = 19, R_TIERRA = 20, R_LUNA = 23, R_MARTE = 27, R_VENUS = 31, R_MERC = 34, CESPED = 37, MANTILLO = 40 };
 const Species& species(int i) { return SP[clampv(i, 0, SPECIES - 1)]; }
 
 const ScatterLayer& scatterLayer(BodyId b, int L) {
@@ -101,7 +102,8 @@ void scatterCell(BodyId b, u64 key, ScatterCell& o) {
                 if (pick < pr) { if (B.forest > .35) { if (pal > .5) sp = t < .1 ? (k < .86 ? PALMITO + (int)(k * 2.3) : ARB_B) : (k < .5 ? HELECHO : k < .8 ? PALMITO + (k < .65) : ARB_A); else sp = k < .55 ? HELECHO : k < .8 ? ARB_B : ARB_A; if (k > .985) sp = TRONCO; } else sp = pal > .5 && k < .35 ? PALMITO : k < .8 ? ARB_B : k < .93 ? ARB_A : ARB_C; s = .65 + .6 * rs; }
                 else if (B.bare > .2) piedra(1, R_TIERRA, 3, B.bare * (.05 + smoothstep(.1, .5, sl)));
             } else {
-                double pr = B.open * .92 + B.forest * .30 + (1 - B.veg) * .015; pr *= .55 + .45 * smoothstep(-.5, .25, noise3(p / 6.5, 7015)); if (pick < pr) { double k = H(q), alto = smoothstep(-.1, .35, noise3(p / 33, 7016)) * .6 + (h < 1.6 ? .5 : 0); sp = k < alto ? PASTO + 1 + (k * 2 < alto) : PASTO + (k > .6 ? 3 : 0); s = .75 + .6 * rs; }
+                double ma = noise3(p / 6.5, 7015), pr = B.open * .92 + B.forest * .30 + (1 - B.veg) * .015; pr *= .55 + .45 * smoothstep(-.5, .25, ma); if (pick < pr) { double k = H(q), alto = smoothstep(-.1, .35, noise3(p / 33, 7016)) * .6 + (h < 1.6 ? .5 : 0); sp = k < alto ? PASTO + 1 + (k * 2 < alto) : PASTO + (k > .6 ? 3 : 0); s = .75 + .6 * rs; }
+                else if (B.forest > .3 && pick < pr + .46 * B.forest) { double k = H(q); if (k < .24 * smoothstep(-.25, .3, ma)) { sp = HELECHO; s = .26 + .34 * rs; } else { sp = MANTILLO + (k > .62); s = .80 + .45 * rs; float v = (float)H(q); tint = vec3(.088f, .057f, .033f) * (.65f + .8f * v); } } /* piso del bosque: hojas y ramitas caidas, y helechos chicos en manchones */
                 else if (B.bare > .2) piedra(1, R_TIERRA, 3, B.bare * (.08 + smoothstep(.1, .5, sl)));
             } }
             if (sp < 0) continue;

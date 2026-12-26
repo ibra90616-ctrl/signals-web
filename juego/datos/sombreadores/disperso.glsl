@@ -2,7 +2,7 @@
 struct Dis { vec4 p; uvec2 q; uint d, e; };                         // posicion + escala; cuaternion (snorm16); especie (6 bits) y cuanto bosque hay (2 bits) | tinte RGB (raiz del albedo); orden de poda, semilla (unorm16)
 layout(std430, binding = 0) readonly buffer Diss { Dis dis[]; };
 layout(std430, binding = 2) readonly buffer Pags { vec4 pag[]; };    // origen relativo a la camara, alcance (m)
-uniform vec4 uEsp[40];                                              // por especie: radio, altura del centro, clase (0 pasto, 1 mata, 2 arbol, 3 piedra), distancia donde empieza la poda
+uniform vec4 uEsp[48];                                              // por especie: radio, altura del centro, clase (0 pasto, 1 mata, 2 arbol, 3 piedra), distancia donde empieza la poda
 vec4 cuat(uvec2 q) { return vec4(unpackSnorm2x16(q.x), unpackSnorm2x16(q.y)); }
 vec3 gira(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 // Cuanto se achica segun la distancia; 0 = no se dibuja. La poda saca primero las de orden alto y las que quedan crecen un poco.

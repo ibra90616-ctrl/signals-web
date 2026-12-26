@@ -1,12 +1,12 @@
 // Descarte y nivel de detalle del esparcido: cada grupo de trabajo mira una pagina de 64 instancias y reparte las visibles en listas por malla y nivel.
 #include "disperso.glsl"
-#define SPB 160u // especies x 4
+#define SPB 168u // especies x 4
 layout(local_size_x = 64) in;
 layout(std430, binding = 1) readonly buffer Lista { uvec2 lis[]; };  // pagina, cantidad
 struct Cmd { uint n, inst, ini; int bv; uint bi; };
 layout(std430, binding = 3) buffer Cmds { Cmd cmd[]; };
 layout(std430, binding = 4) writeonly buffer Vis { uint vis[]; };
-uniform float uImp[40]; // por especie: tamano en pixeles por debajo del cual se dibuja la tarjeta (0: nunca)
+uniform float uImp[48]; // por especie: tamano en pixeles por debajo del cual se dibuja la tarjeta (0: nunca)
 uniform vec4 uPl[6]; uniform int uNP; uniform vec2 uPx;             // pixeles por radian (camara) o metros por texel (sombra)
 void main() {
     uvec2 L = lis[gl_WorkGroupID.x]; uint i = gl_LocalInvocationIndex; if (i >= L.y) return; uint k = L.x * 64u + i; Dis D = dis[k]; vec4 O = pag[L.x]; uint sp = D.d & 63u; vec4 E = uEsp[sp]; vec3 P = O.xyz + D.p.xyz; float d = length(P), s = D.p.w * encoge(d, O.w, unpackUnorm2x16(D.e).x, E); if (s <= .01) return;

@@ -5,7 +5,7 @@ namespace ig {
 static constexpr int PAGES = 10240, TS = 96; // paginas de 64 instancias; lado de cada foto de los arboles lejanos
 
 void ScatterView::init() {
-    init_ = true; auto& M = MeshLib::get(); int falta = 0; for (int i = 0; i < SPECIES; i++) { const Species& s = species(i); const Mesh* m = M.find(s.mesh); mesh_[i] = m ? m->id : -1; if (!m) { falta++; continue; } float cl = s.kind == SpKind::Grass ? 0.f : s.kind == SpKind::Tree ? 2.f : s.kind == SpKind::Rock ? 3.f : 1.f; esp_[i] = {m->radius * 1.02f + length(vec2(m->center.x, m->center.y)), m->center.z, cl, cl < .5f ? 17.f : cl < 1.5f ? 90.f : 430.f}; }
+    init_ = true; auto& M = MeshLib::get(); int falta = 0; for (int i = 0; i < SPECIES; i++) { const Species& s = species(i); const Mesh* m = M.find(s.mesh); mesh_[i] = m ? m->id : -1; if (!m) { falta++; continue; } float cl = s.kind == SpKind::Grass ? 0.f : s.kind == SpKind::Tree ? 2.f : s.kind == SpKind::Rock ? 3.f : s.kind == SpKind::Litter ? 4.f : 1.f; esp_[i] = {m->radius * 1.02f + length(vec2(m->center.x, m->center.y)), m->center.z, cl, cl < .5f ? 17.f : cl < 1.5f ? 90.f : cl > 3.5f ? 11.f : 430.f}; }
     ok_ = falta < SPECIES; if (falta) LOGW("esparcido: faltan %d mallas (vegetacion.imp)", falta); if (!ok_) return; inst_.create((size_t)PAGES * 64 * sizeof(Gpu), nullptr, GL_DYNAMIC_DRAW); org_.assign(PAGES, {}); for (int i = PAGES - 1; i >= 0; i--) free_.push_back(i);
     u32 id[6] = {0, 1, 2, 3, 4, 5}; ib_.create(sizeof id, id); glCreateVertexArrays(1, &vao_); glVertexArrayElementBuffer(vao_, ib_.id); glEnableVertexArrayAttrib(vao_, 6); glVertexArrayAttribIFormat(vao_, 6, 1, GL_UNSIGNED_INT, 0); glVertexArrayAttribBinding(vao_, 6, 1); glVertexArrayBindingDivisor(vao_, 1, 1); horno();
 }

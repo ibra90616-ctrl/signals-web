@@ -4,9 +4,9 @@
 
 namespace ig {
 
-enum class SpKind : u8 { Grass, Fern, Bush, Tree, Log, Rock };
+enum class SpKind : u8 { Grass, Fern, Bush, Tree, Log, Rock, Litter }; // Litter: hojas y ramitas caidas
 struct Species { const char* mesh; SpKind kind; vec3 lo, hi; };          // lo, hi: caja solida de la malla a escala 1 (tronco en los arboles, piedra entera en las rocas)
-constexpr int SPECIES = 40, SCATTER_LAYERS = 3;
+constexpr int SPECIES = 42, SCATTER_LAYERS = 3;
 const Species& species(int i);
 
 struct ScatterItem { vec3 p; float s; quat q; vec3 tint; float rank, seed; u8 sp, bosque = 0; };   // bosque: 0..3, cuantos arboles hay alrededor; p: respecto del origen de la celda (ejes del planeta); tint: albedo del suelo; rank: 0..1, con la distancia se dejan de dibujar primero los de rank alto

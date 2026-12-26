@@ -352,6 +352,25 @@ def cesped(sem, alto=.080, seco=.10):
         for i in range((9, 4, 0, 0)[q]):   # trebol y yuyitos entre el pasto
             o = np.array((*g.normal(size=2) * .16, 0)); h = alto * g.uniform(.45, .95); rr = g.uniform(.009, .017); nn = _u((*g.normal(size=2) * .25, 1)); x = _u(np.cross(nn, (0, 1, 0))) * rr; y = np.cross(nn, x); c = o + UP * h; u0, v0, u1, v1 = celda("pasto_matas", "redonda"); p.caras([[c - x - y, c + x - y, c + x + y, c - x + y]], nn, [[(u0, v0), (u1, v0), (u1, v1), (u0, v1)]], "pasto_hoja", .5, .95)
     return f
+def mantillo(sem, ramas=4, pinas=1):
+    """Lo que hay tirado en un metro de piso de bosque: agujas y hojas secas acostadas, ramitas y alguna pina. Queda apoyado: nada pasa de unos 10 cm."""
+    def f(p):
+        q = p.q; g = np.random.default_rng(sem); U = lambda x, y: np.stack([x, y], 1); cel = lambda ids: np.array([celda("pasto_matas", f"hoja{i}") for i in ids]).T
+        def lugar(n): r, a = .54 * np.sqrt(g.random(n)), g.random(n) * TAU; return np.stack([r * np.cos(a), r * np.sin(a)], 1)
+        def ejes(A, e): return np.stack([np.cos(A) * np.cos(e), np.sin(A) * np.cos(e), np.sin(e)], 1), np.stack([-np.sin(A), np.cos(A), A * 0], 1)
+        n = 190; k = (n, 84, 34, 12)[q]; C0, A, L, W, e, h = lugar(n)[:k], (g.random(n) * TAU)[:k], g.uniform(.07, .20, n)[:k] * (1, 1.1, 1.3, 1.7)[q], (.0030 * g.uniform(.7, 1.6, n))[:k] * (1, 1.8, 4, 11)[q], np.clip(g.normal(size=n) * .10, -.04, .45)[:k], (g.random(n) ** 2 * .022 + .002)[:k]   # agujas
+        d, la = ejes(A, e); O = np.concatenate([C0, (h + np.abs(np.sin(e)) * L / 2)[:, None]], 1); a, b = O - d * (L / 2)[:, None], O + d * (L / 2)[:, None]; w = la * (W / 2)[:, None]; u0, v0, u1, v1 = cel(5 + i % 4 for i in range(k)); vm = v0 + (v1 - v0) * .6; no = np.cross(d, la); p.caras(np.stack([a - w, a + w, b + w * .5, b - w * .5], 1), _uu(no * np.sign(no[:, 2:]) + UP * .5)[:, None], np.stack([U(u0, v0), U(u1, v0), U(u1, vm), U(u0, vm)], 1), "pasto_hoja", 0, .8)
+        n = 46; k = (n, 24, 10, 0)[q]
+        if k:   # hojas anchas dobladas por el nervio
+            C0, A, L, r2, e, lad, h, fo = lugar(n)[:k], (g.random(n) * TAU)[:k], g.uniform(.050, .105, n)[:k] * (1, 1.12, 1.5, 1)[q], g.uniform(.17, .25, n)[:k], (g.normal(size=n) * .20)[:k], (g.normal(size=n) * .32)[:k], (g.random(n) ** 1.6 * .028 + .008)[:k], g.uniform(.05, .22, n)[:k]
+            d, la = ejes(A, e); no = np.cross(d, la); no *= np.sign(no[:, 2:]); s_ = la * np.cos(lad)[:, None] + no * np.sin(lad)[:, None]; nn = _uu(np.cross(d, s_)); nn *= np.sign(nn[:, 2:]); W = L * r2; z = h + np.abs(np.sin(e)) * L / 2 + np.abs(np.sin(lad)) * W; O = np.concatenate([C0, z[:, None]], 1); ba, pu = O - d * (L / 2)[:, None], O + d * (L / 2)[:, None] + nn * (L * .06)[:, None]; al = nn * (W * fo * 2.2)[:, None]; iz, de = O - s_ * W[:, None] + al - d * (L * .06)[:, None], O + s_ * W[:, None] + al - d * (L * .06)[:, None]
+            u0, v0, u1, v1 = cel((8, 6, 5, 7, 8)[i % 5] for i in range(k)); um, vm = (u0 + u1) / 2, (v0 + v1) / 2; f1, f2 = _uu(nn + s_ * (fo * 1.6)[:, None]), _uu(nn - s_ * (fo * 1.6)[:, None]); tr = np.stack([ba, iz, pu], 1), np.stack([ba, pu, de], 1); p.caras(tr[0], f1[:, None], np.stack([U(um, v0), U(u0, vm), U(um, v1)], 1), "pasto_hoja", 0, .9); p.caras(tr[1], f2[:, None], np.stack([U(um, v0), U(um, v1), U(u1, vm)], 1), "pasto_hoja", 0, .9)
+        for i in range((ramas, ramas, ramas // 2, 0)[q]):   # ramitas caidas
+            c = np.array((*lugar(1)[0] * .7, .012)); a = g.random() * TAU; l = g.uniform(.22, .62); r = g.uniform(.004, .010) * (1, 1.1, 1.6)[q]; m = (4, 3, 2)[q]; t = np.linspace(-.5, .5, m); x = np.array((math.cos(a), math.sin(a), 0)); y = np.array((-math.sin(a), math.cos(a), 0)); cu = g.normal() * .16; P = c + x * (t * l)[:, None] + y * (cu * l * (t * t - .12))[:, None] + UP * (g.uniform(0, .05) * (t + .5))[:, None]; p.tubo(P, np.linspace(r, r * .45, m), "corteza_rama", (4, 3, 3)[q], 1.0, (0, 0), ao=.8)
+            if q == 0: b = P[2]; e_ = b + x * l * .22 + y * l * g.choice((-1, 1)) * .18 + UP * .02; p.tubo([b, (b + e_) / 2 + UP * .006, e_], [r * .55, r * .45, r * .25], "corteza_rama", 3, 1.0, (0, 0), ao=.8)
+        for i in range((pinas, pinas, 0, 0)[q]):
+            c = np.array((*lugar(1)[0] * .6, .026)); a = g.random() * TAU; x = np.array((math.cos(a), math.sin(a), .12)); t = np.array((0, .12, .35, .65, .9, 1.)) if q == 0 else np.array((0, .3, .75, 1.)); p.tubo(c + x * (t * .085)[:, None], (np.array((.004, .020, .026, .021, .011, .003)) if q == 0 else np.array((.005, .025, .018, .003))), "corteza_pino", (7, 5)[q], 1.0, (0, 0), ao=.75)
+    return f
 def helecho(sem, n=36, L=.74):
     def f(p):
         q = p.q; g = np.random.default_rng(sem); p.centro = np.array((0, 0, -.1)); p.radio = np.array((L, L, L * .8)); m = (n, 22, 12, 7)[q]; seg = (5, 3, 2, 2)[q]
@@ -498,7 +517,7 @@ PLANTAS = [Vegetal(f"pasto_{t}", pasto(t, 100 + i), 100 + i, piso=.9) for i, t i
     Vegetal("pino_a", pino(15.2, 150, .46, 2.6, .20, .30), 150, (.2, 8), paso=.45, k=.8), Vegetal("pino_b", pino(17.6, 151, .40, 2.9, .235, .55, 9), 151, (.23, 9), paso=.45, k=.8), Vegetal("pino_c", pino(12.2, 152, .58, 2.2, .155, .22, 5), 152, (.16, 6), paso=.45, k=.8),
     Vegetal("roble_a", roble(9.6, 15.5, 160, 1.7, 5, 80), 160, (.42, 2.2), paso=.6, k=.42), Vegetal("roble_b", roble(8.2, 13.0, 161, 1.5, 4, 40, (.5, .2), .34), 161, (.36, 2.0), paso=.55, k=.42), Vegetal("roble_c", roble(11.8, 18.5, 162, 2.1, 6, 120, (-.4, .3), .50), 162, (.52, 2.4), paso=.7, k=.40)]
 TODO = PLANTAS + [Tronco()] + ROCAS
-CESPED = [Vegetal(f"cesped_{t}", cesped(170 + i, h, s), 170 + i, piso=.9) for i, (t, h, s) in enumerate((("a", .080, .08), ("b", .066, .16), ("c", .096, .12)))]   # van en un paquete aparte: python3 vegetacion.py cesped
+CESPED = [Vegetal(f"cesped_{t}", cesped(170 + i, h, s), 170 + i, piso=.9) for i, (t, h, s) in enumerate((("a", .080, .08), ("b", .066, .16), ("c", .096, .12)))] + [Vegetal(f"mantillo_{t}", mantillo(180 + i, r, k), 180 + i, piso=.9) for i, (t, r, k) in enumerate((("a", 3, 1), ("b", 6, 0)))]   # van en un paquete aparte: python3 vegetacion.py cesped
 
 if __name__ == "__main__":
     a = sys.argv[1:]; D = {m.n: m for m in TODO + CESPED}; limpiar(); t0 = time.time(); os.makedirs(C.TMP, exist_ok=True)
