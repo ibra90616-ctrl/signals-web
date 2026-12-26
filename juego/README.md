@@ -4,7 +4,7 @@ Juego de cohetes: del primer cohete de agua en el patio a los cohetes profesiona
 
 ## Bajar el juego (Windows)
 
-**[Descargar la versión de prueba 3 para Windows (98,1 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-prueba3.zip)**
+**[Descargar la versión de prueba 4 para Windows (98,3 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-prueba4.zip)**
 
 Prueba 3: los cohetes se pueden girar a mano sin que se partan (en Opciones → Juego se elige cuánto aguantan las uniones) y las esperas largas pasan solas. Si tenías una prueba anterior, borrá esa carpeta y usá esta: las partidas y los cohetes guardados se conservan.
 
