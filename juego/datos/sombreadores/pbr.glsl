@@ -2,7 +2,7 @@
 layout(binding = 16) uniform sampler2DArrayShadow tSombra;
 layout(binding = 17) uniform samplerCube tAmb;    // prefiltrado GGX por nivel
 layout(binding = 18) uniform samplerCube tIrr;    // irradiancia / pi
-struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo(0 punto,1 foco), direccion+cos
+struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo (0 punto, 1 foco, 2 + largo: llama), direccion+cos (en una llama, tangente del cono que tapa la nave)
 layout(std430, binding = 3) readonly buffer Luces { LuzG luces[]; };
 float D_ggx(float nh, float a) { float a2 = a * a, f = (nh * a2 - nh) * nh + 1.; return a2 / (PI * f * f); }
 float V_smith(float nv, float nl, float a) { float a2 = a * a; return .5 / max(nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2), 1e-5); }
@@ -45,8 +45,19 @@ float sombra(vec3 p, vec3 n, vec2 px) { // p relativo a la camara
     }
     return 1.;
 }
+// Cuanto de la luz L llega a p (1/m2) y desde donde. Una llama no alumbra a la nave que la lleva: el casco tapa todo lo que queda en el cono de arriba.
+float llega(LuzG L, vec3 p, out vec3 l) {
+    l = L.p.xyz - p; float d2 = dot(l, l), R2 = L.p.w * L.p.w; if (d2 > R2) return 0.; l /= sqrt(max(d2, 1e-8)); float w = 1. - d2 * d2 / (R2 * R2), t = L.c.w; w *= w;
+    if (t > 1.5) { float c = dot(l, L.d.xyz), g = t - 2.; w /= d2 + .02 * g * g + 1e-3; return L.d.w > 0. && c > 0. ? w * mix(.015, 1., smoothstep(.75, 1.6, sqrt(max(1. - c * c, 0.)) / (max(c, 1e-3) * L.d.w))) : w; }
+    w /= max(d2, .01); return t > .5 ? w * smoothstep(L.d.w, mix(L.d.w, 1., .35), dot(-l, L.d.xyz)) : w;
+}
+// El brillo de una llama no es un punto: sale del tramo que cae mas cerca del rayo reflejado y se reparte segun el tamano con que se la ve. e: rugosidad al cuadrado (alfa), que sale ensanchada; k: cuanto se reparte a lo largo.
+vec3 tramoLlama(LuzG L, vec3 p, vec3 Rf, inout float e, out float k) {
+    float g = L.c.w - 2.; vec3 u = L.d.xyz, A = L.p.xyz - u * g * .36 - p; float b = dot(Rf, u), s = clamp((b * dot(Rf, A) - dot(u, A)) / max(1. - b * b, 1e-3), 0., g); vec3 q = A + u * s; float d = max(length(q), 1e-3); e = min(e + .05 * g / d, 1.); k = e / (e + .25 * g / d); return q / d;
+}
 vec3 lucesLocales(vec3 p, vec3 n, vec3 v, vec3 dif, vec3 f0, float r) {
-    vec3 s = vec3(0); int N = int(uLuces.x);
-    for (int i = 0; i < N; i++) { LuzG L = luces[i]; vec3 d = L.p.xyz - p; float d2 = dot(d, d), R = L.p.w; if (d2 > R * R) continue; float dist = sqrt(d2); vec3 l = d / dist; float w = 1. - (d2 * d2) / (R * R * R * R); float at = w * w / max(d2, .01); if (L.c.w > .5) { float c = dot(-l, L.d.xyz); at *= smoothstep(L.d.w, mix(L.d.w, 1., .35), c); } if (at <= 0.) continue; s += brdf(n, v, l, dif, f0, max(r, .08)) * L.c.rgb * at; }
+    vec3 s = vec3(0), l; int N = int(uLuces.x);
+    for (int i = 0; i < N; i++) { LuzG L = luces[i]; float at = llega(L, p, l); if (at <= 0.) continue; if (L.c.w < 1.5) { s += brdf(n, v, l, dif, f0, max(r, .11)) * L.c.rgb * at; continue; }
+        float e = max(r * r, .006), k, nl = max(dot(n, l), 0.); vec3 q = tramoLlama(L, p, reflect(-v, n), e, k); s += (dif * nl * difRug(max(nl, 1e-3), max(abs(dot(n, v)), 1e-4), dot(l, v)) / PI + brdf(n, v, q, vec3(0), f0, sqrt(e)) * k) * L.c.rgb * at; }
     return s * uT.w;
 }

@@ -8,6 +8,7 @@ class ZoneView : NoCopy {
 public:
     void poll(bool wait);                             // arranca la carga la primera vez y sube lo que vaya terminando; wait: no vuelve hasta que este todo
     void bind(Shader& s, const dvec3& cam) const;     // unidades 37 a 39, y los planos de la zona mas cercana a la camara
+    bool done() const { return paso_ == 4; }
     void destroy();
     int cut = 0;                                      // 1: placas chicas, la mitad de resolucion
 private:

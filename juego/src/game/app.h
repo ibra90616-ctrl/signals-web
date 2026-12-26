@@ -46,7 +46,7 @@ public:
     void sound(Snd s, float vol = 1, float pitch = 1) { Audio::get().play(s, vol, pitch); }
 private:
     bool boot(int argc, char** argv); void loading(float k, const std::string& what); void loop(); void overlay(); bool script(double& dt); void parseKeys();
-    std::unique_ptr<Scene> sc_, next_; float fade_ = 0; bool quit_ = false, fading_ = false; struct Toast { std::string s; const char* icon; vec4 c; double t, dur; }; std::vector<Toast> toasts_; int ask_ = 0, bindAct_ = -1, setTab_ = 0; std::vector<CraftFile> crafts_; bool craftsOk_ = false; std::vector<int> partDone_; std::vector<std::string> faces_; int thumbAt_ = 0, craftCell_ = 0;
+    std::unique_ptr<Scene> sc_, next_; float fade_ = 0, hold_ = 0; double hold0_ = 0; int fresh_ = 2; bool quit_ = false, fading_ = false; /* hold_: segundos que la pantalla espera a que cargue el suelo; fresh_: cuadros desde que entro la escena */ struct Toast { std::string s; const char* icon; vec4 c; double t, dur; }; std::vector<Toast> toasts_; int ask_ = 0, bindAct_ = -1, setTab_ = 0; std::vector<CraftFile> crafts_; bool craftsOk_ = false; std::vector<int> partDone_; std::vector<std::string> faces_; int thumbAt_ = 0, craftCell_ = 0;
     std::vector<std::vector<std::string>> guion_; size_t gi_ = 0; double gwait_ = 0, gdt_ = 0; int gframes_ = 0, ghold_ = 0, gdrag_ = 0, gdn_ = 0; vec2 gm0_, gm1_; bool skipDraw_ = false, noGfx_ = false; double skipLeft_ = 0; int azar_ = 0, azarN_ = 0; u32 azarS_ = 1; float azarD_ = .2f; void azar(float k);
 };
 std::unique_ptr<Scene> makeMenu(); std::unique_ptr<Scene> makeEditor(); std::unique_ptr<Scene> makeFlight(FlightStart s); std::unique_ptr<Scene> makeStory();

@@ -22,6 +22,7 @@ public:
     void draw(const vec4 planes[6], int nPlanes) const;      // con el programa ya activo
     void bindColor(int unit) const; void setLayers(Shader& s) const; vec3 averageColor(const dvec3& dir) const;
     bool colorReady() const { return colorOk_; }
+    bool loading() const { return body_ != NO_BODY && body_ != SUN && (!colorOk_ || (body_ == EARTH && (!det_.ready() || !zon_.done()))); }   // falta el color del planeta, las fotos del suelo o las de la zona
     int visible() const { return (int)vis_.size(); } double fit() const { return fit_; } int freeSlots() const { return (int)freeSlots_.size(); } int pending() const { return inFlight_.load(); }
     void pollUploads(int maxN);
     void bindDetail(Shader& s, const dvec3& cam) const { det_.bind(s); if (body_ == EARTH) zon_.bind(s, cam); else s.set("uNRec", 0); } ZoneView& zones() { return zon_; } GroundDetail& detail() { return det_; }

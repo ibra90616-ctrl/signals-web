@@ -137,6 +137,13 @@ Nada parece recién salido de fábrica, pero tampoco destruido ("usado, no destr
 
 **Complejo 1** (cohetes de 1 a 5 m de diámetro, hasta unos 70 m de alto): cubierta a 7 m con trinchera de 10 × 23 m y deflector curvo, mesa de 5 m con cuatro mordazas y dos mástiles de servicio, torre de tramos de 10 m con ascensor, escalera y caños, tres brazos umbilicales y uno de tripulación, grúa giratoria, cuatro pararrayos de 122 m, cuatro torres de luces, diluvio, granja de tanques, torre de agua y cerco. La torre, los brazos y la mesa se acomodan solos al cohete: los tramos se apilan y la mesa se escala con el diámetro.
 
+## Luz de noche y carga de un lugar
+
+- **Exposición.** De noche se expone como un fotógrafo (`Renderer::night`): el promedio baja con la luz que hay, lo iluminado por focos conserva el color y la llama se quema unas veces, no mil. Para medir se usa la escena sin llamas ni humo (`lumS`).
+- **La llama alumbra.** Es una luz con largo (`LightDef::largo`), no un punto: llega a la plataforma, al agua, al humo y a las nubes a kilómetros. `uLlama` lleva las dos más fuertes a los sombreadores que no recorren la lista de luces.
+- **Sin aire** el cielo no se mide ni se aclara (`uVac`).
+- **Carga.** Al entrar a un lugar la pantalla queda en «Preparando el lugar» hasta que están el relieve, el color y las zonas reales (`TerrainView::loading`, tope 25 s). En los guiones de prueba cada cuadro espera al terreno. Mientras faltan las zonas el agua se dibuja quieta (`uNRec` = −1): sin eso las lagunas mostraban rompientes. El relieve de la Tierra se abre en otro hilo mientras suben los modelos.
+
 ## Estaciones, acople y reabastecimiento
 
 La estación es una nave más: un JSON en `datos/naves/iss.json` hecho con piezas `est_*` del catálogo, así que cualquiera puede armar la suya

@@ -25,6 +25,7 @@ layout(std140, binding = 0) uniform Cuadro {
     vec4 uCapa;     // altura de la base de las nubes (km sobre el nivel medio; sube con el terreno); cuanto se esta en el espacio (0 a 1); parte del velo del aire que resta la camara
     vec4 uPant;     // reflejos de pantalla: pasos (0 apagado), exposicion de este cuadro sobre la del anterior; balance de blancos del rojo y del azul respecto del verde (0: no se corrige el rosado del aire)
     vec4 uVivo[2];  // sonda viva: centro de la nave propia (rel. a la camara) y su radio (0: apagada); eje y semilargo
+    vec4 uLlama[2]; // de noche, la llama mas fuerte alumbra las nubes: donde esta (km, desde el centro del planeta), 1 si hay; color: klx ya expuestos a 1 km
 };
 float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 vec2 octW(vec2 v) { return (1. - abs(v.yx)) * vec2(v.x >= 0. ? 1. : -1., v.y >= 0. ? 1. : -1.); }

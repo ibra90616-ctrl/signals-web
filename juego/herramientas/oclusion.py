@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Vuelve a medir la oclusion ambiental de los modelos ya exportados (canal rojo de cada vertice) y la escribe en el mismo .imp. No toca la forma ni nada mas.
-Uso: oclusion.py [-n] [-c] paquete.imp [paquete.imp ...]      (-n: solo cuenta lo que cambiaria; -c: conserva lo que habia salvo donde daba cero, para los paquetes
-que llevan hollin encima de la oclusion: motores, motores2 y motores4)
+Uso: oclusion.py [-n] [-c] [-p] paquete.imp [paquete.imp ...]      (-n: solo cuenta lo que cambiaria; -c: conserva lo que habia salvo donde daba cero, para los paquetes
+que llevan hollin encima de la oclusion: motores, motores2 y motores4; -p: con el piso en z = 0, para lo que se apoya en el suelo: centro, plataformas, campo, barrio, bases, gigante)
 Por que: Blender la mide justo en los vertices, y muchos quedan debajo de un cordon de soldadura, una cinta o una brida. Ahi da cero, y la chapa entera que cuelga
 de esos vertices salia negra del lado de la sombra: el tanque_alli tenia 0,27 de promedio cuando a la vista casi todo es cielo abierto.
 Como: se tiran rayos desde adentro de cada triangulo (mas puntos cuanto mas grande), se descartan los puntos enterrados en otra pieza (sus rayos dan contra el lado
 de adentro) y cada vertice junta lo de sus triangulos, pesado por area. Los vertices que comparten lugar y miran igual reciben lo mismo: no queda ninguna costura.
 La lejania cuenta: algo pegado tapa entero y a 'dist' ya no tapa nada. dist sale del tamano de la pieza. Necesita numba."""
-import json, os, struct, sys, time, zlib
+import json, os, re, struct, sys, time, zlib
 import numpy as np
 from numba import njit, prange
 VT = np.dtype([("p", "<f4", 3), ("n", "<i2", 2), ("t", "<i2", 2), ("uv", "<f4", 2), ("c", "u1", 4), ("m", "u1"), ("z", "u1"), ("f", "u1"), ("_", "u1")])
@@ -76,7 +76,7 @@ def rayo(ox, oy, oz, dx, dy, dz, tm, L, H, a, b, A, E1, E2):
     return tm, r
 
 @njit(cache=True, parallel=True, fastmath=True)
-def medir(P, Q, T, Ng, dist, eps, R, L, H, a, b, A, E1, E2, Nh):
+def medir(P, Q, T, Ng, dist, eps, R, L, H, a, b, A, E1, E2, Nh, piso):
     """P: puntos; Q: triangulo de cada uno. Devuelve cuanta luz llega (0..1) y que parte de los rayos dio contra un lado de adentro."""
     n = len(P); luz = np.zeros(n, np.float32); dentro = np.zeros(n, np.float32)
     for i in prange(n):
@@ -85,7 +85,9 @@ def medir(P, Q, T, Ng, dist, eps, R, L, H, a, b, A, E1, E2, Nh):
         for k in range(R):
             c2 = (k + g0) / R; ra = c2 ** .5; an = 6.283185307 * ((k * 0.6180339887498949 + g1) % 1.0); x, y, z = ra * np.cos(an), ra * np.sin(an), (1 - c2) ** .5
             dx, dy, dz = ux * x + vx * y + nx * z, uy * x + vy * y + ny * z, uz * x + vz * y + nz * z; t, q = rayo(ox, oy, oz, dx, dy, dz, dist, L, H, a, b, A, E1, E2)
-            if q >= 0: oc += 1 - t / dist; ad += (dx * Nh[q, 0] + dy * Nh[q, 1] + dz * Nh[q, 2]) > 0
+            tp = -oz / dz if piso > 0 and oz > 0 and dz < -1e-6 else 1e9; op = 1 - tp / piso if tp < piso else 0.0
+            if q < 0: oc += op
+            if q >= 0: oc += max(1 - t / dist, op); ad += (dx * Nh[q, 0] + dy * Nh[q, 1] + dz * Nh[q, 2]) > 0
         luz[i] = 1 - oc / R; dentro[i] = ad / R
     return luz, dentro
 
@@ -93,7 +95,8 @@ def distancia(X):
     """Hasta donde tapa: segun lo ancho de la pieza (la mediana de sus tres medidas), entre 1 cm y 3 m."""
     return float(np.clip(.9 * np.median(np.ptp(X, axis=0)), .01, 3.0))
 
-def oclusion(V, I, nom, dist, rayos=40):
+ALTO = re.compile(r"torre_(tramo|cima|grua|brazo)|captura_|mesa_|erector$|cables_tramo|bajada_casa|.*__")   # van sobre otra cosa: su z = 0 no es el suelo
+def oclusion(V, I, nom, dist, rayos=40, piso=0.0):
     """V, I: vertices y triangulos de un nivel. nom: nombre de cada material. Devuelve 0..1 por vertice."""
     X = V["p"].astype(np.float64); T = I.reshape(-1, 3).astype(np.int64); E1 = X[T[:, 1]] - X[T[:, 0]]; E2 = X[T[:, 2]] - X[T[:, 0]]; Ng = np.cross(E1, E2); a2 = np.linalg.norm(Ng, axis=1); ok = a2 > 1e-14; Ng = Ng / np.maximum(a2, 1e-30)[:, None]; area = a2 / 2
     claro = np.array([n in CLAROS for n in nom] or [False])[V["m"]][T[:, 0]]; luz = np.array([n == "calco" or n.startswith(("luz_", "led_")) for n in nom] or [False]); tapa = ok & ~claro
@@ -104,7 +107,7 @@ def oclusion(V, I, nom, dist, rayos=40):
     # puntos: uno en el medio de los triangulos chicos; en los grandes, una serie pareja de hasta 24
     m = np.flatnonzero(ok); largo = np.sqrt(np.maximum((E1[m] ** 2).sum(1), np.maximum((E2[m] ** 2).sum(1), ((E2[m] - E1[m]) ** 2).sum(1)))); k = np.clip(np.ceil(np.maximum(largo / dist * 2.5, area[m] / (.12 * dist * dist))), 1, 24).astype(np.int64); Q = np.repeat(m, k); j = np.arange(len(Q)) - np.repeat(np.cumsum(k) - k, k); kk = np.repeat(k, k)
     r1 = np.sqrt((j + .5) / kk); r2 = (j * 0.6180339887498949 + .5) % 1.0; b0, b1, b2 = 1 - r1, r1 * (1 - r2), r1 * r2; u = kk == 1; b0[u] = b1[u] = b2[u] = 1 / 3; W = np.stack([b0, b1, b2], 1); P = (X[T[Q]] * W[:, :, None]).sum(1); eps = max(2e-5, dist * 4e-4)
-    l, d = medir(P, Q, T, Nm, dist, eps, rayos, Lb, Hb, ab, bb, A[orden], e1[orden], e2[orden], Nm[t][orden]); peso = np.where(d > .55, 0.0, area[Q] / kk)   # enterrado: casi todo lo que ve es el lado de adentro de otra pieza
+    l, d = medir(P, Q, T, Nm, dist, eps, rayos, Lb, Hb, ab, bb, A[orden], e1[orden], e2[orden], Nm[t][orden], piso); peso = np.where(d > .55, 0.0, area[Q] / kk)   # enterrado: casi todo lo que ve es el lado de adentro de otra pieza
     # del punto a los vertices, con los que comparten lugar y miran igual
     cl = np.concatenate([np.round(X / max(1e-5, dist * 2e-4)), np.round(Nv * 8)], 1).astype(np.int64); _, inv = np.unique(cl, axis=0, return_inverse=True); inv = inv.reshape(-1); nv = int(inv.max()) + 1; num = np.zeros(nv); den = np.zeros(nv); w = W ** 1.5
     for c in range(3): g = inv[T[Q, c]]; num += np.bincount(g, l * peso * w[:, c], nv); den += np.bincount(g, peso * w[:, c], nv)
@@ -125,12 +128,12 @@ def flujo(a, s):
     c = zlib.compress(d.tobytes(), 9); return struct.pack("<I", len(c)) + c
 
 if __name__ == "__main__":
-    arg = sys.argv[1:]; seco = "-n" in arg; cons = "-c" in arg; t0 = time.time()
+    arg = sys.argv[1:]; seco = "-n" in arg; cons = "-c" in arg; conp = "-p" in arg; t0 = time.time()
     for f in [a for a in arg if not a.startswith("-")]:
         J, cab, S = leer(f); s = iter(S); R = []
         for M in J["mallas"]:
             d = None
             for l in M["lod"]:
-                V, I = next(s); d = d or distancia(V["p"]); o = oclusion(V, I, J["materiales"], d); v = V["c"][:, 0] / 255; o = np.where(v < .12, o * .85, v) if cons else o; R.append((M["n"], V["c"][:, 0].mean() / 255, float(o.mean()), d)); V["c"][:, 0] = np.round(o * 255)
+                V, I = next(s); d = d or distancia(V["p"]); o = oclusion(V, I, J["materiales"], d, piso=.7 if conp and not ALTO.match(M["n"]) else 0.0); v = V["c"][:, 0] / 255; o = np.where(v < .12, o * .85, v) if cons else o; R.append((M["n"], V["c"][:, 0].mean() / 255, float(o.mean()), d)); V["c"][:, 0] = np.round(o * 255)
         if not seco: b = cab + b"".join(flujo(V, 36) + flujo(I, 4) for V, I in S); open(f + ".tmp", "wb").write(b); os.replace(f + ".tmp", f)
         print(f"{os.path.basename(f):18s} {len(J['mallas'])} mallas, {sum(len(V) for V, _ in S)/1e3:.0f} mil vertices: oclusion media {np.mean([r[1] for r in R]):.2f} -> {np.mean([r[2] for r in R]):.2f}, {time.time()-t0:.0f} s", flush=True)

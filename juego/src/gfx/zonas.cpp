@@ -46,7 +46,7 @@ void ZoneView::poll(bool wait) {
 void ZoneView::bind(Shader& s, const dvec3& cam) const {
     int n = 0; vec4 u[24], w[6]; if (ok_) { auto& R = Terrain::get().crops(); const dvec3 d = normalize(cam); double mj = std::cos(3500e3 / body(EARTH).radius); int z = -1; for (auto& r : R) if (r.half > 1e5 && dot(d, r.dir) > mj) { mj = dot(d, r.dir); z = r.zona; }
         for (size_t i = 0; i < R.size(); i++) { const Recorte& r = R[i]; if (r.zona != z || n >= 6) continue; w[n] = {(float)dat_[i], r.hn == 1024 ? 1.f : 0.f, 1.f, (float)(r.half / 512)}; for (int k = 0; k < 3; k++) { const dvec3 e = k < 2 ? r.enu.c[k] : r.dir; u[n * 4 + k] = vec4(vec3(e), (float)dot(cam, e)); } u[n * 4 + 3] = {(float)r.half, (float)r.capa, (float)r.archivo, (float)body(EARTH).radius}; n++; } for (int k = 0; k < 3; k++) t_[k].bind(37 + k); }
-    s.set("uNRec", n); if (n) { s.set("uRec", u, n * 4); s.set("uRecD", w, n); }
+    s.set("uNRec", paso_ < 4 ? -1 : n); /* -1: todavia cargando */ if (n) { s.set("uRec", u, n * 4); s.set("uRecD", w, n); }
 }
 void ZoneView::destroy() { corta_ = true; if (th_.joinable()) th_.join(); for (auto& t : t_) t.destroy(); }
 

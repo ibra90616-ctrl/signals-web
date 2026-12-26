@@ -63,3 +63,9 @@ Cada archivo define funciones que devuelven `Pieza`s y un `main` que admite: sin
 `exportar("<paquete>", piezas, blend="<paquete>")`; `ver id1 id2 …` = `hoja([...], "<carpeta temporal>/x.jpg")` de esos ids armados con sus partes
 móviles. Revisar **todas** las piezas mirando hojas de contacto (6 a 12 por imagen, celdas de 300 px) y corregir lo feo o irreconocible.
 La máquina tiene 4 núcleos compartidos: `HILOS=2`, no lanzar renders en paralelo, muestras bajas (12).
+
+## Oclusión (sombra de los rincones)
+Va en el canal rojo del color de cada vértice y se mide sobre el modelo ya exportado, no en Blender: `python3 herramientas/oclusion.py [-n] [-c] [-p]
+paquete.imp …` (necesita `numba`). `-n` solo informa; `-c` mide los motores por dentro y por fuera (motores, motores2, motores4); `-p` agrega el piso en
+z = 0 para lo que se apoya en el suelo (centro, plataformas, campo, barrio, bases, gigante, zona). Se mide de nuevo cada vez que cambia una malla: con
+la oclusión vieja aparecen manchas negras donde no hay ningún rincón.
