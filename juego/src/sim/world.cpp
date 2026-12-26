@@ -6,6 +6,9 @@ static const dvec3 ZZ(0, 0, 1);
 static double P0(double tnt, double d) { double Z = maxv(.15, d / std::cbrt(maxv(tnt, 1e-6))); return (84 / Z + 270 / (Z * Z) + 700 / (Z * Z * Z)) * 1000; }   // sobrepresion (Pa) a distancia d
 Vessel* World::add(Vessel&& v) { vessels.push_back(std::make_unique<Vessel>(std::move(v))); auto* p = vessels.back().get(); p->id = next_++; return p; }
 Vessel* World::find(u32 id) { for (auto& v : vessels) if (v->id == id) return v.get(); return nullptr; }
+static void pone(const Plano& p) { Terrain& T = Terrain::get(); if (T.flatMask(p.b, geoDir(p.lat, p.lon)) < .999) T.addFlat(p.b, p.lat, p.lon, p.r1, p.r2, p.h); }
+void World::nivela(BodyId b, double lat, double lon, double r1, double r2) { Terrain& T = Terrain::get(); const dvec3 d = geoDir(lat, lon); for (auto& k : planos) if (k.b == b && length(geoDir(k.lat, k.lon) - d) * body(b).radius < k.r1 * .2 && k.r1 >= r1 * .8) { pone(k); return; } Plano p; p.b = b; p.lat = lat; p.lon = lon; p.r1 = r1; p.r2 = r2; p.h = T.height(b, d, 60); planos.push_back(p); T.addFlat(b, lat, lon, r1, r2, p.h); }
+void World::suelos() { for (auto& k : planos) pone(k); }
 void World::clear() { vessels.clear(); events.clear(); props.clear(); pend_.clear(); apart_.clear(); soft_.clear(); nocap_.clear(); boxes.clear(); rocks.clear(); for (auto& k : towers) k.arm[0] = k.arm[1] = k.av[0] = k.av[1] = 0, k.close = false, k.who = 0; focus = 0; warp = 1; acc_ = 0; }
 
 Env World::env(const Vessel& v, double tt) const {
