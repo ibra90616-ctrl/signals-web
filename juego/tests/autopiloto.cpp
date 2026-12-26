@@ -6,9 +6,9 @@
 using namespace ig;
 
 struct Pil { bool ok = false, sano = true; double t = 0, toca = 0, gmax = 0, qmax = 0; std::string msg; };
-static Pil manejar(World& w, u32 id, AP modo, const ApParams& p, double tmax, std::function<bool(World&, Vessel&)> cada = {}) {
-    Pil r; Autopilot ap; Vessel* v = w.find(id); if (!v) return r; const double t0 = w.t, dt = 1 / 30.; ap.start(modo, p, w, *v); while (w.t - t0 < tmax && !ap.done && !ap.failed) { w.warp = ap.warpHint(w, *v); ap.update(w, *v, dt * w.warp); w.update(dt); v = w.find(id); if (!v) break; if (!v->nTouch && !v->fl.water) r.toca = -v->fl.vs; r.gmax = maxv(r.gmax, v->fl.gload); r.qmax = maxv(r.qmax, v->fl.q); if (!sano(w)) r.sano = false; if (cada && !cada(w, *v)) break; }
-    w.warp = 1; r.ok = ap.done && v; r.t = w.t - t0; r.msg = ap.msg[0]; return r;
+static Pil manejar(World& w, u32 id, AP modo, const ApParams& p, double tmax, std::function<bool(World&, Vessel&)> cada = {}, double dt = 1 / 30., double apuro = 1) {
+    Pil r; Autopilot ap; Vessel* v = w.find(id); if (!v) return r; const double t0 = w.t; ap.start(modo, p, w, *v); w.piloto = [&](double h) { if (Vessel* a = w.find(id)) ap.update(w, *a, h); }; while (w.t - t0 < tmax && !ap.done && !ap.failed) { w.warp = maxv(apuro, ap.warpHint(w, *v)); if (w.warp > 4) ap.update(w, *v, dt * w.warp); w.update(dt); v = w.find(id); if (!v) break; if (!v->nTouch && !v->fl.water) r.toca = -v->fl.vs; r.gmax = maxv(r.gmax, v->fl.gload); r.qmax = maxv(r.qmax, v->fl.q); if (!sano(w)) r.sano = false; if (cada && !cada(w, *v)) break; }
+    w.piloto = nullptr; w.warp = 1; r.ok = ap.done && v; r.t = w.t - t0; r.msg = ap.msg[0]; return r;
 }
 static double queda(const Vessel& v) { double s = 0; for (auto& p : v.parts) if (p.is(PT::Tank)) s += p.ox + p.fu; return s; }
 static double lejos(const World& w, const Vessel& v, const dvec3& sitio) { return length(rotInv(bodyRot(v.body, w.t), normalize(v.r)) - normalize(sitio)) * body(v.body).radius; }
@@ -52,6 +52,9 @@ static u32 separada(World& w, double lleno, double alt, double V, double g, doub
 PRUEBA(piloto_vuelve_base) { // real: 15-17 % de reserva para volver a la plataforma, toca a 1-3 m/s a menos de 10 m del centro
     listo(); ApParams p; p.hasSite = true; p.site = geoDir(PATIO.lat, PATIO.lon); for (double viento : {.15, .4}) { World w; w.t = hora(); w.wx.wind = viento; u32 id = separada(w, .17, 68e3, 1650, 38, 60e3); Pil r = manejar(w, id, AP::Return, p, 1500); posada(w, id, r, viento < .3 ? "vuelve a la base" : "con viento fuerte", 3, &p.site, 15); SI(r.gmax < 8); SI(r.qmax < 80e3); }
     World w; w.t = hora(); w.wx.wind = .15; u32 id = separada(w, .045, 70e3, 1900, 30, 100e3); Pil r = manejar(w, id, AP::Return, p, 1500); INFO("sin reserva: %s", r.msg.c_str()); SI(!r.ok && r.t < 10);
+}
+PRUEBA(piloto_pocos_cuadros) { // una maquina lenta, a 10 cuadros por segundo y con el tiempo por cuatro: el piloto corre junto con la fisica y aterriza igual
+    listo(); ApParams p; p.hasSite = true; p.site = geoDir(PATIO.lat, PATIO.lon); World w; w.t = hora(); w.wx.wind = .15; u32 id = separada(w, .17, 68e3, 1650, 38, 60e3); Pil r = manejar(w, id, AP::Return, p, 1500, {}, .1, 4); posada(w, id, r, "a 10 cuadros por segundo", 3, &p.site, 15); SI(r.gmax < 8);
 }
 PRUEBA(piloto_barcaza) { // real: con 8-10 % de reserva, sin volver atras; plataforma de 90 x 52 m
     listo(); World w; w.t = hora(); w.wx.wind = .15; const double R = body(EARTH).radius, s = 540e3 / R; dvec3 d0 = geoDir(PATIO.lat, PATIO.lon), sb = normalize(d0 * std::cos(s) + enuBasis(d0).c[0] * std::sin(s)); Collider x; x.B = enuBasis(sb); x.h = {45, 26, 3}; x.c = sb * (R + 2); x.mu = .8; w.boxes = {x}; w.boxBody = EARTH; u32 id = separada(w, .10, 70e3, 2000, 30, 60e3); ApParams p; p.hasSite = true; p.site = sb; Pil r = manejar(w, id, AP::Return, p, 1500); posada(w, id, r, "barcaza", 4.5, &p.site, 12);

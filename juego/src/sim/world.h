@@ -1,5 +1,6 @@
 // Ignis — mundo: todos los vehiculos a la vez, separaciones, roturas, explosiones, choques entre vehiculos y paso del tiempo.
 #pragma once
+#include <functional>
 #include "sim/torre.h"
 
 namespace ig {
@@ -22,6 +23,7 @@ public:
     Vessel* place(Vessel&& v, BodyId b, const dvec3& r, const dvec3& vel, const dquat& q);       // en orbita (marco inercial del cuerpo)
     void update(double realDt);              // avanza realDt * warp
     void advance(double dt);                 // avanza dt con fisica completa
+    std::function<void(double)> piloto;      // se llama al empezar cada tramo de fisica completa: asi el piloto automatico corre al ritmo de la simulacion (50 veces por segundo) y no al de los cuadros
     void stage(Vessel& v); void ignition(Vessel& v);   // siguiente etapa; suelta la sujecion cuando empuja lo suficiente
     bool railsOk(const Vessel& v, std::string* why = nullptr) const; double maxWarp(const Vessel& v, std::string* why = nullptr) const;
     void blast(BodyId b, const dvec3& fixedPos, double tnt, u32 src);   // onda expansiva: rompe lo que alcanza

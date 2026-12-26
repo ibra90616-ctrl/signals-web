@@ -8,8 +8,8 @@ float capaL(vec3 u, float fp, out float H) {
 vec4 nubeLejos(vec3 ck, vec3 d, float fin, float px, vec3 sol, vec3 noche, out float t) {
     vec3 s = uSol.xyz; t = esfera(ck, d, RB + NUB_B + 1.4).x; if (t <= 0. || t > fin + 60.) return vec4(0, 0, 0, 1); vec3 u = normalize(ck + d * t); float fp = t * px, dv = max(abs(dot(d, u)), .10), H, od = capaL(u, fp / sqrt(dv), H), ve = veloL(climaL(u, fp), giraN(u), fp) / dv; if (od + ve < .01) return vec4(0, 0, 0, 1);
     float mu = dot(u, s), se = sqrt(max(1. - mu * mu, 1e-4)), ta = max(mu, .01) / se, gr = 0., so = 1.; vec3 h = (s - u * mu) / se;
-    for (int i = 0; i < 2; i++) { float q = max(fp * (i == 0 ? 1.4 : 4.), i == 0 ? .9 : 3.6), Y; capaL(normalize(u + h * q / RB), fp, Y); Y -= H; if (i == 0) gr = clamp(Y / q, -2., 2.); so *= 1. - .70 * smoothstep(0., .8, Y - q * ta); } // pendiente hacia el Sol y sombra de lo que tiene delante
+    for (int i = 0; i < 2; i++) { float q = max(fp * (i == 0 ? 1.4 : 4.), i == 0 ? .9 : 3.6), Y; capaL(normalize(u + h * q / RB), fp, Y); Y -= H; if (i == 0) gr = clamp(Y / q, -2., 2.); so *= 1. - .55 * smoothstep(0., .9, Y - q * ta); } // pendiente hacia el Sol y sombra de lo que tiene delante
     od *= mix(1., 1.9, smoothstep(.75, .15, dv)); float R = .93 * od / (od + 8.5), nl = clamp((mu - gr * se) / sqrt(1. + gr * gr), 0., 1.); vec3 E = transSol(u * (RB + NUB_B + H), s) * sol; // dos corrientes, con g = .85
-    vec4 o = vec4((E / PI * mix(max(mu, 0.), nl, .30 + .45 * R) * so + vec3(.022, .034, .054) * smoothstep(-.12, .40, mu) * sol + noche) * R, (1. - R) * exp(-.07 * od));
+    vec4 o = vec4((E / PI * mix(max(mu, 0.), nl, .16 + .30 * R) * so + vec3(.022, .034, .054) * smoothstep(-.12, .40, mu) * sol + noche) * R, (1. - R) * exp(-.07 * od));
     if (ve > .004) { float q = .93 * ve / (ve + 9.); o.rgb = o.rgb * (1. - q) * exp(-.05 * ve) + (transSol(u * (RB + 10.), s) * sol * (max(mu, 0.) * .85 + .03) / PI + noche) * q; o.a *= (1. - q) * exp(-.05 * ve); } return o; // los cirros van por encima
 }

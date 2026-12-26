@@ -4,18 +4,18 @@ El juego lee la copia sin cambiar una linea de codigo: mismos nombres, mismos fo
 Uso: compactar.py <datos> <salida> [--nivel 1|2|3]      (3 = lo mas chico; empaquetar.sh sube de nivel solo si no entra)
 Que hace con cada cosa:
   modelos/*.imp        redondea posiciones a menos de un milimetro y normales a 0,1 grados, y saca el nivel de detalle intermedio
+  texturas/mat, desgaste  pasan de JPEG a ondas (.igf): la mitad del peso con el mismo error
   planetas/*           van igual: relieve, color, agua y luces ya salen comprimidos con ondas (herramientas/planetas/onda.py)
-  imagenes             misma medida en pixeles, mas comprimidas: a cada archivo se le da un tope de peso y se usa la mejor calidad que entra
   texturas/calcos.png  letreros a 2048 px y 256 colores
-Los modelos se comprimen con LZMA, que el juego sabe leer (src/core/lzma.cpp): un cuarto menos que con zlib. Los modelos quedan en la version 2 del formato: numeros
-enteros en vez de decimales y un solo flujo por clase de dato para todo el paquete (ver 'modelo' aca y MeshLib::parse en el juego). Todo lo demas va igual."""
-import io, json, lzma, os, shutil, struct, sys, zlib
+Los modelos se comprimen con LZMA, que el juego sabe leer (src/core/lzma.cpp): un cuarto menos que con zlib. Los modelos quedan en la version 3 del formato: numeros
+enteros en vez de decimales, sin tangentes (el juego las recalcula) y un solo flujo por clase de dato para todo el paquete (ver 'modelo' aca y MeshLib::parse en el juego). Todo lo demas va igual."""
+import contextlib, io, json, lzma, os, shutil, struct, sys, zlib
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
-# topes en kB: materiales (color, normales, mascara), desgaste | k: calcos en px | cerca: hasta cuantos vertices se deja un solo nivel | lejos: desde cuantos se saca el nivel fino
-NIVEL = {1: dict(mat=(60, 112, 30), des=380, k=2048, cerca=4000, lejos=1 << 30), 2: dict(mat=(48, 90, 24), des=300, k=2048, cerca=9000, lejos=1 << 30), 3: dict(mat=(30, 52, 16), des=160, k=1024, cerca=12000, lejos=30000)}
+# paso de las ondas: materiales (color, normales, mascara), desgaste | k: calcos en px | cerca: hasta cuantos vertices se deja un solo nivel | lejos: desde cuantos se saca el nivel fino
+NIVEL = {1: dict(mat=(13, 40, 44), des=30, k=2048, cerca=4000, lejos=1 << 30), 2: dict(mat=(17, 52, 60), des=42, k=2048, cerca=9000, lejos=1 << 30), 3: dict(mat=(26, 76, 90), des=64, k=1024, cerca=12000, lejos=30000)}
 VERT = np.dtype([('p', '<f4', 3), ('n', '<i2', 2), ('t', '<i2', 2), ('uv', '<f4', 2), ('c', 'u1', 4), ('m', 'u1'), ('z', 'u1'), ('f', 'u1'), ('q', 'u1')])
 
 def z(d, formas=((3, 0, 0), (0, 0, 0))):   # bloque LZMA: 'L', un byte con los parametros y el flujo crudo; se queda con la mejor de varias maneras de comprimir
@@ -33,6 +33,16 @@ def reordenar(V, I):   # vertices vecinos seguidos: comprime mejor; el dibujo es
     def abre(x): x = (x | x << 16) & 0x030000FF; x = (x | x << 8) & 0x0300F00F; x = (x | x << 4) & 0x030C30C3; return (x | x << 2) & 0x09249249
     n = V['n'][T[:, 0]]; o = np.lexsort((abre(g[:, 0]) | abre(g[:, 1]) << np.uint64(1) | abre(g[:, 2]) << np.uint64(2), n[:, 1] >> 13, n[:, 0] >> 13, V['m'][T[:, 0]])); T = T[o].reshape(-1)
     u, pos = np.unique(T, return_index=True); orden = u[np.argsort(pos)]; inv = np.zeros(len(V), '<u4'); inv[orden] = np.arange(len(orden)); return V[orden], inv[T].astype('<u4')
+def octa(a): x, y = np.clip(a.astype('f8') / 32767, -1, 1).T; z_ = 1 - abs(x) - abs(y); m = z_ < 0; q = np.stack([np.where(m, (1 - abs(y)) * np.where(x >= 0, 1, -1), x), np.where(m, (1 - abs(x)) * np.where(y >= 0, 1, -1), y), z_], 1); return q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-12)
+def largo1(x): l = np.linalg.norm(x, axis=1, keepdims=True); return np.where(l > 1e-12, x / np.maximum(l, 1e-12), 0)
+def giros(V, I):   # tangentes: el juego las recalcula (promedio de los triangulos vecinos pesado por el angulo de la esquina: 'tangentes' en src/gfx/mesh.cpp, mismas cuentas) y aca se guarda solo el giro que falta, en 256 partes de vuelta; por debajo de 3,5 grados no se nota y va cero
+    T = I.reshape(-1, 3).astype('i8'); P, U, N = V['p'].astype('f8'), V['uv'].astype('f8'), octa(V['n']); a, b, c = (P[T[:, k]] for k in range(3)); r, s = U[T[:, 1]] - U[T[:, 0]], U[T[:, 2]] - U[T[:, 0]]; ar = r[:, 0] * s[:, 1] - r[:, 1] * s[:, 0]
+    d = largo1(((b - a) * s[:, 1:] - (c - a) * r[:, 1:]) * np.where(ar < 0, -1, 1)[:, None]); d[abs(ar) < 1e-14] = 0; B = np.zeros_like(P)
+    for k in range(3):
+        v = T[:, k]; n = N[v]; pr = lambda x: largo1(x - n * (x * n).sum(1, keepdims=True)); w = np.arccos(np.clip((pr(P[T[:, (k + 1) % 3]] - P[v]) * pr(P[T[:, (k + 2) % 3]] - P[v])).sum(1), -1, 1)); g = pr(d) * w[:, None]
+        for e in range(3): B[:, e] += np.bincount(v, g[:, e], len(V))
+    l = np.linalg.norm(B, axis=1, keepdims=True); eje = np.where(abs(N[:, 2:]) < .9, np.array([[0., 0, 1]]), np.array([[1., 0, 0]])); B = np.where(l > 1e-6, B / np.maximum(l, 1e-6), largo1(np.cross(eje, N))); C = np.cross(N, B); t = octa(V['t']); g = np.arctan2((t * C).sum(1), (t * B).sum(1)); q = np.where(abs(g) < np.radians(3.5), 0, np.round(g * 128 / np.pi)).astype('i8'); q = (q + 128) % 256 - 128
+    return 1, ((q << 1) ^ (q >> 63)).astype('u1').tobytes()
 def modelo(a):
     src, dst, N, calcos = a; b = open(src, 'rb').read(); assert b[:4] == b'IGMP', src; ver, jl, jc = struct.unpack_from('<III', b, 4); J = json.loads(zlib.decompress(b[16:16 + jc])); p = 16 + jc; sal = [[] for _ in range(7)]; dec = np.array([m in calcos for m in J['materiales']] + [False] * 256)
     for m in J['mallas']:
@@ -55,25 +65,19 @@ def modelo(a):
             V['p'][V['p'] == 0] = 0; V['uv'][V['uv'] == 0] = 0   # sin ceros negativos
             if k: V2, I2 = reordenar(V, I); V, I = (V2, I2) if sum(peso(x.view('u1').reshape(-1, s)) for x, s in ((V2, 36), (I2, 4))) < sum(peso(x.view('u1').reshape(-1, s)) for x, s in ((V, 36), (I, 4))) else (V, I)
             uu = np.where(dec[V['m']], 2.0 ** -16, 2.0 ** -11)[:, None]; pn, pt = (256, 512) if k else (32, 256); h = np.maximum.accumulate(np.concatenate([[-1], I.astype('i8')]))[:-1] + 1; col = V['c'].astype('i8'); col[:, :2] = np.round(col[:, :2] / 8.5); assert not V['q'].any()
-            K = [planos(x) for x in (np.round(V['p'].astype('f8') / paso), np.round(V['n'] / pn), np.round(V['t'] / pt), np.round(V['uv'].astype('f8') / uu), col, np.stack([V['m'], V['z'], V['f']], 1))]; hi = h - I.astype('i8'); hi = (hi << 1) ^ (hi >> 63); ni = max(1, (int(hi.max()).bit_length() + 7) // 8) if len(I) else 1
+            K = [planos(x) for x in (np.round(V['p'].astype('f8') / paso), np.round(V['n'] / pn), np.round(V['uv'].astype('f8') / uu), col, np.stack([V['m'], V['z'], V['f']], 1))]; K.insert(2, giros(V, I)); hi = h - I.astype('i8'); hi = (hi << 1) ^ (hi >> 63); ni = max(1, (int(hi.max()).bit_length() + 7) // 8) if len(I) else 1
             for q_, (_, b_) in zip(sal, K): q_.append(b_)
             sal[6].append(b''.join((hi >> 8 * j & 255).astype('u1').tobytes() for j in range(ni))); m['lod'].append(dict(l, v=len(V), i=len(I), k=[int(np.log2(paso)), pn, pt] + [n_ for n_, _ in K] + [ni]))   # indice = el mas alto usado hasta ahora + 1 - lo guardado
-    J['calco'] = [int(m in calcos) for m in J['materiales']]; js = json.dumps(J, separators=(',', ':')).encode(); c = z(js); b = b'IGMP' + struct.pack('<III', 2, len(js), len(c)) + c
+    J['calco'] = [int(m in calcos) for m in J['materiales']]; js = json.dumps(J, separators=(',', ':')).encode(); c = z(js); b = b'IGMP' + struct.pack('<III', 3, len(js), len(c)) + c
     for q_ in sal: d = b''.join(q_); c = z(d); b += struct.pack('<II', len(d), len(c)) + c
     open(dst, 'wb').write(b); return dst
 
 # ---------- Imagenes ----------
-TABLAS = {}
-def jpg(im, q, sub):   # como 'quality', pero el promedio de cada bloque se guarda fino: cuesta poco y evita que cambie el tono y que aparezcan manchas de color en lo liso
-    if q not in TABLAS: f = io.BytesIO(); Image.new('RGB', (16, 16)).save(f, 'JPEG', quality=q); t = Image.open(f).quantization; TABLAS[q] = [[min(v, (10, 5)[k] if i == 0 else 12 if k and i in (1, 2, 8) else 255) for i, v in enumerate(t[k])] for k in (0, 1)]
-    f = io.BytesIO(); im.save(f, 'JPEG', qtables=TABLAS[q], optimize=True, progressive=True, subsampling=sub); return f.getvalue()
-def imagen(a):   # la mejor calidad que entra en el tope; las que ya son chicas quedan casi iguales
-    src, dst, kb, sub = a; im = Image.open(src).convert('RGB'); d = open(src, 'rb').read(); a, b, r = 8, 88, None
-    if len(d) > kb * 1000:
-        while a <= b: q = (a + b) // 2; e = jpg(im, q, sub); r, a, b = (e, q + 1, b) if len(e) <= kb * 1000 else (r, a, q - 1)
-        d = r if r else jpg(im, 8, 2)
-    else: e = jpg(im, 80, sub); d = e if len(e) < len(d) * .9 else d
-    open(dst, 'wb').write(d); return dst
+def foto(a):   # t: 0 color, 1 normales (dos canales: el tercero se recalcula), 2 mascaras (cada canal por su lado)
+    src, dst, paso, t = a; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'planetas')); import onda
+    im = np.asarray(Image.open(src).convert('RGB'), 'f4'); P = im[None] if t == 0 else im[None, ..., :2] if t == 1 else im.transpose(2, 0, 1)[..., None]
+    with open(os.devnull, 'w') as n, contextlib.redirect_stdout(n): onda.guardar_fotos(dst, P, [paso, paso * 1.6, paso * 1.6] if t == 0 else [paso] * P.shape[-1])
+    return dst
 def calcos(a):
     src, dst, N = a; k = N['k']; o = np.asarray(Image.open(src).convert('RGBA'), 'f4'); w = o.shape[0] // k; A = o[..., 3:]; m = lambda x: x.reshape(k, w, k, w, -1).mean((1, 3)); al = m(A); c = np.where(al > 0, m(o[..., :3] * A) / np.maximum(al, 1e-3), 0)   # promedio pesado por la transparencia: sin bordes oscuros
     Image.fromarray(np.clip(np.concatenate([c, al], -1) + .5, 0, 255).astype('u1')).quantize(256, method=Image.Quantize.FASTOCTREE).save(dst, 'PNG', optimize=True); return dst
@@ -86,8 +90,8 @@ def main():
         for f in fs:
             s = os.path.join(raiz, f); r = os.path.relpath(s, src); d = os.path.join(dst, r); os.makedirs(os.path.dirname(d), exist_ok=True); total += os.path.getsize(s)
             if r.startswith('modelos/') and f.endswith('.imp'): T.append((modelo, (s, d, N, cal)))
-            elif r.startswith('texturas/mat/') and f.endswith('.jpg'): t = 'cnm'.index(f[-5]); T.append((imagen, (s, d, N['mat'][t], 0 if t == 1 else 2)))
-            elif r.startswith('texturas/desgaste') and f.endswith('.jpg'): T.append((imagen, (s, d, N['des'], 0)))
+            elif r.startswith('texturas/mat/') and f.endswith('.jpg'): t = 'cnm'.index(f[-5]); T.append((foto, (s, d[:-3] + 'igf', N['mat'][t], t)))
+            elif r.startswith('texturas/desgaste') and f.endswith('.jpg'): T.append((foto, (s, d[:-3] + 'igf', N['des'], 2)))
             elif r == 'texturas/calcos.png': T.append((calcos, (s, d, N)))
             else: shutil.copyfile(s, d)
     T.sort(key=lambda t: -os.path.getsize(t[1][0]))

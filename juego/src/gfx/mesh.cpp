@@ -11,7 +11,7 @@ static bool unpackStream(const u8*& p, const u8* end, std::vector<u8>& out, size
     for (size_t s = 0; s < stride; s++) { u8 acc = 0; const u8* q = t.data() + s * count; for (size_t i = 0; i < count; i++) { acc = (u8)(acc + q[i]); out[i * stride + s] = acc; } }
     return true;
 }
-// Version 2, la de los paquetes livianos: enteros, diferencia con el vertice de antes, el signo al final y un plano por byte. Un flujo por clase de dato para todo el archivo (ver herramientas/compactar.py).
+// Version 3, la de los paquetes livianos: enteros, diferencia con el vertice de antes, el signo al final y un plano por byte. Un flujo por clase de dato para todo el archivo (ver herramientas/compactar.py).
 struct Flujo {
     std::vector<u8> d; size_t p = 0;
     bool abre(const u8*& q, const u8* e) { if (e - q < 8) return false; u32 a, b; memcpy(&a, q, 4); memcpy(&b, q + 4, 4); q += 8; if ((size_t)(e - q) < b || a > 1u << 30) return false; d.resize(a); bool ok = !a || inflateZlib(q, b, d.data(), a); q += b; return ok; }
@@ -21,6 +21,17 @@ struct Flujo {
         return true;
     }
 };
+// En los paquetes livianos no viajan las tangentes: se calculan como en Blender (promedio de los triangulos vecinos pesado por el angulo de la esquina) y se suma el giro guardado donde no coincide. Mismas cuentas que 'giros' en herramientas/compactar.py.
+static void tangentes(Vertex* v, size_t nv, const u32* ix, size_t ni, const std::vector<i32>& giro) {
+    std::vector<dvec3> N(nv), T(nv, dvec3(0, 0, 0)); auto uno = [](const dvec3& x) { const double l = length(x); return l > 1e-12 ? x / l : dvec3(0, 0, 0); };
+    for (size_t i = 0; i < nv; i++) { double x = (i16)(v[i].nrm & 0xFFFF) / 32767., y = (i16)(v[i].nrm >> 16) / 32767.; const double z = 1 - std::abs(x) - std::abs(y); if (z < 0) { const double a = (1 - std::abs(y)) * (x >= 0 ? 1 : -1), b = (1 - std::abs(x)) * (y >= 0 ? 1 : -1); x = a; y = b; } N[i] = uno(dvec3(x, y, z)); }
+    for (size_t i = 0; i + 2 < ni; i += 3) {
+        const u32* k = ix + i; const dvec3 p[3] = {dvec3(v[k[0]].pos), dvec3(v[k[1]].pos), dvec3(v[k[2]].pos)}; const vec2 &a = v[k[0]].uv, &b = v[k[1]].uv, &c = v[k[2]].uv;
+        const double u1 = (double)b.x - a.x, v1 = (double)b.y - a.y, u2 = (double)c.x - a.x, v2 = (double)c.y - a.y, ar = u1 * v2 - v1 * u2; if (std::abs(ar) < 1e-14) continue; const dvec3 d = uno(((p[1] - p[0]) * v2 - (p[2] - p[0]) * v1) * (ar < 0 ? -1. : 1.));
+        for (int e = 0; e < 3; e++) { const dvec3 n = N[k[e]]; auto pr = [&](const dvec3& x) { return uno(x - n * dot(x, n)); }; T[k[e]] = T[k[e]] + pr(d) * std::acos(clampv(dot(pr(p[(e + 1) % 3] - p[e]), pr(p[(e + 2) % 3] - p[e])), -1., 1.)); }
+    }
+    for (size_t i = 0; i < nv; i++) { const dvec3 n = N[i]; const double l = length(T[i]); const dvec3 b = l > 1e-6 ? T[i] / l : uno(cross(std::abs(n.z) < .9 ? dvec3(0, 0, 1) : dvec3(1, 0, 0), n)); const double g = giro[i] * (PI / 128); v[i].tan = octEncode(vec3(b * std::cos(g) + cross(n, b) * std::sin(g))); }
+}
 static vec3 jv3(const Json& j) { return {(float)j[(size_t)0].num(), (float)j[1].num(), (float)j[2].num()}; }
 
 bool MeshLib::parse(const std::string& file, Pack& P) const {   // sin tocar nada compartido: se puede llamar desde varios hilos
@@ -32,20 +43,20 @@ bool MeshLib::parse(const std::string& file, Pack& P) const {   // sin tocar nad
     // Traduccion de materiales por nombre
     std::vector<int> mm; for (auto& m : root["materiales"].arr()) { int id = matId(m.str()); if (id < 0) { LOGW("%s: material desconocido '%s'", file.c_str(), m.str().c_str()); id = 0; } mm.push_back(id); }
     const u8* p = &b[16 + jc]; const u8* end = b.data() + b.size(); auto& v_ = P.v; auto& i_ = P.i;
-    Flujo F2[7]; std::vector<i32> X[7]; std::vector<u8> calco; if (ver > 2) { LOGE("%s: es de una version mas nueva del juego", file.c_str()); return false; }
-    if (ver == 2) { for (auto& c : root["calco"].arr()) calco.push_back((u8)(c.num() > 0)); for (auto& f : F2) if (!f.abre(p, end)) { LOGE("%s: datos danados", file.c_str()); return false; } }
+    Flujo F2[7]; std::vector<i32> X[7]; std::vector<u8> calco; if (ver != 1 && ver != 3) { LOGE("%s: es de otra version del juego", file.c_str()); return false; }
+    if (ver == 3) { for (auto& c : root["calco"].arr()) calco.push_back((u8)(c.num() > 0)); for (auto& f : F2) if (!f.abre(p, end)) { LOGE("%s: datos danados", file.c_str()); return false; } }
     for (auto& jm : root["mallas"].arr()) {
         auto m = std::make_unique<Mesh>(); m->name = jm["n"].str(); m->baseLen = (float)jm["largo"].num(); m->extra = jm["x"];
         for (auto& l : jm["lod"].arr()) {
             u32 nv = (u32)l["v"].num(), ni = (u32)l["i"].num(); std::vector<u8> vb8, ib8;
-            if (ver == 2) {
-                auto& k = l["k"]; if (k.size() != 10) return false; static const int comp[6] = {3, 2, 2, 2, 4, 3}; bool ok = true; for (int c = 0; c < 6; c++) ok = ok && F2[c].lee((int)k[(size_t)(3 + c)].num(), comp[c], nv, X[c]); ok = ok && F2[6].lee((int)k[9].num(), 1, ni, X[6], false); if (!ok) { LOGE("%s: malla danada %s", file.c_str(), m->name.c_str()); return false; }
-                const float pp = std::ldexp(1.f, (int)k[(size_t)0].num()); const int en = (int)k[1].num(), et = (int)k[2].num(); vb8.resize(nv * sizeof(Vertex)); ib8.resize((size_t)ni * 4); Vertex* o = (Vertex*)vb8.data(); u32* oi = (u32*)ib8.data(); auto par = [](const i32* a, int e) { return (u32)(u16)(i16)clampv(a[0] * e, -32767, 32767) | (u32)(u16)(i16)clampv(a[1] * e, -32767, 32767) << 16; };
+            if (ver == 3) {
+                auto& k = l["k"]; if (k.size() != 10) return false; static const int comp[6] = {3, 2, 1, 2, 4, 3}; bool ok = true; for (int c = 0; c < 6; c++) ok = ok && F2[c].lee((int)k[(size_t)(3 + c)].num(), comp[c], nv, X[c], c != 2); ok = ok && F2[6].lee((int)k[9].num(), 1, ni, X[6], false); if (!ok) { LOGE("%s: malla danada %s", file.c_str(), m->name.c_str()); return false; }
+                const float pp = std::ldexp(1.f, (int)k[(size_t)0].num()); const int en = (int)k[1].num(); vb8.resize(nv * sizeof(Vertex)); ib8.resize((size_t)ni * 4); Vertex* o = (Vertex*)vb8.data(); u32* oi = (u32*)ib8.data(); auto par = [](const i32* a, int e) { return (u32)(u16)(i16)clampv(a[0] * e, -32767, 32767) | (u32)(u16)(i16)clampv(a[1] * e, -32767, 32767) << 16; };
                 for (size_t i = 0; i < nv; i++) {
-                    Vertex& q = o[i]; const i32 *a = &X[0][i * 3], *c = &X[4][i * 4], *t = &X[5][i * 3]; q.pos = vec3((float)a[0] * pp, (float)a[1] * pp, (float)a[2] * pp); q.nrm = par(&X[1][i * 2], en); q.tan = par(&X[2][i * 2], et); q.mat = (u8)t[0]; q.zone = (u8)t[1]; q.flags = (u8)t[2]; q.pad = 0;
+                    Vertex& q = o[i]; const i32 *a = &X[0][i * 3], *c = &X[4][i * 4], *t = &X[5][i * 3]; q.pos = vec3((float)a[0] * pp, (float)a[1] * pp, (float)a[2] * pp); q.nrm = par(&X[1][i * 2], en); q.tan = 0; q.mat = (u8)t[0]; q.zone = (u8)t[1]; q.flags = (u8)t[2]; q.pad = 0;
                     const float uu = q.mat < calco.size() && calco[q.mat] ? 1 / 65536.f : 1 / 2048.f; q.uv = vec2((float)X[3][i * 2] * uu, (float)X[3][i * 2 + 1] * uu); auto oct = [](i32 x) { return (u32)clampv((i32)std::nearbyint(x * 8.5), 0, 255); }; q.color = oct(c[0]) | oct(c[1]) << 8 | (u32)(u8)c[2] << 16 | (u32)(u8)c[3] << 24;
                 }
-                i64 alto = 0; for (size_t i = 0; i < ni; i++) { i64 v = alto - X[6][i]; if (v < 0 || v >= (i64)nv) { LOGE("%s: indice danado %s", file.c_str(), m->name.c_str()); return false; } oi[i] = (u32)v; alto = maxv(alto, v + 1); }
+                i64 alto = 0; for (size_t i = 0; i < ni; i++) { i64 v = alto - X[6][i]; if (v < 0 || v >= (i64)nv) { LOGE("%s: indice danado %s", file.c_str(), m->name.c_str()); return false; } oi[i] = (u32)v; alto = maxv(alto, v + 1); } tangentes(o, nv, oi, ni, X[2]);
             } else if (!unpackStream(p, end, vb8, nv, sizeof(Vertex)) || !unpackStream(p, end, ib8, ni, 4)) { LOGE("%s: malla danada %s", file.c_str(), m->name.c_str()); return false; }
             if (m->lods >= 4) continue;
             MeshLod& L = m->lod[m->lods++]; L.baseVertex = (u32)v_.size(); L.firstIndex = (u32)i_.size(); L.count = ni; L.verts = nv; L.err = (float)l["e"].num();
@@ -111,6 +122,12 @@ void MeshLib::uploadMats() {
     for (size_t i = 0; i < mats.size(); i++) { auto& m = mats[i]; g[i] = {{m.tint.x, m.tint.y, m.tint.z, (float)m.layer}, {m.rough, m.metal, m.uvScale, m.normal}, {m.emissive, m.aux, 0, (float)m.wear}}; memcpy(&g[i].q[2], &m.flags, 4); }
     matBuf.create(g.size() * sizeof(G), g.data());
 }
+// En el paquete las texturas vienen en el formato propio de ondas (herramientas/compactar.py): color con tres canales, normales con dos (el tercero se recalcula) y mascaras con cada canal por su lado. En la carpeta de trabajo son JPEG.
+static bool readTex(const std::string& base, std::vector<u8>& b) { const std::string p = fs::data(base + ".igf"); return fs::exists(p) ? fs::read(p, b) : fs::read(fs::data(base + ".jpg"), b); }
+static bool decodeTex(const std::vector<u8>& b, Image& im) {
+    if (b.size() < 16 || memcmp(b.data(), "IGFO", 4)) return !b.empty() && decodeImage(b.data(), b.size(), im, 4); Fotos F; if (!leeFotos(b, F)) return false; const size_t N = (size_t)F.n * F.n; const bool sueltos = F.canales == 1; const int C = minv(3, sueltos ? F.capas : F.canales);
+    im.w = im.h = F.n; im.n = 4; im.px.assign(N * 4, 255); for (size_t i = 0; i < N; i++) { u8* d = &im.px[i * 4]; for (int c = 0; c < C; c++) d[c] = sueltos ? F.px[N * (size_t)c + i] : F.px[i * (size_t)F.canales + (size_t)c]; if (C == 2) { const float x = d[0] / 127.5f - 1, y = d[1] / 127.5f - 1; d[2] = (u8)std::lround(std::sqrt(maxv(0.f, 1 - x * x - y * y)) * 127.5f + 127.5f); } } return true;
+}
 void MeshLib::loadMaterials() {
     std::string s, err; Json j; if (!fs::readText(fs::data("materiales.json"), s) || !Json::parse(s, j, &err)) fatal("materiales.json: %s", err.c_str());
     layers.clear(); for (auto& l : j["capas"].arr()) layers.push_back(l.str());
@@ -130,9 +147,9 @@ void MeshLib::loadMaterials() {
     std::atomic<int> made{0};
     Jobs::get().parallelFor(n * 3, 1, [&](int a, int b) {
         for (int k = a; k < b; k++) {
-            int l = k / 3, c = k % 3; const char* suf[] = {"_c.jpg", "_n.jpg", "_m.jpg"}; std::string f = fs::data("texturas/mat/" + layers[(size_t)l] + suf[c]); std::vector<u8> raw; fs::read(f, raw); auto& o = out[(size_t)k]; size_t want = full * (c == 1 ? 16 : 8);
+            int l = k / 3, c = k % 3; const char* suf[] = {"_c", "_n", "_m"}; std::vector<u8> raw; readTex("texturas/mat/" + layers[(size_t)l] + suf[c], raw); auto& o = out[(size_t)k]; size_t want = full * (c == 1 ? 16 : 8);
             u64 hh = 1469598103934665603ull + (u64)S * 31 + 5; for (size_t i = 0; i < raw.size(); i += 7) { hh ^= raw[i]; hh *= 1099511628211ull; } std::string cf = cdir.empty() ? "" : cdir + strf("%016llx.bc", (unsigned long long)hh); if (!cf.empty() && fs::read(cf, o) && o.size() == want) continue; o.clear(); made++;
-            Image im; if (raw.empty() || !decodeImage(raw.data(), raw.size(), im, 4)) { u8 d[3][4] = {{188, 188, 188, 255}, {128, 128, 255, 255}, {160, 0, 255, 255}}; im.w = im.h = 4; im.px.resize(64); for (int i = 0; i < 16; i++) memcpy(&im.px[(size_t)i * 4], d[c], 4); }
+            Image im; if (!decodeTex(raw, im)) { u8 d[3][4] = {{188, 188, 188, 255}, {128, 128, 255, 255}, {160, 0, 255, 255}}; im.w = im.h = 4; im.px.resize(64); for (int i = 0; i < 16; i++) memcpy(&im.px[(size_t)i * 4], d[c], 4); }
             else { size_t rb = (size_t)im.w * 4; std::vector<u8> t(rb); for (int y = 0; y < im.h / 2; y++) { u8 *p = &im.px[(size_t)y * rb], *q = &im.px[(size_t)(im.h - 1 - y) * rb]; memcpy(t.data(), p, rb); memcpy(p, q, rb); memcpy(q, t.data(), rb); } } // v = 0 abajo
             while (im.w > S) { im.px = c == 1 ? normalDownsample2(im.px.data(), im.w, im.h) : downsample2(im.px.data(), im.w, im.h, c == 0); im.w /= 2; im.h /= 2; }
             if (im.w < S) { std::vector<u8> q((size_t)S * S * 4); for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) memcpy(&q[((size_t)y * S + x) * 4], &im.px[((size_t)(y * im.h / S) * im.w + x * im.w / S) * 4], 4); im.px.swap(q); im.w = im.h = S; }
@@ -154,12 +171,12 @@ void MeshLib::loadSkins() {
     glTextureParameteri(tDes.id, GL_TEXTURE_WRAP_T, GL_REPEAT);
     std::string cdir = fs::userDir().empty() ? "" : fs::userDir() + "cache/"; if (!cdir.empty()) fs::makeDirs(cdir);
     auto load = [&](Texture& t, const char* f, int mode, GLenum fmt, bool srgb, bool rep) {
-        std::vector<u8> raw, all; fs::read(fs::data(f), raw); u64 hh = 1469598103934665603ull + (u64)mode * 31 + 7; for (size_t i = 0; i < raw.size(); i += 7) { hh ^= raw[i]; hh *= 1099511628211ull; } std::string cf = cdir.empty() || raw.empty() ? "" : cdir + strf("%016llx.bct", (unsigned long long)hh);
+        std::vector<u8> raw, all; if (mode == 1) readTex(f, raw); else fs::read(fs::data(f), raw); u64 hh = 1469598103934665603ull + (u64)mode * 31 + 7; for (size_t i = 0; i < raw.size(); i += 7) { hh ^= raw[i]; hh *= 1099511628211ull; } std::string cf = cdir.empty() || raw.empty() ? "" : cdir + strf("%016llx.bct", (unsigned long long)hh);
         if (!cf.empty() && fs::read(cf, all) && all.size() > 16) { u32 h4[4]; memcpy(h4, all.data(), 16); int w = (int)h4[0], h = (int)h4[1], L = (int)h4[2]; size_t want = 16, bk = mode == 1 ? 8 : 16; for (int m = 0, x = w, y = h; m < L; m++, x = maxv(1, x / 2), y = maxv(1, y / 2)) want += (size_t)((x + 3) / 4) * ((y + 3) / 4) * bk; if (w > 0 && w <= 16384 && h > 0 && h <= 16384 && L > 0 && L < 16 && all.size() == want) { t.create2D(w, h, fmt, L); t.aniso(8); if (rep) t.wrap(GL_REPEAT); size_t off = 16; for (int m = 0; m < L; m++) { size_t sz = (size_t)((w + 3) / 4) * ((h + 3) / 4) * bk; glCompressedTextureSubImage2D(t.id, m, 0, 0, w, h, fmt, (GLsizei)sz, &all[off]); off += sz; w = maxv(1, w / 2); h = maxv(1, h / 2); } return; } }
-        all.assign(16, 0); Image im; if (!loadImage(fs::data(f), im, 4)) { LOGE("falta %s", f); im.w = im.h = 4; im.n = 4; im.px.assign(64, 128); } flipRows(im); if (mode == 3) for (int it = 0; it < 6; it++) { // sangra el color hacia lo transparente para que no aparezcan bordes negros
+        all.assign(16, 0); Image im; if (!decodeTex(raw, im)) { LOGE("falta %s", f); im.w = im.h = 4; im.n = 4; im.px.assign(64, 128); } flipRows(im); if (mode == 3) for (int it = 0; it < 6; it++) { // sangra el color hacia lo transparente para que no aparezcan bordes negros
             std::vector<u8> q = im.px; bool ch = false; for (int y = 0; y < im.h; y++) for (int x = 0; x < im.w; x++) { u8* p = &q[((size_t)y * im.w + x) * 4]; if (p[3] || (p[0] | p[1] | p[2])) continue; int r = 0, g = 0, b = 0, c = 0; for (int k = 0; k < 4; k++) { int X = x + (k == 0) - (k == 1), Y = y + (k == 2) - (k == 3); if (X < 0 || Y < 0 || X >= im.w || Y >= im.h) continue; const u8* o = &im.px[((size_t)Y * im.w + X) * 4]; if (o[3] || (o[0] | o[1] | o[2])) { r += o[0]; g += o[1]; b += o[2]; c++; } } if (c) { p[0] = (u8)maxv(1, r / c); p[1] = (u8)(g / c); p[2] = (u8)(b / c); ch = true; } } im.px.swap(q); if (!ch) break; }
         int L = Texture::mips(im.w) - 2, w = im.w, h = im.h; { u32 h4[4] = {(u32)w, (u32)h, (u32)maxv(1, L), 0}; memcpy(all.data(), h4, 16); } t.create2D(w, h, fmt, maxv(1, L)); t.aniso(8); if (rep) t.wrap(GL_REPEAT); for (int m = 0; m < maxv(1, L); m++) { auto d = compressBC(im.px.data(), w, h, mode); all.insert(all.end(), d.begin(), d.end()); glCompressedTextureSubImage2D(t.id, m, 0, 0, w, h, fmt, (GLsizei)d.size(), d.data()); if (m + 1 < L) { im.px = downsample2(im.px.data(), w, h, srgb); w = maxv(1, w / 2); h = maxv(1, h / 2); } } if (!cf.empty()) fs::writeAtomic(cf, all.data(), all.size()); };
-    load(tDecal, "texturas/calcos.png", 3, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT, true, false); load(tWearA, "texturas/desgaste_a.jpg", 1, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, false, true); load(tWearB, "texturas/desgaste_b.jpg", 1, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, false, true);
+    load(tDecal, "texturas/calcos.png", 3, GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT, true, false); load(tWearA, "texturas/desgaste_a", 1, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, false, true); load(tWearB, "texturas/desgaste_b", 1, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, false, true);
     LOGI("disenos: %zu, calcomanias %d px (%.1f s)", designs.size(), tDecal.w, nowSeconds() - t0);
 }
 

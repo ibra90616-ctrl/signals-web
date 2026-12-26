@@ -5,7 +5,8 @@ layout(binding = 14) uniform samplerCube tClima; layout(binding = 15) uniform sa
 #define NUB_B uCapa.x
 #define NUB_T (uCapa.x + 8.55)
 #define NUB_K 24.
-#define NUB_LEJOS 200. // desde esta altura (km) solo queda la capa de lejos; entra de a poco desde 70
+#define NUB_CERCA 16.
+#define NUB_LEJOS 48. // desde esta altura (km) solo queda la capa de lejos, que sale de fotos de satelite; entra de a poco desde NUB_CERCA: mas arriba el volumen parece pochoclo
 vec3 giraN(vec3 d) { return vec3(uNube.x * d.x + uNube.y * d.y, uNube.x * d.y - uNube.y * d.x, d.z); }
 float lodR(float fp, float tile) { return log2(max(fp / tile * float(textureSize(tRuido, 0).x), 1.)); }
 vec4 climaL(vec3 d, float fp) { // de lejos o para lo grueso: sin deshilachar
@@ -28,14 +29,19 @@ float veloL(vec4 w, vec3 g, float fp) {
 vec4 clima(vec3 d, float fp) { vec4 w = climaL(d, fp); w.r = nubeFina(w, giraN(d), fp); return w; }
 float cubre(float M) { return 1. - exp(-M * 2.7); }
 float techo(vec4 w) { return NUB_B + .90 + 1.5 * w.r + 5.6 * smoothstep(.50, .95, w.r * .6 + w.g * .5); }
-// q: punto ya girado; H: altura; fp: lado del pixel a esa distancia; fino: con los bordes comidos en coliflor
+// q: punto ya girado; H: altura; fp: lado del pixel a esa distancia; fino: con los bordes en coliflor
 float densidad(vec3 q, float H, vec4 w, float fp, bool fino) {
-    float c = cubre(w.r); if (c < .02) return 0.; float T = techo(w), h = (H - NUB_B) / (T - NUB_B); if (h < -.12 || h > 1.) return 0.; q.x += uNube.z;
-    vec3 qa = q * (1. - .18 * max(H - NUB_B, 0.) / (RB + H)); vec4 A = textureLod(tRuido, qa / 17.9 + .37, lodR(fp, 17.9)), B = textureLod(tRuido, qa / 4.7, lodR(fp, 4.7)); /* en vertical cambia un poco mas despacio */ float s = (A.r * .19 + A.g * .19 + B.r * .384 + B.g * .149 + B.b * .087 - .43) / .327; // 0..1 con media .54
-    h += ((A.b - .48) * .55 + (B.g - .48) * .45) / (T - NUB_B) * (1. - h); if (h < 0.) return 0.; // la base sube y baja un poco
-    float T0 = .90 - .70 * c, x = clamp((s - T0 + .10 * (1. - h) * (1. - h) - (1. - T0) * .62 * h * h) / .30, 0., 1.), lej = smoothstep(.5, 3., fp); x = mix(x, c * .55 * (1. - h * h), lej) * smoothstep(0., .07, h);
-    if (!fino || x <= 0. || fp > .35) return x; vec4 C = textureLod(tRuido, q / 2.13 + .6, lodR(fp, 2.13)); float er = C.g * .50 + C.b * .32 + C.a * .18; if (fp < .03) { vec4 D = textureLod(tRuido, q / .47, lodR(fp, .47)); er = mix(er, D.g * .5 + D.b * .3 + D.a * .2, .30 * smoothstep(.03, .012, fp)); }
-    er = clamp((mix(er, 1. - er, smoothstep(.40, .05, h) * .8) - .32) / .32, 0., 1.); return clamp((x - er * .80 * (1. - x * .70)) * 1.7, 0., 1.);
+    float c = cubre(w.r); if (c < .02) return 0.; float T = techo(w), h = (H - NUB_B) / (T - NUB_B); if (h < -.12 || h > 1.2) return 0.; q.x += uNube.z;
+    vec3 qa = q * (1. - .18 * max(H - NUB_B, 0.) / (RB + H));
+    if (fp < .03) { // de cerca el contorno se arruga en dos escalas, bultos de cien metros y de treinta: sin esto las nubes de arriba parecen globos
+        vec4 W = textureLod(tRuido, qa / 1.31 + .21, lodR(fp, 1.31)); vec3 a = (W.gba - .47) * .42 * (1. - smoothstep(.006, .03, fp)); if (fino && fp < .012) { W = textureLod(tRuido, (qa + a) / .33 + .53, lodR(fp, .33)); a += (W.bga - .47) * .13 * (1. - smoothstep(.004, .012, fp)); }
+        qa += a; h += dot(a, q) / ((RB + H) * (T - NUB_B)) * smoothstep(.04, .35, h);
+    }
+    vec4 A = textureLod(tRuido, qa / 17.9 + .37, lodR(fp, 17.9)), B = textureLod(tRuido, qa / 4.7, lodR(fp, 4.7)); /* en vertical cambia un poco mas despacio */ float s = (A.r * .19 + A.g * .19 + B.r * .384 + B.g * .149 + B.b * .087 - .43) / .327; // 0..1 con media .54
+    h += ((A.b - .48) * .55 + (B.g - .48) * .45) / (T - NUB_B) * (1. - h); if (h < 0.) return 0.; float cima = max(h - .70, 0.) * 3.33; // la base sube y baja un poco; las cimas terminan en cupula y no contra un techo
+    float T0 = .90 - .70 * c, x = clamp((s - T0 + .10 * (1. - h) * (1. - h) - (1. - T0) * (.62 * h * h + 2.2 * cima * cima)) / .30, 0., 1.), lej = smoothstep(.5, 3., fp); x = mix(x, c * .55 * (1. - h * h), lej) * smoothstep(0., .07, h);
+    if (!fino || x <= 0. || fp > .35) return x; vec4 C = textureLod(tRuido, q / 2.13 + .6, lodR(fp, 2.13)); float er = C.g * .50 + C.b * .32 + C.a * .18, cer = 1. - smoothstep(.004, .026, fp); if (fp < .03) { vec4 D = textureLod(tRuido, q / .47, lodR(fp, .47)); er = mix(er, D.g * .5 + D.b * .3 + D.a * .2, mix(.30, .46, cer) * smoothstep(.03, .012, fp)); }
+    er = clamp((mix(er, 1. - er, smoothstep(.02, .20, h) * .9) - .30) / .36, 0., 1.); return clamp((x - er * .95 * (1. - x * .70) - .03 * cer) * mix(1.7, 6., cer), 0., 1.); // de cerca el borde es nitido: en una nube real pasa de nada a blanco en pocos metros
 }
 // Cuanto Sol deja pasar la columna de nube que hay hacia el (pk en km): para las sombras en el suelo.
 float sombraNube(vec3 pk, vec3 s, float fp) {
