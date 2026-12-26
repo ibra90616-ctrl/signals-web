@@ -22,7 +22,8 @@ void Autopilot::hover(World& w, Vessel& v, double dt) {
 // ---------- Rover ----------
 static const dvec3 XX(1, 0, 0);
 // Hacia donde avanza con marcha positiva: igual que en la fisica de las ruedas.
-static dvec3 adelante(const Vessel& v, const dvec3& u) { dvec3 a = v.q * XX; for (auto& k : v.touch) if (k.kind == 2) { const VPart& p = v.parts[(size_t)k.part]; const dvec3 z = v.q * ZZ; a = !p.is(PT::Rover) && std::fabs(dot(z, u)) < .7 ? z : v.q * ((p.is(PT::Rover) ? p.rot : v.parts[0].rot) * XX); break; } return normalize(a - u * dot(a, u)); }
+dvec3 wheelAxis(const Vessel& v, const dvec3& u) { dvec3 a = v.q * XX; for (auto& k : v.touch) if (k.kind == 2) { const VPart& p = v.parts[(size_t)k.part]; const dvec3 z = v.q * ZZ; a = !p.is(PT::Rover) && std::fabs(dot(z, u)) < .7 ? z : v.q * ((p.is(PT::Rover) ? p.rot : v.parts[0].rot) * XX); break; } return normalize(a); }
+static dvec3 adelante(const Vessel& v, const dvec3& u) { const dvec3 a = wheelAxis(v, u); return normalize(a - u * dot(a, u)); }
 // Va hacia el punto eligiendo a cada rato el rumbo mas parejo y libre de piedras; si se traba, retrocede y prueba por otro lado. ph_: 1 avanza, 2 retrocede, 3 frena al llegar.
 void Autopilot::drive(World& w, Vessel& v, double dt) {
     (void)dt; auto& c = v.ctl; const double t = w.t, R = length(v.r); const dvec3 u = v.r / R; const dquat Q = bodyRot(v.body, t); const Terrain& T = Terrain::get(); double vmax = 1e9, rueda = .1; for (auto& q : v.parts) if ((q.is(PT::RoverWheel) || q.is(PT::Rover)) && !q.dead && q.k.vmax > 0) { vmax = minv(vmax, q.k.vmax); rueda = maxv(rueda, q.def->wheelR * q.D / q.def->d[2]); }

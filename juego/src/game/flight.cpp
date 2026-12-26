@@ -26,7 +26,10 @@ void FlightScene::enter() {
     Fx::get().reset(); Audio::get().stopWorld(); W.paused = false; W.warp = 1; A.simRules();
     if (st.resume) { if (st.vessel) W.focus = st.vessel; if (!V() || V()->debris) for (auto& v : W.vessels) if (v && !v->debris) { W.focus = v->id; break; } if (!V()) { A.toast(T("No hay naves en vuelo", "There are no ships in flight"), "triangle-alert", th::warn); A.go(makeMenu()); return; } afterLoad(); nodesIn(A, ap, nav); }
     else begin();
-    Renderer::get().resetHistory();
+    tIn_ = W.t; Renderer::get().resetHistory();
+}
+bool FlightScene::onWheels(const Vessel& v) { // un vehiculo con ruedas apoyado (o casi) y sin motor prendido
+    if (v.powered() || !(v.fl.ground || v.fl.agl < v.len * .5 + 1)) return false; for (auto& p : v.parts) if ((p.is(PT::RoverWheel) || p.is(PT::Rover)) && !p.dead) return true; return false;
 }
 void FlightScene::leave() { map.close(); if (A.in.captured) A.plat.capture(false); Audio::get().stopWorld(); Fx::get().reset(); W.paused = false; W.warp = 1; W.boxes.clear(); A.hideUi = false; CraftView::get().hover = CraftView::get().sel = 0; }
 void FlightScene::afterLoad() {
@@ -156,7 +159,7 @@ void FlightScene::controls(double dt) {
     if (A.pressed(Act::WarpUp)) warp(1); if (A.pressed(Act::WarpDn)) warp(-1); if (A.pressed(Act::WarpStop)) warp(0);
     if (!v->controllable()) { c.rot = c.trans = dvec3(0); inp = dvec3(0); return; }
     dvec3 w(A.axis(Act::PitchDn, Act::PitchUp) + dz(pad::LY), A.axis(Act::YawL, Act::YawR) + dz(pad::LX), A.axis(Act::RollL, Act::RollR)); for (int i = 0; i < 3; i++) w[i] = clampv(w[i], -1., 1.); double k = 1 - std::exp(-dt * 8); inp = inp + (w - inp) * k; if (length(w) < .01 && length(inp) < .03) inp = dvec3(0);
-    bool wheels = false; for (auto& p : v->parts) if ((p.is(PT::RoverWheel) || p.is(PT::Rover)) && !p.dead) wheels = true; bool drive = wheels && (v->fl.ground || v->fl.agl < v->len * .5 + 1) && !v->powered(); bool user = length(w) > .5;
+    const bool drive = onWheels(*v); bool user = length(w) > .5;
     if (ap.mode != AP::Off) { takeT = user || A.held(Act::ThrUp) || A.held(Act::ThrDn) || A.pressed(Act::ThrCut) || A.pressed(Act::ThrMax) ? takeT + dt : 0; if (takeT > .2 || A.pressed(Act::ThrCut)) { ap.stop(*v); takeT = 0; say(T("Tomaste el mando: piloto automático apagado", "You took control: autopilot off"), "gamepad-2", th::warn); } }
     if (ap.mode == AP::Off) {
         if (drive) { c.drive = clampv(-inp.x, -1., 1.); c.steer = clampv(inp.y, -1., 1.); c.rot = dvec3(0, 0, inp.z); } else { c.drive = c.steer = 0; c.rot = inp; }
