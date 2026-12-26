@@ -36,6 +36,9 @@ struct Receta { int punta = 0, etapas = 2, motores = 9, familia = 0, boosters = 
 struct Familia { const char *es, *en; const char *abajo, *arriba, *arriba2; double F; int max; }; const std::vector<Familia>& familias();
 Craft arma(const Receta& r);
 
+struct Pide { double masa = 0, ayuda = 0; const PartDef* puesto = nullptr; int n = 0; };     // lo que hay que levantar sin contar los motores de abajo (kg), lo que ya empujan los boosters (N) y el motor puesto si anda bien
+Pide pide(const Craft& c);
+int hacen(const Pide& q, const PartDef& d);
 int hacen(const Craft& c, const PartDef& d);                                           // cuantos de este motor hacen falta para despegar bien; 0: no sirve desde el suelo; -1: ni con 37
 int actual(const Craft& c, Que q);                                                     // uid de lo que hay ahora de esa clase en su lugar (motores de la etapa de abajo, boosters, aletas...), o 0
 int nivel(const Craft& c);                                                             // clase de cohete: 0 agua, 1 modelismo, 2 alta potencia, 3 o mas grande

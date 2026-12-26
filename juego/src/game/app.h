@@ -27,7 +27,7 @@ struct Place { std::string id, name[2], desc[2], site, ground; BodyId body = EAR
 // Cohetes guardados y de catalogo.
 struct CraftFile { std::string path, name, note[2]; bool stock = false; double mass = 0, len = 0, width = 0; int parts = 0, level = 0; Craft craft; int cell = -1; };
 
-struct FlightStart { Craft craft; std::string place; double hour = -1; Weather wx; float clouds = .35f; bool resume = false; u32 vessel = 0; };   // hour: -1 = la hora que sea; resume: seguir con una nave que ya esta en el mundo
+struct FlightStart { Craft craft; std::string place; double hour = -1; Weather wx; float clouds = .35f; bool resume = false; u32 vessel = 0; bool pilot = false; };   // pilot: al despegar, el piloto automatico lo lleva a orbita; hour: -1 = la hora que sea; resume: seguir con una nave que ya esta en el mundo
 
 class App : NoCopy {
 public:

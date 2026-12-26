@@ -303,9 +303,15 @@ Hecho mide(Craft& c, int uid, double D, double L) {
     P(c, uid).L = L; if (std::fabs(P(c, uid).D - D) > 1e-6 && d.type != PT::Tank && d.type != PT::Tube) P(c, uid).D = D; c.layout(); { const int in = nucleo(c); if (in >= 0) { auto s = separadoresDe(c, in); if (!s.empty()) { int cu = 0; for (auto& q : c.parts) if (q.parent == c.index(s[0]) && q.at.kind == AK::Side) cu = q.uid; if (cu) { cambia(c, cu, (int)s.size()); } } } } listo(c); return si(uid, 1, "", "");
 }
 
-int hacen(const Craft& c, const PartDef& d) {
-    if (d.type != PT::Engine || c.parts.empty()) return 0; const double F = kN(d, d.d[2], true); if (F <= 0) return 0; auto pl = pila(c); const int b = cuerpoBajo(c, pl); double me = 0; if (b >= 0) for (int k : motoresDe(c, c.parts[(size_t)b].def->type == PT::EnginePlate ? encima(c, b) : b)) me += c.parts[(size_t)k].ph.dry; const double M = masa(c) - me; int n = 1; while (n <= 37 && n * F < 1.33 * (M + n * d.eng.mass) * 9.80665) n++; return n > 37 ? -1 : n;
+Pide pide(const Craft& c) {
+    Pide r; if (c.parts.empty()) return r; if (const int a = actual(c, Que::Motor)) { const double e = empuje(c); if (e >= 1.2 && e < 1.6) { r.puesto = c.parts[(size_t)c.index(a)].def; r.n = cuantos(c, a); } }
+    auto pl = pila(c); const int b = cuerpoBajo(c, pl); double me = 0, fe = 0; if (b >= 0) for (int k : motoresDe(c, c.parts[(size_t)b].def->type == PT::EnginePlate ? encima(c, b) : b)) { auto& m = c.parts[(size_t)k]; me += m.ph.dry; if (m.def->type == PT::Engine) fe += kN(*m.def, m.D, true); }
+    if (actual(c, Que::Booster)) { const BurnPlan q = burnPlan(Vessel::fromCraft(c)); if (!q.st.empty()) r.ayuda = maxv(0., q.st[0].F - 101325 * q.st[0].loss - fe); } r.masa = masa(c) - me; return r;
 }
+int hacen(const Pide& q, const PartDef& d) {
+    if (d.type != PT::Engine || q.masa <= 0) return 0; const double F = kN(d, d.d[2], true); if (F <= 0) return 0; if (&d == q.puesto) return q.n; int n = 1; while (n <= 37 && n * F + q.ayuda < 1.33 * (q.masa + n * d.eng.mass) * 9.80665) n++; return n > 37 ? -1 : n;
+}
+int hacen(const Craft& c, const PartDef& d) { return hacen(pide(c), d); }
 int actual(const Craft& c, Que q) {
     auto pl = pila(c); if (pl.empty()) return 0; auto s = secciones(c); const int b = cuerpoBajo(c, pl); if (b < 0) return 0; if (q == Que::Motor) { for (size_t i = 0; i < c.parts.size(); i++) if ((esMotor(*c.parts[i].def) || c.parts[i].def->type == PT::WaterNozzle) && s[i] == s[(size_t)b]) return c.parts[i].uid; return 0; }
     if (q == Que::Booster) { const int n = nucleo(c); if (n < 0) return 0; for (int u : separadoresDe(c, n)) { const int k = c.index(u); for (auto& p : c.parts) if (p.parent == k && p.at.kind == AK::Side) return p.uid; } return 0; }

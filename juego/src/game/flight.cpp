@@ -151,7 +151,7 @@ void FlightScene::lift() {   // el momento del despegue
 }
 void FlightScene::stageKey() {
     Vessel* v = V(); if (!v) return;
-    if (ph == Ph::Pad) { if (v->stages < 1) { warn(T("Este cohete no tiene nada que encender", "This rocket has nothing to ignite"), 1); return; } bool small = !v->held; if (!A.set.countdown) { if (v->held) { ph = Ph::Count; cnt = 3; } else lift(); return; } ph = Ph::Count; cnt = cnt0 = v->ws.V > 0 ? 5 : small ? 3 : 10; pumpN = 0; cntI = 99; W.warp = 1; if (!small) say(T("Cuenta regresiva en marcha", "Countdown started"), "clock", th::blue); return; }
+    if (ph == Ph::Pad) { if (v->stages < 1) { warn(T("Este cohete no tiene nada que encender", "This rocket has nothing to ignite"), 1); return; } if (st.pilot && v->held && !apWait_) { if (!apInit) { apInit = true; apP = ApParams(); apP.alt = 220e3; } apWait_ = true; apQ_ = apP; } bool small = !v->held; if (!A.set.countdown) { if (v->held) { ph = Ph::Count; cnt = 3; } else lift(); return; } ph = Ph::Count; cnt = cnt0 = v->ws.V > 0 ? 5 : small ? 3 : 10; pumpN = 0; cntI = 99; W.warp = 1; if (!small) say(T("Cuenta regresiva en marcha", "Countdown started"), "clock", th::blue); return; }
     if (ph == Ph::Count) { cnt = minv(cnt, lit || !v->held ? .02 : 3.02); return; }
     if (phT < .6) return; if (!v->controllable()) { warn(T("Nadie escucha la orden: falta cabina, computadora o batería", "No one is listening: missing cockpit, computer or battery"), 1); return; } if (v->stage >= v->stages) { warn(T("No quedan etapas", "No stages left"), 1); return; } W.stage(*v); Audio::get().play(Snd::StageClick, .8f);
 }
