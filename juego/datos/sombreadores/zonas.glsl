@@ -9,6 +9,6 @@ Zona zonaReal(vec3 P, vec3 qx, vec3 qy, vec4 mc, float paso) {
         vec4 E = uRec[i * 4], N = uRec[i * 4 + 1], U = uRec[i * 4 + 2], d = uRec[i * 4 + 3], D = uRecD[i]; float h = dot(P, U.xyz) + U.w; if (h < .9 * d.w) continue; float q = d.w / h / d.x; vec2 x = vec2(dot(P, E.xyz) + E.w, dot(P, N.xyz) + N.w) * q; float m = max(abs(x.x), abs(x.y)); if (m >= .98) continue;
         float w = 1. - smoothstep(.84, .98, m); vec2 t = x * .5 + .5, a = vec2(dot(qx, E.xyz), dot(qx, N.xyz)) * q * .5, b = vec2(dot(qy, E.xyz), dot(qy, N.xyz)) * q * .5; z.c = mix(z.c, d.z < .5 ? textureGrad(tZonA, vec3(t, d.y), a, b) : textureGrad(tZonB, vec3(t, d.y), a, b), w);
         if (d.x > 1e5) z.k.x = w; else if (d.x > 1e4) z.k.y = w; else z.k.z = max(z.k.z, w);
-        if (D.x >= 0.) { vec4 g = textureGrad(tZonD, vec3(t, D.x), a, b); if (D.z > .5) z.ola = mix(1., g.b, w); if (D.y > .5) { float l = log2(max(paso, .1) * 1.4 / D.w); vec2 s = (pendZ(g.rg) - pendZ(textureLod(tZonD, vec3(t, D.x), max(l, 0.)).rg)) * smoothstep(-.6, .4, l); z.pend = mix(z.pend, E.xyz * s.x + N.xyz * s.y, w); z.kh = max(z.kh, w); } } }
+        if (D.x >= 0.) { vec4 g = textureGrad(tZonD, vec3(t, D.x), a, b); if (D.z > .5) z.ola = mix(z.ola, g.b, w); if (D.y > .5) { float l = log2(max(paso, .1) * 1.4 / D.w); vec2 s = (pendZ(g.rg) - pendZ(textureLod(tZonD, vec3(t, D.x), max(l, 0.)).rg)) * smoothstep(-.6, .4, l); z.pend = mix(z.pend, E.xyz * s.x + N.xyz * s.y, w); z.kh = max(z.kh, w); } } }
     return z;
 }

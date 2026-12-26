@@ -9,7 +9,7 @@ namespace ig {
 
 class TerrainView : NoCopy {
 public:
-    struct TV { vec3 pos; float dh; u32 n, nc; u8 i, j, asp, water; };            // 28 bytes; asp: aspereza del relieve, raiz de m / 4000
+    struct TV { vec3 pos; float dh; u32 n, nc; u8 i, j, asp, libre; float agua; };   // 32 bytes; asp: aspereza del relieve, raiz de m / 4000; agua: hondura del mar (m), negativa en tierra
     struct Node { int face, level, x, y; int child = -1; int state = 0; int slot = -1; dvec3 center; double radius = 0, size = 0; double hmin = 0, hmax = 0; u64 used = 0; dvec3 up, ex; double uvx = 0, uvy = 0, alt = 0; }; // state 0 nada, 1 en cola, 2 listo
     void init(int slots, int quality);
     void setBody(BodyId b);

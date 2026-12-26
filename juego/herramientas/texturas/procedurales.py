@@ -98,7 +98,31 @@ def acolchado_blanco(o):
 def cultivo(o):
     """Bandejas de invernadero: hojas."""
     d, i = voronoi(900, 120); t = np.random.default_rng(5).random(900)[i[..., 0]]; h = np.clip(1 - d[..., 0] / 26, 0, 1) * 8 + t * 4; guardar(o, "cultivo", np.stack([.18 + .2 * t, .38 + .28 * t, .1 + .06 * t], 2) * (.35 + .65 * np.clip(h / 8, 0, 1))[..., None], h, .5, .6)
-T = dict(liso=liso, regolito=regolito, marte_suelo=marte_suelo, marte_piedra=marte_piedra, playa=playa, nieve=nieve, fibra_carbono=fibra_carbono, fibra_vidrio=fibra_vidrio, mli=mli, espuma=espuma, losetas=losetas, ablativo=ablativo, nylon=nylon, canales=canales, placas=placas, azulejo=azulejo, manta=acolchado_blanco, cultivo=cultivo)
+def hojarasca(o):
+    """Piso de bosque: humus, agujas de pino, hojas secas de roble y ramitas, tiradas una por una (2 m de lado, 1 mm por punto; despues se achica a la mitad)."""
+    M = 2 * N; r = np.random.default_rng(140); lin = lambda h: np.where(hexa(h) <= .04045, hexa(h) / 12.92, ((hexa(h) + .055) / 1.055) ** 2.4); gr = lambda a: np.repeat(np.repeat(a, 2, 0), 2, 1)
+    H = (gauss(gr(espectro(2.2, 141, 2)), 1.5) * 3.5).astype("f4"); C = (lin("4a3828")[None, None] * np.clip(1 + .28 * gauss(gr(espectro(1.2, 142, 20)), .8), .3, 2)[..., None]).astype("f4")
+    def agujas(n, pal):
+        S = ndi.gaussian_filter(H[::4, ::4], 4, mode="wrap"); c = r.random((n, 2)) * M; a = r.random(n) * 2 * math.pi; L = r.uniform(110, 235, n); k = r.normal(0, .0011, n); hm = S[(c[:, 1] // 4).astype(int) % (M // 4), (c[:, 0] // 4).astype(int) % (M // 4)]; P = np.array([lin(p) for p in pal])[r.integers(0, len(pal), n)] * r.uniform(.65, 1.35, (n, 1)); t = np.linspace(-.5, .5, 420)
+        for d in (-.9, .9, 0.):
+            u = t[None] * L[:, None]; v = k[:, None] * u * u + d; x = np.rint(c[:, :1] + u * np.cos(a)[:, None] - v * np.sin(a)[:, None]).astype(int) % M; y = np.rint(c[:, 1:] + u * np.sin(a)[:, None] + v * np.cos(a)[:, None]).astype(int) % M
+            H[y, x] = np.maximum(hm[:, None] + 2.2 - abs(d) * .9, H[y, x] * .5 + hm[:, None] * .5); C[y, x] = P[:, None] * ((.72 if d else 1.12) + .25 * t[None, :, None])
+    def hojas(n, amin, amax, pal, lob=0, rizo=1.):
+        P = [lin(p) for p in pal]
+        for _ in range(n):
+            A = r.uniform(amin, amax); B = A * r.uniform(.30, .46); q = int(A * 1.25) + 3; cx, cy = r.random(2) * M; w = r.random() * 2 * math.pi; ys = (np.arange(-q, q + 1) + int(cy)) % M; xs = (np.arange(-q, q + 1) + int(cx)) % M; yy, xx = np.meshgrid(np.arange(-q, q + 1.), np.arange(-q, q + 1.), indexing="ij"); u = (xx * math.cos(w) + yy * math.sin(w)) / A; v = (-xx * math.sin(w) + yy * math.cos(w)) / B; v = v + r.normal(0, .22) * u * u
+            an = np.clip(1 - u * u, 0, 1) ** .72 * (1 + .12 * u); an = an * (1 - lob * (.5 + .5 * np.cos(u * 11 + 1))) if lob else an; m = np.abs(v) < an; m &= np.abs(u) < 1
+            if not m.any(): continue
+            ix = np.ix_(ys, xs); h = H[ix]; c = C[ix]; hm = np.percentile(h[m], 62); nerv = np.exp(-(v * B / 1.3) ** 2); lat = np.exp(-((((u * A / 9 - np.abs(v) * B * .09) % 1) - .5) * 5) ** 2); z = hm + 1.6 + rizo * (r.uniform(-.6, 3.4) * v * v + r.uniform(-1, 3) * u * u + r.normal(0, 1.5) * u + r.normal(0, 1.2) * v) + nerv * .5
+            tono = P[r.integers(len(P))] * r.uniform(.6, 1.4) * (1 + .055 * r.standard_normal(3)); man = 1 + .22 * np.sin(u * r.uniform(2, 7) + r.random() * 6) * np.cos(v * r.uniform(1, 4) + r.random() * 6); H[ix] = np.where(m, np.maximum(z, h * .4 + hm * .6), h); C[ix] = np.where(m[..., None], tono * (man * (1 + .35 * nerv + .10 * lat) * (1 - .25 * (np.abs(v) / np.maximum(an, .05)) ** 6))[..., None], c)
+    def ramas(n):
+        for _ in range(n):
+            L = r.uniform(60, 330); w = r.uniform(1.6, 5); a = r.random() * 2 * math.pi; k = r.normal(0, .0012); cx, cy = r.random(2) * M; u = np.arange(-L, L, .5); e = np.arange(-w, w + .01, .5); U, E = np.meshgrid(u, e); V = k * U * U + E + 3 * np.sin(U / 47 + cx); x = np.rint(cx + U * math.cos(a) - V * math.sin(a)).astype(int) % M; y = np.rint(cy + U * math.sin(a) + V * math.cos(a)).astype(int) % M; hm = np.percentile(H[y, x], 80); p = np.sqrt(np.clip(1 - (E / (w + .3)) ** 2, 0, 1)); H[y, x] = hm + 1.4 * w * p; C[y, x] = lin("6f5f4f") * r.uniform(.6, 1.3) * (.55 + .5 * p + .16 * np.sin(U / 5 + 2 * np.sin(U / 13)))[..., None]
+    secas = ["8d6c49", "7b5c3f", "9c8058", "6a4f38", "a8926d", "5a4433", "8a7560"]; pino = ["8e5f3c", "7d5234", "a0744c", "6d4a34", "87705a"]
+    hojas(5200, 5, 13, secas + ["4d3b2c"] * 3, 0, .4); agujas(5200, pino); hojas(620, 24, 44, secas, 0, 1.); agujas(3600, pino); ramas(16); hojas(330, 26, 46, secas, 0, 1.4); hojas(70, 48, 74, ["7e5a3c", "916d48"], .55, 1.6); agujas(1500, pino[:3]); hojas(150, 5, 11, ["5d6b34", "6f7a40"], 0, .4); ramas(9)
+    b = lambda a: (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4; h = b(H); c = b(C); ao = 1 - np.clip(sum(np.maximum(gauss(h, s) - h, 0) * f for s, f in ((2.5, .10), (7, .07), (18, .035))), 0, .72); c = c * (.55 + .45 * ao[..., None]); c = np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055)
+    guardar(o, "hojarasca", c, h * .5, .42, .80 + .06 * espectro(1.4, 143, 30), 0., ao)
+T = dict(hojarasca=hojarasca, liso=liso, regolito=regolito, marte_suelo=marte_suelo, marte_piedra=marte_piedra, playa=playa, nieve=nieve, fibra_carbono=fibra_carbono, fibra_vidrio=fibra_vidrio, mli=mli, espuma=espuma, losetas=losetas, ablativo=ablativo, nylon=nylon, canales=canales, placas=placas, azulejo=azulejo, manta=acolchado_blanco, cultivo=cultivo)
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
     for k in (sys.argv[2:] or T): T[k](sys.argv[1])

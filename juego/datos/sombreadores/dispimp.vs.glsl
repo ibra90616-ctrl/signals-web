@@ -10,7 +10,7 @@ void main() { vec3 r = normalize(cross(vec3(0, 0, 1), uDir)), u = cross(uDir, r)
 #include "disperso.glsl"
 layout(location = 6) in uint aInst; uniform vec4 uCen[40]; uniform vec4 uCapaI[40]; uniform mat4 uLuz; out vec3 vPos; out vec2 vUv; out vec4 vCl, vPr; flat out vec4 vQ; flat out float vCapa, vSem; flat out vec4 vTin;
 void main() {
-    Dis D = dis[aInst]; vec4 O = pag[aInst >> 6u], q = cuat(D.q); uint sp = D.d & 255u; vec4 E = uEsp[sp], C = uCen[sp]; vec3 b = O.xyz + D.p.xyz; vec2 os = unpackUnorm2x16(D.e); float s = D.p.w * encoge(length(b), O.w, os.x, E); vec3 c = b + gira(q, C.xyz * s), v =
+    Dis D = dis[aInst]; vec4 O = pag[aInst >> 6u], q = cuat(D.q); uint sp = D.d & 63u; vec4 E = uEsp[sp], C = uCen[sp]; vec3 b = O.xyz + D.p.xyz; vec2 os = unpackUnorm2x16(D.e); float s = D.p.w * encoge(length(b), O.w, os.x, E); vec3 c = b + gira(q, C.xyz * s), v =
 #ifdef SOMBRA
         uSol.xyz,
 #else

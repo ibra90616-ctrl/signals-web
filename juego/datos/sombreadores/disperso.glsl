@@ -1,5 +1,5 @@
 // Plantas y piedras sueltas (gfx/scatter). Cada instancia ocupa 32 bytes y su posicion es respecto del origen de su pagina de 64.
-struct Dis { vec4 p; uvec2 q; uint d, e; };                         // posicion + escala; cuaternion (snorm16); especie | tinte RGB (raiz del albedo); orden de poda, semilla (unorm16)
+struct Dis { vec4 p; uvec2 q; uint d, e; };                         // posicion + escala; cuaternion (snorm16); especie (6 bits) y cuanto bosque hay (2 bits) | tinte RGB (raiz del albedo); orden de poda, semilla (unorm16)
 layout(std430, binding = 0) readonly buffer Diss { Dis dis[]; };
 layout(std430, binding = 2) readonly buffer Pags { vec4 pag[]; };    // origen relativo a la camara, alcance (m)
 uniform vec4 uEsp[40];                                              // por especie: radio, altura del centro, clase (0 pasto, 1 mata, 2 arbol, 3 piedra), distancia donde empieza la poda

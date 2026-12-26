@@ -279,7 +279,7 @@ for l in P.strip().splitlines():
     q = vejez(n, capa, d.get("marcas", []));
     if q: d["vejez"] = q
     d.update(ex); D[n] = d; capa in capas or capas.append(capa)
-for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon".split(): c in capas or capas.append(c)
+for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon hojarasca".split(): c in capas or capas.append(c)
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "datos")
 assert len(D) <= 255, f"{len(D)} materiales: el motor admite 255 (src/gfx/mesh.cpp)"
 with open(R + "/materiales.json", "w", encoding="utf8") as f:

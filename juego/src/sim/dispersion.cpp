@@ -59,7 +59,7 @@ void scatterCell(BodyId b, u64 key, ScatterCell& o) {
     double lat = std::fabs(std::asin(clampv(cd.z, -1., 1.))) / DEG;
     for (int j = 0; j < G; j++) for (int i = 0; i < G; i++) {
         u32 q = hash3(X * G + i, Y * G + j, f * 4 + L, 7100u + (u32)b); double a = (i + .06 + .88 * H(q)) / G, c = (j + .06 + .88 * H(q)) / G, pick = H(q), rs = H(q); dvec3 d = dirAt(f, (X + a) / n, (Y + c) / n), p = d * R; double fm = T.flatMask(b, d); if (fm > (L < 2 ? .12 : .5)) continue;
-        int sp = -1; double s = 1, h, sl = -1; dvec3 nr = d; vec3 tint(.12f);
+        int sp = -1; double s = 1, h, sl = -1, bosque = 0; dvec3 nr = d; vec3 tint(.12f);
         auto suelo = [&](double e) { // altura y normal en el punto
             if (L == 2) { double x = a * (M - 1), y = c * (M - 1); int ix = minv((int)x, M - 2), iy = minv((int)y, M - 2); x -= ix; y -= iy; const double* g = &hg[iy * M + ix]; h = mixd(mixd(g[0], g[1], x), mixd(g[M], g[M + 1], x), y); dvec3 u = dirAt(f, (X + a + .01) / n, (Y + c) / n) - d, v = dirAt(f, (X + a) / n, (Y + c + .01) / n) - d; double w = .01 * (M - 1); dvec3 t1 = u * R + d * (mixd(g[1] - g[0], g[M + 1] - g[M], y) * w), t2 = v * R + d * (mixd(g[M] - g[0], g[M + 1] - g[1], x) * w); nr = normalize(cross(t1, t2)); if (dot(nr, d) < 0) nr = -nr; }
             else { h = T.height(b, d, 1); if (e > 0) { dmat3 B = enuBasis(d); double hx = T.height(b, normalize(d + B.c[0] * (e / R)), 1), hy = T.height(b, normalize(d + B.c[1] * (e / R)), 1); nr = normalize(d * e - B.c[0] * (hx - h) - B.c[1] * (hy - h)); } }
@@ -70,7 +70,7 @@ void scatterCell(BodyId b, u64 key, ScatterCell& o) {
             if (b == VENUS) w = smoothstep(.1, -.35, noise3(p / 74, 2240) + .5 * noise3(p / 23, 2241)) * .8 + w * .3; // cascotes sobre todo en los parches de tierra, no arriba de las losas
             static const int BS[6] = {0, 0, R_LUNA, R_MARTE, R_MERC, R_VENUS}, CN[6] = {0, 0, 4, 4, 3, 3}; piedra(minv(1., w), BS[b], CN[b], 1); if (sp < 0) continue; suelo(maxv(.4, .5 * s)); if (sl > .85) continue; tint = vec3(b == MOON ? .122f : b == MARS ? .3f : .09f); T.color(b, d, tint);
         } else {
-            suelo(L == 2 ? 0 : L == 1 ? .6 : 2.5); if (h < .3 || sl > 1.3) continue; Bio B = bio(d, p, sl); tint = B.c; double t = noise3(p / 520, 7010) + .45 * noise3(p / 140, 7011), costa = 1 - smoothstep(25., 70., h), cal = 1 - smoothstep(30., 33., lat); if (h < 1.1) B.forest *= .15; /* orilla: solo pastos */ if ((B.liso > 0 && H(q) < B.liso * .985) || (h < 1.5 && B.c.y > .13f)) continue; /* ni en la arena que moja el mar */
+            suelo(L == 2 ? 0 : L == 1 ? .6 : 2.5); if (h < .3 || sl > 1.3) continue; Bio B = bio(d, p, sl); tint = B.c; double t = noise3(p / 520, 7010) + .45 * noise3(p / 140, 7011), costa = 1 - smoothstep(25., 70., h), cal = 1 - smoothstep(30., 33., lat); if (h < 1.1) B.forest *= .15; /* orilla: solo pastos */ bosque = B.forest; if ((B.liso > 0 && H(q) < B.liso * .985) || (h < 1.5 && B.c.y > .13f)) continue; /* ni en la arena que moja el mar */
             if (L == 0) {
                 double pr = B.forest * .86 + B.open * .022 * smoothstep(-.1, .5, noise3(p / 260, 7012)); if (pick < pr) { double k = H(q); // bosque segun la region
                     if (cal * costa > .5) sp = t < -.06 ? (k < .88 ? PINO + (int)(k * 3.4) : PALMERA + (int)((k - .88) * 24)) : t < .28 ? (k < .52 ? ROBLE + (int)(k * 5.7) : k < .86 ? PALMERA + (int)((k - .52) * 8.8) : PINO + (int)((k - .86) * 21)) : (k < .7 ? PALMERA + (int)(k * 4.2) : ROBLE + (int)((k - .7) * 9.9));
@@ -88,7 +88,7 @@ void scatterCell(BodyId b, u64 key, ScatterCell& o) {
             if (sp < 0) continue;
         }
         const Species& e = SP[sp]; double yaw = H(q) * TAU, i1 = H(q) - .5, i2 = H(q) - .5; dvec3 up = e.kind == SpKind::Tree ? normalize(d + (nr - d) * .05 + enuBasis(d) * dvec3(i1, i2, 0) * .05) : e.kind == SpKind::Rock || e.kind == SpKind::Log ? nr : normalize(d + (nr - d) * .8); dmat3 B = enuBasis(d); dvec3 x = B.c[0] * std::cos(yaw) + B.c[1] * std::sin(yaw); x = normalize(x - up * dot(x, up)); dmat3 m(x, cross(up, x), up);
-        double hun = e.kind == SpKind::Rock ? (.05 + .22 * H(q)) * e.hi.z * s : e.kind == SpKind::Tree ? .06 + sl * .25 : sl * .06; ScatterItem z; z.p = vec3(d * (R + h) - up * hun - o.o); z.s = (float)s; z.q = quat(fromMat3(m)); z.sp = (u8)sp; z.rank = (float)H(q); z.seed = (float)H(q); z.tint = tint; o.r = maxv(o.r, length(z.p) + (float)s * maxv(e.hi.z, maxv(e.hi.x, e.hi.y)) * 2.2f); o.v.push_back(z);
+        double hun = e.kind == SpKind::Rock ? (.05 + .22 * H(q)) * e.hi.z * s : e.kind == SpKind::Tree ? .06 + sl * .25 : sl * .06; ScatterItem z; z.p = vec3(d * (R + h) - up * hun - o.o); z.s = (float)s; z.q = quat(fromMat3(m)); z.sp = (u8)sp; z.bosque = (u8)std::lround(bosque * 3); z.rank = (float)H(q); z.seed = (float)H(q); z.tint = tint; o.r = maxv(o.r, length(z.p) + (float)s * maxv(e.hi.z, maxv(e.hi.x, e.hi.y)) * 2.2f); o.v.push_back(z);
     }
 }
 

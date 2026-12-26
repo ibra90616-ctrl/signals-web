@@ -5,7 +5,7 @@ layout(binding = 0) uniform sampler2DArray tAlb; layout(binding = 1) uniform sam
 #ifdef SOMBRA
 in vec2 vUv; flat in uint vMat; void main() { Mat M = mats[vMat]; uint f = floatBitsToUint(M.e.z); vec3 u = vec3(vUv * M.p.z, M.t.w); if ((f & 8u) != 0u && texture(tOrm, u).b * (1. + .24 * max(textureQueryLod(tOrm, u.xy).y, 0.)) < .5) discard; }
 #else
-in vec3 vPos, vN, vT; in vec2 vUv; in vec4 vCl, vPr; in float vAlto; flat in uvec2 vMat; flat in vec4 vTin; flat in float vSg; in float vAO;
+in vec3 vPos, vN, vT; in vec2 vUv; in vec4 vCl, vPr; in float vAlto; flat in uvec2 vMat; flat in vec4 vTin; flat in float vSg, vBos; in float vAO;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec2 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec3 o3; layout(location = 4) out vec2 o4;
 void main() {
     Mat M = mats[vMat.x]; uint fl = floatBitsToUint(M.e.z); vec3 u = vec3(vUv * M.p.z, M.t.w), O = texture(tOrm, u).rgb; float sem = vTin.w, ao = vAO; if ((fl & 8u) != 0u) { if (O.b * (1. + .24 * max(textureQueryLod(tOrm, u.xy).y, 0.)) < .5) discard; O.b = 1.; }
@@ -15,6 +15,6 @@ void main() {
     else if (!hoja) c = mix(c, T, (1. - smoothstep(0., .25, vAlto)) * .4);
     vec2 nm = (texture(tNrm, u).rg * 2. - 1.) * M.p.w; vec3 n = normalize(vN), t = normalize(vT - n * dot(n, vT)), b = cross(n, t) * vSg; if (!gl_FrontFacing) n = -n; n = normalize(t * nm.x + b * nm.y + n * sqrt(max(1. - dot(nm, nm), .05)));
     vec3 dx = dFdx(n), dy = dFdy(n); float r = clamp(O.r * M.p.x, .04, 1.), vr = min(.18, .5 * (dot(dx, dx) + dot(dy, dy))); r = sqrt(sqrt(clamp(r * r * r * r + vr * vr, 0., 1.)));
-    o0 = vec4(sqrt(clamp(c, 0., 1.)), ao * mix(1., O.b, .8)); o1 = octE(n); o2 = vec4(r, 0., hoja ? .125 : 0., 0.); o3 = vec3(0); o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
+    float som = vBos * (1. - smoothstep(1.5, 9., vAlto)); /* abajo de los arboles casi no se ve el cielo */ o0 = vec4(sqrt(clamp(c, 0., 1.)), ao * mix(1., O.b, .8) * (1. - .64 * som)); o1 = octE(n); o2 = vec4(r, 0., hoja ? .125 : som > .05 ? .75 : 0., 0.); o3 = vec3(0); o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
 }
 #endif
