@@ -43,10 +43,15 @@ def procesar(capa, d, neutro, sal):
     # oclusion aproximada desde la altura (cavidades)
     from scipy import ndimage as ndi
     b = ndi.gaussian_filter(h, 6, mode="wrap"); ao = np.clip(1 - np.maximum(b - h, 0) * 2.2, .35, 1)
-    if capa == "rejilla": ao = (h > .25).astype(np.float32)
+    if capa == "rejilla":   # el hueco lleva el color del alambre de al lado: si no, de lejos el tejido se promedia con lo oscuro del agujero y sale negro
+        ao = (h > .25).astype(np.float32); c = rellenar(c, ao)
     S = lambda a, s, q: Image.fromarray(np.rint(np.clip(a, 0, 1) * 255).astype(np.uint8)).save(f"{sal}/{capa}_{s}.jpg", quality=q, subsampling=0 if s != "c" else 2, optimize=True)
     S(c, "c", 88); S(n * .5 + .5, "n", 86); S(np.stack([r, m, ao], 2), "m", 82)
     print(f"{capa:16s} rug {r.mean():.2f} metal {m.mean():.2f} color {c.mean((0,1)).round(2)}", flush=True)
+
+def rellenar(c, a):
+    from scipy import ndimage as ndi
+    w = ndi.grey_erosion(a, size=(3, 3), mode="wrap"); B = lambda x: ndi.gaussian_filter(x, 14, mode="wrap"); k = B(w) + 1e-4; return np.where(a[..., None] > .5, c, np.stack([B(c[..., i] * w) / k for i in range(3)], -1)).astype(np.float32)
 
 def main(idx, sal, *pedidos):
     ix = {x["name"]: x for x in json.load(open(idx)) if (x["lic"] or "").strip().upper() == "CC0"}; os.makedirs(sal, exist_ok=True); tareas = {}

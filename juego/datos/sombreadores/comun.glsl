@@ -34,6 +34,8 @@ vec3 posDe(vec2 uv, float d) { vec4 p = uIVP * vec4(uv * 2. - 1., d, 1.); return
 vec3 rayo(vec2 uv) { vec4 p = uIVP * vec4(uv * 2. - 1., .5, 1.); return normalize(p.xyz / p.w); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 float ignT(vec2 p) { return ign(p + 5.588238 * mod(uT.z, 64.)); }
+// Recortes: con .5 o mas el pixel queda. a: cuanto tapa el texel; niv: nivel de la textura. Las hojas se engordan un poco de lejos para que la copa no ralee; un tejido de alambre de lejos es un velo: cada pixel tira el dado y el promedio en el tiempo da la transparencia.
+float recorte(float a, float niv, bool hoja, float dado) { niv = max(niv, 0.); return hoja ? a * (1. + .24 * niv) : mix(a, a - dado + .5, smoothstep(.8, 2.2, niv)); }
 float hash1(float n) { return fract(sin(n) * 43758.5453); }
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 hash32(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }

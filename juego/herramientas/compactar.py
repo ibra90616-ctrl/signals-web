@@ -9,13 +9,15 @@ Que hace con cada cosa:
   texturas/calcos.png  letreros a 2048 px y 256 colores
 Los modelos se comprimen con LZMA, que el juego sabe leer (src/core/lzma.cpp): un cuarto menos que con zlib. Los modelos quedan en la version 3 del formato: numeros
 enteros en vez de decimales, sin tangentes (el juego las recalcula) y un solo flujo por clase de dato para todo el paquete (ver 'modelo' aca y MeshLib::parse en el juego). Todo lo demas va igual."""
-import contextlib, io, json, lzma, os, shutil, struct, sys, zlib
+import contextlib, hashlib, io, json, lzma, os, shutil, struct, sys, zlib
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 # paso de las ondas: materiales (color, normales, mascara), desgaste | k: calcos en px | cerca: hasta cuantos vertices se deja un solo nivel | lejos: desde cuantos se saca el nivel fino
-NIVEL = {1: dict(mat=(13, 40, 44), des=30, k=2048, cerca=4000, lejos=1 << 30), 2: dict(mat=(17, 52, 60), des=42, k=2048, cerca=9000, lejos=1 << 30), 3: dict(mat=(26, 76, 90), des=64, k=1024, cerca=12000, lejos=30000)}
+# pesa: entre cuanto y cuanto (kB) tiene que pesar cada textura (color, normales, mascara). A las muy movidas (hojas, grava), donde el error no se nota, se les agranda el paso hasta que entran; a las lisas (acero, pintura), donde un rayon se ve de lejos, se les achica hasta el minimo de FINO
+NIVEL = {1: dict(mat=(13, 40, 44), pesa=((20, 50), (24, 72), (8, 20)), des=30, k=2048, cerca=4000, lejos=1 << 30), 2: dict(mat=(17, 52, 60), pesa=((15, 38), (18, 54), (6, 15)), des=42, k=2048, cerca=9000, lejos=1 << 30), 3: dict(mat=(26, 76, 90), pesa=((9, 24), (10, 34), (4, 10)), des=64, k=1024, cerca=12000, lejos=30000)}
+FINO = (5, 4, 10)
 VERT = np.dtype([('p', '<f4', 3), ('n', '<i2', 2), ('t', '<i2', 2), ('uv', '<f4', 2), ('c', 'u1', 4), ('m', 'u1'), ('z', 'u1'), ('f', 'u1'), ('q', 'u1')])
 
 def z(d, formas=((3, 0, 0), (0, 0, 0))):   # bloque LZMA: 'L', un byte con los parametros y el flujo crudo; se queda con la mejor de varias maneras de comprimir
@@ -74,10 +76,19 @@ def modelo(a):
 
 # ---------- Imagenes ----------
 def foto(a):   # t: 0 color, 1 normales (dos canales: el tercero se recalcula), 2 mascaras (cada canal por su lado)
-    src, dst, paso, t = a; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'planetas')); import onda
+    src, dst, paso, t, pesa = a; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'planetas')); import onda
     im = np.asarray(Image.open(src).convert('RGB'), 'f4'); P = im[None] if t == 0 else im[None, ..., :2] if t == 1 else im.transpose(2, 0, 1)[..., None]
-    with open(os.devnull, 'w') as n, contextlib.redirect_stdout(n): onda.guardar_fotos(dst, P, [paso, paso * 1.6, paso * 1.6] if t == 0 else [paso] * P.shape[-1])
+    for _ in range(6):
+        with open(os.devnull, 'w') as n, contextlib.redirect_stdout(n): onda.guardar_fotos(dst, P, [paso, paso * 1.6, paso * 1.6] if t == 0 else [paso] * P.shape[-1])
+        b = os.path.getsize(dst) / 1e3
+        if not pesa or pesa[0] * .85 <= b <= pesa[1] * 1.04 or b < pesa[0] and paso <= FINO[t]: break
+        paso = paso * (b / pesa[1]) ** .80 if b > pesa[1] else max(FINO[t], paso * max(b / pesa[0], .15) ** .70)
     return dst
+def guardado(a):   # lo que ya se comprimio con el mismo original y los mismos parametros no se vuelve a hacer
+    f, a, cache, firma = a; h = hashlib.sha256((firma + f + repr([sorted(q) if isinstance(q, set) else q for q in a[2:]])).encode()); h.update(open(a[0], 'rb').read()); c = os.path.join(cache, h.hexdigest()[:40])
+    if not os.path.exists(c): globals()[f](a); shutil.copyfile(a[1], c + f'.{os.getpid()}'); os.replace(c + f'.{os.getpid()}', c)
+    else: shutil.copyfile(c, a[1]); os.utime(c)
+    return a[1]
 def calcos(a):
     src, dst, N = a; k = N['k']; o = np.asarray(Image.open(src).convert('RGBA'), 'f4'); w = o.shape[0] // k; A = o[..., 3:]; m = lambda x: x.reshape(k, w, k, w, -1).mean((1, 3)); al = m(A); c = np.where(al > 0, m(o[..., :3] * A) / np.maximum(al, 1e-3), 0)   # promedio pesado por la transparencia: sin bordes oscuros
     Image.fromarray(np.clip(np.concatenate([c, al], -1) + .5, 0, 255).astype('u1')).quantize(256, method=Image.Quantize.FASTOCTREE).save(dst, 'PNG', optimize=True); return dst
@@ -90,13 +101,13 @@ def main():
         for f in fs:
             s = os.path.join(raiz, f); r = os.path.relpath(s, src); d = os.path.join(dst, r); os.makedirs(os.path.dirname(d), exist_ok=True); total += os.path.getsize(s)
             if r.startswith('modelos/') and f.endswith('.imp'): T.append((modelo, (s, d, N, cal)))
-            elif r.startswith('texturas/mat/') and f.endswith('.jpg'): t = 'cnm'.index(f[-5]); T.append((foto, (s, d[:-3] + 'igf', N['mat'][t], t)))
-            elif r.startswith('texturas/desgaste') and f.endswith('.jpg'): T.append((foto, (s, d[:-3] + 'igf', N['des'], 2)))
+            elif r.startswith('texturas/mat/') and f.endswith('.jpg'): t = 'cnm'.index(f[-5]); T.append((foto, (s, d[:-3] + 'igf', N['mat'][t], t, N['pesa'][t])))
+            elif r.startswith('texturas/desgaste') and f.endswith('.jpg'): T.append((foto, (s, d[:-3] + 'igf', N['des'], 2, 0)))
             elif r == 'texturas/calcos.png': T.append((calcos, (s, d, N)))
             else: shutil.copyfile(s, d)
-    T.sort(key=lambda t: -os.path.getsize(t[1][0]))
+    T.sort(key=lambda t: -os.path.getsize(t[1][0])); aca = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(os.path.dirname(dst), 'cache-datos'); os.makedirs(cache, exist_ok=True); firma = ''.join(hashlib.sha256(open(os.path.join(aca, q), 'rb').read()).hexdigest() for q in ('compactar.py', 'planetas/onda.py'))
     with Pool(int(os.environ.get('HILOS', 2))) as P:
-        for r in [P.apply_async(f, (a,)) for f, a in T]: r.get()
+        for r in [P.apply_async(guardado, ((f.__name__, a, cache, firma),)) for f, a in T]: r.get()
     g = {}
     for raiz, _, fs in os.walk(dst):
         for f in fs: r = os.path.relpath(os.path.join(raiz, f), dst).split('/'); k = r[0] if len(r) > 1 else 'sueltos'; g[k] = g.get(k, 0) + os.path.getsize(os.path.join(raiz, f))

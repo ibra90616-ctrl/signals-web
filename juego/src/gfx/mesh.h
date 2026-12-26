@@ -18,7 +18,7 @@ struct Socket {
 };
 struct MeshLod { u32 baseVertex = 0, firstIndex = 0, count = 0, verts = 0; float err = 0; };
 struct Mesh {
-    std::string name; int id = 0; MeshLod lod[4]; int lods = 0;
+    std::string name; int id = 0; MeshLod lod[4]; int lods = 0; u8 nivel[4] = {0, 0, 0, 0};   // nivel: cual de los que hay se dibuja cuando se pide el 0 (de cerca) .. 3 (lejisimos). La version liviana trae menos niveles: falta alguno del medio y va el mas fino que quede, nunca uno mas tosco
     AABB box; vec3 center; float radius = 0;
     std::vector<Socket> sockets; std::vector<vec3> hull;   // puntos para contacto con el suelo
     std::vector<AABB> boxes;                               // colisionadores (cajas) en coordenadas del modelo

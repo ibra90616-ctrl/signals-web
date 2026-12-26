@@ -6,12 +6,18 @@ struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo(
 layout(std430, binding = 3) readonly buffer Luces { LuzG luces[]; };
 float D_ggx(float nh, float a) { float a2 = a * a, f = (nh * a2 - nh) * nh + 1.; return a2 / (PI * f * f); }
 float V_smith(float nv, float nl, float a) { float a2 = a * a; return .5 / max(nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2), 1e-5); }
-vec3 F_sch(vec3 f0, float vh) { float f = pow(1. - vh, 5.); return f0 + (vec3(1) - f0) * f; }
+// Superficies porosas (tierra, pasto, hormigon, tela): las pone luz.fs. No tienen una cara lisa que espeje al ras, asi que gF90 baja; y cada grano hace sombra: contra el sol se ven esas sombras y todo queda mas oscuro, con el sol a la espalda no se ven y queda mas claro.
+float gPoro = 0., gF90 = 1.; bool gReg = false; // gReg: regolito sin aire (Luna, Mercurio)
+vec3 F_sch(vec3 f0, float vh) { float f = pow(1. - vh, 5.); return f0 + (vec3(gF90) - f0) * f; }
+float difRug(float nl, float nv, float lv) {
+    if (gReg) { float g = acos(clamp(lv, -1., 1.)), L = clamp(1. - .42 * g, 0., 1.); return (2. * L / max(nl + nv, .02) + 1. - L) * (.60 + .40 * exp(-1.7 * g) + .45 * exp(-g / .09)); } // Lommel-Seeliger y Lambert mezclados segun la fase (McEwen), con el resplandor alrededor de la propia sombra que se ve en las fotos de las Apolo
+    if (gPoro <= 0.) return 1.; float q = .55 * gPoro, A = 1. / (1. + .904 * q), s = lv - nl * nv; return A * (1. + .38 * q) * (1. + q * clamp(s / (s > 0. ? max(max(nl, nv), .05) : 1.), -1., 2.4)); // Oren-Nayar, forma de Fujii
+}
 vec3 brdf(vec3 n, vec3 v, vec3 l, vec3 dif, vec3 f0, float r) { // ya multiplicado por n.l
     float nl = dot(n, l); if (nl <= 0.) return vec3(0); vec3 h = normalize(v + l); float nv = max(abs(dot(n, v)), 1e-4), nh = clamp(dot(n, h), 0., 1.), vh = clamp(dot(v, h), 0., 1.), a = max(r * r, .002);
-    vec3 F = F_sch(f0, vh); return (dif * (1. - F) / PI + F * D_ggx(nh, a) * V_smith(nv, nl, a)) * nl;
+    vec3 F = F_sch(f0, vh); return (dif * (1. - F) * difRug(nl, nv, dot(l, v)) / PI + F * D_ggx(nh, a) * V_smith(nv, nl, a)) * nl;
 }
-vec3 envBRDF(vec3 f0, float r, float nv) { vec4 c0 = vec4(-1, -.0275, -.572, .022), c1 = vec4(1, .0425, 1.04, -.04), q = r * c0 + c1; float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a + q.zw; return f0 * ab.x + ab.y; }
+vec3 envBRDF(vec3 f0, float r, float nv) { vec4 c0 = vec4(-1, -.0275, -.572, .022), c1 = vec4(1, .0425, 1.04, -.04), q = r * c0 + c1; float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a + q.zw; return f0 * ab.x + ab.y * gF90; }
 vec3 ambiente(vec3 n, vec3 v, vec3 dif, vec3 f0, float r, float ao) {
     float nv = max(dot(n, v), 1e-3); vec3 R = reflect(-v, n); vec3 irr = texture(tIrr, n).rgb, esp = textureLod(tAmb, R, r * 5.).rgb; vec3 e = envBRDF(f0, r, nv);
     float aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return (irr * dif * ao + esp * e * aoE) * uAmb.x;
