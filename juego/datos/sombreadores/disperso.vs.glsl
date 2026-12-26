@@ -5,7 +5,7 @@ layout(location = 0) in vec3 aPos; layout(location = 1) in vec2 aNrm; layout(loc
 #ifdef SOMBRA
 uniform mat4 uLuz; out vec2 vUv; flat out uint vMat;
 #else
-out vec3 vPos, vN, vT; out vec2 vUv; out vec4 vCl, vPr; out float vAlto; flat out uvec2 vMat; flat out vec4 vTin; flat out float vSg, vBos; out float vAO;
+out vec3 vPos, vN, vT; out vec2 vUv; out vec4 vCl, vPr; out float vAlto; flat out uvec2 vMat; flat out vec4 vTin; flat out float vSg, vBos; out float vAO; flat out float vChica; // vChica: piedrita suelta de unos centimetros
 #endif
 // Viento: el tronco se inclina y vuelve, las puntas tiemblan. z: flexion del vertice (0 base, 1 punta); H: altura sobre la base.
 vec3 mece(vec3 v, float z, float H, float sem, float cl, float t) {
@@ -18,7 +18,7 @@ void main() {
 #ifdef SOMBRA
     vUv = (floatBitsToUint(mats[aMat.x].e.z) & 4u) != 0u ? aUv : aUv * s; vMat = aMat.x; gl_Position = uLuz * vec4(P, 1);
 #else
-    vPos = P; vN = gira(q, octD(aNrm)); vT = gira(q, octD(aTan)); vSg = (aMat.z & 1u) != 0u ? -1. : 1.; vUv = (floatBitsToUint(mats[aMat.x].e.z) & 4u) != 0u ? aUv : aUv * s + os.y * vec2(7.31, 3.17); vMat = uvec2(aMat.x, uint(E.z + .5)); vTin = vec4(unpackUnorm4x8(D.d).yzw, os.y); vTin.rgb *= vTin.rgb; vAlto = H; vAO = aCol.r; vBos = float(D.d >> 6u & 3u) / 3.;
+    vPos = P; vN = gira(q, octD(aNrm)); vT = gira(q, octD(aTan)); vSg = (aMat.z & 1u) != 0u ? -1. : 1.; vUv = (floatBitsToUint(mats[aMat.x].e.z) & 4u) != 0u ? aUv : aUv * s + os.y * vec2(7.31, 3.17); vMat = uvec2(aMat.x, uint(E.z + .5)); vTin = vec4(unpackUnorm4x8(D.d).yzw, os.y); vTin.rgb *= vTin.rgb; vChica = E.z > 2.5 ? 1. - smoothstep(.06, .20, 2. * E.y * s) : 0.; vAlto = H * mix(1., .16 / max(2. * E.y * s, .01), vChica); vAO = aCol.r; vBos = float(D.d >> 6u & 3u) / 3.;
     vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(b + v + mece(v, z, H, os.y, E.z, t - uT.y), 1); gl_Position = uVP * vec4(P, 1);
 #endif
 }

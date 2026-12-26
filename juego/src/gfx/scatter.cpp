@@ -29,7 +29,7 @@ void ScatterView::upload(Ready& r) {
 }
 void ScatterView::update(BodyId b, const dvec3& cam, int cal, bool wait) {
     auto& T = Terrain::get(); static const double Q[4] = {0, .6, 1, 1.3}; const double t0 = nowSeconds(); struct Fin { double t, *o; ~Fin() { *o = (nowSeconds() - t) * 1e3; } } fin{t0, &msUpdate}; msCull = 0; cal_ = Q[clampv(cal, 0, 3)]; cam_ = cam; frame_++; if (!on || cal_ <= 0 || b == SUN || !T.ready(b) || !T.hasColor(b)) { if (!cells_.empty()) clear(); return; } if (!init_) init(); if (!ok_) return;
-    if (b != body_ || ver_ != T.version()) { clear(); body_ = b; ver_ = T.version(); } double R = ig::body(b).radius, r = length(cam); dvec3 d = cam / r; double alt = r - R - T.height(b, d, 30); dmat3 E = enuBasis(d);
+    if (int ver = T.version() * 4096 + obrasVersion(); b != body_ || ver_ != ver) { clear(); body_ = b; ver_ = ver; } double R = ig::body(b).radius, r = length(cam); dvec3 d = cam / r; double alt = r - R - T.height(b, d, 30); dmat3 E = enuBasis(d);
     for (int it = 0; it < (wait ? 200 : 1); it++) {
         { std::vector<Ready> t; { std::lock_guard<std::mutex> l(m_); int n = wait ? 1 << 30 : 24; while (!done_.empty() && n--) { t.push_back(std::move(done_.back())); done_.pop_back(); } } for (auto& k : t) if (k.gen == gen_) upload(k); }
         std::vector<std::pair<double, u64>> want; for (int L = 0; L < SCATTER_LAYERS; L++) { const ScatterLayer& S = scatterLayer(b, L); double V = S.view * cal_ + S.cell * .75; Scan& sc = scan_[L]; if (alt > V) { sc.frame = frame_; sc.left = true; continue; } if (!wait && !sc.left && sc.cal == cal_ && length(cam - sc.pos) < S.cell * .1) continue; sc = {cam, frame_, cal_, false}; double paso = S.cell * .69, rr = std::sqrt(V * V - sqr(maxv(alt, 0.))); int n = (int)std::ceil(rr / paso);

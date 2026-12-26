@@ -1,6 +1,7 @@
 // Lugares: edificios y equipos puestos sobre el terreno, leidos de datos/sitios/*.json.
 #pragma once
 #include "gfx/render.h"
+#include "sim/dispersion.h"
 #include "sim/torre.h"
 namespace ig {
 
@@ -18,6 +19,7 @@ SiteFrame siteFrame(BodyId b, double lat, double lon, double yaw, double flat1, 
 // Estado de las partes que se mueven: brazos y mordazas 0 = contra el cohete, 1 = abiertos; crane: giro de la pluma en radianes.
 struct SiteState { float lamps = 0; double arms = 0, crewArm = 1, clamps = 0, crane = 0, tilt = 0, catchArm[2] = {0, 0}; };   // tilt: cuanto se recosto el erector (radianes); catchArm: brazos de captura derecho e izquierdo, 0 abiertos y 1 cerrados (CatchTower::arm)
 bool siteTower(const SiteDef& s, const SiteFrame& f, BodyId b, const std::string& place, CatchTower& t);   // torre de captura del lugar, lista para World::addTower; falso si no tiene
+Obra siteWorks(const SiteDef& s, const SiteFrame& f, BodyId b);                                           // lo que tapa el suelo (caminos, casas, hormigon) y el cesped del lugar, para que el pasto no crezca encima: setObras()
 void drawSite(Renderer& R, const SiteDef& s, const SiteFrame& f, const SiteState& st, u64 key0 = 1u << 20);
 
 } // namespace ig

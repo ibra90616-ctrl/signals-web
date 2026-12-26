@@ -39,6 +39,7 @@ void FlightScene::afterLoad() {
 }
 void FlightScene::loadSites(BodyId b) {
     Terrain::get().load(b); sites.clear(); home = -1; sitesBody = b; for (auto& p : A.places) { if (p.body != b || p.orbit) continue; SiteI s; s.p = &p; if (!p.site.empty()) s.ok = s.def.load(p.site, p.ground); s.fr = siteFrame(b, p.lat, p.lon, p.yaw, s.ok ? s.def.r1 : 0, s.ok ? s.def.r2 : 0); if (CatchTower k; s.ok && siteTower(s.def, s.fr, b, p.id, k)) W.addTower(k); if (p.id == launchPlace) home = (int)sites.size(); sites.push_back(std::move(s)); }
+    { std::vector<Obra> ob; if (b == EARTH) for (auto& s : sites) if (s.ok) ob.push_back(siteWorks(s.def, s.fr, b)); setObras(std::move(ob)); }
     if (b == EARTH && A.extra["barcaza"].isArr()) addBarge(A.extra["barcaza"][(size_t)0].num(), A.extra["barcaza"][1].num());
 }
 // Barcaza de aterrizaje: se pone donde va a caer la primera etapa y queda ahi (y en la partida) hasta el proximo lanzamiento que la use.

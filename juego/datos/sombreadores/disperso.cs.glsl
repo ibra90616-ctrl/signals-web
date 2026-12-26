@@ -1,6 +1,6 @@
 // Descarte y nivel de detalle del esparcido: cada grupo de trabajo mira una pagina de 64 instancias y reparte las visibles en listas por malla y nivel.
 #include "disperso.glsl"
-#define SPB 148u
+#define SPB 160u // especies x 4
 layout(local_size_x = 64) in;
 layout(std430, binding = 1) readonly buffer Lista { uvec2 lis[]; };  // pagina, cantidad
 struct Cmd { uint n, inst, ini; int bv; uint bi; };

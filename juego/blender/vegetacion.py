@@ -344,6 +344,14 @@ def pasto(tipo, sem):
             for i in range((7, 4)[q]): a = i * 2.4 + g.random(); el = g.uniform(.35, 1.1); x = np.array((math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el))); o = np.array((*g.normal(size=2) * .035, -.01)); h = H * g.uniform(.8, 1.5); w = _u(np.cross(x, UP)) * h * .16; no = _u(np.cross(w, x)); no = no * np.sign(no[2]); u0, v0, u1, v1 = celda("pasto_matas", "yuyo"); m = o + x * h * .5; e = o + x * h - UP * h * .10; p.lamina([[o - w, o + w], [m - w, m + w], [e - w, e + w]], [[(u0, v0), (u1, v0)], [(u0, .75), (u1, .75)], [(u0, v1), (u1, v1)]], "pasto_hoja", [0, .5, 1], np.broadcast_to(_u(no + UP * .6), (3, 2, 3)), [.5, .85, 1])
             for i in range((6, 4)[q]): o = np.array((*g.normal(size=2) * ra * .9, 0)); h = H * g.uniform(.8, 1.35); c = o + UP * h + np.array((*g.normal(size=2) * .02, 0)); nn = _u((*g.normal(size=2) * .35, 1)); r = .016 if i % 3 else .013; x = _u(np.cross(nn, (0, 1, 0))) * r; y = np.cross(nn, x); u0, v0, u1, v1 = celda("pasto_matas", "flor" if i % 3 else "flor2"); p.caras([[c - x - y, c + x - y, c + x + y, c - x + y]], nn, [[(u0, v0), (u1, v0), (u1, v1), (u0, v1)]], "pasto_hoja", .9, 1.0); z = celda("pasto_matas", "hoja0"); w = np.array((.0016, 0, 0)); p.caras([[o - w, o + w, c]], UP, [[(z[0], z[1]), (z[2], z[1]), (z[0], z[3])]], "pasto_hoja", [0, 0, .9], [.5, .5, 1])
     return f
+def cesped(sem, alto=.080, seco=.10):
+    """Manchon de cesped de unos 75 cm: briznas cortas y tupidas que tapan casi todo el piso. Se pone uno cada medio metro (src/sim/dispersion.cpp)."""
+    def f(p):
+        q = p.q; g = np.random.default_rng(sem); n = 420; k = (n, 210, 88, 30)[q]; an = g.random(n) * TAU; r = .375 * np.sqrt(g.random(n)) * (1 + .16 * np.sin(3 * an + sem) + .10 * np.sin(5 * an + 2 * sem)); O = np.stack([r * np.cos(an), r * np.sin(an), np.full(n, -.012)], 1)[:k]; A = (g.random(n) * TAU)[:k]
+        L = (alto * g.uniform(.50, 1.30, n) * (1.08 - .5 * r))[:k] * (1, 1.04, 1.12, 1.20)[q]; dob = g.uniform(.20, 1.35, n)[:k]; W = (.0060 * g.uniform(.70, 1.35, n))[:k] * (1, 1.45, 2.5, 5.0)[q]; s = g.random(n)[:k]; ti = np.array([celda("pasto_matas", f"hoja{(6 if s[i] < seco * .5 else 5) if s[i] < seco else (0, 1, 2, 1, 3, 0)[i % 6]}") for i in range(k)]); mt = np.where(g.random(n)[:k] < .66, "pasto_hoja", "pasto_hoja_claro"); _briznas(p, O, A, L, W, dob, ti, mt, (2, 1, 1, 1)[q], aire=.72)
+        for i in range((9, 4, 0, 0)[q]):   # trebol y yuyitos entre el pasto
+            o = np.array((*g.normal(size=2) * .16, 0)); h = alto * g.uniform(.45, .95); rr = g.uniform(.009, .017); nn = _u((*g.normal(size=2) * .25, 1)); x = _u(np.cross(nn, (0, 1, 0))) * rr; y = np.cross(nn, x); c = o + UP * h; u0, v0, u1, v1 = celda("pasto_matas", "redonda"); p.caras([[c - x - y, c + x - y, c + x + y, c - x + y]], nn, [[(u0, v0), (u1, v0), (u1, v1), (u0, v1)]], "pasto_hoja", .5, .95)
+    return f
 def helecho(sem, n=36, L=.74):
     def f(p):
         q = p.q; g = np.random.default_rng(sem); p.centro = np.array((0, 0, -.1)); p.radio = np.array((L, L, L * .8)); m = (n, 22, 12, 7)[q]; seg = (5, 3, 2, 2)[q]
@@ -490,11 +498,13 @@ PLANTAS = [Vegetal(f"pasto_{t}", pasto(t, 100 + i), 100 + i, piso=.9) for i, t i
     Vegetal("pino_a", pino(15.2, 150, .46, 2.6, .20, .30), 150, (.2, 8), paso=.45, k=.8), Vegetal("pino_b", pino(17.6, 151, .40, 2.9, .235, .55, 9), 151, (.23, 9), paso=.45, k=.8), Vegetal("pino_c", pino(12.2, 152, .58, 2.2, .155, .22, 5), 152, (.16, 6), paso=.45, k=.8),
     Vegetal("roble_a", roble(9.6, 15.5, 160, 1.7, 5, 80), 160, (.42, 2.2), paso=.6, k=.42), Vegetal("roble_b", roble(8.2, 13.0, 161, 1.5, 4, 40, (.5, .2), .34), 161, (.36, 2.0), paso=.55, k=.42), Vegetal("roble_c", roble(11.8, 18.5, 162, 2.1, 6, 120, (-.4, .3), .50), 162, (.52, 2.4), paso=.7, k=.40)]
 TODO = PLANTAS + [Tronco()] + ROCAS
+CESPED = [Vegetal(f"cesped_{t}", cesped(170 + i, h, s), 170 + i, piso=.9) for i, (t, h, s) in enumerate((("a", .080, .08), ("b", .066, .16), ("c", .096, .12)))]   # van en un paquete aparte: python3 vegetacion.py cesped
 
 if __name__ == "__main__":
-    a = sys.argv[1:]; D = {m.n: m for m in TODO}; limpiar(); t0 = time.time(); os.makedirs(C.TMP, exist_ok=True)
+    a = sys.argv[1:]; D = {m.n: m for m in TODO + CESPED}; limpiar(); t0 = time.time(); os.makedirs(C.TMP, exist_ok=True)
     if a and a[0] == "tris":
         for n in a[1:] or [m.n for m in PLANTAS]: print(n, [p.tris() for p in D[n].niveles()])
     elif a and a[0] == "solo": exportar("../../" + os.path.relpath(os.path.join(os.environ.get("PRUEBA", C.TMP), "vegetacion_prueba"), B.RAIZ), [D[n].pieza() for n in a[1:]])
+    elif a and a[0] == "cesped": exportar("cesped", [m.pieza() for m in CESPED], blend="cesped")
     else: exportar("vegetacion", [m.pieza() for m in TODO], blend="vegetacion")
     print(f"total {time.time() - t0:.0f}s")

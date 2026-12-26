@@ -6,7 +6,7 @@ namespace ig {
 
 enum class SpKind : u8 { Grass, Fern, Bush, Tree, Log, Rock };
 struct Species { const char* mesh; SpKind kind; vec3 lo, hi; };          // lo, hi: caja solida de la malla a escala 1 (tronco en los arboles, piedra entera en las rocas)
-constexpr int SPECIES = 37, SCATTER_LAYERS = 3;
+constexpr int SPECIES = 40, SCATTER_LAYERS = 3;
 const Species& species(int i);
 
 struct ScatterItem { vec3 p; float s; quat q; vec3 tint; float rank, seed; u8 sp, bosque = 0; };   // bosque: 0..3, cuantos arboles hay alrededor; p: respecto del origen de la celda (ejes del planeta); tint: albedo del suelo; rank: 0..1, con la distancia se dejan de dibujar primero los de rank alto
@@ -17,6 +17,10 @@ int scatterSide(BodyId b, int L);                                        // celd
 u64 scatterKey(BodyId b, int L, const dvec3& dir); dvec3 scatterDir(BodyId b, u64 key); inline int scatterLayerOf(u64 key) { return (int)(key >> 60) & 3; }
 void scatterCell(BodyId b, u64 key, ScatterCell& out);                   // se puede llamar desde cualquier hilo
 double rockDensity(BodyId b, double D, double w);                        // piedras de mas de D metros por m2; w: 0 llanura vieja, 1 eyeccion fresca
+
+// Lo construido en una base (game/site.cpp): donde no crece nada y donde hay cesped cuidado, en metros de la base. Adentro de lo nivelado solo crece pasto corto, y nunca encima de caminos, casas u hormigon.
+struct Obra { struct Suelo { int type; double x, y, r1, r2; }; BodyId b = EARTH; dvec3 o; dmat3 B; double half = 0, cell = .5; int n = 0; std::vector<u8> tapa; std::vector<Suelo> suelo; };
+void setObras(std::vector<Obra> v); int obrasVersion();
 
 // Piedras de mas de 35 cm y troncos de arboles cerca de un punto, para chocar.
 struct Obstacle { dvec3 c, half; dquat q; bool trunk = false; };         // elipsoide (piedra) o caja parada (tronco), en ejes fijos al planeta
