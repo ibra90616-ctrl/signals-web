@@ -200,8 +200,8 @@ hojas_roble_claro hojas_roble f3f0cc 1 1.9 0 1 follaje,doble,recorte {"brillo":1
 musgo hojas_roble f6f8ee 1 1.9 0 1 follaje,doble,recorte
 hojas_arbusto hojas_arbusto ffffff 1 1.9 0 1 follaje,doble,recorte
 hojas_arbusto_claro hojas_arbusto f3efc6 1 1.9 0 1 follaje,doble,recorte {"brillo":1.22}
-pasto_hoja pasto_matas ffffff 1 1.9 0 .8 follaje,doble,recorte
-pasto_hoja_claro pasto_matas fff0c0 1 1.9 0 .8 follaje,doble,recorte {"brillo":1.25}
+pasto_hoja pasto_matas c4e0a6 1 1.9 0 .8 follaje,doble,recorte
+pasto_hoja_claro pasto_matas e2eaa8 1 1.9 0 .8 follaje,doble,recorte {"brillo":1.12}
 flor_roja pasto_matas e0304a 1 1.9 0 1 follaje,doble,recorte
 corteza_palma corteza_palma ffffff 1 1 0 .9
 corteza_pino corteza d6b8a0 1 1 0 1
