@@ -4,7 +4,6 @@
 #include "sim/autopilot_util.h"
 using namespace ig;
 
-
 PRUEBA(entero_vuelo) { // de la mesa a la orbita y de vuelta, sin perder nada
     listo({EARTH}); Entero j(.2); const Ficha& f = fichaQuebracho(); Craft c = nave(f); const CraftStats st = craftStats(c); for (auto& n : st.notes) if (n.level > 1) { INFO("%s", n.es.c_str()); SI(false); } Vessel* v = j.despega(c, f); SI(v != nullptr); if (!v) return; for (auto& t : trabajos()) if (t.id == f.trabajos[0]) j.tr.begin(t.metas, c, j.w, j.id);
     // subida, y al mismo tiempo la vuelta del propulsor
@@ -19,6 +18,11 @@ PRUEBA(entero_vuelo) { // de la mesa a la orbita y de vuelta, sin perder nada
     j.nave = Marca(); j.roturas = 0; const double tb = j.w.t, q0 = lleva(*v); ApParams a; a.hasSite = true; a.site = j.losa; double gd = 0; j.corre(AP::Land, a, 4 * 86400., [&](Vessel& y) { j.nave.mira(y); gd = maxv(gd, y.fl.q); return true; }); v = j.v(); SI(v != nullptr); if (!v) return; SI(j.ap.done && !j.ap.failed); SI(j.roturas == 0); SI(j.lejos(j.losa) < 3); SI(j.toca < 1.2 && j.lado < .8); SI(dot(v->nose(), normalize(v->r)) > .995); SI(j.nave.g < 4.6); SI(j.nave.calor < 1); SI(j.nave.carga < .9); SI(lleva(*v) > 5e3);
     INFO("nave: baja en %.1f h; toca a %.2f m/s y %.2f de costado, a %.1f m del centro; salió con %.1f t y le quedan %.1f; %.1f g, q %.1f kPa, unión %.0f %% (%s), calor %.0f %% (%s)", (j.w.t - tb) / 3600, j.toca, j.lado, j.lejos(j.losa), q0 / 1e3, lleva(*v) / 1e3, j.nave.g, j.nave.q / 1e3, j.nave.carga * 100, j.nave.floja.c_str(), j.nave.calor * 100, j.nave.caliente.c_str()); if (!j.falla.empty()) INFO("sucesos:%s", j.falla.c_str());
     b = j.prop_(); SI(b && b->nTouch >= 2); }
+
+PRUEBA(entero_arrastre) { // orbita alta, viento fuerte y la reserva justa: el propulsor llega a la torre corriendose de costado y tiene que frenarse arriba de los brazos, sin meterse debajo
+    listo({EARTH}); Entero j(.5); const Ficha& f = fichaQuebracho(); Vessel* v = j.despega(nave(f), f); SI(v != nullptr); if (!v) return; ApParams p; p.alt = 351e3; p.inc = 26.1 * DEG; p.reserve = .112; j.ap.start(AP::Ascent, p, j.w, *v); double hacia = 1e9, costado = 0; auto sitio = [&](const Vessel& b) { return j.T->local(rotInv(bodyRot(EARTH, j.w.t), b.worldAt(pines(b).c))) - j.T->spot(); };
+    j.vuela(900, [&] { if (Vessel* b = j.prop_()) { const dvec3 x = sitio(*b); if (x.z < 58) hacia = minv(hacia, x.x), costado = maxv(costado, std::fabs(x.y)); } return !(j.pr && (j.vu.done || j.vu.failed)); }); j.vuela(10, [] { return true; }); Vessel* b = j.prop_(); SI(b != nullptr); if (!b) return; const dvec3 x = sitio(*b); SI(j.vu.done && b->nTouch >= 2); SI(std::hypot(x.x, x.y) < .8); SI(j.toca2 < .8 && j.lado2 < .4); SI(hacia > -3 && costado < 14); SI(j.roturas == 0); SI(j.prop.g < 6); SI(lleva(*b) > 15e3);
+    INFO("queda colgado a %.0f cm del centro, apoya a %.2f m/s y le quedan %.1f t; con la base entre los brazos se corrio hasta %.1f m hacia la torre y %.1f m de costado; %.1f g, union %.0f %%", 100 * std::hypot(x.x, x.y), j.toca2, lleva(*b) / 1e3, hacia, costado, j.prop.g, j.prop.carga * 100); if (!j.falla.empty()) INFO("sucesos:%s", j.falla.c_str()); }
 
 // datos/naves/gigante_entero.json es lo que arma este programa. Con NAVES se vuelve a escribir; con INDICE=archivo, ademas, se vuela y se escribe ahi su entrada para el catalogo (datos/naves/indice.json no se toca).
 PRUEBA(entero_archivo) {

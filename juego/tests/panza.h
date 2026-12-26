@@ -14,7 +14,8 @@ inline Entera naveEntera(Craft& c, const GustoEntera& G = {}) {
     n.aro = c.stack("anillo_instrumentos", n.nariz, true, D, .6); P(c, n.aro).at.twist = gz; c.add("bateria_anillo", n.aro, dentro(.05), 4, .5); n.tanque = tanque(c, "tanque_inox", n.aro, true, P_CH4LOX, D, G.L); P(c, n.tanque).cfg.press = 6; P(c, n.tanque).cfg.fill = G.lleno;
     n.placa = c.stack("placa_motores", n.tanque, true, D, 1.2); P(c, n.placa).cfg.nc = 7; P(c, n.placa).cfg.wall = .45; P(c, n.placa).D2 = 2.45; const int sv = c.nextSym++, sm = c.nextSym++;
     for (int k = 0; k < 3; k++) { const int m = c.add("motor_centella_v", n.placa, nudo(2 + 2 * k, 1)); P(c, m).sym = sv; n.vacio.push_back(m); } for (int k = 0; k < 3; k++) { const double a = PI / 2 + PI / 3 + k * TAU / 3; const int m = c.add("motor_centella", n.placa, nudo(8, 1)); P(c, m).at.off = {.92 * std::cos(a), .92 * std::sin(a), 0}; P(c, m).sym = sm; n.mar.push_back(m); }   // los tres de vacio en la corona, los tres de abajo juntos en el centro
-    n.faldon = c.stack("faldon_inox", n.placa, true, D, 4.5);
+    n.faldon = c.stack("faldon_inox", n.placa, true, D, 4.5); P(c, n.faldon).cfg.wall = 1.2;   // con el propulsor empujando a 3 g la union de abajo quedaba al 97 % en orbita polar
+   
     for (int k = 0; k < 2; k++) { const double az = k ? -PI / 2 : PI / 2; int f = c.add("flap_delantero", n.nariz, piel(G.alza, az + gz), G.ancho, G.alto, 0); P(c, f).mirror = k; n.flaps.push_back(f); f = c.add("flap_trasero", n.tanque, piel(1.2, az), G.ancho2, G.alto2); P(c, f).mirror = k; n.flaps.push_back(f); }
     for (int i = 0; i < 2; i++) { const int s = c.nextSym++; P(c, n.flaps[(size_t)i]).sym = P(c, n.flaps[(size_t)i + 2]).sym = s; }
     if (G.losetas) { n.losetas = {c.add("losetas_punta", n.nariz, piel(G.punta / 2, gz)), losetasEn(c, n.tanque, 0, G.L + .6), losetasEn(c, n.faldon, 0, 5.7)}; }

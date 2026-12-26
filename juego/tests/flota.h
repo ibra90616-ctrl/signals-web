@@ -155,8 +155,9 @@ inline Craft nEstacionNucleo() {
 }
 inline Craft nGigante() { Craft c = cSuperpesado(100000); pinta(c, {"liso", 0xc9ccd0, 0x17181c, 0xe2571e, .45f}); for (auto& p : c.parts) { const std::string& id = p.def->id; int i = (int)(&p - c.parts.data()); if (id == "tanque_inox") pinta(c, {i}, {p.L > 40 ? "facetas" : "letras_patio", 0xc9ccd0, 0x17181c, 0xe2571e, .55f}); if (id == "nariz_acero") pinta(c, {i}, {"base_oscura", 0xd4d7da, 0x2a2c31, 0xe2571e, .4f}); if (id == "contenedor") pinta(c, {i}, {"franja", 0xc9ccd0, 0xe2571e, 0x17181c, .45f}); if (id == "contrapeso") pinta(c, {i}, {"diana", 0xe2571e, 0xf4f2ec, 0x17181c, .3f}); if (p.def->type == PT::Tank && p.L > 40) c.parts[(size_t)i].paint.soot = .35f; } return c; }
 
+inline std::vector<Ficha> reales();   // copias de cohetes de verdad e inventados grandes: estan en reales.h
 inline const std::vector<Ficha>& flota() {
-    static const std::vector<Ficha> F = {
+    static const std::vector<Ficha> F = [] { std::vector<Ficha> v = {
         {"agua_primera", "Primera botella", "First Bottle", "agua", "patio", "Una botella, tres aletas de caja de zapatos y un poco de arcilla en la punta para que no se dé vuelta.", "One bottle, three shoebox fins and a bit of clay in the tip so it doesn't flip.", nAguaPrimera, {"primera", "unamas"}, {}},
         {"agua_paracaidas", "Medusa", "Jellyfish", "agua", "patio", "Un temporizador de cocina suelta la bolsa cerca del punto más alto. Roja, para el cumple de Nico.", "A kitchen timer lets the bag out near the top. Red, for Nico's birthday.", nAguaParacaidas, {"paracaidas", "arbol", "rojo", "invernadero"}, {}},
         {"agua_camara", "Ojo de pez", "Fisheye", "agua", "patio", "Lleva una cámara chiquita pegada al costado. Sirve para encontrar goteras.", "Carries a tiny camera on its side. Good for finding leaks.", nAguaCamara, {"gotera"}, {}},
@@ -186,7 +187,7 @@ inline const std::vector<Ficha>& flota() {
         {"tanquero", "Aguatero", "Water Boy", "gigantes", "complejo", "No lleva carga: lleva propelente. Más de veinte toneladas para llenarle el tanque a otro.", "It carries no cargo, just propellant: over twenty tonnes to top up someone else's tank.", nTanquero, {"surtidor"}, {{}, 250e3, 28.7 * DEG, 0, "acoplar"}},
         {"estacion_nucleo", "Rancho", "Homestead", "gigantes", "complejo", "Un hábitat con cinco bocas, esclusa, alas solares y chorros. El primer cuarto de la casa nueva.", "A habitat with five ports, an airlock, solar wings and thrusters. The first room of the new house.", nEstacionNucleo, {"propia"}, {{}, 300e3, 28.7 * DEG, 0, "soltar"}},
         {"gigante", "Ombú", "Ombu", "gigantes", "gigantes", "Treinta y tres motores, cinco mil toneladas y cien toneladas de carga. No es un árbol, pero parece.", "Thirty-three engines, five thousand tonnes and a hundred tonnes of cargo. It isn't a tree, but it looks like one.", nGigante, {"cienton"}, {{}, 200e3, 26.1 * DEG}},
-    };
+    }; for (auto& r : reales()) v.push_back(r); return v; }();
     return F;
 }
 inline const Ficha* ficha(const std::string& id) { for (auto& f : flota()) if (id == f.id) return &f; return nullptr; }
@@ -197,6 +198,9 @@ inline Craft nave(const Ficha& f) { Craft c = f.arma(); c.name = f.es; c.note = 
 inline Json leerJson(const std::string& p) { std::string s; Json j; if (fs::readText(p, s)) Json::parse(s, j); return j; }
 struct Trabajo { std::string id, cap, sug; std::vector<Goal> metas; std::vector<std::string> presta; };
 inline std::vector<Trabajo> trabajos() { std::vector<Trabajo> o; for (const char* f : {"historia/trabajos1.json", "historia/trabajos2.json"}) { Json j = leerJson(fs::data(f)); for (auto& k : (j.isArr() ? j : j["trabajos"]).arr()) { Trabajo t; t.id = k["id"].str(); t.cap = k["cap"].str(); t.sug = k["sug"].str(); for (auto& m : k["metas"].arr()) { Goal g; if (goalLoad(m, g, nullptr, k["desde"].str())) t.metas.push_back(g); } for (auto& p : k["presta"].arr()) t.presta.push_back(p.str()); o.push_back(t); } } return o; }
-inline bool sitio(const std::string& id, LaunchSite& s, int& modo) { Json j = leerJson(fs::data("lugares.json")); for (auto& k : j["lugares"].arr()) if (k["id"].str() == id) { s.body = (BodyId)k["cuerpo"].i(1); s.lat = k["lat"].num() * DEG; s.lon = k["lon"].num() * DEG; s.yaw = k["rumbo"].num(0) * DEG; modo = k["modo"].i(0); return true; } return false; }
+// En el juego el suelo de la plataforma esta aplanado; aca tambien, si no un motor de los de afuera arranca metido en una loma.
+inline void aplana(const LaunchSite& s) { static std::vector<std::pair<double, double>> hechos; for (auto& h : hechos) if (h.first == s.lat && h.second == s.lon) return; hechos.push_back({s.lat, s.lon}); auto& T = Terrain::get(); if (T.ready(s.body)) T.addFlat(s.body, s.lat, s.lon, 300, 800, T.height(s.body, geoDir(s.lat, s.lon), 200)); }
+inline bool sitio(const std::string& id, LaunchSite& s, int& modo) { Json j = leerJson(fs::data("lugares.json")); for (auto& k : j["lugares"].arr()) if (k["id"].str() == id) { s.body = (BodyId)k["cuerpo"].i(1); s.lat = k["lat"].num() * DEG; s.lon = k["lon"].num() * DEG; s.yaw = k["rumbo"].num(0) * DEG; modo = k["modo"].i(0); if (modo == 1) aplana(s); return true; } return false; }
 
 } // namespace ig
+#include "reales.h"

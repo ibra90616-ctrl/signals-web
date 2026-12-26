@@ -14,7 +14,10 @@ inline bool motorType(PT t) { return t == PT::Engine || t == PT::SolidL || t == 
 std::vector<StageStat> byIgnition(const BurnPlan& p, const std::function<bool(int)>& tiene);
 
 // Que pasa si se activa la etapa siguiente. drops: suelta algo; solo: nada mas que cofia o torre de escape; alive: lo que se suelta todavia empuja; spent: lo que se suelta ya gasto sus motores o tanques; ignites: enciende algun motor.
-struct NextStage { int stage = 0; bool drops = false, solo = false, alive = false, spent = false, ignites = false; double mass = 0, prop = 0; bool due() const { return stage && drops && !alive && (solo || (spent && prop < .012 * mass)); } };
+// media: lo que se suelta son motores prendidos que toman propelente de lo que queda arriba (etapa y media): conviene soltarlos cuando empujan de mas.
+constexpr double G_MEDIA = 5.5;   // aceleracion (g) a la que se sueltan
+struct NextStage { int stage = 0; bool drops = false, solo = false, alive = false, spent = false, ignites = false, media = false; double mass = 0, prop = 0; bool due() const { return stage && drops && !alive && (solo || (spent && prop < .012 * mass)); } };
+std::vector<char> seSuelta(const Vessel& v, int etapa);   // 1 en cada pieza que se va al activar esa etapa
 NextStage nextStage(const Vessel& v);
 
 struct Note { int level = 0; std::string es, en; int uid = 0; };                                    // 0 dato, 1 aviso, 2 grave

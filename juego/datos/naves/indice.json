@@ -709,18 +709,18 @@
    "luego": "bajar"
   },
   "medido": {
-   "masa": 5003980.1366,
+   "masa": 5005869.0193,
    "largo": 127,
    "piezas": 85,
-   "costo": 310032406,
-   "dv": 11481,
-   "orbita": 200,
+   "costo": 310353516,
+   "dv": 11443,
+   "orbita": 197,
    "inc": 26.1,
-   "sobra": 72864,
-   "dvOrbita": 1284,
-   "subida": 440,
+   "sobra": 71072,
+   "dvOrbita": 1246,
+   "subida": 437,
    "g": 4,
-   "q": 31
+   "q": 32
   }
  },
  {

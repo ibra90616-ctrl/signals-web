@@ -73,7 +73,7 @@ bool losetas(const PartDef& d);                              // losetas termicas
 PartPhys partPhys(const PartDef& d, double D, double L, double D2, const PartCfg& c);
 double partMassScaled(const PartDef& d, double D, double L);
 double radiusAt(const PartDef& d, const PartPhys& p, double z);             // radio exterior a la altura z de la pieza
-SolidSpec solidSpec(const PartDef& d, double D, double L);                  // solidos grandes: dependen del tamano
+SolidSpec solidSpec(const PartDef& d, double D, double L, const PartCfg* c = nullptr);   // solidos grandes: dependen del tamano; con ajustes, thr quema mas rapido o mas lento el mismo grano y fill es cuanto grano lleva
 EngineSpec engineSpec(const PartDef& d, double D, const PartCfg& c);         // incluye el motor propio
 EngineSpec designEngine(int prop, Cycle cy, double pcBar, double eps, double deTotal, int nc, double gimbal);
 std::vector<dvec2> engineSlots(int n, double R, double dEng);               // disposicion de n motores en una placa de radio R

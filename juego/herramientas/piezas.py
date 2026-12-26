@@ -143,7 +143,22 @@ M("motor_gota_xl", "Gota XL — hidracina 3 kN", "Gota XL — 3 kN hydrazine", 3
 M("motor_suspiro", "Suspiro — iónico de xenón", "Suspiro — xenon ion", 4, .65, .55, 45, 8000000, "xe", .00237, 3500, 0, 0, 0, .55, "ionico", .2, 8, 100000, 5, vac=1, kw=60)
 M("motor_nucleo", "Quilla — térmico nuclear", "Quilla — nuclear thermal", 5, 2.1, 6.4, 3400, 250000000, "lh2", 111, 900, 0, 70, 300, 1.95, "nuclear", .3, 4, 60, 12, vac=1)
 M("motor_aeropua", "Aeropúa — tobera de altura variable", "Aeropua — altitude compensating", 4, 3.2, 1.9, 3400, 24000000, "lh2_lox", 1180, 436, 345, 58, 58, 3.0, "generador", .5, 0, 2, 2.0, puntual=1)
-P("motor_propio", "Motor de diseño propio", "Your own engine design", A, "motor", 3, [.05, 12, 1.2], [.1, 25, 2.6], 0, 0, 1400, 12, me=2.5, prop="ch4_lox", F=1000, isp=340, isp_sl=310, pc=150, eps=25, de=1.1, ciclo="generador", est=.5, card=8, enc=5, arr=1.6, nc=1, propio=1)
+# Clases historicas que faltaban: alcohol, generador de gas clasico, hipergolicos de lanzador, cuatro camaras y sosten de hidrogeno.
+M("motor_alambique", "Alambique — alcohol y oxígeno", "Alambique — alcohol and oxygen", 3, 1.3, 3.0, 860, 650000, "etoh_lox", 393, 241, 215, 21.9, 3.6, .746, "generador", .6, 0, 1, 2.6)
+M("motor_yunque", "Yunque — generador de gas clásico", "Yunque — classic gas generator", 3, 1.5, 2.7, 960, 900000, "rp1_lox", 1030, 292, 262, 48.5, 8, 1.15, "generador", .9, 9, 1, 1.8)
+M("motor_yunta", "Yunta — hipergólico de dos cámaras", "Yunta — twin-chamber hypergolic", 4, 2.6, 3.1, 740, 1800000, "mmh_nto", 2172, 297, 259, 54, 8, 1.1, "generador", 1, 5, 1, 1.2, 2)
+M("motor_zorzal", "Zorzal — hipergólico de segunda etapa", "Zorzal — second-stage hypergolic", 4, 1.75, 2.8, 500, 1200000, "mmh_nto", 445, 316, 0, 57, 49, 1.64, "generador", 1, 4, 2, 1.0, vac=1)
+M("motor_carancho", "Carancho — hipergólico de lanzador", "Carancho — booster hypergolic", 4, 1.2, 2.9, 790, 850000, "mmh_nto", 780, 287, 256, 57, 10.5, 1.05, "generador", 1, 6, 1, 1.2)
+M("motor_carancho_v", "Carancho V — vacío", "Carancho V — vacuum", 4, 1.9, 3.5, 900, 950000, "mmh_nto", 805, 297, 0, 57, 31, 1.8, "generador", 1, 5, 1, 1.2, vac=1)
+M("motor_malambo", "Malambo — hipergólico de ciclo cerrado", "Malambo — staged-combustion hypergolic", 4, 1.55, 3.0, 1180, 2600000, "mmh_nto", 1745, 316, 287, 157, 26.2, 1.43, "escalonado", .9, 7, 1, 1.6)
+M("motor_chacarera", "Chacarera — hipergólico cerrado de vacío", "Chacarera — staged vacuum hypergolic", 4, 1.6, 2.35, 565, 1900000, "mmh_nto", 582, 326.5, 0, 148, 81, 1.48, "escalonado", .9, 4, 1, 1.4, vac=1)
+M("motor_cacique", "Cacique — cuatro cámaras, el más fuerte", "Cacique — four chambers, the strongest", 4, 3.8, 4.1, 9500, 26000000, "rp1_lox", 7904, 337, 309, 245, 36.9, 1.43, "escalonado", .5, 6, 1, 3.0, 4)
+M("motor_baqueano", "Baqueano — ciclo cerrado de una cámara", "Baqueano — single-chamber staged", 4, 1.7, 3.9, 2290, 9000000, "rp1_lox", 2090, 337.5, 311, 262, 37, 1.45, "escalonado", .3, 8, 1, 2.4)
+M("motor_ronda", "Ronda — cuatro cámaras de vacío", "Ronda — four vacuum chambers", 3, 2.25, 1.6, 408, 900000, "rp1_lox", 298, 326, 0, 68, 82, .79, "generador", 1, 0, 1, 1.4, 4, vac=1, vernier=45)
+M("motor_zonda", "Zonda — hidrógeno, etapa de sostén", "Zonda — hydrolox sustainer", 4, 2.3, 3.6, 1900, 14000000, "lh2_lox", 1390, 432, 320, 117, 58, 2.15, "generador", .8, 7, 1, 3.0)
+M("motor_brisa", "Brisa — expansor chico de hidrógeno", "Brisa — small hydrogen expander", 4, 1.25, 2.1, 168, 8000000, "lh2_lox", 99, 449, 0, 42, 84, 1.16, "expansor", .3, 4, 10, 1.8, vac=1)
+M("motor_vidala", "Vidala — hipergólico grande a presión", "Vidala — large pressure-fed hypergolic", 4, 2.6, 3.9, 295, 3500000, "mmh_nto", 91.2, 314.5, 0, 6.9, 62.5, 2.47, "presion", 1, 6, 50, .4, vac=1)
+P("motor_propio", "Motor de diseño propio", "Your own engine design", A, "motor", 3, [.05, 24, 1.2], [.1, 40, 2.6], 0, 0, 1400, 12, me=2.5, prop="ch4_lox", F=1000, isp=340, isp_sl=310, pc=150, eps=25, de=1.1, ciclo="generador", est=.5, card=8, enc=5, arr=1.6, nc=1, propio=1)
 
 # ===== SOLIDOS =====
 A = "solidos"
@@ -255,6 +270,9 @@ P("rueda_rover", "Rueda motorizada", "Powered wheel", A, "rueda_suelo", 4, [.15,
 # ===== TRIPULACION =====
 A = "tripulacion"
 P("capsula_mono", "Cápsula de un tripulante", "Single-seat capsule", A, "capsula", 3, [.8, 4, 1.9], [.9, 4.5, 2.1], 1150, 20000000, 1500, 14, trip=1, bat=13, dias=2, rcs=.11, prop="h2o2", pm=30, cd=1.5)
+P("capsula_esfera", "Esfera — cápsula de una persona", "Sphere — one-person capsule", A, "capsula", 3, [1.2, 5, 2.3], [1.2, 5, 2.3], 2460, 24000000, 1700, 13, trip=1, bat=20, dias=10, rcs=0, forma="esfera", cd=1.0, abl=420)
+P("capsula_campana", "Campana — cápsula de tres personas", "Bell — three-person capsule", A, "capsula", 3, [1.4, 5, 2.2], [1.4, 5.2, 2.24], 2900, 48000000, 1700, 13, trip=3, bat=25, dias=4, rcs=.1, prop="h2o2", pm=30, forma="campana", cd=1.4, abl=230)
+P("modulo_orbital", "Módulo orbital", "Orbital module", A, "habitat", 3, [1.4, 6, 2.25], [1.5, 7, 2.6], 1250, 30000000, 450, 8, trip=0, dias=12, bat=5)
 P("capsula_trio", "Cápsula de cuatro tripulantes", "Four-seat capsule", A, "capsula", 4, [1.5, 8, 4], [1.5, 7, 3.4], 6200, 90000000, 1600, 13, trip=4, bat=45, dias=8, rcs=.4, prop="mmh_nto", pm=220, cd=1.55)
 P("capsula_siete", "Cápsula de siete tripulantes", "Seven-seat capsule", A, "capsula", 4, [1.5, 8, 4.4], [1.5, 9, 4.6], 7800, 140000000, 1700, 13, trip=7, bat=70, dias=10, rcs=.4, prop="mmh_nto", pm=900, cd=1.5)
 P("cabina_nave", "Proa tripulada de nave gigante", "Giant ship crew bow", A, "capsula", 5, [4, 20, 9], [6, 50, 17], 38000, 700000000, 1550, 16, trip=40, bat=400, dias=300, rcs=0, forma="ojiva", cd=.25)
