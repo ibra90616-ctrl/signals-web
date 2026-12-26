@@ -21,7 +21,7 @@ float suma(vec3 c, vec3 d, float t, float dt, float k, int n) { float s = 0.; fo
 float llegaH(LuzG L, vec3 p, float h, out vec3 l) { // como llega() de pbr.glsl, sin el pico al lado de la luz
     l = L.p.xyz - p; float d2 = dot(l, l), R2 = L.p.w * L.p.w; if (d2 > R2) return 0.; l /= sqrt(max(d2, 1e-8)); float w = 1. - d2 * d2 / (R2 * R2), t = L.c.w; w *= w;
     if (t > 1.5) { float c = dot(l, L.d.xyz), g = t - 2.; w /= d2 + .03 * g * g + 4. * h * h; return L.d.w > 0. && c > 0. ? w * mix(.015, 1., smoothstep(.75, 1.6, sqrt(max(1. - c * c, 0.)) / (max(c, 1e-3) * L.d.w))) : w; }
-    w /= d2 + 4. * h * h; return t > .5 ? w * smoothstep(L.d.w, mix(L.d.w, 1., .35), dot(-l, L.d.xyz)) : w;
+    w /= d2 + 4. * h * h; return t > .5 ? w * smoothstep(L.d.w, mix(L.d.w, 1., uAmb.y > .5 ? .35 : .85), dot(-l, L.d.xyz)) : w;
 }
 void main() {
     N = vec3(textureSize(tHA, 0)); ivec3 g = ivec3(gl_GlobalInvocationID), nb = ivec3(N) / 8, b = ivec3(gl_WorkGroupID); vec3 x = (vec3(g) + .5) * 2.; float h = uHumo[3].x; vec4 L = vec4(0, 1, 1, 0); L.r = suma(x, uS, .6, 1.4, 1.22, 17);

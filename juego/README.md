@@ -4,9 +4,19 @@ Juego de cohetes: del primer cohete de agua en el patio a los cohetes profesiona
 
 ## Bajar el juego (Windows)
 
-**[Descargar la versión 1.0.1 para Windows (98,1 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.0.1.zip)**
+**[Descargar la versión 1.1.0 para Windows (103,5 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.1.0.zip)**
 
-Nuevo en la 1.0.1: los motores vuelven a encender aunque la nave haya pasado mucho rato en el espacio.
+Nuevo en la 1.1.0, la versión realista:
+
+- **La Tierra, hecha de nuevo:** zonas reales de Florida, Texas y Nevada alrededor de las bases, olas que rompen en la playa, nubes en las que se entra volando y ciudades encendidas de noche.
+- **Reflejos de verdad:** el agua, el metal y el vidrio reflejan lo que tienen alrededor.
+- **Humo, vapor y polvo con volumen:** el despegue levanta una nube que se ilumina con la llama y tapa la luz; en Marte y la Luna el chorro barre el polvo.
+- **Lanzamientos de noche y al atardecer** con la luz de los focos, de la llama y del cielo.
+- **Césped y bosque en 3D,** y piedras de Marte como las de las fotos.
+- **La pintura de los cohetes se ve a la sombra** (antes las piezas quedaban negras).
+- **Motores que vuelven a encender** aunque la nave haya pasado mucho rato en el espacio (desde la 1.0.1).
+
+Las partidas y los cohetes guardados con versiones anteriores siguen funcionando.
 
 Versión 1, el modo libre completo:
 

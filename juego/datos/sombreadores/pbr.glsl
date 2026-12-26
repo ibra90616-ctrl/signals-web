@@ -49,7 +49,7 @@ float sombra(vec3 p, vec3 n, vec2 px) { // p relativo a la camara
 float llega(LuzG L, vec3 p, out vec3 l) {
     l = L.p.xyz - p; float d2 = dot(l, l), R2 = L.p.w * L.p.w; if (d2 > R2) return 0.; l /= sqrt(max(d2, 1e-8)); float w = 1. - d2 * d2 / (R2 * R2), t = L.c.w; w *= w;
     if (t > 1.5) { float c = dot(l, L.d.xyz), g = t - 2.; w /= d2 + .02 * g * g + 1e-3; return L.d.w > 0. && c > 0. ? w * mix(.015, 1., smoothstep(.75, 1.6, sqrt(max(1. - c * c, 0.)) / (max(c, 1e-3) * L.d.w))) : w; }
-    w /= max(d2, .01); return t > .5 ? w * smoothstep(L.d.w, mix(L.d.w, 1., .35), dot(-l, L.d.xyz)) : w;
+    w /= max(d2, .01); return t > .5 ? w * smoothstep(L.d.w, mix(L.d.w, 1., uAmb.y > .5 ? .35 : .85), dot(-l, L.d.xyz)) : w; // al aire libre el borde del haz se apaga de a poco: un corte neto en el piso parece de teatro
 }
 // El brillo de una llama no es un punto: sale del tramo que cae mas cerca del rayo reflejado y se reparte segun el tamano con que se la ve. e: rugosidad al cuadrado (alfa), que sale ensanchada; k: cuanto se reparte a lo largo.
 vec3 tramoLlama(LuzG L, vec3 p, vec3 Rf, inout float e, out float k) {
