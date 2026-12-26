@@ -199,7 +199,7 @@ void Vessel::step(Env& e, double h) {
     aInst += (aFelt - aInst) * minv(1., h / .03); loads(e, h); if (nStep % 4 == 0) { heatStep(e, air, u, h * 4); deploys(e, h * 4); } massProps(!fija); if (fija) { r = (rail ? e.rot * (pinP + railD * railS) : e.rot * pinP) + q * com; v = cross(e.om, r) + (rail ? e.rot * (railD * railV) : dvec3(0)); } if (nStep % 3 == 0) instruments(e);
     // dormir cuando queda quieto en el suelo
     if (!fija && nTouch >= 2 && !powered() && !ws.on) { dvec3 rel = v - cross(e.om, r); bool chute = false; for (auto& p : parts) if (p.is(PT::Chute) && p.dep > .03 && p.dep < 1) chute = true; const dvec3 arr = normalize(r); const bool parada = fl.water && std::fabs(dot(q * ZZ, arr)) > .8 && fl.alt > maxv(radius * .3, .3); if (parada && length(w - rotInv(q, e.om)) < .02) w += rotInv(q, normalize(cross(arr, std::fabs(arr.z) < .9 ? ZZ : dvec3(1, 0, 0))) * (.03 * minv(1., h * 2)));   /* un cohete parado en el agua no se queda como una boya: una ola lo tumba */
-        if (length(rel) < .06 && length(w - rotInv(q, e.om)) < .03 && !chute && !parada) { tRest += h; if (tRest > 1.2) { rest = true; pinQ = normalize(e.rot.conj() * q); pinP = rotInv(e.rot, origin()); acc = alp = dvec3(0); } } else tRest = 0; } else tRest = 0;
+        if (length(rel) < .06 && length(w - rotInv(q, e.om)) < .03 && !chute && !parada) { tRest += h; if (tRest > 1.2) { rest = true; for (auto& t : rcs) t.on = 0; pinQ = normalize(e.rot.conj() * q); pinP = rotInv(e.rot, origin()); acc = alp = dvec3(0); } } else tRest = 0; } else tRest = 0;
 }
 
 void Vessel::instruments(const Env& e) {

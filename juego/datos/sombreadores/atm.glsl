@@ -44,6 +44,7 @@ vec3 transSol(vec3 p, vec3 s) {
     if (VENUS) return max(ven(2., filaV(r - RB - aAbs.w), colV(dot(p, uSolReal.xyz) / r)).rgb - 1e-4, 0.);
     float mh = -sqrt(max(0., 1. - RB * RB / (r * r))); vec3 t = texture(tTrans, uvTrans(max(r, RB + .001), max(mu, mh + .0005))).rgb; return t * smoothstep(-.0075, .0075, mu - mh);
 }
+vec3 solEn(vec3 p, vec3 s) { return uAtm.y > .5 ? transSol(p, s) : vec3(smoothstep(-.004, .004, dot(normalize(p), s) + sqrt(max(0., 1. - RB * RB / dot(p, p))))); } // lo mismo, tambien donde no hay aire
 vec3 multi(vec3 p, vec3 s) { float r = length(p); if (VENUS) { float y = filaV(r - RB - aAbs.w), x = colV(dot(p, uSolReal.xyz) / r); return max(ven(0., y, x).rgb - ven(1., y, x).rgb * .666667, 0.); } return texture(tMulti, vec2(dot(p, s) / r * .5 + .5, clamp((r - RB) / (RT - RB), 0., 1.))).rgb; }
 float faseR(float c) { return .0596831 * (1. + c * c); }
 vec3 faseM(float c) { vec3 g = aG.rgb, g2 = g * g; return .1193662 * (1. - g2) * (1. + c * c) / ((2. + g2) * pow(max(1. + g2 - 2. * g * c, vec3(1e-4)), vec3(1.5))); }

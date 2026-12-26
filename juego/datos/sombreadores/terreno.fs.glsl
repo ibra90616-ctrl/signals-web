@@ -73,5 +73,5 @@ void main() {
         alb *= .88 + .24 * mix(.5, g1 * .5 + g2 * .5, cerca); if (uAmb.w > 0. && cu < 1.5) { alb *= 1. - .45 * uAmb.w; rug = mix(rug, .35, uAmb.w * smoothstep(.45, .7, g2)); }
         if (cu > 1.5 && cu < 2.5 || cu > 3.5 && cu < 4.5) marca = 5.;
     }
-    o0 = vec4(sqrt(clamp(alb, 0., 1.)), 1.); o1 = octE(n); o2 = vec4(rug, met, marca / 8., 0); o3 = emi; o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
+    o0 = vec4(sqrt(clamp(alb, 0., 1.)), 1.); o1 = octE(n); o2 = vec4(rug, met, (marca + .25) / 8., 0); o3 = emi; o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
 }

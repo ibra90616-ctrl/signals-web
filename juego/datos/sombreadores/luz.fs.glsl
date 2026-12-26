@@ -5,6 +5,7 @@
 #include "astros.glsl"
 layout(binding = 8) uniform sampler2D g0; layout(binding = 9) uniform sampler2D g1; layout(binding = 10) uniform sampler2D g2; layout(binding = 11) uniform sampler2D g3; layout(binding = 12) uniform sampler2D gz; layout(binding = 13) uniform sampler2D tAO;
 layout(binding = 14) uniform samplerCube tClima;
+uniform float uRell; // luz de relleno en el vacio, en brillo de pantalla
 in vec2 vUv; out vec4 o;
 float sombraNubes(vec3 pk) { // pk: km respecto del centro
     if (uAtm.z > 1.5 || uAtm.w < .02 || uAtm.y < .5) return 1.; float r = length(pk); if (r > RB + 3.) return 1.; vec2 e = esfera(pk, uSol.xyz, RB + 2.6); if (e.y < 0.) return 1.; vec3 q = normalize(pk + uSol.xyz * e.y); float c = texture(tClima, q).r; float th = 1. - uAtm.w; return 1. - .72 * smoothstep(th, th + .22, c);
@@ -24,9 +25,10 @@ void main() {
         if (VENUS && atm) L *= vetasV(ck, d); c = L * E + astros(d, T); if (VENUS) c += vec3(3.35, .4, .01) * 4.6e-7 * uT.w * exp(-max(uCam.w, 0.) / 14e3) * (1. - T); o = vec4(min(c, vec3(6e4)), 0); return;
     }
     vec4 a = texture(g0, vUv), m = texture(g2, vUv); vec3 alb = a.rgb * a.rgb, n = octD(texture(g1, vUv).rg), P = posDe(vUv, z), v = -d; float ao = a.a * texture(tAO, vUv).r, r = m.r, met = m.g; int mk = int(m.b * 8. + .5); vec3 f0 = mix(vec3(mk == 4 ? .02 : .04), alb, met), dif = alb * (1. - met); vec3 pk = ck + P * .001;
-    vec3 s = uSol.xyz, sun = E; float sh = 1.; if (uAmb.y < .5) { sun *= atm ? transSol(pk, s) : vec3(smoothstep(-.004, .004, dot(normalize(pk), s) + sqrt(max(0., 1. - RB * RB / dot(pk, pk))))); sun *= sombraNubes(pk); }
+    vec3 s = uSol.xyz, sun = E; float sh = 1.; if (uAmb.y < .5) { sun *= solEn(pk, s); sun *= sombraNubes(pk); }
     float nl = dot(n, s); vec3 dir = vec3(0); if (luma(sun) > 0. && (nl > 0. || mk == 1 || mk == 2)) { sh = sombra(P, mk == 1 ? s : n, gl_FragCoord.xy); dir = brdf(n, v, s, dif, f0, r); if (mk == 1) dir += dif * vec3(.9, 1.05, .45) * max(-nl * .55 + .12, 0.) / PI; if (mk == 2) dir += dif * max(-nl * .35, 0.) / PI; if (m.a > .05 && nl > 0.) { vec3 h = normalize(v + s); float F = .04 + .96 * pow(1. - max(dot(v, h), 0.), 5.); dir += D_ggx(max(dot(n, h), 0.), .012) * V_smith(max(dot(n, v), 1e-3), nl, .012) * F * nl * m.a * .25; } }
     c = texture(g3, vUv).rgb + dir * sun * sh; c += ambiente(n, v, dif, f0, r, ao) * (VENUS && uAmb.y < .5 ? luzV(P, n, pk, ck) : 1.); if (m.a > .05) { float F = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.); c += textureLod(tAmb, reflect(-v, n), .4).rgb * F * m.a * ao * uAmb.x; }
+    if (uRell > 0.) { float dia = min(luma(solEn(pk, s)), 1.), nv = max(dot(n, v), 0.), L = length(P), su = fract(m.b * 8. + .06) > .2 ? .3 * (1. - smoothstep(150., 1500., L)) : 1. - smoothstep(6e3, 2e4, L); c += (dif * .9 + f0 * .35) * uRell * su * mix(1., .15, dia) * (.3 + .7 * nv) * ao; } // naves (y un poco el suelo cercano) visibles donde no llega el Sol
     if (uLuces.x > .5) c += lucesLocales(P, n, v, dif, f0, r) * (.35 + .65 * ao);
     if (atm && uAmb.y < .5) { float t1 = length(P) * .001, t0 = 0.; if (t1 > .03 && tramo(ck, d, t0, t1)) { vec3 T; vec3 L = marchar(ck, d, t0, t1, t1 - t0 < 4. ? 5 : t1 - t0 < 60. ? 9 : 14, s, ignT(gl_FragCoord.xy), T); c = c * T + L * E; } }
     if (VENUS && uAmb.y < .5) c += vec3(3.35, .4, .01) * 5.7e-7 * uT.w * exp(-23300. * (1. / clamp(735. - 7.9 * (length(pk) - RB - aAbs.w), 200., 760.) - 1. / 735.)); // a 735 K todo brilla apenas, en rojo
