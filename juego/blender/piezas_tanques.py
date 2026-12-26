@@ -120,7 +120,7 @@ def nariz_acero(id):
     for a in (.62, .62 + pi): O += [chapa(rf, a, 8.05, .62, .52, .016, "inox_usado", .10, 4, 2, zf), rad(placa("or", [(-.02, -.20), (.10, -.16), (.17, 0), (.10, .16), (-.02, .20)], .05, "inox_usado", "XZ", .006, [[(.095 + .045 * math.cos(t), .045 * math.sin(t)) for t in lin(0, TAU, 13)[:-1]]]), a, rf(8.05) + .01, 8.05, zf(8.05), -.30)]
     O += tapa_registro(rf, .95, 1.02, .85, 1.05, .016, "inox_usado", .016, 6, 8, zf) + [chapa(rf, 5.05, 2.85, 1.25, .95, .008, "inox_usado", .14, 8, 4, zf, .04), chapa(rf, .28, 4.75, .80, .62, .007, "librea_inox", .30, 7, 4, zf), chapa(rf, .28, 4.75, .85, .67, .004, "titanio_quemado", .33, 7, 4, zf)] + valvula(rf, 1.45, 5.0, .20, zf(5), "inox", "hollin", 0, False)
     O += [cals("quemadura_0", rf, .55, 3.70, .7, 0, zf, sep=.008), cals("izar", rf, .62, 7.45, .30, 0, zf), cals("serie_2", rf, .80, 2.75, .36, 0, zf), cals("no_pisar", rf, .45, 1.55, .16, 0, zf), cals("oxido_chorreado_0", rf, .62, 6.75, 1.1, 0, zf), cals("oxido_chorreado_2", rf, 1.2, 3.1, 1.0, 0, zf), cals("negro_chorreado_1", rf, 1.45, 4.25, 1.2, 0, zf), cals("mano", rf, 1.15, .75, .17, .3, zf), cals("hollin_1", rf, .5, 11.0, 1.2, 0, zf)]
-    return pz(id, O, ao=1.0)
+    return pz(id, O, ao=1.0, extra=dict(_pareja=True))
 class Oblicua:
     """Superficie de punta corrida: cada seccion es un circulo con el centro desplazado en x."""
     def __init__(s, rf, cx): s.rf, s.cx = rf, cx
@@ -294,7 +294,7 @@ def tanque_inox(id):
     for a in (.30, .30 + pi): O += [chapa(R, a, L - 2.35, .80, .70, .018, "inox_usado", .12, 5, 1, zf(L - 2.35)), rad(placa("or", [(-.02, -.26), (.13, -.20), (.22, 0), (.13, .20), (-.02, .26)], .07, "inox_usado", "XZ", .008, [[(.12 + .055 * math.cos(t), .055 * math.sin(t)) for t in lin(0, TAU, 13)[:-1]]]), a, R + .012, L - 2.35, zf(L - 2.35))]
     O += [chapa(R, 4.95, 11.9, 1.7, 1.25, .010, "inox_usado", .2, 9, 1, zf(11.9), .03), chapa(R, 4.95, 11.9, 1.78, 1.33, .005, "titanio_quemado", .23, 9, 1, zf(11.9), .03), chapa(R + .003, .62, 6.55, 1.0, .72, .009, "librea_inox", .35, 7, 1, zf(6.55)), chapa(R + .003, .62, 6.55, 1.05, .77, .005, "titanio_quemado", .38, 7, 1, zf(6.55)), cordon(R + .002, Z[5], "titanio_quemado", .075, .0065, zf, 64, (.25, .95)), cordon(R + .002, Z[8], "titanio_quemado", .075, .0065, zf, 64, (.85, 1.30)), cal("quemadura_0", R + .006, .5, Z[5] - .05, .7, 0, zf(Z[5]), sep=.009), cal("quemadura_1", R + .006, 1.1, Z[8] - .02, .6, 0, zf(Z[8]), sep=.009)]
     O += [cal("ch4", R + .006, .62, 12.0, 1.10, 0, zf(12)), cal("placa_tanque", R, .92, 3.55, .34, 0, zf(3.55), sep=.014), cal("serie_6", R + .006, .62, 8.55, .34, 0, zf(8.55)), cal("venteo", R, .85, L - 2.35, .20, 0, zf(L - 1.85), sep=.014), cal("llenado", R, .42, 1.72, .17, 0, zf(.95), sep=.012), cal("izar", R + .005, .30, L - 2.95, .28, 0, zf(L - 2.95), sep=.012), cal("oxido_chorreado_0", R + .006, 1.05, 5.4, 1.5, 0, zf(5.4), sep=.01), cal("oxido_chorreado_2", R + .006, .25, 9.6, 1.4, 0, zf(9.6), sep=.01), cal("negro_chorreado_1", R + .006, .75, L - 3.3, 1.7, 0, zf(L - 3.3), sep=.01), cal("mano", R + .006, 1.12, 1.75, .18, .3, zf(1.75), sep=.012), cal("rasponazo_1", R + .006, .15, 13.6, .9, .7, zf(13.6), sep=.01)]
-    return pz(id, O, ao=1.1)
+    return pz(id, O, ao=1.1, extra=dict(_pareja=True))
 @pieza("tanque_compuesto")
 def tanque_compuesto(id):
     D, L = medidas(id); R = D / 2; b0, b1 = .10, L - .10; zf = lambda z: min(1, max(0, (z - b0) / (b1 - b0))); p0, p1 = 1.35, 4.65; g = [(5.1, 3.3, .32, .006)]

@@ -356,7 +356,8 @@ def _separar_calcos(o):
         bm = bmesh.new(); bm.from_mesh(q.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index in k) != dentro], context="FACES"); bm.to_mesh(q.data); bm.free(); q.data.update()
     return c if len(c.data.polygons) else None
 
-def hornear_ao(o, dist, muestras=48, suelo=False):
+def hornear_ao(o, dist, muestras=48, suelo=False, pareja=0):
+    """Oclusion por esquina de cara, en el atributo AO. 'pareja' (metros, o True = .12) corrige las caras de ese lado para arriba: ver parejar_ao."""
     me = o.data; ca = me.color_attributes.get("AO") or me.color_attributes.new("AO", "FLOAT_COLOR", "CORNER"); me.color_attributes.active_color = ca; me.color_attributes.render_color_index = list(me.color_attributes).index(ca)
     sc = bpy.context.scene; sc.cycles.samples = muestras; sc.render.bake.target = "VERTEX_COLORS"; sc.world.light_settings.distance = dist
     otros = [(q, q.hide_render) for q in bpy.data.objects if q is not o]
@@ -372,7 +373,38 @@ def hornear_ao(o, dist, muestras=48, suelo=False):
     bpy.ops.object.bake(type="AO")
     for q, h in otros: q.hide_render = h
     if piso: quitar(piso)
+    if pareja: return parejar_ao(o, dist, pareja)
     a = np.empty(len(me.loops) * 4, np.float32); ca.data.foreach_get("color", a); return a.reshape(-1, 4)[:, 0]
+
+def parejar_ao(o, dist, lado=True, G=16, techo=.9, chicas=0):
+    """Quita las manchas negras de la oclusion horneada en las chapas grandes. Cycles la mide justo en las esquinas de cada cara, y muchas esquinas quedan debajo
+    de un cordon de soldadura, un larguero o una cinta: el pano entero salia oscuro (y el motor le suma mugre a la sombra). Aca se mide tambien puertas adentro de
+    cada cara, a .2, .45 y .75 del camino al centro, se descarta la peor de las tres (puede haber caido tapada) y se aclara la esquina que mentia; nunca oscurece.
+    El arreglo va por punto y no por cara: todas las que comparten la esquina y miran para el mismo lado reciben lo mismo, y no queda un borde recto entre dos
+    panos. Solo cuentan las caras con algun lado de mas de 'lado' metros (True = .12), con peso entero desde el triple. 'chicas' (metros, 0 = no) suma las que
+    pasan ese tamano mas chico, pero solo si las esquinas dan casi negro y el medio esta despejado: tramos de cano que nacen y mueren adentro de una brida."""
+    from mathutils.bvhtree import BVHTree
+    lado = .12 if lado is True else float(lado); me = o.data; ca = me.color_attributes["AO"]; a = np.empty(len(me.loops) * 4, np.float32); ca.data.foreach_get("color", a); a = a.reshape(-1, 4); me.calc_loop_triangles()
+    V = [v.co.copy() for v in me.vertices]; T = BVHTree.FromPolygons(V, [tuple(t.vertices) for t in me.loop_triangles]); rayo = [(math.sqrt((i + .5) / G), i * 2.39996) for i in range(G)]; P = {}; vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", vi); n_ = 0
+    clave = lambda v: (round(v.x, 4), round(v.y, 4), round(v.z, 4))
+    for p in me.polygons:
+        vs = [V[i] for i in p.vertices]; w = .9 * min(1.0, (max((vs[i] - vs[i - 1]).length for i in range(len(vs))) - lado) / (2 * lado))
+        if (w <= 0 and not chicas) or min(a[i, 0] for i in p.loop_indices) > techo: continue
+        c = sum(vs, Vector()) / len(vs); n = p.normal.copy(); x = n.orthogonal().normalized(); y = n.cross(x)
+        if chicas and w < .9 and (media := sum(a[i, 0] for i in p.loop_indices) / len(vs)) < .5 and max((vs[i] - vs[i - 1]).length for i in range(len(vs))) > chicas:
+            g = (n_ := n_ + 1) * 2.4; ve = sum(T.ray_cast(c + n * 3e-4, x * (d * math.cos(b + g)) + y * (d * math.sin(b + g)) + n * math.sqrt(max(0.0, 1 - d * d)), dist)[0] is None for d, b in rayo) / G; w = max(w, .9 * min(1.0, (ve - media - .2) / .2))
+        if w <= 0: continue
+        for i, v in zip(p.loop_indices, vs):
+            m = []
+            for f in (.2, .45, .75):
+                q = v.lerp(c, f) + n * 3e-4; g = (n_ := n_ + 1) * 2.4; m.append(sum(T.ray_cast(q, x * (d * math.cos(b + g)) + y * (d * math.sin(b + g)) + n * math.sqrt(max(0.0, 1 - d * d)), dist)[0] is None for d, b in rayo) / G)
+            P.setdefault(clave(v), []).append((n, w, sum(sorted(m)[1:]) / 2))
+    for p in me.polygons:   # todas las caras que llegan al punto, tambien las chicas
+        n = p.normal
+        for i in p.loop_indices:
+            b = [(w, m) for k, w, m in P.get(clave(V[vi[i]]), ()) if k.dot(n) > .9]
+            if b: w = max(q[0] for q in b); a[i, :3] = max(a[i, 0], a[i, 0] * (1 - w) + w * sum(q[0] * q[1] for q in b) / sum(q[0] for q in b))
+    ca.data.foreach_set("color", a.ravel()); me.update(); return a[:, 0]
 
 def _oct(n):
     s = np.abs(n).sum(1, keepdims=True); s[s == 0] = 1; n = n / s; x, y = n[:, 0].copy(), n[:, 1].copy(); neg = n[:, 2] < 0
@@ -482,6 +514,11 @@ def _afinar(c, o):
     P0, T0, L0, N0 = datos(o.data); P, T, L, N = datos(c.data)
     if len(T) and len(T0): N[L] = normales_finas(P0, T0, N0[L0], P, T, N[L]); c.data.normals_split_custom_set(N.tolist())
 
+def piso_ao(o, minimos):
+    """Oclusion minima por material {nombre: valor}. Para la pared que se estira: debajo de lo que lleva atornillado queda negra, y al alargar la pieza esa parte sale a la vista."""
+    me = o.data; ca = me.color_attributes["AO"]; a = np.empty(len(me.loops) * 4, np.float32); ca.data.foreach_get("color", a); a = a.reshape(-1, 4); m = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", m); n = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", n)
+    v = np.array([minimos.get(q.name.split(".")[0], 0) if q else 0 for q in me.materials] or [0], np.float32)[np.repeat(m, n)]; a[:, :3] = np.maximum(a[:, :3], v[:, None]); ca.data.foreach_set("color", a.ravel())
+
 def exportar(archivo, piezas, blend=None, ao_muestras=48):
     """Hornea, crea LOD y escribe datos/modelos/<archivo>.imp"""
     t0 = time.time(); mats = [];
@@ -499,7 +536,11 @@ def exportar(archivo, piezas, blend=None, ao_muestras=48):
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(RAIZ, "blender", "modelos", blend + ".blend"), compress=True, relative_remap=True)
         for p in piezas: p.o.location = (0, 0, 0)
     for p in piezas:
-        o = p.o; o.data.validate(clean_customdata=False); hornear_ao(o, p.ao, ao_muestras, p.x.pop("_suelo", False)) if p.ao > 0 else None
+        o = p.o; o.data.validate(clean_customdata=False); piso = p.x.pop("_piso", None); pareja = p.x.pop("_pareja", 0)   # extra=dict(_pareja=True o metros, _piso={material: minimo}): ver parejar_ao y piso_ao; no pasan al archivo
+        if p.ao > 0:
+            hornear_ao(o, p.ao, ao_muestras, p.x.pop("_suelo", False))
+            if pareja: parejar_ao(o, p.ao, pareja)
+            if piso: piso_ao(o, piso)
         CW, CI = _malla(p.calcos, mi) if p.calcos else (np.zeros(0, VT), np.zeros(0, np.uint32)); con = lambda w, i: (np.concatenate([w, CW]), np.concatenate([i, CI + len(w)]).astype(np.uint32)) if len(CI) else (w, i)
         L = []; W, I = _malla(o, mi); L.append((*con(W, I), 0.0)); casco = p.casco if p.casco is not None else _casco(o)
         for k, c in enumerate(p.lod_obj or []): w2, i2 = _malla(c, mi, None); L.append((w2, i2, .4 / (k + 1))); quitar(c)
