@@ -132,7 +132,8 @@ Pose CraftView::pose(const World& w, const Vessel& v, size_t i, const dquat& bod
 }
 void CraftView::draw(Renderer& R, const World& w, const Vessel& v, const dquat& bodyRot, double lod) {
     dquat Q = normalize(bodyRot.conj() * v.q); dvec3 o = bodyRot.conj() * v.origin(); tmp_.clear();
-    for (size_t i = 0; i < v.parts.size(); i++) { const VPart& p = v.parts[i]; if (p.shield && lod > 0) continue; if (lod > 0 && maxv(p.D, p.L) < lod) continue; Pose s = pose(w, v, i, bodyRot); if (hover && p.uid == hover) s.mark = 1; if (sel && p.uid == sel) s.mark = 2; drawPart(tmp_, refOf(p, o, Q), s, kOf(v, p), w.t); }
+    for (size_t i = 0; i < v.parts.size(); i++) { const VPart& p = v.parts[i]; const bool tela = p.is(PT::Chute) && p.dep > .015;   /* el paquete es chico y va adentro, pero la copa se ve de lejos */
+        if (lod > 0 && !tela && (p.shield || maxv(p.D, p.L) < lod)) continue; Pose s = pose(w, v, i, bodyRot); if (hover && p.uid == hover) s.mark = 1; if (sel && p.uid == sel) s.mark = 2; drawPart(tmp_, refOf(p, o, Q), s, kOf(v, p), w.t); }
     for (auto& m : tmp_) R.add(m);
     if (v.ctl.lights) for (size_t i = 0; i < v.parts.size(); i++) { const VPart& p = v.parts[i]; if (!p.is(PT::Light) && !p.is(PT::Drill) && !p.is(PT::Rover)) continue; dvec3 q0; dquat q1; if (socket(v, (int)i, "luz", bodyRot, q0, q1) || socket(v, (int)i, "luz0", bodyRot, q0, q1)) { LightDef l; l.pos = q0; l.spot = true; l.dir = vec3(q1 * Z0); l.cosAng = .82f; l.radius = (float)(60 + 120 * p.D); l.color = vec3(1, .95f, .86f) * (float)(30 + 260 * p.D); R.add(l); } }
 }

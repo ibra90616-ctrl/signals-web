@@ -7,34 +7,34 @@ Que hace con cada cosa:
   planetas/*_h.bin     relieve a la mitad de resolucion, con las alturas redondeadas a 8 m (el detalle fino lo inventa el juego igual)
   imagenes             misma medida en pixeles, mas comprimidas: a cada archivo se le da un tope de peso y se usa la mejor calidad que entra
   texturas/calcos.png  letreros a 2048 px y 256 colores
-Todo lo demas va igual. Si esta instalado el modulo 'deflate' (libdeflate) se aprovecha: comprime los modelos un 9 % mejor."""
-import io, json, os, shutil, struct, sys, zlib
+Modelos y relieve se comprimen con LZMA, que el juego sabe leer (src/core/lzma.cpp): un cuarto menos que con zlib. Los modelos quedan en la version 2 del formato: numeros
+enteros en vez de decimales y un solo flujo por clase de dato para todo el paquete (ver 'modelo' aca y MeshLib::parse en el juego). Todo lo demas va igual."""
+import io, json, lzma, os, shutil, struct, sys, zlib
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
-try: import deflate
-except ImportError: deflate = None
 Image.MAX_IMAGE_PIXELS = None
 # rd, rd2: divisor del relieve (Tierra, Luna y Marte; Mercurio y Venus) | rp: paso de altura en m | topes en kB: color de planetas, materiales (color, normales, mascara), desgaste | k: calcos en px | cerca: hasta cuantos vertices se deja un solo nivel | lejos: desde cuantos se saca el nivel fino
 NIVEL = {1: dict(rd=2, rd2=2, rp=8, color=270, mat=(60, 112, 30), des=380, k=2048, cerca=4000, lejos=1 << 30), 2: dict(rd=2, rd2=4, rp=8, color=230, mat=(48, 90, 24), des=300, k=2048, cerca=9000, lejos=1 << 30), 3: dict(rd=4, rd2=4, rp=8, color=150, mat=(30, 52, 16), des=160, k=1024, cerca=12000, lejos=30000)}
 VERT = np.dtype([('p', '<f4', 3), ('n', '<i2', 2), ('t', '<i2', 2), ('uv', '<f4', 2), ('c', 'u1', 4), ('m', 'u1'), ('z', 'u1'), ('f', 'u1'), ('q', 'u1')])
 
-def z(d):   # mismo formato zlib de siempre, eligiendo la mejor de varias maneras de comprimir
-    if deflate: return bytes(deflate.zlib_compress(d, 12))
-    r = None
-    for est in (zlib.Z_DEFAULT_STRATEGY, zlib.Z_FILTERED, zlib.Z_RLE): c = zlib.compressobj(9, zlib.DEFLATED, 15, 9, est); q = c.compress(d) + c.flush(); r = q if r is None or len(q) < len(r) else r
+def z(d, formas=((3, 0, 0), (0, 0, 0))):   # bloque LZMA: 'L', un byte con los parametros y el flujo crudo; se queda con la mejor de varias maneras de comprimir
+    r = None; dic = max(4096, 1 << max(len(d) - 1, 1).bit_length())
+    for lc, lp, pb in formas: q = bytes([76, (pb * 5 + lp) * 9 + lc]) + lzma.compress(d, format=lzma.FORMAT_RAW, filters=[dict(id=lzma.FILTER_LZMA1, preset=9 | lzma.PRESET_EXTREME, lc=lc, lp=lp, pb=pb, dict_size=min(dic, 1 << 26), nice_len=273)]); r = q if r is None or len(q) < len(r) else r
     return r
 
 # ---------- Modelos ----------
 def abrir(d, n, paso): a = np.frombuffer(zlib.decompress(d), 'u1').reshape(paso, n); return np.cumsum(a, axis=1, dtype='u1').T.copy()
-def cerrar(a): t = a.T; e = t.copy(); e[:, 1:] -= t[:, :-1]; c = z(e.tobytes()); return struct.pack('<I', len(c)) + c
+def peso(a): t = a.T; e = t.copy(); e[:, 1:] -= t[:, :-1]; return len(zlib.compress(e.tobytes(), 9))   # solo para elegir el orden de los vertices
+def planos(a):   # (n, k) enteros -> diferencia con el vertice de antes, signo al final y un plano por byte; devuelve cuantos bytes hacen falta
+    d = np.diff(a.astype('i8'), axis=0, prepend=np.zeros((1, a.shape[1]), 'i8')); u = (d << 1) ^ (d >> 63); n = max(1, (int(u.max()).bit_length() + 7) // 8) if u.size else 1; return n, b''.join((u >> 8 * j & 255).astype('u1').T.tobytes() for j in range(n))
 def reordenar(V, I):   # vertices vecinos seguidos: comprime mejor; el dibujo es el mismo
     T = I.reshape(-1, 3); c = V['p'][T].mean(1); lo = c.min(0); g = np.clip((c - lo) / max(float(np.ptp(c, axis=0).max()), 1e-6) * 1023, 0, 1023).astype('u8')
     def abre(x): x = (x | x << 16) & 0x030000FF; x = (x | x << 8) & 0x0300F00F; x = (x | x << 4) & 0x030C30C3; return (x | x << 2) & 0x09249249
     n = V['n'][T[:, 0]]; o = np.lexsort((abre(g[:, 0]) | abre(g[:, 1]) << np.uint64(1) | abre(g[:, 2]) << np.uint64(2), n[:, 1] >> 13, n[:, 0] >> 13, V['m'][T[:, 0]])); T = T[o].reshape(-1)
     u, pos = np.unique(T, return_index=True); orden = u[np.argsort(pos)]; inv = np.zeros(len(V), '<u4'); inv[orden] = np.arange(len(orden)); return V[orden], inv[T].astype('<u4')
 def modelo(a):
-    src, dst, N, calcos = a; b = open(src, 'rb').read(); assert b[:4] == b'IGMP', src; ver, jl, jc = struct.unpack_from('<III', b, 4); J = json.loads(zlib.decompress(b[16:16 + jc])); p = 16 + jc; sal = []; dec = np.array([m in calcos for m in J['materiales']] + [False] * 256)
+    src, dst, N, calcos = a; b = open(src, 'rb').read(); assert b[:4] == b'IGMP', src; ver, jl, jc = struct.unpack_from('<III', b, 4); J = json.loads(zlib.decompress(b[16:16 + jc])); p = 16 + jc; sal = [[] for _ in range(7)]; dec = np.array([m in calcos for m in J['materiales']] + [False] * 256)
     for m in J['mallas']:
         F = []
         for l in m['lod']:
@@ -53,10 +53,14 @@ def modelo(a):
             for c, e in (('n', 256. if k else 32.), ('t', 512. if k else 256.)): V[c] = np.clip(np.round(V[c] / e) * e, -32767, 32767)
             for c in (0, 1): V['c'][:, c] = np.minimum(255, np.round(V['c'][:, c] / 8.5) * 8.5)
             V['p'][V['p'] == 0] = 0; V['uv'][V['uv'] == 0] = 0   # sin ceros negativos
-            Z = [cerrar(V.view('u1').reshape(-1, 36)), cerrar(I.view('u1').reshape(-1, 4))]
-            if k: V2, I2 = reordenar(V, I); Y = [cerrar(V2.view('u1').reshape(-1, 36)), cerrar(I2.view('u1').reshape(-1, 4))]; Z, V, I = (Y, V2, I2) if len(Y[0]) + len(Y[1]) < len(Z[0]) + len(Z[1]) else (Z, V, I)
-            sal += Z; m['lod'].append(dict(l, v=len(V), i=len(I)))
-    js = json.dumps(J, separators=(',', ':')).encode(); c = z(js); open(dst, 'wb').write(b'IGMP' + struct.pack('<III', ver, len(js), len(c)) + c + b''.join(sal)); return dst
+            if k: V2, I2 = reordenar(V, I); V, I = (V2, I2) if sum(peso(x.view('u1').reshape(-1, s)) for x, s in ((V2, 36), (I2, 4))) < sum(peso(x.view('u1').reshape(-1, s)) for x, s in ((V, 36), (I, 4))) else (V, I)
+            uu = np.where(dec[V['m']], 2.0 ** -16, 2.0 ** -11)[:, None]; pn, pt = (256, 512) if k else (32, 256); h = np.maximum.accumulate(np.concatenate([[-1], I.astype('i8')]))[:-1] + 1; col = V['c'].astype('i8'); col[:, :2] = np.round(col[:, :2] / 8.5); assert not V['q'].any()
+            K = [planos(x) for x in (np.round(V['p'].astype('f8') / paso), np.round(V['n'] / pn), np.round(V['t'] / pt), np.round(V['uv'].astype('f8') / uu), col, np.stack([V['m'], V['z'], V['f']], 1))]; hi = h - I.astype('i8'); hi = (hi << 1) ^ (hi >> 63); ni = max(1, (int(hi.max()).bit_length() + 7) // 8) if len(I) else 1
+            for q_, (_, b_) in zip(sal, K): q_.append(b_)
+            sal[6].append(b''.join((hi >> 8 * j & 255).astype('u1').tobytes() for j in range(ni))); m['lod'].append(dict(l, v=len(V), i=len(I), k=[int(np.log2(paso)), pn, pt] + [n_ for n_, _ in K] + [ni]))   # indice = el mas alto usado hasta ahora + 1 - lo guardado
+    J['calco'] = [int(m in calcos) for m in J['materiales']]; js = json.dumps(J, separators=(',', ':')).encode(); c = z(js); b = b'IGMP' + struct.pack('<III', 2, len(js), len(c)) + c
+    for q_ in sal: d = b''.join(q_); c = z(d); b += struct.pack('<II', len(d), len(c)) + c
+    open(dst, 'wb').write(b); return dst
 
 # ---------- Relieve ----------
 def direccion(f, s, t):   # igual que Terrain::dirOf

@@ -41,7 +41,8 @@ std::vector<std::string> list(const std::string& dir, const std::string& ext);
 bool remove(const std::string& p);
 void setUserDir(const std::string& p); const std::string& userDir(); // partidas y opciones
 }
-bool inflateZlib(const u8* src, size_t n, u8* dst, size_t dstN);
+bool inflateLzma(const u8* src, size_t n, u8* dst, size_t dstN);
+bool inflateZlib(const u8* src, size_t n, u8* dst, size_t dstN);   // tambien acepta un bloque LZMA (empieza con 'L')
 
 // ---------- JSON ----------
 class Json {

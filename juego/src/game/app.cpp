@@ -177,7 +177,7 @@ void App::azar(float k) {
     else if (u.typing()) in.text = "aá7";
 }
 bool App::script(double& dt) {
-    dt = gdt_; float k = Ui::get().k; if (k <= 0) k = plat.h / 1080.f; skipDraw_ = false; noGfx_ = true; if (skipLeft_ > 0) { skipLeft_ -= dt; skipDraw_ = skipLeft_ > 0; return true; }
+    dt = gdt_; float k = Ui::get().k; if (k <= 0) k = plat.h / 1080.f; skipDraw_ = false; noGfx_ = true; if (skipLeft_ > 0) { skipLeft_ -= dt; skipDraw_ = skipLeft_ > 0; if (!skipDraw_) Renderer::get().resetHistory(); return true; }
     if (gdrag_ > 0) { int n = gdn_; float a = 1 - (float)(gdrag_ - 1) / n; in.dmouse = in.mouse; in.mouse = (gm0_ + (gm1_ - gm0_) * a) * k; in.dmouse = in.mouse - in.dmouse; in.mdown[ghold_] = true; if (gdrag_ == n + 1) in.mpressed[ghold_] = true; if (--gdrag_ == 0) { in.mdown[ghold_] = false; in.mreleased[ghold_] = true; ghold_ = 0; } return true; }
     if (gwait_ > 0) { gwait_ -= dt; if (gwait_ > 0) return true; if (ghold_ > 1000) { in.down[ghold_ - 1000] = false; in.released[ghold_ - 1000] = true; ghold_ = 0; } return true; } if (gframes_ > 0) { gframes_--; noGfx_ = false; return true; } if (azar_ > 0) { if (--azar_ % 250 == 0) LOGI("azar: faltan %d", azar_); azar(k); return true; } if (gi_ >= guion_.size()) return false;
     auto& w = guion_[gi_++]; const std::string& o = w[0]; auto f = [&](size_t i, double d = 0) { return i < w.size() ? atof(w[i].c_str()) : d; };

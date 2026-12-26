@@ -115,6 +115,7 @@ void setUserDir(const std::string& p) { gUser = p; makeDirs(p); }
 const std::string& userDir() { return gUser; }
 }
 bool inflateZlib(const u8* src, size_t n, u8* dst, size_t dstN) {
+    if (n > 2 && src[0] == 'L') return inflateLzma(src, n, dst, dstN);
     return stbi_zlib_decode_buffer((char*)dst, (int)dstN, (const char*)src, (int)n) == (int)dstN;
 }
 
