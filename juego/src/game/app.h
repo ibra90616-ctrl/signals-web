@@ -32,7 +32,7 @@ struct FlightStart { Craft craft; std::string place; double hour = -1; Weather w
 class App : NoCopy {
 public:
     static App& get(); int run(int argc, char** argv);
-    Platform plat; Input in; Settings set; World world; double fxClouds = .35; std::vector<Place> places; Craft design; std::string saveName;   // design: lo que hay en el taller
+    Platform plat; Input in; Settings set; World world; double fxClouds = .35; std::vector<Place> places, nearby; void findNearby(); Craft design; std::string saveName;   // design: lo que hay en el taller; nearby: al lado de las naves que ya estan en orbita, para armar estaciones
     void go(std::unique_ptr<Scene> s, bool fade = true); void quit() { if (!azarN_) quit_ = true; } bool pressed(Act a) const; bool held(Act a) const; float axis(Act neg, Act pos) const; std::string keyName(Act a) const;
     void toast(const std::string& s, const char* icon = "info", vec4 c = th::blue, double secs = 4); const Place* place(const std::string& id) const;
     void applySettings(); void simRules(); void settingsUi(bool& open); void guideUi(bool& open); bool confirm(int id, const std::string& title, const std::string& text, const std::string& yes); void ask(int id) { ask_ = id; }                      // confirm: true cuando se acepta; antes hay que llamar a ask(id)
