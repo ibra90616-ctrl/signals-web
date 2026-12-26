@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Vuelve a medir la oclusion ambiental de los modelos ya exportados (canal rojo de cada vertice) y la escribe en el mismo .imp. No toca la forma ni nada mas.
-Uso: oclusion.py [-n] [-c] [-p] paquete.imp [paquete.imp ...]      (-n: solo cuenta lo que cambiaria; -c: conserva lo que habia salvo donde daba cero, para los paquetes
+Uso: oclusion.py [-n] [-c] [-p] [-t] paquete.imp [paquete.imp ...]      (-n: solo cuenta lo que cambiaria; -t: solo aclara telas; -c: conserva lo que habia salvo donde daba cero, para los paquetes
 que llevan hollin encima de la oclusion: motores, motores2 y motores4; -p: con el piso en z = 0, para lo que se apoya en el suelo: centro, plataformas, campo, barrio, bases, gigante)
 Por que: Blender la mide justo en los vertices, y muchos quedan debajo de un cordon de soldadura, una cinta o una brida. Ahi da cero, y la chapa entera que cuelga
 de esos vertices salia negra del lado de la sombra: el tanque_alli tenia 0,27 de promedio cuando a la vista casi todo es cielo abierto.
@@ -11,6 +11,7 @@ import json, os, re, struct, sys, time, zlib
 import numpy as np
 from numba import njit, prange
 VT = np.dtype([("p", "<f4", 3), ("n", "<i2", 2), ("t", "<i2", 2), ("uv", "<f4", 2), ("c", "u1", 4), ("m", "u1"), ("z", "u1"), ("f", "u1"), ("_", "u1")])
+TELAS = re.compile(r"algodon|jean|gabardina|nylon|tela_|manta$|mosquitero")   # la ropa y las lonas son dos capas a 2 mm, y en las ondas una cruza a la otra: hay que medir desde afuera de las dos
 CLAROS = ("vidrio", "rejilla", "calco", "bolsa_plastica", "pet", "pet_verde", "pet_azul", "agua_tanque")   # no tapan la luz
 
 # ---------- Arbol de cajas ----------
@@ -81,7 +82,7 @@ def medir(P, Q, T, Ng, dist, eps, R, L, H, a, b, A, E1, E2, Nh, piso):
     n = len(P); luz = np.zeros(n, np.float32); dentro = np.zeros(n, np.float32)
     for i in prange(n):
         nx, ny, nz = Ng[Q[i]]; s = 1.0 if nz >= 0 else -1.0; w = -1 / (s + nz); v = nx * ny * w; ux, uy, uz = 1 + s * nx * nx * w, s * v, -s * nx; vx, vy, vz = v, s + ny * ny * w, -ny
-        ox, oy, oz = P[i, 0] + nx * eps, P[i, 1] + ny * eps, P[i, 2] + nz * eps; g0 = (i * 0.7548776662466927) % 1.0; g1 = (i * 0.5698402909980532) % 1.0; oc = 0.0; ad = 0
+        e_ = eps[i]; ox, oy, oz = P[i, 0] + nx * e_, P[i, 1] + ny * e_, P[i, 2] + nz * e_; g0 = (i * 0.7548776662466927) % 1.0; g1 = (i * 0.5698402909980532) % 1.0; oc = 0.0; ad = 0
         for k in range(R):
             c2 = (k + g0) / R; ra = c2 ** .5; an = 6.283185307 * ((k * 0.6180339887498949 + g1) % 1.0); x, y, z = ra * np.cos(an), ra * np.sin(an), (1 - c2) ** .5
             dx, dy, dz = ux * x + vx * y + nx * z, uy * x + vy * y + ny * z, uz * x + vz * y + nz * z; t, q = rayo(ox, oy, oz, dx, dy, dz, dist, L, H, a, b, A, E1, E2)
@@ -106,7 +107,7 @@ def oclusion(V, I, nom, dist, rayos=40, piso=0.0):
     t = np.flatnonzero(tapa); A = X[T[t, 0]]; e1, e2 = E1[t], E2[t]; lo = np.minimum(A, np.minimum(A + e1, A + e2)); hi = np.maximum(A, np.maximum(A + e1, A + e2)); Lb, Hb, ab, bb, orden = arbol(lo, hi, (lo + hi) / 2)
     # puntos: uno en el medio de los triangulos chicos; en los grandes, una serie pareja de hasta 24
     m = np.flatnonzero(ok); largo = np.sqrt(np.maximum((E1[m] ** 2).sum(1), np.maximum((E2[m] ** 2).sum(1), ((E2[m] - E1[m]) ** 2).sum(1)))); k = np.clip(np.ceil(np.maximum(largo / dist * 2.5, area[m] / (.12 * dist * dist))), 1, 24).astype(np.int64); Q = np.repeat(m, k); j = np.arange(len(Q)) - np.repeat(np.cumsum(k) - k, k); kk = np.repeat(k, k)
-    r1 = np.sqrt((j + .5) / kk); r2 = (j * 0.6180339887498949 + .5) % 1.0; b0, b1, b2 = 1 - r1, r1 * (1 - r2), r1 * r2; u = kk == 1; b0[u] = b1[u] = b2[u] = 1 / 3; W = np.stack([b0, b1, b2], 1); P = (X[T[Q]] * W[:, :, None]).sum(1); eps = max(2e-5, dist * 4e-4)
+    r1 = np.sqrt((j + .5) / kk); r2 = (j * 0.6180339887498949 + .5) % 1.0; b0, b1, b2 = 1 - r1, r1 * (1 - r2), r1 * r2; u = kk == 1; b0[u] = b1[u] = b2[u] = 1 / 3; W = np.stack([b0, b1, b2], 1); P = (X[T[Q]] * W[:, :, None]).sum(1); tela = np.array([bool(TELAS.match(n)) for n in nom] or [False])[V["m"]][T[Q, 0]]; eps = np.where(tela, max(2e-5, min(.006, dist * .02)), max(2e-5, dist * 4e-4))
     l, d = medir(P, Q, T, Nm, dist, eps, rayos, Lb, Hb, ab, bb, A[orden], e1[orden], e2[orden], Nm[t][orden], piso); peso = np.where(d > .55, 0.0, area[Q] / kk)   # enterrado: casi todo lo que ve es el lado de adentro de otra pieza
     # del punto a los vertices, con los que comparten lugar y miran igual
     cl = np.concatenate([np.round(X / max(1e-5, dist * 2e-4)), np.round(Nv * 8)], 1).astype(np.int64); _, inv = np.unique(cl, axis=0, return_inverse=True); inv = inv.reshape(-1); nv = int(inv.max()) + 1; num = np.zeros(nv); den = np.zeros(nv); w = W ** 1.5
@@ -128,12 +129,14 @@ def flujo(a, s):
     c = zlib.compress(d.tobytes(), 9); return struct.pack("<I", len(c)) + c
 
 if __name__ == "__main__":
-    arg = sys.argv[1:]; seco = "-n" in arg; cons = "-c" in arg; conp = "-p" in arg; t0 = time.time()
+    arg = sys.argv[1:]; seco = "-n" in arg; cons = "-c" in arg; conp = "-p" in arg; soltela = "-t" in arg; t0 = time.time()
     for f in [a for a in arg if not a.startswith("-")]:
         J, cab, S = leer(f); s = iter(S); R = []
         for M in J["mallas"]:
             d = None
             for l in M["lod"]:
-                V, I = next(s); d = d or distancia(V["p"]); o = oclusion(V, I, J["materiales"], d, piso=.7 if conp and not ALTO.match(M["n"]) else 0.0); v = V["c"][:, 0] / 255; o = np.where(v < .12, o * .85, v) if cons else o; R.append((M["n"], V["c"][:, 0].mean() / 255, float(o.mean()), d)); V["c"][:, 0] = np.round(o * 255)
+                V, I = next(s); d = d or distancia(V["p"]); o = oclusion(V, I, J["materiales"], d, piso=.7 if conp and not ALTO.match(M["n"]) else 0.0); v = V["c"][:, 0] / 255; o = np.where(v < .12, o * .85, v) if cons else o
+                if soltela: tl = np.array([bool(TELAS.match(n)) for n in J["materiales"]] or [False])[V["m"]]; o = np.where(tl & (o > v + .06), o, v); q = tl & (o > v + .06); (q.sum() > 20 and print(f"   {M['n']:28s} {q.sum()} vertices de tela: {v[q].mean():.2f} -> {o[q].mean():.2f}"))
+                R.append((M["n"], V["c"][:, 0].mean() / 255, float(o.mean()), d)); V["c"][:, 0] = np.round(o * 255)
         if not seco: b = cab + b"".join(flujo(V, 36) + flujo(I, 4) for V, I in S); open(f + ".tmp", "wb").write(b); os.replace(f + ".tmp", f)
         print(f"{os.path.basename(f):18s} {len(J['mallas'])} mallas, {sum(len(V) for V, _ in S)/1e3:.0f} mil vertices: oclusion media {np.mean([r[1] for r in R]):.2f} -> {np.mean([r[2] for r in R]):.2f}, {time.time()-t0:.0f} s", flush=True)

@@ -551,7 +551,7 @@ def silla_plegable(M, a="plastico_viejo_verde", b="plastico_viejo_blanco"):
 def ropa(M, x, ancho, alto, m, tipo="toalla", z=0.0, y=0.0):
     """Ropa colgada de una soga en (x, y, z): 'toalla', 'remera', 'pantalon' o 'sabana'; con caida y pliegues."""
     R = M.rnd; k = (10, 5, 3)[M.q]; f = [(R.uniform(3, 9), R.uniform(0, 6)) for _ in range(3)]; sop = R.uniform(-.10, .10); g = lambda u, v: y + v * sop + (.012 + .035 * v) * math.sin(f[0][0] * u + f[0][1]) + .02 * v * math.sin(f[1][0] * 1.7 * u + 4 * v + f[1][1])
-    def pano(P, uv=1): V_ = [[(x + a, g(a / .4, min(1, -b / alto)), z + b + .0) for a, b in fila] for fila in P]; M.loft(V_, m, cerrado=False, liso=80, bd=0); M.loft([[(px, py + .0015, pz) for px, py, pz in fi[::-1]] for fi in V_], m, cerrado=False, liso=80, bd=0)
+    def pano(P, uv=1): V_ = [[(x + a, g(a / .4, min(1, -b / alto)), z + b + .0) for a, b in fila] for fila in P]; M.tela(V_, m, bd=0)
     fila = lambda x0, x1, zz, n=k, cm=0.0: [(x0 + (x1 - x0) * i / n, zz - cm * math.sin(math.pi * i / n)) for i in range(n + 1)]; a = ancho / 2
     if tipo in ("toalla", "sabana"): pano([fila(-a, a, -alto * j / k, k, .012 if j == 0 else .012 + .01 * math.sin(j)) for j in range(k + 1)])
     elif tipo == "remera":

@@ -379,6 +379,9 @@ class Masa:
             for g in np.unique(G): t = ok & (G == g); s._add(Q[t], N[t], U[t], s.mats[g], b)
         if tapas[0]: s.poli3(V[0][::-1], m)
         if tapas[1]: s.poli3(V[-1], m)
+    def tela(s, G, m, sep=.0016, liso=80, bd=None):
+        """Tela de dos caras: la segunda es la misma grilla traspuesta (mira para el otro lado y parte cada cuadro por la MISMA diagonal) y va 'sep' por detras. Con las filas al reves las diagonales se cruzan y una cara atraviesa a la otra."""
+        s.loft(G, m, cerrado=False, liso=liso, bd=bd); V = np.asarray(G, float); N = _uu(np.cross(np.gradient(V, axis=1), np.gradient(V, axis=0))); s.loft(np.swapaxes(V - N * sep, 0, 1), m, cerrado=False, liso=liso, bd=bd)
     # ---- copias
     def pegar(s, o, t=(0, 0, 0), rz=0, rx=0, ry=0, esc=None, M=None):
         """Agrega otra Masa ya construida con una transformacion."""
@@ -785,7 +788,7 @@ def trapo(M, p, t=(.36, .28), alto=.04, rz=0, m="tela_gris", colgado=False, n=11
             if colgado: y = -d * (v + .5); f.append((u * w * k + .02 * math.sin(9 * v + F[2][2]), .03 - .035 * (v > -.5) + .02 * math.sin(14 * u + F[3][2] + v * 3) * (v + .5) - .012, y + .012 * math.sin(6 * u)))
             else: f.append((u * w * k + .05 * w * math.sin(5 * v + 1), v * d * k + .05 * d * math.sin(6 * u), h))
         G.append(f)
-    with M.en(p, rz=rz): M.loft(G, m, cerrado=False, liso=80); M.loft([[(x, y, z - .0015) if not colgado else (x, y + .0015, z) for x, y, z in f[::-1]] for f in G], m, cerrado=False, liso=80)
+    with M.en(p, rz=rz): M.tela(G, m)
 def rollo(M, p, R=.05, r=.038, h=.045, m="cinta_plata", eje=(0, 0, 1), mi="carton"):
     """Rollo de cinta."""
     F, _ = _marco((0, 0, 0), eje); F[:3, 3] = p
