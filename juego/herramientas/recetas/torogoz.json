@@ -14,7 +14,7 @@
   "": {"nodos": ["Carroceria", "Interior", "Motor", "Fondo"]},
   "puerta_d": {"nodos": ["Puerta_derecha"], "bisagra": [-0.66, 0.7, 0.706577], "eje": [0.230949, 0.502063, -0.833424]},
   "puerta_i": {"nodos": ["Puerta_izquierda"], "bisagra": [0.66, 0.7, 0.706577], "eje": [-0.230949, 0.502063, -0.833424]},
-  "volante": {"nodos": ["Volante"], "bisagra": [0.355, 0.7, 0.391577], "eje": [0, 0.375009, -0.927021], "s": 0.165},
+  "volante": {"nodos": ["Volante"], "bisagra": [0.355, 0.7, 0.391577], "eje": [0, 0.375009, -0.927021], "mueve": [0, 0.009, 0.022], "s": 0.168},
   "rueda_D": {"nodos": ["Rueda_delantera_derecha", "Disco_delantero_derecho"], "centro": [-0.8115, 0.321, 1.157], "sin_enganche": true},
   "rueda_T": {"nodos": ["Rueda_trasera_derecha", "Disco_trasero_derecho"], "centro": [-0.803, 0.3575, -1.493], "sin_enganche": true},
   "pinza_D": {"nodos": ["Pinza_delantera_derecha"], "centro": [-0.8115, 0.321, 1.157], "sin_enganche": true},
@@ -30,7 +30,7 @@
   {"parte": "luz_guino_d", "de": "", "mat": ["Luz diurna", "LED trasero"], "caja": [[0, -3, 0], [1, 3, 1]], "como": "led_ambar", "alza": 0.002}, {"parte": "luz_guino_i", "de": "", "mat": ["Luz diurna", "LED trasero"], "caja": [[-1, -3, 0], [0, 3, 1]], "como": "led_ambar", "alza": 0.002}
  ],
  "sueltas": [
-  {"parte": "-", "de": "", "mat": ["Mandos rojos"]},
+  {"parte": "-", "de": "", "mat": ["Mandos rojos", "Esferas"]},
   {"parte": "parabrisas", "de": "", "mat": ["Cristal"], "caja": [[-1, 0, 0], [1, 2, 2]]},
   {"parte": "baul", "de": "", "mat": ["Negro brillante", "Cristal", "Rejilla del motor", "Junta"], "caja": [[-0.4, -1.3, 0.9], [0.4, -0.95, 0.97]], "centro": [0, -0.530, 1.056], "eje": [1, 0, 0]},
   {"parte": "capo", "de": "", "mat": ["Pintura"], "caja": [[-0.05, 1.68, 0.55], [0.05, 1.79, 0.66]], "centro": [0, 1.472, 0.709], "eje": [1, 0, 0]},
@@ -40,7 +40,7 @@
  "enganches": {
   "ojo": {"p": [-0.36, -0.032, 0.945]}, "ojo_acomp": {"p": [0.36, -0.032, 0.945]}, "rueda_Dd": {"p": [0.8115, 1.325, 0.321], "s": 0.321}, "rueda_Di": {"p": [-0.8115, 1.325, 0.321], "s": 0.321}, "rueda_Td": {"p": [0.803, -1.325, 0.3575], "s": 0.3575}, "rueda_Ti": {"p": [-0.803, -1.325, 0.3575], "s": 0.3575},
   "faro_d": {"p": [0.709, 1.890, 0.546], "d": [0, 1, 0]}, "faro_i": {"p": [-0.709, 1.890, 0.546], "d": [0, 1, 0]}, "tras_d": {"p": [0.763, -1.975, 0.726], "d": [0, -1, 0]}, "tras_i": {"p": [-0.763, -1.975, 0.726], "d": [0, -1, 0]}, "escape": {"p": [0.70, -2.03, 0.332], "d": [0, -1, 0]},
-  "aguja_rpm": {"p": [-0.355, 0.7600, 0.7855], "d": [0, -1, 0], "s": 0.036}
+  "pantalla": {"p": [-0.355, 0.7634, 0.7815], "d": [0, -1, 0]}
  },
  "triangulos": {"": 150000, "puerta_d": 24000, "puerta_i": 24000, "volante": 4200, "rueda_D": 15000, "rueda_T": 18000, "pinza_D": 1300, "pinza_T": 1300, "baul": 16000, "capo": 1600, "paragolpe_D": 5200, "paragolpe_T": 7000, "parabrisas": 1500},
  "chapa": {"": 0.10, "puerta_d": 0.10, "puerta_i": 0.10, "capo": 0.10},

@@ -17,7 +17,7 @@ public:
     struct Suceso { u8 que; /* 0 vidrio roto, 1 parte que se cae, 2 puerta que se abre, 3 puerta que se cierra */ dvec3 p; int k; }; std::vector<Suceso> sucesos;   // lo que paso en este cuadro, para el sonido y los pedacitos
 private:
     struct Parte { const Mesh* m = nullptr; dvec3 p; dquat q; double ang = 0, va = 0; u8 est = 0 /* 0 sana, 1 colgando, 2 se cayo */; float raja = 0; vec3 raC; }; Parte pa_[P_N];
-    const Mesh *cu_ = nullptr, *ru_[2]{} /* adelante, atras */, *pi_[2]{}, *al_[2]{} /* aletas moviles */, *vo_ = nullptr, *ag_ = nullptr, *lu_[6]{}; dvec3 rue_[4], faro_[2], tras_[2], esc_, ojo_, voP_, agP_[2], alP_[2]; dquat voQ_, agQ_[2], alQ_[2]; double voR_ = .178; bool hayV_ = false, hayA_[2]{false, false}, rota_[4]{false, false, false, false}; double giraV_ = 0, tG_ = 0, luz_[6]{}; const CocheD* d_ = nullptr; dvec3 vAnt_;
+    const Mesh *cu_ = nullptr, *ru_[2]{} /* adelante, atras */, *pi_[2]{}, *al_[2]{} /* aletas moviles */, *vo_ = nullptr, *ag_ = nullptr, *agC_ = nullptr, *pt_ = nullptr /* pantalla con numeros */, *ci_[14]{} /* 0 a 9, R, N, D, guion */, *lu_[6]{}; dvec3 rue_[4], faro_[2], tras_[2], esc_, ojo_, voP_, agP_[2], alP_[2]; dquat voQ_, agQ_[2], alQ_[2], ptQ_; dvec3 ptP_; double velV_ = 0, tVel_ = 0; double voR_ = .178; bool hayV_ = false, hayA_[2]{false, false}, rota_[4]{false, false, false, false}; double giraV_ = 0, tG_ = 0, luz_[6]{}; const CocheD* d_ = nullptr; dvec3 vAnt_;
     void pon(MeshDraw& d, const Coche& c, const Mesh* m, const dvec3& p, const dquat& q, u64 k) const; int bollos(Renderer& R, const Coche& c, const Mesh& m, const dvec3& p, const dquat& q, u8& n) const; void suelta(int k, const Coche& c, Restos& r, const dvec3& dv);
 };
 

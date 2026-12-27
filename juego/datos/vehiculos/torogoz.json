@@ -1,15 +1,15 @@
 {
  "id": "torogoz", "tipo": "auto", "malla": "auto_torogoz", "nombre": ["Torogoz V12", "Torogoz V12"],
- "dice": ["Superdeportivo híbrido: V12 en el medio, 963 caballos y tracción trasera. De 0 a 100 en menos de 3 segundos.", "Hybrid supercar: mid-mounted V12, 963 hp and rear-wheel drive. 0 to 100 km/h in under 3 seconds."],
+ "dice": ["Superdeportivo híbrido: V12 en el medio, 963 caballos y tracción trasera. De 0 a 100 en 3 segundos y más de 350 km/h.", "Hybrid supercar: mid-mounted V12, 963 hp and rear-wheel drive. 0 to 100 km/h in 3 seconds and over 350 km/h."],
  "masa": 1520, "largo": 4.70, "ancho": 1.99, "alto": 1.116, "tanque": 86, "cg": [0, -0.235, 0.41], "inercia": [2250, 620, 2450], "despeje": 0.115,
  "adelante": {"y": 1.325, "x": 0.8115, "radio": 0.321, "goma": 0.265, "resorte": 47500, "comprime": 3000, "estira": 5600, "barra": 36000, "sube": 0.070, "baja": 0.055, "masa": 42, "freno": 3700, "rolido": 0.035, "dirige": true, "motriz": false},
- "atras": {"y": -1.325, "x": 0.803, "radio": 0.3575, "goma": 0.345, "resorte": 75000, "comprime": 4500, "estira": 8400, "barra": 30000, "sube": 0.075, "baja": 0.055, "masa": 49, "freno": 2400, "rolido": 0.075, "motriz": true},
+ "atras": {"y": -1.325, "x": 0.803, "radio": 0.3575, "goma": 0.345, "resorte": 75000, "comprime": 4500, "estira": 8400, "barra": 30000, "sube": 0.075, "baja": 0.055, "masa": 49, "freno": 1450, "rolido": 0.075, "motriz": true},
  "motor": {"par": [[0, 300], [1000, 640], [2000, 770], [3000, 830], [4000, 880], [5000, 880], [6000, 876], [6750, 870], [7500, 833], [8000, 811], [9000, 751], [9250, 735], [9700, 500]], "ralenti": 950, "corte": 9250, "inercia": 0.115, "roce": 26, "roce_rpm": 0.0048},
  "caja": {"marchas": [2.95, 2.16, 1.66, 1.32, 1.08, 0.89, 0.74], "atras": 2.80, "final": 4.44, "eficiencia": 0.93, "traba": 170, "cambio": 0.06, "automatica": true},
  "aire": {"cd": 0.31, "area": 1.90, "sube_adelante": -0.30, "sube_atras": -0.38, "mueve": {"cd": 0.13, "adelante": -0.12, "atras": -0.34}},
  "giro_max": 0.58, "vuelta": 12.0,
- "goma": {"largo": 1.42, "costado": 1.36, "deriva": 0.105, "patina": 0.095, "cae": 1.50, "carga": 0.11},
- "tablero": {"rpm": 10000, "vel": 360}, "asiento": {"espalda": -0.44, "cadera": 1.52, "rodilla": 0.62, "abre": 0.10, "tobillo": -0.05},
+ "goma": {"largo": 1.53, "costado": 1.40, "deriva": 0.105, "patina": 0.095, "cae": 1.50, "carga": 0.11},
+ "tablero": {"rpm": 10000, "vel": 360}, "capot": [0, 1.22, 0.93], "asiento": {"espalda": -0.44, "cadera": 1.52, "rodilla": 0.62, "abre": 0.10, "tobillo": -0.05},
  "puntos": [
   {"n": "ojo", "p": [-0.36, -0.032, 0.945]}, {"n": "ojo_acomp", "p": [0.36, -0.032, 0.945]}, {"n": "faro_d", "p": [0.709, 1.890, 0.546], "d": [0, 1, 0]}, {"n": "faro_i", "p": [-0.709, 1.890, 0.546], "d": [0, 1, 0]},
   {"n": "tras_d", "p": [0.763, -1.975, 0.726], "d": [0, -1, 0]}, {"n": "tras_i", "p": [-0.763, -1.975, 0.726], "d": [0, -1, 0]}, {"n": "escape", "p": [0.700, -2.030, 0.332], "d": [0, -1, 0]}

@@ -26,14 +26,15 @@ layout(std140, binding = 0) uniform Cuadro {
     vec4 uPant;     // reflejos de pantalla: pasos (0 apagado), exposicion de este cuadro sobre la del anterior; balance de blancos del rojo y del azul respecto del verde (0: no se corrige el rosado del aire)
     vec4 uVivo[2];  // sonda viva: centro de la nave propia (rel. a la camara) y su radio (0: apagada); eje y semilargo
     vec4 uLlama[2]; // de noche, la llama mas fuerte alumbra las nubes: donde esta (km, desde el centro del planeta), 1 si hay; color: klx ya expuestos a 1 km
-    vec4 uLluvia;   // cuanto llueve ahora (0 a 1)
+    vec4 uLluvia;   // cuanto llueve ahora (0 a 1); yzw: desde donde se mira, respecto de la camara (cero, menos al dibujar el cubo de los reflejos)
+    vec4 uCubo[2];  // cubo de los reflejos (trazo.glsl): su centro respecto de la camara y si esta; pixeles por cara, 1 si la camara va adentro de la cabina
 };
 float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 vec2 octW(vec2 v) { return (1. - abs(v.yx)) * vec2(v.x >= 0. ? 1. : -1., v.y >= 0. ? 1. : -1.); }
 vec2 octE(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : octW(n.xy); }
 vec3 octD(vec2 e) { vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y)); if (n.z < 0.) n.xy = octW(n.xy); return normalize(n); }
 vec3 posDe(vec2 uv, float d) { vec4 p = uIVP * vec4(uv * 2. - 1., d, 1.); return p.xyz / p.w; }
-vec3 rayo(vec2 uv) { vec4 p = uIVP * vec4(uv * 2. - 1., .5, 1.); return normalize(p.xyz / p.w); }
+vec3 rayo(vec2 uv) { vec4 p = uIVP * vec4(uv * 2. - 1., .5, 1.); return normalize(p.xyz / p.w - uLluvia.yzw); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 float ignT(vec2 p) { return ign(p + 5.588238 * mod(uT.z, 64.)); }
 // Recortes: con .5 o mas el pixel queda. a: cuanto tapa el texel; niv: nivel de la textura. Las hojas se engordan un poco de lejos para que la copa no ralee; un tejido de alambre de lejos es un velo: cada pixel tira el dado y el promedio en el tiempo da la transparencia.

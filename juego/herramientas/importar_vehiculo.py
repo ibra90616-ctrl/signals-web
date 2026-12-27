@@ -5,7 +5,7 @@ La receta (herramientas/recetas/<id>.json) dice como se llaman las cosas en ese 
   malla       nombre de la malla del cuerpo (auto_<id>)
   ejes        filas de la matriz que lleva los ejes del modelo a los del juego (+X derecha, +Y adelante, +Z arriba); escala, corre: factor y metros que se suman despues
   materiales  {material del modelo: material del juego}; el que falta corta el programa
-  partes      {parte: {nodos: [...], quita: [materiales], centro | bisagra: [x, y, z], eje: [x, y, z], abre: grados}}; la parte "" es el cuerpo. Los puntos y ejes van en los ejes del MODELO
+  partes      {parte: {nodos: [...], quita: [materiales], centro | bisagra: [x, y, z], eje: [x, y, z], mueve: [x, y, z]}}; la parte "" es el cuerpo; mueve: metros que se corre la parte entera, en ejes del juego (subir el volante). Los puntos y ejes van en los ejes del MODELO
   sueltas     [{parte, de: parte, mat: [...], caja: [[..], [..]], centro, eje}] (en ejes del juego; parte "-" descarta): cascaras del cuerpo que se apartan en una pieza propia. caja, en ejes del juego: entra la cascara cuyo centro cae adentro
   luces       [{parte, de, mat: [...], caja, como: material del juego, alza: metros}]: copia de una optica, un pelo por delante, que se dibuja cuando esa luz esta prendida
   enganches   {nombre: {p, d, s}} sueltos, en ejes del juego
@@ -20,6 +20,7 @@ from scipy.sparse.csgraph import connected_components
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from oclusion import VT
 from cambiar_malla import armar
+from espejos import orienta
 import ctypes as ct
 import meshoptimizer as mo   # pip install meshoptimizer
 from meshoptimizer._loader import lib
@@ -144,7 +145,7 @@ def main():
         if c == "medio": X = T[n][0]["P"]; T[n][1] = (X.min(0) + X.max(0)) / 2
         elif c: T[n][1] = punto(c)
         if r.get("junto"): T[n][1] = T[r["junto"]][1]
-        if n and not r.get("sin_enganche"): eng.append(dict(n=n, p=[round(float(x), 5) for x in T[n][1]], **({"r": giro(E @ np.array(r["eje"], float))} if "eje" in r else {}), **({"s": r["s"]} if "s" in r else {})))
+        if n and not r.get("sin_enganche"): eng.append(dict(n=n, p=[round(float(x), 5) for x in T[n][1] + np.array(r.get("mueve", (0, 0, 0)), float)], **({"r": giro(E @ np.array(r["eje"], float))} if "eje" in r else {}), **({"s": r["s"]} if "s" in r else {})))
     for r in K.get("luces", []):
         M = T[r["de"]][0]; s = elige(M, num(r["mat"]), r.get("caja")); assert s.any(), f"luz vacia: {r}"; q = limpia(M, M["I"][s]); q["P"] = q["P"] + q["N"] * r.get("alza", .001); q["m"] = np.full(len(q["P"]), 100000 + mi(r["como"])); q["A"] = np.ones(len(q["P"])); q["U"] = np.zeros((len(q["P"]), 2)); a = T.setdefault(r["parte"], [None, np.zeros(3)]); a[0] = junta([x for x in (a[0], q) if x])
     for r in K.get("sueltas", []):
@@ -166,5 +167,6 @@ def main():
             L = proyecta(L, lis()); lo.append((vertices(L), L["I"].reshape(-1).astype(np.uint32), q))
         par += [(v, i) for v, i, _ in lo]; J.append(dict(n=cuerpo + ("__" + n if n else ""), largo=0.0, lod=[dict(v=len(v), i=len(i), e=e_) for v, i, e_ in lo], enganches=eng if n == "" else [], casco=casco(M["P"]), cajas=[], x=K["partes"].get(n, {}).get("x", {})))
         print(f"  {n or 'cuerpo':14s} {ori:7d} -> {' '.join(str(i.size // 3).rjust(6) for _, i, _ in lo)} triangulos, {len(lo[0][0]):6d} vertices, error {e * 1000:.2f} mm")
+    ne = orienta(dict(materiales=mats, mallas=J), par, cuerpo, K.get("curva_espejos", 1.5)) if any(e["n"] == "ojo" for e in eng) else 0; print(f"  espejos orientados hacia el que maneja: {ne}")
     b = armar(dict(materiales=mats, mallas=J), par); open(sal, "wb").write(b); print(f"{os.path.basename(sal)}: {len(J)} mallas, {sum(i.size // 3 for (v, i), l in zip(par, [k for m in J for k in m['lod']]) if l['e'] == 0)} triangulos en el nivel 0, {len(b) / 1e6:.2f} MB; materiales: {' '.join(mats)}")
 if __name__ == "__main__": main()
