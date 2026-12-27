@@ -57,6 +57,7 @@ struct Vista { u32 ver = 0; Relieve r[2]; bool completo = false; int x0 = 0, y0 
 // Lo que pide Terrain::height
 struct AlturaM { double h = 0, k = 0, paso = 0; };                                                                        // k: cuanto manda (0 en el borde de lo cargado); paso: metros entre muestras
 struct SueloM { bool hay = false, camino = false, puente = false, vereda = false, agua = false; double d = 1e9; int piso = 0, via = -1; double agarre = 1; const Arista* ar = nullptr; const Tesela* t = nullptr; };   // d: distancia al borde del camino mas cercano, negativa adentro
+struct CubreM { float cesped = 0, pavimento = 0, tierra = 0, ciudad = 0, bosque = 0; double agua = -16; const Tesela* t = nullptr; dvec2 p; };   // 0..1; agua: metros hacia adentro de la orilla; p: metros dentro de la tesela
 struct ChoqueM { dvec2 n; double hondo = 0, alto = 0; const Edificio* e = nullptr; };                                      // contra una pared: hacia donde empuja (este, norte), cuanto entro, hasta donde llega
 
 class Mundo : NoCopy {
@@ -75,6 +76,7 @@ public:
     bool tesela(const dvec3& dir, double& h, double& k, double& suave) const;                                              // suelo de la tesela: ya con calles y nivelado; k: cuanto manda
     SueloM suelo(const dvec3& dir, double alt = 1e9) const; double puente(const dvec3& dir, double alt) const;   // puente: altitud del tablero mas alto que quede por debajo de alt, o -1e9
     bool agua(const dvec3& dir, double& metros) const;                                                                    // agua del mapa de calles (mar, rios, lagos): metros hacia adentro de la orilla, negativo en tierra (hasta 16). Falso: ahi no hay tesela
+    bool cubre(const dvec3& dir, CubreM& o) const;                                                                          // para que se usa ese pedazo de suelo. Falso: ahi no hay tesela
     bool ocupado(const dvec3& dir, double margen) const;                              // ocupado: camino, edificio o agua a menos de margen
     int choques(const dvec3& dir, double radio, double alt, ChoqueM* out, int max) const;                                   // paredes a menos de radio de un punto que esta a esa altitud
     double techo(const dvec3& dir) const;                                                                                 // altitud del techo del edificio que hay ahi, o -1e9
