@@ -1,0 +1,10 @@
+// Ignis — mundo abierto: la Tierra de verdad, con sus calles, sus casas y su gente. Se maneja un auto, se camina o se vuela por cualquier lugar del planeta.
+#pragma once
+#include "game/app.h"
+
+namespace ig {
+
+struct SalidaMundo { double lat = 13.6996, lon = -89.1925 /* grados */, rumbo = NAN /* desde el norte hacia el este, grados; NAN: a lo largo de la calle */, hora = 10; int clima = 1; std::string nombre, vehiculo = "zorzal"; int color = 0; bool pie = false /* empezar caminando */, justo = false /* ahi mismo, no en la calle mas cercana */, zoom = true /* llegar bajando desde el espacio */; };   // clima: 0 despejado, 1 algunas nubes, 2 nublado, 3 lluvia, 4 tormenta
+std::unique_ptr<Scene> makeAbierto(SalidaMundo s); std::unique_ptr<Scene> makeLugares();   // makeLugares: el globo para elegir a donde ir
+
+} // namespace ig

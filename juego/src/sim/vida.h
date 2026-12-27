@@ -21,7 +21,7 @@ class Vida : NoCopy {
 public:
     Vida(); ~Vida();
     struct Cfg { bool on = true; int autos = 260, gente = 2600; float rAutos = 620, rGente = 300, rEstac = 330; } cfg;                    // topes y radios (m)
-    struct Jugador { dvec3 pos, vel, ade; float largo = 4.5f, ancho = 1.8f; bool enAuto = true; };                         // el auto de quien juega, o el caminando
+    struct Jugador { dvec3 pos, vel, ade; float largo = 4.5f, ancho = 1.8f; bool enAuto = true, hayAuto = false; dvec3 autoPos, autoAde; };   // el auto de quien juega, o el caminando (y donde dejo el auto: largo y ancho son los del auto)
     // Cada cuadro. mira: hacia donde ve la camara; hora: solar del lugar (0 a 24); frio: 0 remera, 1 abrigo
     void paso(double dt, const dvec3& cam, const dvec3& mira, double hora, float frio = 0, const Jugador* j = nullptr);
     void vacia();                                                                                                        // saca todo (al irse a otro lugar)

@@ -263,6 +263,36 @@ plastico_tablero plastico 202225 .35 1.25 0 .9
 tela_asiento tela 3a3d42 .25 1.15 0 1 tela
 alfombra manta 26282b .3 1.4 0 1 tela
 """
+# Arboles de ciudad y de jardin (blender/arboles.py): sus capas van despues de todas las otras para no correr los numeros de capa que ya se usan.
+P_ARBOLES = """
+hojas_ciudad hojas_ciudad ffffff 1 2.2 0 1 follaje,doble,recorte
+hojas_ciudad_claro hojas_ciudad f6f3cf 1 2.2 0 1 follaje,doble,recorte {"brillo":1.25}
+hojas_ciudad_oscuro hojas_ciudad d3dccb 1 2.2 0 1 follaje,doble,recorte {"brillo":0.82}
+hojas_ciudad_fria hojas_ciudad cfe0dc 1 2.2 0 1 follaje,doble,recorte
+hojas_tropical hojas_tropical ffffff 1 2.3 0 1 follaje,doble,recorte
+hojas_tropical_claro hojas_tropical f7f2c6 1 2.3 0 1 follaje,doble,recorte {"brillo":1.3}
+hojas_tropical_oscuro hojas_tropical ced9c6 1 2.3 0 1 follaje,doble,recorte {"brillo":0.82}
+hojas_tropical_seca hojas_tropical f0b478 1 1.9 0 1 follaje,doble,recorte {"brillo":1.7}
+flor_rosa flores_arbol ef9edc 1 1.6 0 .7 follaje,doble,recorte {"brillo":1.95}
+flor_rosa_claro flores_arbol f5c6ee 1 1.6 0 .7 follaje,doble,recorte {"brillo":2.1}
+flor_flamboyan flores_arbol f25a26 1 1.6 0 .8 follaje,doble,recorte {"brillo":1.55}
+flor_lila flores_arbol 9a7cf2 1 1.6 0 .7 follaje,doble,recorte {"brillo":1.65}
+flor_fucsia flores_arbol e636b0 1 1.6 0 .7 follaje,doble,recorte {"brillo":1.5}
+flor_lila_claro flores_arbol b8a2fa 1 1.6 0 .7 follaje,doble,recorte {"brillo":1.75}
+flor_fucsia_claro flores_arbol f262c4 1 1.6 0 .7 follaje,doble,recorte {"brillo":1.6}
+flor_escarlata flores_arbol e23a22 1 1.6 0 .8 follaje,doble,recorte {"brillo":1.45}
+flor_amarilla flores_arbol fbd238 1 1.6 0 .8 follaje,doble,recorte {"brillo":1.9}
+flor_blanca flores_arbol ffffff 1 1.6 0 .8 follaje,doble,recorte {"brillo":1.6}
+corteza_platano roca ece2c4 1.3 1.05 0 .5
+corteza_abedul pintura_vieja ffffff .8 1.1 0 .5
+corteza_eucalipto corteza_palma f2e4d2 1.6 1 0 .5 . {"brillo":1.6}
+corteza_palma_real hormigon_pared dcd9d0 2.4 1 0 .7
+corteza_gris corteza2 cfcac2 1 1 0 .8 . {"brillo":1.25}
+corteza_lisa corteza2 d8d0c4 1.8 .95 0 .35 . {"brillo":1.7}
+corteza_abeto corteza 94857a 1 1 0 1
+capitel_palma liso 6a8a4c 1 .75 0 0 . {"vejez":0}
+coco_fruta liso 8b9440 1 .8 0 0 . {"vejez":0}
+"""
 # Como envejece cada material (lo usa el sombreador): 1 pintura sobre metal, 2 metal que no se oxida, 3 hierro/acero, 4 plastico y goma,
 # 5 papel/carton/madera, 6 tela, 7 mineral, 8 compuesto, 9 proteccion termica, 0 no envejece
 def vejez(n, capa, marcas):
@@ -277,17 +307,21 @@ def vejez(n, capa, marcas):
     if n.startswith(("hormigon", "ladrillo", "bloque", "estuco", "asfalto", "tejas", "azulejo", "yeso", "marte_hormigon")): return 7
     return 4
 D = {}; capas = []
-for l in P.strip().splitlines():
-    c = l.split(None, 8); n, capa, col, tam, rug, met, rel = c[:7]; mk = c[7] if len(c) > 7 else "."; ex = json.loads(c[8]) if len(c) > 8 else {}
-    if mk.startswith("{"): ex = json.loads(" ".join(c[7:])); mk = "."
-    d = dict(capa=capa, color=col, tam=float(tam), rug=float(rug), metal=float(met), relieve=float(rel)); 
-    if mk != ".": d["marcas"] = mk.split(",")
-    q = vejez(n, capa, d.get("marcas", []));
-    if q: d["vejez"] = q
-    d.update(ex); D[n] = d; capa in capas or capas.append(capa)
+def leer(T):
+    for l in T.strip().splitlines():
+        c = l.split(None, 8); n, capa, col, tam, rug, met, rel = c[:7]; mk = c[7] if len(c) > 7 else "."; ex = json.loads(c[8]) if len(c) > 8 else {}
+        if mk.startswith("{"): ex = json.loads(" ".join(c[7:])); mk = "."
+        d = dict(capa=capa, color=col, tam=float(tam), rug=float(rug), metal=float(met), relieve=float(rel)); 
+        if mk != ".": d["marcas"] = mk.split(",")
+        q = vejez(n, capa, d.get("marcas", []));
+        if q: d["vejez"] = q
+        d.update(ex); D[n] = d; capa in capas or capas.append(capa)
+leer(P)
 for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon hojarasca".split(): c in capas or capas.append(c)
+leer(P_ARBOLES)
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "datos")
 assert len(D) <= 4000, f"{len(D)} materiales"
-with open(R + "/materiales.json", "w", encoding="utf8") as f:
+with open(R + "/materiales.json.tmp", "w", encoding="utf8") as f:   # aparte y despues se renombra: otros programas lo leen todo el tiempo
     f.write('{"capas":' + json.dumps(capas) + ',\n"materiales":{\n' + ",\n".join(json.dumps(k) + ":" + json.dumps(v) for k, v in D.items()) + "\n}}\n")
+os.replace(R + "/materiales.json.tmp", R + "/materiales.json")
 print(len(D), "materiales,", len(capas), "capas"); falta = [c for c in capas if not os.path.exists(f"{R}/texturas/mat/{c}_m.jpg")]; print("faltan texturas:", falta)

@@ -19,10 +19,10 @@ Sup superficie(bool frente) {
         S.alb *= c;
     }
     // ---------- Desgaste ----------
-    float gol = suave(.03, .55, vAb), W = max(I.ext.x, .62 * gol); vec3 oxi = vec3(0); float relieve = M.p.w;
+    float gol = suave(.03, .55, vAb), W = max(I.ext.x, .40 * gol); vec3 oxi = vec3(0); float relieve = M.p.w;
     if (vj > 0 && W > .001) {
         float es = clamp(D * .8, .16, 4.); vec2 q = um / es + vec2(sem * 5.13, sem * 1.71); vec3 a = texture(tDesA, q).rgb, b = texture(tDesB, q * .73 + .31).rgb, a2 = texture(tDesA, q * 2.7 + .17).rgb;
-        float bor = max(suave(.25, .95, vCol.g), gol * (.55 + .5 * a2.r)), cav = 1. - suave(.35, .95, ao), mug = clamp(a.g * .75 + cav * .9 - .28, 0., 1.), cho = b.r, man = b.g, pol = b.b; float hor = clamp(vNl.z, 0., 1.);
+        float bor = max(suave(.25, .95, vCol.g), gol * (.20 + .34 * a2.r * a2.r)), cav = 1. - suave(.35, .95, ao), mug = clamp(a.g * .75 + cav * .9 - .28, 0., 1.), cho = b.r, man = b.g, pol = b.b; float hor = clamp(vNl.z, 0., 1.);
         vec3 tierra = uAtm.z > 4.5 ? vec3(.105, .094, .083) : uAtm.z > 3.5 ? vec3(.118, .107, .092) : uAtm.z > 2.5 ? vec3(.34, .17, .085) : uAtm.z > 1.5 ? vec3(.13, .125, .12) : vec3(.15, .12, .085);
         if (vj == 1) {
             S.alb = mix(S.alb, vec3(luma(S.alb)) * 1.04 + .012, .22 * W * suave(.35, .8, man)); // sol

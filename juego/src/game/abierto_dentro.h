@@ -1,0 +1,49 @@
+// Ignis — mundo abierto por dentro: el estado de la escena. abierto.cpp: manejo, camaras, choques y efectos; abierto_ui.cpp: tablero, mapas y menues.
+#pragma once
+#include "game/abierto.h"
+#include "game/cocheview.h"
+#include "game/person.h"
+#include "game/polvo.h"
+#include "sim/vida.h"
+#include "sim/dispersion.h"
+
+namespace ig {
+
+double solarHour(BodyId b, double lon, double t); double timeForHour(BodyId b, double lon, double t0, double hour);
+
+struct DondeM { std::string calle, ciudad, pais; double t = -1e9; bool lista = false; };                 // donde esta el jugador, para el cartel de arriba
+class Lugares { // la lista de ciudades del mundo, cargada una sola vez en otro hilo
+public:
+    static Lugares& get(); void pide(); bool lista() const { return ok_; } const std::vector<Lugar>& ciudades() const { return c_; } const std::vector<Lugar>& aero() const { return a_; }
+    const Lugar* cerca(double lat, double lon, double* km = nullptr) const;                              // la ciudad a la que pertenece ese punto: pesa mas la mas grande
+    std::string pais(const Lugar& l) const;
+private:
+    std::vector<Lugar> c_, a_; std::atomic<bool> ok_{false}, va_{false};
+};
+
+class Abierto final : public Scene {
+public:
+    explicit Abierto(SalidaMundo s) : st(std::move(s)) {} void enter() override; void leave() override; void update(double dt) override; void frame(FrameDesc& f) override; void ui() override; void back() override; std::string info() override; bool orden(const std::vector<std::string>& w) override;
+private:
+    enum Modo : int { CARGA, AUTO, PIE } modo = CARGA; enum Cam : int { C_ATRAS, C_LEJOS, C_CAPOT, C_CABINA, C_N };
+    App& A = App::get(); Renderer& R = Renderer::get(); Mundo& M = Mundo::get(); SalidaMundo st; dvec3 dir_; double RT = 6371000;
+    // tiempo y clima
+    double t_ = 0, hLleva_ = 0 /* horas que faltan pasar rapido */, tr_ = 0 /* segundos de juego */; Weather wx_; int clima_ = 1; double nub_ = .3, llu_ = 0, moj_ = 0; void clima(int k, bool ya); bool noche() const;
+    // el mundo de los choques, la calle y lo que hay encima
+    EntornoMundo E{EARTH}; Vida vi; std::vector<Golpe> go_; Restos re; Polvo po; double gracia_ = 0; int mTabla_ = -1, mCano_ = -1, mPlast_ = -1;
+    // el auto
+    std::vector<std::string> ids_; std::vector<CocheD> autos_; int cual_ = 0, color_ = 0; Coche co; CocheView cv; bool faroAuto_ = true; double tBoc_ = 0, golpeT_ = 0, tVuelco_ = 0, humoR_[4] = {0, 0, 0, 0}, humoM_ = 0; const char* quien_ = "vecino_a"; void eligeAuto(int k, int color); void ponAuto(const dvec3& d, double rumbo); void alaCalle(); double rumboAuto() const;
+    // quien camina
+    struct { dvec3 p, v; double yaw = 0, cara = 0, pit = -.08, fase = 0, vz = 0, dist = 3.2, paso = 0, mez = 0; bool piso = true, primera = false; PersonPose pose; } pie; double tSube_ = 0, tBaja_ = 0; void pasoPie(double dt); bool cercaPuerta() const; void sube(); void baja();
+    // camaras
+    View vw_; int cam = C_ATRAS; double yawS_ = 0, orb_ = 0, alza_ = 0, tMira_ = 9, largoS_ = 5.4, zoomC_ = 1, sac_ = 0, fovS_ = 60, cabX_ = 0, cabY_ = 0; dvec3 tS_, vB_; bool camYa_ = false; void camara(double dt); double libre(const dvec3& de, const dvec3& hacia, double l) const;
+    // llegar
+    double zoom_ = 0, tCarga_ = 0, negro_ = 1, pr_ = 0; bool listo_ = false, sinRed_ = false; void carga(double dt); void arranca();
+    // pausa, mapa y avisos
+    bool pausa_ = false, mapa_ = false, ops_ = false, guia_ = false, clim_ = false; double mapaE_ = 3 /* metros por punto */; dvec2 mapaC_; bool mapaSigue_ = true, mapaT_ = false; DondeM donde_; double ayuda_ = 0; int gps_ = 0; dvec3 meta_; void tablero(); void miniMapa(Rect r, double metros, double giro, const dvec3& cen, bool grande); void mapaGrande(); void menuPausa(); void hudPie(); void cargando();
+    void mandos(double dt); void teclas(); void choques(double dt); void rompe(const Golpe& g); void efectos(double dt); void suena(double dt); void irA(const dvec3& dir, bool cerca);
+    bool kp(Act a) const { const int k = A.set.keys[(int)a]; return k > 0 && k < 512 && A.in.pressed[k] && !Ui::get().typing(); } bool kd(Act a) const { const int k = A.set.keys[(int)a]; return k > 0 && k < 512 && A.in.down[k] && !Ui::get().typing(); } bool pp(int b) const { return A.in.hasPad && A.in.ppressed[b]; } bool pd(int b) const { return A.in.hasPad && A.in.pdown[b]; }
+    dvec3 foco() const { return modo == PIE ? pie.p : modo == AUTO ? co.p : dir_ * RT; } double piso(const dvec3& p) const;
+};
+
+} // namespace ig

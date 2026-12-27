@@ -454,7 +454,7 @@ def barras_h(A, S, M, zs, prof, alto, m, corte=.13, vista="fre", quiebre=.0, dn=
 def patente(A, p, n, texto="ZL 418 KD", ancho=.400, alto=.130):
     """Chapa patente inventada: fondo blanco, faja azul arriba, letras en relieve, marco y cuatro tornillos."""
     with A.en(M=marco_pared(p, n)):
-        A.losa(sRR(ancho + .012, alto + .012, .012, 2), -.004, .0015, "plastico_negro", tapas="+"); A.losa(sRR(ancho, alto, .009, 2), .0015, .0030, "pintura_blanca", "aluminio", tapas="+"); A._poli([(-ancho / 2 + .006, alto / 2 - .030), (ancho / 2 - .006, alto / 2 - .030), (ancho / 2 - .006, alto / 2 - .009), (ancho / 2 - .009, alto / 2 - .005), (-ancho / 2 + .009, alto / 2 - .005), (-ancho / 2 + .006, alto / 2 - .009)], .0034, 1, "pintura_azul")
+        A.losa(sRR(ancho + .012, alto + .012, .012, 2), -.004, .0015, "plastico_negro", tapas="+"); A.losa(sRR(ancho, alto, .009, 2), .0015, .0030, "esmalte_blanco", "aluminio", tapas="+"); A._poli([(-ancho / 2 + .006, alto / 2 - .030), (ancho / 2 - .006, alto / 2 - .030), (ancho / 2 - .006, alto / 2 - .009), (ancho / 2 - .009, alto / 2 - .005), (-ancho / 2 + .009, alto / 2 - .005), (-ancho / 2 + .006, alto / 2 - .009)], .0034, 1, "pintura_azul")
         for x, y in ((-.15, .05), (.15, .05), (-.15, -.055), (.15, -.055)): A.cil((x, y, .003), (x, y, .0052), .0055, "inox_pulido", 8, tapas="1")
     planas(A, texto, np.asarray(p, float) + _n(n) * .0036 - marco_pared(p, n)[:3, 1] * .014, n, .066, "plastico_negro", ancho=ancho * .86, res=2)
 
@@ -707,7 +707,7 @@ def planas(A, texto, p, n, alto, m, sep=.0004, ancho=None, arriba=None, res=1):
     P = _plan[k]; F = marco_pared(p, n)
     if arriba is not None: F[:3, 1] = _n(arriba); F[:3, 0] = np.cross(F[:3, 1], F[:3, 2])
     with A.en(M=F): k = alto if not ancho else min(alto, ancho / np.ptp(P[..., 0])); Q = P * (k, alto, 0) + V3(0, 0, sep); N = np.zeros_like(Q); N[..., 2] = 1; A._add(Q, N, Q[..., :2].copy(), m, 0)
-def esfera_reloj(A, c, r, e, u, marcas, numeros, unidad, cero=135, fondo=-135, r_num=.70, h=.0072, roja=None, m="pintura_blanca", aro="cromado", fino=1.0, chico=.0048):
+def esfera_reloj(A, c, r, e, u, marcas, numeros, unidad, cero=135, fondo=-135, r_num=.70, h=.0072, roja=None, m="esmalte_blanco", aro="cromado", fino=1.0, chico=.0048):
     """Esfera de instrumento: c centro, e hacia el que mira, u arriba. marcas: [(fraccion, largo, ancho)]; numeros: [(fraccion, texto)]. Angulos en grados, positivos antihorarios desde las 12."""
     F = np.eye(4); F[:3, 2] = e; F[:3, 1] = u; F[:3, 0] = np.cross(u, e); F[:3, 3] = c; ang = lambda f: (90 + cero + (fondo - cero) * f) * RAD
     n = 40 if r > .05 else 32 if r > .03 else 20
@@ -767,11 +767,11 @@ def tablero_auto(A, casa):
         B2(-.122, -.046, .122, -.0454, "plastico_gris")   # mapa: calles y recorrido
         for x0, y0, x1, y1, w in ((-.122, -.02, .02, -.012, .0022), (-.122, .025, .02, .036, .0022), (-.095, -.045, -.085, .055, .0022), (-.045, -.045, -.037, .055, .0022), (.0, -.045, .004, .055, .0014), (-.122, .003, .02, .010, .0012), (-.07, -.045, -.062, .055, .0012)): d = _n(V3(x1 - x0, y1 - y0, 0)); u = V3(-d[1], d[0], 0) * w / 2; a, b = V3(x0, y0, .0008), V3(x1, y1, .0008); A.cuad(a - u, b - u, b + u, a + u, "plastico_gris", n=(0, 0, 1))
         for a, b in (((-.066, -.045), (-.0605, .012)), ((-.0605, .012), (-.041, .0135)), ((-.041, .0135), (-.0375, .055))): a, b = V3(*a, .0011), V3(*b, .0011); d = _n(b - a); u = V3(-d[1], d[0], 0) * .0016; A.cuad(a - u, b - u, b + u, a + u, "pantalla", n=(0, 0, 1))
-        A._poli([(-.0605, .020), (-.0665, .004), (-.0545, .004)], .0013, 1, "pintura_blanca"); B2(.026, -.040, .0265, .052, "plastico_gris")
-        for i, w in enumerate((.075, .060, .068)): B2(.036, .038 - i * .010, .036 + w, .0412 - i * .010, "pintura_blanca" if i == 0 else "plastico_gris")
+        A._poli([(-.0605, .020), (-.0665, .004), (-.0545, .004)], .0013, 1, "esmalte_blanco"); B2(.026, -.040, .0265, .052, "plastico_gris")
+        for i, w in enumerate((.075, .060, .068)): B2(.036, .038 - i * .010, .036 + w, .0412 - i * .010, "esmalte_blanco" if i == 0 else "plastico_gris")
         B2(.036, .000, .118, .0012, "plastico_gris"); B2(.036, .000, .078, .0012); B2(-.122, .058, .122, .0586, "plastico_gris")
         for k, x in enumerate((.055, .077, .099)): A._poli([(x + (.006 if k == 1 else .0045) * q, -.020 + (.006 if k == 1 else .0045) * r) for q, r in (sP(1, 14) if k == 1 else ((-.7, -1), (1, 0), (-.7, 1)) if k == 2 else ((.7, -1), (.7, 1), (-1, 0)))], .0008, 1, "pantalla")
-    p = (F @ np.array([.095, .0655, .001, 1]))[:3]; planas(A, "14:25", p, F[:3, 2], .007, "pintura_blanca", arriba=F[:3, 1]); return D
+    p = (F @ np.array([.095, .0655, .001, 1]))[:3]; planas(A, "14:25", p, F[:3, 2], .007, "esmalte_blanco", arriba=F[:3, 1]); return D
 def trama(A, i, j, k=1.0):
     """Cambia la proyeccion de la textura de todo lo dibujado: plana en los ejes i, j."""
     for L in (A.b3, A.b4):
@@ -797,8 +797,8 @@ def volante_auto():
                 rayo([sec(x, y, h, a, b) for x, y, h, a, b in ((.058, .004, .030, -.012, .0125), (.085, .008, .0235, -.013, .0085), (.120, .012, .0185, -.0125, .0040), (.150, .014, .0175, -.0105, .0025), (.166, .015, .0200, -.0095, .0020))], DURO)
                 A.loft(np.array([[(x, y - h, z + .0004), (x, y + h, z + .0004), (x, y + h * .86, z + .0022), (x, y - h * .86, z + .0022)] for x, y, h, z in ((.0745, .0075, .0215, .0090), (.100, .010, .0180, .0063), (.128, .0125, .0150, .0036), (.147, .014, .0135, .0027))])[:, ::-1] , "aluminio_cepillado", liso=30, tapas=(True, True), bd=0)
                 A.losa([(.0800, -.0070), (.1080, -.0040), (.1080, .0215), (.0800, .0230)], .0085, .0113, NEGRO); A.torno([(.0072, 0), (.0068, .0022), (0, .0024)], "plastico_negro", 14, c=(.0940, .0085, .0113), bd=0)
-                for x, y in ((.0940, .0185), (.0940, -.0015)): A.bloque((x, y, .0118), (.007, .0014, .0006), "pintura_blanca")
-                for x, y in ((.0845, .0085), (.1035, .0085)): A.bloque((x, y, .0118), (.0014, .006, .0006), "pintura_blanca")
+                for x, y in ((.0940, .0185), (.0940, -.0015)): A.bloque((x, y, .0118), (.007, .0014, .0006), "esmalte_blanco")
+                for x, y in ((.0845, .0085), (.1035, .0085)): A.bloque((x, y, .0118), (.0014, .006, .0006), "esmalte_blanco")
                 rayo([(V3(x, y, 0), [(-w, 0, z0), (w, 0, z0), (w, 0, z1), (-w, 0, z1)]) for x, y, w, z0, z1 in ((.030, -.052, .016, -.012, .013), (.034, -.090, .0105, -.012, .006), (.040, -.128, .0090, -.010, .002), (.045, -.156, .0125, -.009, .002))][::-1], "aluminio_cepillado")
                 # levas de cambio detras de los rayos
                 A.losa([(.088, -.004), (.128, .000), (.134, .040), (.120, .056), (.100, .046)], -.0215, -.0175, "aluminio_negro")
@@ -811,9 +811,9 @@ def mandos_auto(A):
         G = [c(.044, .040, -.036, -.006), c(.052, .046, -.042, -.006), c(.056, .052, -.080, -.010), c(.060, .058, -.130, -.016), c(.066, .060, -.330, -.030)]; A.loft(np.array(G[::-1]), DURO, liso=45, bd=0); A.poli3(G[0], DURO); A.cil((0, -.004, -.040), (0, -.004, -.02), .022, "plastico_negro", 16)
         for f in (1, -1):   # palancas con su anillo y puntera
             a, b, e = V3(f * .046, .010, -.066), V3(f * .150, .036, -.050), V3(f * .188, .044, -.044); q = [a, b, e]; A.loft(np.array([[p + V3(0, r * math.cos(t), r * k * math.sin(t)) for t in np.arange(8) * TAU / 8] for p, r, k in ((a, .0085, .8), (b, .0070, .8), (b + V3(f * .003, .001, 0), .0088, .85), (e, .0098, .85), (e + V3(f * .007, .001, 0), .0070, .8))][::f]), "plastico_negro", liso=50, tapas=(True, True), bd=0)
-            for k in (0, 1, 2): x = f * (.158 + .009 * k); A.bloque((x, .0385 + .0022 * k, -.0398), (.0045, .0050, .0006), "pintura_blanca")
+            for k in (0, 1, 2): x = f * (.158 + .009 * k); A.bloque((x, .0385 + .0022 * k, -.0398), (.0045, .0050, .0006), "esmalte_blanco")
     # boton de arranque en el tablero, a la derecha del volante
-    p = V3(-.172, .603, .775); A.torno([(.0165, -.004), (.0165, .003), (.0150, .0042), (.0128, .0030), (0, .0030)], ["cromado"] * 3 + ["plastico_negro"], 24, c=p + V3(0, .012, 0), eje=(0, -1, .12), bd=0); planas(A, "START", p + V3(0, .0088, .003), (0, -1, .12), .0042, "pintura_blanca"); planas(A, "STOP", p + V3(0, .0088, -.0035), (0, -1, .12), .0042, "pintura_blanca")
+    p = V3(-.172, .603, .775); A.torno([(.0165, -.004), (.0165, .003), (.0150, .0042), (.0128, .0030), (0, .0030)], ["cromado"] * 3 + ["plastico_negro"], 24, c=p + V3(0, .012, 0), eje=(0, -1, .12), bd=0); planas(A, "START", p + V3(0, .0088, .003), (0, -1, .12), .0042, "esmalte_blanco"); planas(A, "STOP", p + V3(0, .0088, -.0035), (0, -1, .12), .0042, "esmalte_blanco")
     # pedales: chapa de goma con resaltes, brazo y eje
     for x, w, h, y, z, ro in ((-.500, .062, .056, .800, .335, 24), (-.392, .070, .056, .800, .335, 24), (-.272, .048, .135, .835, .285, 30)):
         with A.en(t=(x, y, z), rx=-ro):
@@ -892,14 +892,14 @@ def consola(A):
     A.loft(np.array([f(.056, .5046, .5, 0), f(.056, .5085, .5, 0), f(.050, .5100, .5, 0)]), "aluminio_cepillado", liso=30, bd=0); L = [f(.050, .5095, .5, 0), f(.047, .522, .55, 0), f(.040, .5255, .6, -.001), f(.0395, .5355, .65, -.002), f(.0315, .5405, .7, -.003), f(.0305, .5500, .8, -.004), f(.0215, .5570, .9, -.005), f(.0165, .5700, 1, -.006), f(.0125, .5830, 1, -.007)]; A.loft(np.array(L), CUERO, liso=75, bd=0)
     A.cil((0, y0 - .007, .575), (0, y0 - .014, .625), .0075, "cromado", 12); f2 = lambda r, z, dy: [(r * math.cos(a), y0 - .014 + dy + r * 1.12 * math.sin(a), z) for a in np.arange(18) * TAU / 18]; L = [f2(.0110, .612, 0), f2(.0135, .618, 0), f2(.0165, .634, -.001), f2(.0232, .656, -.002), f2(.0252, .676, -.003), f2(.0225, .692, -.003), f2(.0165, .699, -.003)]; A.loft(np.array(L), CUERO, liso=70, bd=0, mats=lambda i, j: "aluminio_cepillado" if i == 0 else CUERO); A.poli3(L[-1], NEGRO)
     c = V3(0, y0 - .017, .6993)
-    for x, t in ((-.0085, "1"), (0, "3"), (.0085, "5")): planas(A, t, c + V3(x, .0095, 0), (0, 0, 1), .0040, "pintura_blanca", arriba=(0, 1, 0))
-    for x, t in ((-.0085, "2"), (0, "4"), (.0085, "R")): planas(A, t, c + V3(x, -.0095, 0), (0, 0, 1), .0040, "pintura_blanca", arriba=(0, 1, 0))
-    for x in (-.0085, 0, .0085): A.bloque(c + V3(x, 0, .0004), (.0007, .011, .0003), "pintura_blanca")
-    A.bloque(c + V3(0, 0, .0004), (.017, .0007, .0003), "pintura_blanca")
+    for x, t in ((-.0085, "1"), (0, "3"), (.0085, "5")): planas(A, t, c + V3(x, .0095, 0), (0, 0, 1), .0040, "esmalte_blanco", arriba=(0, 1, 0))
+    for x, t in ((-.0085, "2"), (0, "4"), (.0085, "R")): planas(A, t, c + V3(x, -.0095, 0), (0, 0, 1), .0040, "esmalte_blanco", arriba=(0, 1, 0))
+    for x in (-.0085, 0, .0085): A.bloque(c + V3(x, 0, .0004), (.0007, .011, .0003), "esmalte_blanco")
+    A.bloque(c + V3(0, 0, .0004), (.017, .0007, .0003), "esmalte_blanco")
     # posavasos y botones
     for y in (.245, .160): A.torno([(.0405, .0046), (.0400, .0062), (.0375, .0062), (.0365, .0040), (.0350, -.055), (0, -.057)], ["aluminio_cepillado"] * 3 + ["plastico_negro"] * 2, 22, c=(0, y, .5), bd=0)
     for i, x in enumerate((-.062, .062)):
-        for k in range(3): A.bloque((x, .335 - .030 * k, .5058), (.016, .022, .0036), "plastico_negro", ch=.0012); A.bloque((x, .335 - .030 * k, .5078), (.0065, .0012, .0004), "pintura_blanca" if (i, k) != (0, 0) else "led_ambar")
+        for k in range(3): A.bloque((x, .335 - .030 * k, .5058), (.016, .022, .0036), "plastico_negro", ch=.0012); A.bloque((x, .335 - .030 * k, .5078), (.0065, .0012, .0004), "esmalte_blanco" if (i, k) != (0, 0) else "led_ambar")
     # freno de mano
     a, b = V3(.050, .075, .505), V3(.050, -.115, .572); A.bloque((.050, .062, .5045), (.036, .07, .010), "goma", ch=.004); d = _n(b - a); u = np.cross(V3(1, 0, 0), d); A.loft(np.array([[p + V3(1, 0, 0) * (r * k * math.cos(t)) + u * (r * math.sin(t)) for t in np.arange(12) * TAU / 12] for p, r, k in ((a, .010, .8), (a + d * .045, .012, .85), (a + d * .070, .0165, .85), (b - d * .03, .0175, .85), (b, .0145, .85))])[:, ::-1], CUERO, liso=60, tapas=(True, True), bd=0); A.cil(b, b + d * .010, .0085, "cromado", 14)
     # apoyabrazos
@@ -907,8 +907,8 @@ def consola(A):
     # climatizador en el frente del tablero: placa, dos perillas y botones
     with A.en(M=marco_pared((0, .6005, .735), (0, -1, .28))):
         A.losa(sRR(.250, .082, .010, 3), -.03, .0035, "plastico_negro", tapas="+"); A.losa(sRR(.244, .076, .008, 3), .0035, .0045, NEGRO, tapas="+")
-        for x in (-.088, .088): A.torno([(.0235, .004), (.0230, .0065), (.0200, .0072), (.0190, .0200), (.0175, .0215), (0, .0215)], ["cromado", "cromado", "plastico_negro", "plastico_negro", "aluminio_cepillado"], 20, c=(x, 0, 0), bd=0); A.bloque((x, .0165, .0218), (.0016, .007, .0006), "pintura_blanca")
-        for i in range(6): x = -.046 + .0184 * i; A.bloque((x, -.020, .0056), (.0155, .015, .0024), "plastico_negro"); A.bloque((x, -.020, .0070), (.0065, .0014, .0004), "pintura_blanca" if i != 4 else "led_ambar")
+        for x in (-.088, .088): A.torno([(.0235, .004), (.0230, .0065), (.0200, .0072), (.0190, .0200), (.0175, .0215), (0, .0215)], ["cromado", "cromado", "plastico_negro", "plastico_negro", "aluminio_cepillado"], 20, c=(x, 0, 0), bd=0); A.bloque((x, .0165, .0218), (.0016, .007, .0006), "esmalte_blanco")
+        for i in range(6): x = -.046 + .0184 * i; A.bloque((x, -.020, .0056), (.0155, .015, .0024), "plastico_negro"); A.bloque((x, -.020, .0070), (.0065, .0014, .0004), "esmalte_blanco" if i != 4 else "led_ambar")
         A._poli([(-.052, -.004), (.052, -.004), (.052, .028), (-.052, .028)], .0050, 1, "plastico_negro")
     n = _n(V3(0, -1, .28)); u = _n(V3(0, .28, 1)); q = V3(0, .6005, .735) + n * .0054; planas(A, "21.5", q + V3(-.028, 0, 0) + u * .012, n, .0135, "pantalla", arriba=u); planas(A, "21.5", q + V3(.028, 0, 0) + u * .012, n, .0135, "pantalla", arriba=u)
 
@@ -1381,7 +1381,7 @@ def helice_av():
     for R, c, t, a in zip(r, cu, es, an):
         k = max(0, (.19 - R) / .09); S = np.concatenate([np.stack([x, al * (1 - k * .5)], 1), np.stack([x[::-1], np.array([.02, 0, 0, 0, 0, 0, .06, .10]) - k * .5 * al[::-1]], 1)]); q = (S[:, 0] - .42) * c; h = (S[:, 1] - .3) * t      # q: del borde de ataque al de fuga; h: hacia adelante (lomo)
         d, n = V3(0, -math.sin(a), math.cos(a)), V3(0, math.cos(a), math.sin(a)); G.append(V3(R, 0, 0) + q[:, None] * d + h[:, None] * n)
-    G = np.array(G); m = lambda i, j: "pintura_roja" if i >= 11 else "pintura_blanca" if i == 10 else "pintura_negra" if j >= 8 else "aluminio"; D = np.cross(G[5, 4] - G[5, 2], G[6, 3] - G[5, 3]); G = G if D[1] > 0 else G[:, ::-1]; m2 = m if D[1] > 0 else (lambda i, j: m(i, (14 - j) % 16))
+    G = np.array(G); m = lambda i, j: "pintura_roja" if i >= 11 else "esmalte_blanco" if i == 10 else "pintura_negra" if j >= 8 else "aluminio"; D = np.cross(G[5, 4] - G[5, 2], G[6, 3] - G[5, 3]); G = G if D[1] > 0 else G[:, ::-1]; m2 = m if D[1] > 0 else (lambda i, j: m(i, (14 - j) % 16))
     for a in (0, 180):
         with A.en(ry=a): A.loft(G, "aluminio", liso=38, bd=.10, mats=m2); A.poli3(G[-1], "pintura_roja")
     y = np.array([-.052, -.045, .0, .05, .10, .15, .20, .24, .27, .29, .298, .300]); R = np.array([.176, .180, .181, .175, .160, .139, .110, .081, .054, .029, .010, 0]); A.torno(list(zip(R, y)), ["librea.1"] * 11, 30, arista=30, eje=(0, 1, 0), bd=.04); A.torno([(0, -.055), (.150, -.055), (.176, -.052)], "aluminio", 36, eje=(0, 1, 0), bd=.05)
@@ -1396,7 +1396,7 @@ def rueda_av(R, w, nariz=False):
     A = Masa(); h = w / 2; r = R * .50; per = [(r, -h * .62), (r + .010, -h * .74), (R * .72, -h * .98), (R * .86, -h * .97), (R * .955, -h * .74)]
     for c in (-.40, 0, .40): per += [(R * (.985 if c else .995), c * h * 1.0 - .009), (R * (.985 if c else .995) - .007, c * h - .005), (R * (.985 if c else .995) - .007, c * h + .005), (R * (.985 if c else .995), c * h + .009)]
     per += [(R * .955, h * .74), (R * .86, h * .97), (R * .72, h * .98), (r + .010, h * .74), (r, h * .62)]; A.torno(per, "goma", 30, arista=42, eje=(1, 0, 0), bd=.1); [A.torno([(R * q, s * h * .985), (R * q + .003, s * (h * .985 + .0014)), (R * q + .006, s * h * .985)][::s], "goma", 30, eje=(1, 0, 0), bd=0) for s in (1, -1) for q in (.74,)]
-    f = [(r, h * .60), (r + .006, h * .70), (r - .004, h * .72), (r - .012, h * .52), (r * .80, h * .34), (r * .52, h * .30), (r * .46, h * .52), (r * .40, h * .66), (r * .30, h * .70), (0, h * .70)]; A.torno(f, ["pintura_blanca"] * 6 + ["aluminio"] * 3, 26, arista=35, eje=(1, 0, 0), bd=.1); A.torno([(0, -h * .5), (r * .5, -h * .5), (r * .8, -h * .34), (r - .012, -h * .52), (r - .004, -h * .72), (r + .006, -h * .70), (r, -h * .60)], "pintura_blanca", 26, arista=35, eje=(1, 0, 0), bd=.1)
+    f = [(r, h * .60), (r + .006, h * .70), (r - .004, h * .72), (r - .012, h * .52), (r * .80, h * .34), (r * .52, h * .30), (r * .46, h * .52), (r * .40, h * .66), (r * .30, h * .70), (0, h * .70)]; A.torno(f, ["esmalte_blanco"] * 6 + ["aluminio"] * 3, 26, arista=35, eje=(1, 0, 0), bd=.1); A.torno([(0, -h * .5), (r * .5, -h * .5), (r * .8, -h * .34), (r - .012, -h * .52), (r - .004, -h * .72), (r + .006, -h * .70), (r, -h * .60)], "esmalte_blanco", 26, arista=35, eje=(1, 0, 0), bd=.1)
     for a in np.arange(6) * TAU / 6: d = V3(0, math.cos(a), math.sin(a)); A.torno([(.0075, 0), (.0075, .006), (.004, .0066), (0, .0066)], "acero", 6, c=d * r * .66 + V3(h * .315, 0, 0), eje=(1, 0, 0), bd=0); e = V3(0, math.cos(a + .52), math.sin(a + .52)); A.torno([(.014, .0004), (0, .0004)], "hollin", 12, c=e * r * .67 + V3(h * .326, 0, 0), eje=(1, 0, 0), bd=0)
     A.torno([(.012, 0), (.011, .010), (.004, .013), (0, .013)], "aluminio_negro", 14, c=(h * .70, 0, 0), eje=(1, 0, 0), bd=0); A.barra(V3(h * .50, 0, r - .016), V3(h * .66, 0, r - .030), .004, "goma", 6)
     if not nariz: d0 = -h - .012; A.torno([(.045, d0 + .004), (R * .60, d0 + .004), (R * .60, d0 - .004), (.045, d0 - .004)], "inox_usado", 28, arista=30, eje=(1, 0, 0), bd=.1); A.torno([(.050, -h * .45), (.050, d0)][::-1], "acero_oscuro", 20, eje=(1, 0, 0), bd=0)
@@ -1411,7 +1411,7 @@ def tren_fijo(A):
         with A.en(M=np.block([[np.stack([q, d, V3(-1, 0, 0) * -1 * np.sign(np.cross(q, d)[0])], 1), (c + d * .112)[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]])): A.bloque((0, 0, 0), (.095, .050, .052), "aluminio", ch=.006); A.cil((-.022, 0, -.034 * np.sign(np.cross(q, d)[0])), (-.022, 0, -.024), .017, "aluminio", 14); A.cil((.022, 0, -.034 * np.sign(np.cross(q, d)[0])), (.022, 0, -.024), .017, "aluminio", 14)
         A.tubo([c + d * .10 + V3(-.03, 0, 0), c + V3(-.055, .05, .10), P[int(len(P) * .86)] + V3(0, .040, .012), P[int(len(P) * .5)] + V3(0, .056, .010), P[int(len(P) * .12)] + V3(0, .09, .02)], .0045, "goma", 6, .04)
         i = int(len(P) * .30); A.bloque(P[i] + V3(.02, .0, .040), (.13, .115, .006), "goma", ch=.002); A.bloque(P[i] + V3(.02, .0, .028), (.05, .07, .022), "librea", ch=.002)
-    a, b = V3(0, 1.10, -.55), V3(0, 1.30, -1.14); e = _n(b - a); A.cil(a - e * .08, a + e * .27, .036, "pintura_blanca", 20); A.torno([(.036, 0), (.044, .004), (.044, .030), (.036, .034)], "aluminio", 20, c=a + e * .235, eje=e, bd=.1); A.torno([(.036, 0), (.043, .004), (.043, .022), (.036, .026)], "aluminio", 20, c=a + e * .045, eje=e, bd=.1)
+    a, b = V3(0, 1.10, -.55), V3(0, 1.30, -1.14); e = _n(b - a); A.cil(a - e * .08, a + e * .27, .036, "esmalte_blanco", 20); A.torno([(.036, 0), (.044, .004), (.044, .030), (.036, .034)], "aluminio", 20, c=a + e * .235, eje=e, bd=.1); A.torno([(.036, 0), (.043, .004), (.043, .022), (.036, .026)], "aluminio", 20, c=a + e * .045, eje=e, bd=.1)
     for z in (.0, .10): A.viga(a + e * z, a + e * z + V3(0, -.115, .010), .10, .018, "acero_oscuro")
     for x in (-1, 1): A.barra(a + e * .22 + V3(x * .045, .0, 0), V3(x * .13, 1.0, -.50), .006, "acero", 8); A.barra(a + e * .25 + V3(x * .040, -.02, 0), V3(x * .085, 1.0, -.545), .0045, "acero", 6)
 EN = (V3(0, 1.10, -.55), V3(0, 1.30, -1.14))      # eje de la pata de nariz: pasa por el eje de la rueda, asi doblar no la corre
@@ -1420,7 +1420,7 @@ def nariz_av():
     A = Masa(); a, b = EN; e = _n(b - a); O = a + e * .27; q = lambda t, y=0, x=0: a + e * t + V3(x, 0, 0) + np.cross(e, (1, 0, 0)) * y - O; L_ = np.linalg.norm(b - a); A.cil(q(.262), q(.42), .0265, "cromado", 20); A.torno([(.030, 0), (.034, .004), (.034, .050), (.026, .062), (0, .062)], "aluminio", 20, c=q(.385), eje=e, bd=.1); s_ = np.sign(np.cross(e, (1, 0, 0))[1]) * -1
     for x in (-.022, .022): A.viga(q(.262, s_ * .030, x), q(.335, s_ * .095, x), .008, .024, "aluminio"); A.viga(q(.418, s_ * .030, x), q(.335, s_ * .095, x), .008, .024, "aluminio")
     A.cil(q(.335, s_ * .095, -.034), q(.335, s_ * .095, .034), .008, "acero", 10); A.cil(q(.262, s_ * .032, -.034), q(.262, s_ * .032, .034), .008, "acero", 10); A.cil(q(.418, s_ * .032, -.034), q(.418, s_ * .032, .034), .008, "acero", 10)
-    for x in (-1, 1): P = [q(.420, 0, x * .010), q(.424, 0, x * .060), q(.440, 0, x * .083), q(.470, 0, x * .088), q(L_ - .02, 0, x * .086), q(L_ + .022, 0, x * .085)]; w = [.050, .052, .050, .046, .042, .036]; n = np.cross(e, (1, 0, 0)); P = np.array(P); T = _nn(np.gradient(P, axis=0)); A.loft(np.array([[p + n * u * k + np.cross(t, n) * v for u, v in ((-.5, -.005), (.5, -.005), (.5, .005), (-.5, .005))] for p, k, t in zip(P, w, T)]), "pintura_blanca", liso=35, tapas=(True, True), bd=.1)
+    for x in (-1, 1): P = [q(.420, 0, x * .010), q(.424, 0, x * .060), q(.440, 0, x * .083), q(.470, 0, x * .088), q(L_ - .02, 0, x * .086), q(L_ + .022, 0, x * .085)]; w = [.050, .052, .050, .046, .042, .036]; n = np.cross(e, (1, 0, 0)); P = np.array(P); T = _nn(np.gradient(P, axis=0)); A.loft(np.array([[p + n * u * k + np.cross(t, n) * v for u, v in ((-.5, -.005), (.5, -.005), (.5, .005), (-.5, .005))] for p, k, t in zip(P, w, T)]), "esmalte_blanco", liso=35, tapas=(True, True), bd=.1)
     A.cil(q(L_, 0, -.098), q(L_, 0, .098), .010, "acero", 12); [A.torno([(.017, 0), (.017, .010), (.008, .012), (0, .012)], "acero", 6, c=q(L_, 0, x * .092), eje=(x, 0, 0), bd=0) for x in (-1, 1)]; return A, O, -e
 
 # ----------------------------------------------------------------- cabina del avion
@@ -1437,25 +1437,25 @@ def instrumentos(A):
     """Los seis clasicos, el cuentavueltas y los chicos de motor, con sus tornillos. Las agujas van aparte."""
     C_ = {k: tp(*v, .001) for k, v in IN.items()}; es = lambda k, *a, **q: esfera_reloj(A, C_[k], RI, EP, UP, *a, aro="aluminio_negro", **q)
     es("vel", [(i / 32, .0064 if i % 4 == 0 else .0048 if i % 2 == 0 else .0030, .0012 if i % 2 == 0 else .0007) for i in range(33)], [(i / 8, str(i * 20)) for i in range(1, 9)], "NUDOS", 0, -320, .66, .0058, chico=.0040); g = lambda v: -2.0 * v
-    for a, b, m, q, w in ((33, 85, "pintura_blanca", .80, .84), (47, 129, "pintura_verde", .925, .965), (129, 158, "pintura_amarilla", .925, .965), (157.4, 159.0, "pintura_roja", .84, .97)): arco(A, C_["vel"], EP, UP, RI * w * .955, RI * q * .955, g(a), g(b), m, 14 if b - a > 20 else 1, .0009)
+    for a, b, m, q, w in ((33, 85, "esmalte_blanco", .80, .84), (47, 129, "pintura_verde", .925, .965), (129, 158, "pintura_amarilla", .925, .965), (157.4, 159.0, "pintura_roja", .84, .97)): arco(A, C_["vel"], EP, UP, RI * w * .955, RI * q * .955, g(a), g(b), m, 14 if b - a > 20 else 1, .0009)
     es("alt", [(i / 50, .0062 if i % 5 == 0 else .0036, .0013 if i % 5 == 0 else .0007) for i in range(50)], [(i / 10, str(i)) for i in range(10)], "PIES", 0, -360, .66, .0080, chico=.0036); c = C_["alt"]; X = V3(1, 0, 0)
     with A.en(M=marco_pared(c + X * .0165 + EP * .0004, EP)): A._poli([(-.0060, -.0030), (.0060, -.0030), (.0060, .0030), (-.0060, .0030)], .0003, 1, "pintura_gris_osc")
-    planas(A, "1013", c + X * .0165 + EP * .0006, EP, .0032, "pintura_blanca", arriba=UP); planas(A, "ALT", c + UP * .0135, EP, .0040, "pintura_blanca", .0006, arriba=UP)
-    es("vert", [(i / 40, .0062 if i % 10 == 0 else .0048 if i % 5 == 0 else .0030, .0012 if i % 5 == 0 else .0007) for i in range(41)], [(i / 8, str(abs(i - 4) * 5)) for i in range(9) if i not in (0,)], "", 260, -80, .64, .0062); planas(A, "SUBE", C_["vert"] + UP * .0110 - X * .006, EP, .0036, "pintura_blanca", .0006, arriba=UP); planas(A, "BAJA", C_["vert"] - UP * .0110 - X * .006, EP, .0036, "pintura_blanca", .0006, arriba=UP); planas(A, "x100 PIES/MIN", C_["vert"] + X * .0125, EP, .0024, "pintura_blanca", .0006, ancho=.017, arriba=UP)
+    planas(A, "1013", c + X * .0165 + EP * .0006, EP, .0032, "esmalte_blanco", arriba=UP); planas(A, "ALT", c + UP * .0135, EP, .0040, "esmalte_blanco", .0006, arriba=UP)
+    es("vert", [(i / 40, .0062 if i % 10 == 0 else .0048 if i % 5 == 0 else .0030, .0012 if i % 5 == 0 else .0007) for i in range(41)], [(i / 8, str(abs(i - 4) * 5)) for i in range(9) if i not in (0,)], "", 260, -80, .64, .0062); planas(A, "SUBE", C_["vert"] + UP * .0110 - X * .006, EP, .0036, "esmalte_blanco", .0006, arriba=UP); planas(A, "BAJA", C_["vert"] - UP * .0110 - X * .006, EP, .0036, "esmalte_blanco", .0006, arriba=UP); planas(A, "x100 PIES/MIN", C_["vert"] + X * .0125, EP, .0024, "esmalte_blanco", .0006, ancho=.017, arriba=UP)
     es("rpm", [(i / 35, .0064 if i % 5 == 0 else .0036, .0013 if i % 5 == 0 else .0007) for i in range(36)], [(i / 7, str(i * 5)) for i in range(8)], "RPM x100", 125, -125, .66, .0066, chico=.0036); g = lambda v: 125 - 250 * v / 3500; arco(A, C_["rpm"], EP, UP, RI * .92, RI * .885, g(2100), g(2700), "pintura_verde", 8, .0009); arco(A, C_["rpm"], EP, UP, RI * .92, RI * .80, g(2690), g(2725), "pintura_roja", 1, .0009)
     # coordinador de viraje: avioncito y bolita
     c = C_["viraje"]; es("viraje", [], [], "", 0, 0)
     with A.en(M=np.block([[MP[:3, :3], c[:, None]], [MP[3:]]])):
         for a in (0, -22, 180, 202):
-            with A.en(rz=a): A.cuad((.0250, -.0011, .0008), (.0340, -.0011, .0008), (.0340, .0011, .0008), (.0250, .0011, .0008), "pintura_blanca", n=(0, 0, 1))
-        A.losa([(-.0235, .0012), (-.0235, -.0006), (-.004, -.0022), (.004, -.0022), (.0235, -.0006), (.0235, .0012), (.0030, .0028), (.0012, .0088), (-.0012, .0088), (-.0030, .0028)], .0022, .0034, "pintura_blanca", tapas="+", bd=0)
-        A.losa(sRR(.036, .0085, .0040, 3), .0004, .0012, "pintura_blanca", tapas="+"); [A.cuad((x - .0004, -.0042, .0014), (x + .0004, -.0042, .0014), (x + .0004, .0042, .0014), (x - .0004, .0042, .0014), "pintura_negra", n=(0, 0, 1)) for x in (-.0048, .0048)]; A.torno([(.0036, .0013), (.0026, .0026), (0, .0032)], "pintura_negra", 14, bd=0)
-    planas(A, "I", c + V3(-.0265, 0, 0) - UP * .0125, EP, .0046, "pintura_blanca", .0008, arriba=UP); planas(A, "D", c + V3(.0265, 0, 0) - UP * .0125, EP, .0046, "pintura_blanca", .0008, arriba=UP); planas(A, "2 MIN", c - UP * .0265, EP, .0036, "pintura_blanca", .0008, arriba=UP)
+            with A.en(rz=a): A.cuad((.0250, -.0011, .0008), (.0340, -.0011, .0008), (.0340, .0011, .0008), (.0250, .0011, .0008), "esmalte_blanco", n=(0, 0, 1))
+        A.losa([(-.0235, .0012), (-.0235, -.0006), (-.004, -.0022), (.004, -.0022), (.0235, -.0006), (.0235, .0012), (.0030, .0028), (.0012, .0088), (-.0012, .0088), (-.0030, .0028)], .0022, .0034, "esmalte_blanco", tapas="+", bd=0)
+        A.losa(sRR(.036, .0085, .0040, 3), .0004, .0012, "esmalte_blanco", tapas="+"); [A.cuad((x - .0004, -.0042, .0014), (x + .0004, -.0042, .0014), (x + .0004, .0042, .0014), (x - .0004, .0042, .0014), "pintura_negra", n=(0, 0, 1)) for x in (-.0048, .0048)]; A.torno([(.0036, .0013), (.0026, .0026), (0, .0032)], "pintura_negra", 14, bd=0)
+    planas(A, "I", c + V3(-.0265, 0, 0) - UP * .0125, EP, .0046, "esmalte_blanco", .0008, arriba=UP); planas(A, "D", c + V3(.0265, 0, 0) - UP * .0125, EP, .0046, "esmalte_blanco", .0008, arriba=UP); planas(A, "2 MIN", c - UP * .0265, EP, .0036, "esmalte_blanco", .0008, arriba=UP)
     # marco del horizonte: aro con escala de inclinacion y avioncito fijo; el disco va aparte, atras
     c = C_["horizonte"]
     with A.en(M=np.block([[MP[:3, :3], c[:, None]], [MP[3:]]])):
         A.torno([(RI * 1.045, -.006), (RI * 1.045, .0050), (RI * 1.005, .0068), (RI * .965, .0050), (RI * .955, .0022), (RI * .86, .0018), (RI * .855, -.0070)], ["aluminio_negro"] * 4 + ["plastico_negro"] * 2, 40, arista=50, bd=0)
-        for a in (0, 10, 20, 30, 60, 90, -10, -20, -30, -60, -90): w, l = (.0009, .0040) if a in (0, 30, 60, 90, -30, -60, -90) else (.0006, .0026); q = (90 + a) * RAD; d, t = V3(math.cos(q), math.sin(q), 0), V3(-math.sin(q), math.cos(q), 0); r0 = RI * .868; A.cuad(*(V3(0, 0, .0026) + d * x + t * y for x, y in ((r0, -w), (r0 + l, -w), (r0 + l, w), (r0, w))), "pintura_blanca", n=(0, 0, 1))
+        for a in (0, 10, 20, 30, 60, 90, -10, -20, -30, -60, -90): w, l = (.0009, .0040) if a in (0, 30, 60, 90, -30, -60, -90) else (.0006, .0026); q = (90 + a) * RAD; d, t = V3(math.cos(q), math.sin(q), 0), V3(-math.sin(q), math.cos(q), 0); r0 = RI * .868; A.cuad(*(V3(0, 0, .0026) + d * x + t * y for x, y in ((r0, -w), (r0 + l, -w), (r0 + l, w), (r0, w))), "esmalte_blanco", n=(0, 0, 1))
         for f in (1, -1): A.cuad(*((V3(x * f, y, .0002) for x, y in (((.0075, -.0009), (.0225, -.0009), (.0225, .0009), (.0075, .0009)) if f > 0 else ((.0225, -.0009), (.0075, -.0009), (.0075, .0009), (.0225, .0009))))), "pintura_naranja", n=(0, 0, 1))
         A.torno([(.0017, 0), (0, .0008)], "pintura_naranja", 10, bd=0); A._poli([(-.0016, -.0335), (.0016, -.0335), (.0006, -.0050), (-.0006, -.0050)], .0000, 1, "plastico_negro")
     # rumbo: aro con el indice; la tarjeta gira aparte
@@ -1467,20 +1467,20 @@ def instrumentos(A):
     for k, x in (("alt", -1), ("horizonte", 1), ("rumbo", -1), ("rumbo", 1)): A.torno([(.0055, -.001), (.0055, .010), (.0048, .0125), (0, .0125)], "plastico_negro", 12, c=C_[k] + (V3(x, 0, 0) - UP) * .0290, eje=EP, bd=0)
     # chicos de motor: nafta, aceite, amperimetro y vacio
     for (x, y), t, v in zip(((.200, .128), (.262, .128), (.324, .128), (.200, .062), (.262, .062), (.324, .062)), ("NAFTA I", "NAFTA D", "ACEITE °C", "ACEITE BAR", "AMP", "VACIO"), (.72, .66, .45, .60, .52, .55)):
-        c = tp(x, y, .001); esfera_reloj(A, c, .0235, EP, UP, [(i / 8, .0046 if i % 4 == 0 else .0030, .0009) for i in range(9)], [(0, "0" if t[0] != "A" else "-"), (1, "1" if t[0] == "N" else "+")], "", 60, -60, .62, .0044, aro="aluminio_negro"); planas(A, t, c - UP * .0095, EP, .0034, "pintura_blanca", .0006, arriba=UP); arco(A, c, EP, UP, .0235 * .93, .0235 * .86, -5, -50, "pintura_verde", 5, .0009); a = (90 + 60 - 120 * v) * RAD; d = V3(1, 0, 0) * math.cos(a) + UP * math.sin(a); n = np.cross(EP, d); o = c - UP * .002 + EP * .0014; A.cuad(o - n * .0010 - d * .004, o + d * .0165 - n * .0002, o + d * .0165 + n * .0002, o + n * .0010 - d * .004, "pintura_blanca", n=tuple(EP)); A.torno([(.0030, .0008), (.0030, .0020), (0, .0024)], "plastico_negro", 10, c=c - UP * .002, eje=EP, bd=0)
+        c = tp(x, y, .001); esfera_reloj(A, c, .0235, EP, UP, [(i / 8, .0046 if i % 4 == 0 else .0030, .0009) for i in range(9)], [(0, "0" if t[0] != "A" else "-"), (1, "1" if t[0] == "N" else "+")], "", 60, -60, .62, .0044, aro="aluminio_negro"); planas(A, t, c - UP * .0095, EP, .0034, "esmalte_blanco", .0006, arriba=UP); arco(A, c, EP, UP, .0235 * .93, .0235 * .86, -5, -50, "pintura_verde", 5, .0009); a = (90 + 60 - 120 * v) * RAD; d = V3(1, 0, 0) * math.cos(a) + UP * math.sin(a); n = np.cross(EP, d); o = c - UP * .002 + EP * .0014; A.cuad(o - n * .0010 - d * .004, o + d * .0165 - n * .0002, o + d * .0165 + n * .0002, o + n * .0010 - d * .004, "esmalte_blanco", n=tuple(EP)); A.torno([(.0030, .0008), (.0030, .0020), (0, .0024)], "plastico_negro", 10, c=c - UP * .002, eje=EP, bd=0)
 def equipos(A):
     """Columna de radios: audio, navegador con mapa, dos comunicaciones y respondedor."""
     x0, w = .055, .165
     with A.en(M=MP):
         A.bloque((x0, .017, .001), (w + .014, .312, .004), "plastico_negro")
         def caja(y, h): A.bloque((x0, y, .006), (w, h, .012), "aluminio_negro", ch=.0022, bd=0)
-        def perilla(x, y, r=.0075, l=.014): A.torno([(r * 1.25, .011), (r * 1.2, .0125), (r, .013), (r * .96, .012 + l), (r * .8, .0135 + l), (0, .0135 + l)], "plastico_negro", 10, c=(x, y, 0), bd=0); A.cuad((x - .0005, y + r * .15, .0137 + l), (x + .0005, y + r * .15, .0137 + l), (x + .0005, y + r * .75, .0137 + l), (x - .0005, y + r * .75, .0137 + l), "pintura_blanca", n=(0, 0, 1))
+        def perilla(x, y, r=.0075, l=.014): A.torno([(r * 1.25, .011), (r * 1.2, .0125), (r, .013), (r * .96, .012 + l), (r * .8, .0135 + l), (0, .0135 + l)], "plastico_negro", 10, c=(x, y, 0), bd=0); A.cuad((x - .0005, y + r * .15, .0137 + l), (x + .0005, y + r * .15, .0137 + l), (x + .0005, y + r * .75, .0137 + l), (x - .0005, y + r * .75, .0137 + l), "esmalte_blanco", n=(0, 0, 1))
         def vent(x, y, a, h): A._poli([(x - a / 2, y - h / 2), (x + a / 2, y - h / 2), (x + a / 2, y + h / 2), (x - a / 2, y + h / 2)], .0124, 1, "plastico_negro")
         caja(.157, .030); [A.bloque((x0 - .060 + i * .0150, .157, .0130), (.0110, .0095, .0040), "plastico_gris", ch=.001) for i in range(8)]; [A._poli([(x0 - .0628 + i * .0150, .1606), (x0 - .0572 + i * .0150, .1606), (x0 - .0572 + i * .0150, .1614), (x0 - .0628 + i * .0150, .1614)], .0152, 1, "led_verde" if i in (0, 3) else "plastico_negro") for i in range(8)]; perilla(x0 + .069, .157, .0060)
         caja(.079, .120); vent(x0 - .004, .082, .124, .098); z = .0128      # navegador
         for P, e_, m in (([(-.050, -.030), (-.022, -.004), (-.008, .020), (.030, .036)], .0016, "led_rojo"), ([(-.060, .018), (-.030, .024), (.004, .010), (.040, .016)], .0007, "pantalla"), ([(-.044, -.044), (-.012, -.030), (.020, -.034), (.044, -.020)], .0007, "pantalla"), ([(.010, -.044), (.016, -.010), (.006, .022), (.012, .044)], .0006, "pantalla")):
             q = np.array(P) + (x0 - .006, .082); [A.cuad(*(V3(*(p + o), z) for p, o in ((a, -n), (b, -n), (b, n), (a, n))), m, n=(0, 0, 1)) for a, b in zip(q[:-1], q[1:]) for n in [np.array([-(b - a)[1], (b - a)[0]]) / np.linalg.norm(b - a) * e_ / 2]]
-        c = np.array([x0 - .016, .072]); A._poli([tuple(c + q) for q in ((-.0055, -.0010), (-.0008, .0004), (-.0008, -.0040), (.0008, -.0040), (.0008, .0004), (.0055, -.0010), (.0010, .0030), (0, .0058), (-.0010, .0030))], z + .0002, 1, "pintura_blanca"); [perilla(x0 + sx * .0735, .036, .0068) for sx in (-1, 1)]; [A.bloque((x0 + .0715, .118 - i * .0135, .0128), (.0120, .0080, .0032), "plastico_gris", ch=.001) for i in range(5)]
+        c = np.array([x0 - .016, .072]); A._poli([tuple(c + q) for q in ((-.0055, -.0010), (-.0008, .0004), (-.0008, -.0040), (.0008, -.0040), (.0008, .0004), (.0055, -.0010), (.0010, .0030), (0, .0058), (-.0010, .0030))], z + .0002, 1, "esmalte_blanco"); [perilla(x0 + sx * .0735, .036, .0068) for sx in (-1, 1)]; [A.bloque((x0 + .0715, .118 - i * .0135, .0128), (.0120, .0080, .0032), "plastico_gris", ch=.001) for i in range(5)]
         for i, (y, fr) in enumerate(((-.007, ("118.10", "121.50")), (-.056, ("113.30", "110.90")))): caja(y, .046); vent(x0 - .004, y + .004, .104, .026); [perilla(x0 + sx * .068, y - .004, .0078) for sx in (-1, 1)]; [A.bloque((x0 - .036 + j * .0215, y - .0165, .0128), (.0140, .0052, .0030), "plastico_gris", ch=.001) for j in range(4)]
         caja(-.104, .046); vent(x0 - .010, -.099, .070, .022); [A.bloque((x0 - .058 + j * .0155, -.1205, .0128), (.0115, .0060, .0030), "plastico_gris", ch=.001) for j in range(8)]; perilla(x0 + .062, -.099, .0080)
     e = EP * .0128
@@ -1506,8 +1506,8 @@ def tablero_av(A, F):
         A.torno([(.0160, .012), (.0160, .0180), (.0110, .0205), (.0060, .0205)], "aluminio", 20, c=(.032, -.176, 0), bd=0)
         # flaps: ranura con topes y su perilla con forma de ala
         A.losa(redondear([(.150, -.208), (.205, -.208), (.205, -.143), (.150, -.143)], .006, 2), .012, .0145, "aluminio_negro", tapas="+", bd=0); A.losa(redondear([(.166, -.203), (.173, -.203), (.173, -.148), (.166, -.148)], .003, 2), .0145, .0150, "hollin", tapas="+"); A.viga((.1695, -.156, .010), (.1695, -.156, .040), .0045, .0045, "aluminio"); A.losa([(.1560, -.1625), (.1600, -.1500), (.1860, -.1530), (.1860, -.1575)], .036, .046, "plastico_blanco", bd=0)
-    for i in range(4): planas(A, ("0", "10", "20", "30")[i], tp(.190, -.154 - i * .0145, .0148), EP, .0052, "pintura_blanca", arriba=UP)
-    L_ = lambda t, x, y, h=.0040, z=.0122, m="pintura_blanca", **k: planas(A, t, tp(x, y, z), EP, h, m, arriba=UP, **k); L_("MASTER", -.321, -.151); L_("BOMBA", -.285, -.151, .0032); L_("BALIZA", -.262, -.151, .0032); L_("ATERR", -.239, -.151, .0032); L_("NAV", -.216, -.151, .0032); L_("DESTELLO", -.193, -.151, .0032, ancho=.018); L_("MAGNETOS", -.405, -.150, .0036); L_("ACELERADOR", .032, -.150, .0036); L_("MEZCLA", .092, -.150, .0036); L_("CALOR CARB", -.030, -.150, .0036); L_("FLAPS", .178, -.1475, .0034, .0148)
+    for i in range(4): planas(A, ("0", "10", "20", "30")[i], tp(.190, -.154 - i * .0145, .0148), EP, .0052, "esmalte_blanco", arriba=UP)
+    L_ = lambda t, x, y, h=.0040, z=.0122, m="esmalte_blanco", **k: planas(A, t, tp(x, y, z), EP, h, m, arriba=UP, **k); L_("MASTER", -.321, -.151); L_("BOMBA", -.285, -.151, .0032); L_("BALIZA", -.262, -.151, .0032); L_("ATERR", -.239, -.151, .0032); L_("NAV", -.216, -.151, .0032); L_("DESTELLO", -.193, -.151, .0032, ancho=.018); L_("MAGNETOS", -.405, -.150, .0036); L_("ACELERADOR", .032, -.150, .0036); L_("MEZCLA", .092, -.150, .0036); L_("CALOR CARB", -.030, -.150, .0036); L_("FLAPS", .178, -.1475, .0034, .0148)
     L_("CH-417", .262, .176, .0110, .0004, ancho=.07); L_("PROHIBIDO FUMAR", .400, .100, .0050, .0004, ancho=.055); L_("VNE 160  VA 99  VFE 85", -.285, .170, .0052, .0004); instrumentos(A); equipos(A)
     # bujes de los volantes
     for f in (1, -1): A.torno([(.027, 0), (.027, .004), (.020, .012), (.0135, .014)], "plastico_negro", 20, c=tp(f * .280, -YV[1], 0), eje=(0, -1, 0), bd=0)
@@ -1520,8 +1520,8 @@ def tablero_av(A, F):
     # compas sobre la visera
     c = V3(0, .640, .342); A.bloque(c - V3(0, 0, .047), (.036, .040, .012), "plastico_negro", ch=.003); A.bloque(c - V3(0, 0, .034), (.014, .016, .024), "plastico_negro"); A.loft(np.array([[(x * k, c[1] + y, c[2] + z * k2) for x, z in sRR(.074, .058, .014, 3)] for y, k, k2 in ((-.032, .92, .92), (-.028, 1, 1), (.020, 1, 1), (.030, .80, .80))]), "plastico_negro", liso=50, bd=0); A.poli3([(x * .92, c[1] - .032, c[2] + z * .92) for x, z in sRR(.074, .058, .014, 3)], "plastico_negro"); A.poli3([(x * .80, c[1] + .030, c[2] + z * .80) for x, z in sRR(.074, .058, .014, 3)][::-1], "plastico_negro")
     A.loft(np.array([[(x, c[1] - .0325 - .0040 * math.cos(x / .026 * 1.4), c[2] + z) for z in (-.011, .013)] for x in np.linspace(-.026, .026, 9)]), "pintura_negra", cerrado=False, liso=60, bd=0); y_ = lambda x: c[1] - .0332 - .0040 * math.cos(x / .026 * 1.4)
-    for x, t in ((-.0195, "33"), (0, "N"), (.0195, "3")): planas(A, t, (x, y_(x), c[2] + .0055), (x * 4, -1, 0), .0090, "pintura_blanca", arriba=(0, 0, 1))
-    for i in range(-5, 6): x = i * .0046; A.cuad((x - .0004, y_(x), c[2] - .0085), (x + .0004, y_(x), c[2] - .0085), (x + .0004, y_(x), c[2] - (.0015 if i % 2 == 0 else .0040)), (x - .0004, y_(x), c[2] - (.0015 if i % 2 == 0 else .0040)), "pintura_blanca", n=(0, -1, 0))
+    for x, t in ((-.0195, "33"), (0, "N"), (.0195, "3")): planas(A, t, (x, y_(x), c[2] + .0055), (x * 4, -1, 0), .0090, "esmalte_blanco", arriba=(0, 0, 1))
+    for i in range(-5, 6): x = i * .0046; A.cuad((x - .0004, y_(x), c[2] - .0085), (x + .0004, y_(x), c[2] - .0085), (x + .0004, y_(x), c[2] - (.0015 if i % 2 == 0 else .0040)), (x - .0004, y_(x), c[2] - (.0015 if i % 2 == 0 else .0040)), "esmalte_blanco", n=(0, -1, 0))
     A.cuad((-.0004, y_(0) - .0008, c[2] - .011), (.0004, y_(0) - .0008, c[2] - .011), (.0004, y_(0) - .0008, c[2] + .013), (-.0004, y_(0) - .0008, c[2] + .013), "pintura_naranja", n=(0, -1, 0))
 def volante_av():
     """Volante del avion: columna, maza y dos cuernos. Centro en la maza, eje hacia el piloto (-Y)."""
@@ -1538,16 +1538,16 @@ def acelerador_av():
 def tarjeta_rumbo():
     """Rosa del indicador de rumbo, con el norte a las 12. Origen en el centro."""
     A = Masa(); R = RI * .945; u, e = UP, EP; X = V3(1, 0, 0); A.torno([(R, .0010), (0, .0010)], "plastico_negro", 40, eje=tuple(EP), bd=0)
-    for i in range(72): a = (90 - i * 5) * RAD; d = X * math.cos(a) + u * math.sin(a); t = np.cross(e, d); l, w = (.0054, .00055) if i % 2 == 0 else (.0030, .00035); A.cuad(*(e * .0014 + d * x + t * y for x, y in ((R - l, -w), (R, -w), (R, w), (R - l, w))), "pintura_blanca", n=tuple(e))
-    for i in range(12): a = -i * 30; d = X * math.cos((90 + a) * RAD) + u * math.sin((90 + a) * RAD); planas(A, ("N", "3", "6", "E", "12", "15", "S", "21", "24", "O", "30", "33")[i], d * R * .72, e, .0068 if i % 3 == 0 else .0056, "pintura_blanca", .0014, arriba=d)
+    for i in range(72): a = (90 - i * 5) * RAD; d = X * math.cos(a) + u * math.sin(a); t = np.cross(e, d); l, w = (.0054, .00055) if i % 2 == 0 else (.0030, .00035); A.cuad(*(e * .0014 + d * x + t * y for x, y in ((R - l, -w), (R, -w), (R, w), (R - l, w))), "esmalte_blanco", n=tuple(e))
+    for i in range(12): a = -i * 30; d = X * math.cos((90 + a) * RAD) + u * math.sin((90 + a) * RAD); planas(A, ("N", "3", "6", "E", "12", "15", "S", "21", "24", "O", "30", "33")[i], d * R * .72, e, .0068 if i % 3 == 0 else .0056, "esmalte_blanco", .0014, arriba=d)
     return A
 def disco_horizonte():
     """Cielo y tierra del horizonte artificial, con escala de cabeceo. Origen en el centro; va detras del marco."""
     A = Masa(); R = .0455; X = V3(1, 0, 0); P = lambda x, y, z=0.0: X * x + UP * y + EP * z; n = 20
     for s, m in ((1, "pintura_celeste"), (-1, "cuero_marron")): q = [P(R * math.cos(s * math.pi * k / n), R * math.sin(s * math.pi * k / n)) for k in range(n + 1)]; A.poli3(q if s > 0 else q[::-1], "plastico_azul" if s > 0 else m)
-    A.cuad(P(-R, -.0006, .0003), P(R, -.0006, .0003), P(R, .0006, .0003), P(-R, .0006, .0003), "pintura_blanca", n=tuple(EP))
-    for k in (-20, -10, 10, 20): y = k * .00075; w = .0085 if k % 20 else .012; A.cuad(P(-w, y - .00035, .0004), P(w, y - .00035, .0004), P(w, y + .00035, .0004), P(-w, y + .00035, .0004), "pintura_blanca", n=tuple(EP)); [planas(A, str(abs(k)), P(sx * (w + .0045), y), EP, .0038, "pintura_blanca", .0004, arriba=UP) for sx in (-1, 1)]
-    for k in (-15, -5, 5, 15): y = k * .00075; A.cuad(P(-.004, y - .00025, .0004), P(.004, y - .00025, .0004), P(.004, y + .00025, .0004), P(-.004, y + .00025, .0004), "pintura_blanca", n=tuple(EP))
+    A.cuad(P(-R, -.0006, .0003), P(R, -.0006, .0003), P(R, .0006, .0003), P(-R, .0006, .0003), "esmalte_blanco", n=tuple(EP))
+    for k in (-20, -10, 10, 20): y = k * .00075; w = .0085 if k % 20 else .012; A.cuad(P(-w, y - .00035, .0004), P(w, y - .00035, .0004), P(w, y + .00035, .0004), P(-w, y + .00035, .0004), "esmalte_blanco", n=tuple(EP)); [planas(A, str(abs(k)), P(sx * (w + .0045), y), EP, .0038, "esmalte_blanco", .0004, arriba=UP) for sx in (-1, 1)]
+    for k in (-15, -5, 5, 15): y = k * .00075; A.cuad(P(-.004, y - .00025, .0004), P(.004, y - .00025, .0004), P(.004, y + .00025, .0004), P(-.004, y + .00025, .0004), "esmalte_blanco", n=tuple(EP))
     A.poli3([P(-.0022, .0290, .0004), P(.0022, .0290, .0004), P(0, .0330, .0004)], "pintura_naranja"); return A
 def forro_av(A, F, R):
     """Revestimiento de la cabina: costados, parantes, marcos de ventana, techo, piso, parallamas y baulera."""
@@ -1593,10 +1593,10 @@ def pedestal_av(A):
     """Consola baja con la rueda del compensador, selector de nafta, microfono y los pedales."""
     A.loft(np.array([[(x, y, z) for x, y in ((-.070, .66), (-.070, .505 + k), (-.058, .492 + k), (.058, .492 + k), (.070, .505 + k), (.070, .66))] for z, k in ((-.477, .03), (-.30, .0), (-.135, .055))]), GRIS, liso=30, bd=0)
     c = V3(-.022, .520, -.235); per = [(.0, -.013), (.030, -.013), (.036, -.008), (.062, -.008), (.068, -.013), (.076, -.013), (.080, -.009), (.080, .009), (.076, .013), (.068, .013), (.062, .008), (.036, .008), (.030, .013), (0, .013)]; A.torno(per, "plastico_negro", 28, c=c, eje=(1, 0, 0), bd=0); [A.bloque(c + V3(0, -.0805 * math.cos(a), .0805 * math.sin(a)), (.020, .006, .006), "plastico_negro") for a in np.radians(np.arange(-80, 81, 16))]
-    A.bloque((.036, .4925, -.235), (.018, .003, .100), "plastico_negro"); A.bloque((.036, .4905, -.228), (.014, .003, .003), "pintura_blanca"); planas(A, "NARIZ ABAJO", (.020, .4905, -.168), (0, -1, .05), .0060, "pintura_blanca", ancho=.055); planas(A, "NARIZ ARRIBA", (.020, .4905, -.302), (0, -1, .05), .0060, "pintura_blanca", ancho=.055)
+    A.bloque((.036, .4925, -.235), (.018, .003, .100), "plastico_negro"); A.bloque((.036, .4905, -.228), (.014, .003, .003), "esmalte_blanco"); planas(A, "NARIZ ABAJO", (.020, .4905, -.168), (0, -1, .05), .0060, "esmalte_blanco", ancho=.055); planas(A, "NARIZ ARRIBA", (.020, .4905, -.302), (0, -1, .05), .0060, "esmalte_blanco", ancho=.055)
     # selector de nafta en el piso
     with A.en(t=(0, .300, -.475)): A.losa(sRR(.150, .170, .03, 4), 0, .012, "plastico_negro", bd=0); A.torno([(.052, .012), (.052, .0135), (0, .0135)], "aluminio", 28, bd=0); A.losa([(-.012, -.016), (.012, -.016), (.009, .040), (0, .050), (-.009, .040)], .014, .036, "plastico_rojo", bd=0); A.torno([(.018, .013), (.018, .034), (.014, .038), (0, .038)], "plastico_rojo", 16, bd=0)
-    for t, x, y in (("AMBOS", 0, .366), ("IZQ", -.056, .300), ("DER", .056, .300), ("CERRADO", 0, .232)): planas(A, t, (x, y, -.4630), (0, 0, 1), .0085, "pintura_blanca", arriba=(0, 1, 0))
+    for t, x, y in (("AMBOS", 0, .366), ("IZQ", -.056, .300), ("DER", .056, .300), ("CERRADO", 0, .232)): planas(A, t, (x, y, -.4630), (0, 0, 1), .0085, "esmalte_blanco", arriba=(0, 1, 0))
     # microfono con su cable
     A.bloque((.086, .560, -.200), (.026, .050, .072), "plastico_negro", ch=.006); A.tubo(curva([(.086, .560, -.236), (.094, .545, -.330), (.120, .50, -.360), (.112, .46, -.280), (.088, .52, -.170)], .02), .0042, "goma", 6)
     # pedales de timon y freno
@@ -1645,7 +1645,7 @@ def avion_chimango():
     for l, f in (("d", 1), ("i", -1)): Q = Masa(); Q.pegar(P, t=(-f * h[0], -h[1], -h[2]), esc=(f, 1, 1)); suelta("puerta_" + l, Q, h * (f, 1, 1), e * (f, 1, 1))
     # mandos e instrumentos
     for l, f in (("i", -1), ("d", 1)): suelta("volante_" + l, volante_av(), (f * .280, YV[0], tp(0, -YV[1])[2]), (0, -1, 0))
-    suelta("acelerador", acelerador_av(), tp(.032, -.176, .014)); k = lambda n, dz=0.0: tp(*IN[n], .001 + dz); g = lambda L_, w, c, **q: aguja_reloj(RI * L_, EP, UP, "pintura_blanca", w, .20, c, **q)
+    suelta("acelerador", acelerador_av(), tp(.032, -.176, .014)); k = lambda n, dz=0.0: tp(*IN[n], .001 + dz); g = lambda L_, w, c, **q: aguja_reloj(RI * L_, EP, UP, "esmalte_blanco", w, .20, c, **q)
     suelta("aguja_vel", g(.80, .0017, .0046), k("vel"), EP); suelta("aguja_alt2", g(.50, .0030, .0052, z=.0018), k("alt"), EP); suelta("aguja_alt", g(.86, .0015, .0044, z=.0046), k("alt"), EP); suelta("aguja_vert", g(.80, .0017, .0046), k("vert"), EP); suelta("aguja_rpm", g(.80, .0018, .0050), k("rpm"), EP); suelta("aguja_rumbo", tarjeta_rumbo(), k("rumbo"), EP); suelta("horizonte", disco_horizonte(), k("horizonte", -.0090), EP)
     for l, f in (("ojo", 1), ("ojo_acomp", -1)): A.eng(l, tuple(OA * (f, 1, 1)))
     A.eng("faro", (0, 1.99, -.333), giro(_n(V3(0, 1, -.14)))); q, e = A.escape; A.eng("escape", tuple(q), giro(e)); u = punto_ala(5.5, .35, True)

@@ -29,7 +29,7 @@ public:
     double relacion(int m) const { return m == 0 ? 0 : m < 0 ? -d.marcha_atras * d.final_ : d.marchas[(size_t)minv(m, (int)d.marchas.size()) - 1] * d.final_; } double parMotor(double rpm) const; double gira(int i) const { return dl_[i]; } double cuelga(int i) const { const CocheD::Eje& e = d.ej[i / 2]; return e.r - e.baja + r[i].x; }   // cuelga: altura del centro de la rueda en el modelo; gira: cuanto dobla (rad, positivo a la izquierda)
     double danado() const { double s = 0; for (auto& k : casco.pt) s = maxv(s, k.hunde / k.max); return s; }
 private:
-    double dl_[4] = {0, 0, 0, 0}, F0_[2] = {3000, 3000}, hAbs_[4] = {1, 1, 1, 1}, tcs_ = 1, tAbs_ = 0, luzAbs_ = 0, luzTcs_ = 0, luzEsp_ = 0, tQuieto_ = 0, tSube_ = 0; dvec3 vAnt_; void caja(double dt, double vf); void direccion(double dt, double vf, double vl); void sub(double h, Entorno& w, Rigido& b, std::vector<Golpe>& g);
+    double dl_[4] = {0, 0, 0, 0}, F0_[2] = {3000, 3000}, hAbs_[4] = {1, 1, 1, 1}, trabada_[4] = {0, 0, 0, 0} /* N m que frena la chapa hundida */, tcs_ = 1, tAbs_ = 0, luzAbs_ = 0, luzTcs_ = 0, luzEsp_ = 0, tQuieto_ = 0, tSube_ = 0; dvec3 vAnt_; void caja(double dt, double vf); void direccion(double dt, double vf, double vl); void sub(double h, Entorno& w, Rigido& b, std::vector<Golpe>& g);
 };
 
 } // namespace ig

@@ -53,7 +53,7 @@ struct ContactoR { bool toca = false; double pen = 0; dvec3 n{0, 0, 1}, p; };   
 ContactoR apoya(const Entorno& w, const dvec3& c, const dvec3& ade, const dvec3& eje, double r);
 
 // ---------- La chapa ----------
-struct PuntoC { dvec3 c, n, d; double ancho = .2, hunde = 0, max = .6, A = 40e3, B = 600e3; u8 zona = 0; };             // c: en el cuerpo, desde el origen del modelo; n: hacia adentro; d: cuanto lo corrieron los golpes; hunde: su largo recorrido; A + B * hunde: fuerza por metro que aguanta antes de aplastarse mas
+struct PuntoC { dvec3 c, n, d; double ancho = .2, hunde = 0, max = .6, A = 40e3, B = 600e3; u8 zona = 0; double llega = 0; /* a cuanto venia el ultimo golpe (m/s): de eso depende cuanto rebota */ };             // c: en el cuerpo, desde el origen del modelo; n: hacia adentro; d: cuanto lo corrieron los golpes; hunde: su largo recorrido; A + B * hunde: fuerza por metro que aguanta antes de aplastarse mas
 struct Abolla { dvec3 p, d; double r = .4; };                                                                           // en el cuerpo: donde, hacia donde y cuanto se hundio, y a que distancia llega
 struct Casco {
     std::vector<PuntoC> pt; std::vector<Abolla> ab; double largo = 4.5, ancho = 1.8, y0 = -2.2, y1 = 2.2, z0 = .2, z1 = 1.4;   // caja: atras, adelante, abajo, arriba
