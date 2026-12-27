@@ -12,7 +12,7 @@ struct Cuadricula { // para encontrar rapido lo que esta cerca de un punto
 };
 
 // Una cara mientras se arma: metros desde el centro de la tesela (x al este, y al norte) y altitud. da, db: cuanto se dobla la normal hacia cada punta (rad), para lo que es curvo
-struct CaraM { vec3 p[4]; u32 e = 0; float u0 = 0, largo = 0, da = 0, db = 0; u8 tipo = 0; };
+struct CaraM { vec3 p[4]; u32 e = 0; float u0 = 0, largo = 0, da = 0, db = 0; u8 tipo = 0; u16 cual = 0; };                  // cual: solo en los carteles
 struct Molde { // junta caras
     float m = 0; u32 e = 0; std::vector<CaraM> gr, ch;                                                                     // m: medio lado de la tesela; gr: lo que se ve de lejos; ch: lo chiquito
     vec3 en(const vec2& p, float z) const { return {p.x - m, p.y - m, z}; }
@@ -25,10 +25,10 @@ struct Molde { // junta caras
 struct Lote { std::vector<CaraM> gr, ch; std::vector<std::pair<float, std::pair<u32, u32>>> g; };                         // un bloque en marcha; g: tamano de cada edificio y sus caras en gr
 
 struct Armador {
-    const Pedido& P; Tesela& T; Pintura& D_; std::vector<float> hwP, veP; std::vector<u8> mar, agua_; bool hayAgua = false; std::function<double(double, double)> alto1, altoP; std::vector<float> den; int dn = 0; double dm = 0, dc = 1;   // hwP, veP: medio ancho y vereda en cada punto
+    const Pedido& P; Tesela& T; Pintura& D_; std::vector<float> hwP, veP; std::vector<u8> mar, agua_; bool hayAgua = false; std::function<double(double, double)> alto1, altoP; std::vector<float> den, far_, tie_; int dn = 0; double dm = 0, dc = 1;   // hwP, veP: medio ancho y vereda en cada punto
     Armador(const Pedido& p, Tesela& t) : P(p), T(t), D_(*t.pin) {}
-    void caminos(); void cadenas(); void anchos(); void pinta(); void pistas(); void relieve(); void usos(); void orilla(); void densidad(); void puentes(); void tramos(); void edificios(); void objetos(); void muros(); void perfiles(); void nivela();
-    double dens(const vec2& p) const; vec2 sale(u32 brazo, float d) const; static u16 media(float f); static float demedia(u16 h); void bloque(Lote& l); bool enCalle(const vec2& p, float margen) const; bool enPista(const vec2& p) const;
+    void caminos(); void cadenas(); void anchos(); void pinta(); void pistas(); void relieve(); void usos(); void orilla(); void densidad(); void puentes(); void tramos(); void edificios(); void objetos(); void vereda(); void ordena(); void muros(); void perfiles(); void nivela(); void vida();
+    double dens(const vec2& p) const; vec2 sale(u32 brazo, float d) const; static u16 media(float f); static float demedia(u16 h); void bloque(Lote& l); bool enCalle(const vec2& p, float margen) const; bool enPista(const vec2& p) const; bool enCasa(const vec2& p, float margen) const; bool enAgua(const vec2& p) const; float vidaEn(const std::vector<u8>& g, const vec2& p) const; bool pon(const vec2& p, float yaw, int tipo, u32 dat = 0, float mCalle = .25f, float mCasa = .25f, bool forzar = false); void enArista(const Arista& a, float x, vec2& p, vec2& t, float& h, float& v) const; u32 nombreH(const Arista& a) const;
     double altura(double u, double w) const { return T.h.empty() ? suelo(u, w) : T.altura(u, w); } double suelo(double u, double w) const;   // suelo: sin relieve propio (teselas lejanas)
 };
 
