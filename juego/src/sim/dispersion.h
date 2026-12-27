@@ -9,7 +9,7 @@ struct Species { const char* mesh; SpKind kind; vec3 lo, hi; };          // lo, 
 constexpr int SPECIES = 62, SCATTER_LAYERS = 3;                      // en la placa la especie va en 6 bits: hasta 64
 const Species& species(int i);
 
-struct ScatterItem { vec3 p; float s; quat q; vec3 tint; float rank, seed; u8 sp, bosque = 0; };   // bosque: 0..3, cuantos arboles hay alrededor; p: respecto del origen de la celda (ejes del planeta); tint: albedo del suelo; rank: 0..1, con la distancia se dejan de dibujar primero los de rank alto
+struct ScatterItem { vec3 p; float s; quat q; vec3 tint; float rank, seed; u8 sp, bosque = 0, poda = 0; };   // poda: arbol de la vereda, sin ramas bajas (disperso.glsl); bosque: 0..3, cuantos arboles hay alrededor; p: respecto del origen de la celda (ejes del planeta); tint: albedo del suelo; rank: 0..1, con la distancia se dejan de dibujar primero los de rank alto
 struct ScatterCell { dvec3 o; float r = 0; std::vector<ScatterItem> v; };
 struct ScatterLayer { double cell; int grid; double view; };             // lado de la celda (m), candidatos por lado, alcance del dibujo (m)
 const ScatterLayer& scatterLayer(BodyId b, int L);                       // 0: arboles y penascos, 1: matas y piedras, 2: pasto y piedritas

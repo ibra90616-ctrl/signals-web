@@ -8,7 +8,7 @@ uniform vec4 uEj[3]; // este, norte y arriba
 #ifdef SOMBRA
 uniform mat4 uLuz;
 #else
-uniform float uLejos;
+uniform float uLejos, uCerca; // uCerca: a menos de esto de la camara no se dibuja a nadie, para que no tape todo
 out vec3 vPos, vN, vT; out vec2 vUv; out vec4 vCl, vPr; out float vAo; flat out vec4 vTinte; flat out uint vMat; flat out float vVe, vSg; // vVe: cuanto se ve (se esfuma al borde de donde hay gente)
 #endif
 void hueso(uint base, float f, out vec4 r0, out vec4 r1, out vec4 r2) {
@@ -24,7 +24,7 @@ void main() {
     gl_Position = uLuz * vec4(P, 1);
 #else
     vec3 n = octD(aNrm), t = octD(aTan); vN = gira(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)), I.p.w); vT = gira(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)), I.p.w); vPos = P; vUv = aUv; vAo = aCol.r; vMat = aMat.x | aMat.w << 8u; vSg = (aMat.z & 1u) != 0u ? -1. : 1.;
-    uint r = uint(aCol.b * 6.375 + .5), c = r == 1u ? I.c.z : r == 2u ? I.c.w : r == 3u ? I.d.x : r == 4u ? I.d.y : r == 5u ? I.d.z : r == 6u ? I.d.w : 0u; vTinte = vec4(color(c), r == 0u ? 0. : r == 4u ? 2. : 1.); float d = length(I.p.xyz); vVe = 1. - smoothstep(uLejos * .86, uLejos * .98, d);
+    uint r = uint(aCol.b * 6.375 + .5), c = r == 1u ? I.c.z : r == 2u ? I.c.w : r == 3u ? I.d.x : r == 4u ? I.d.y : r == 5u ? I.d.z : r == 6u ? I.d.w : 0u; vTinte = vec4(color(c), r == 0u ? 0. : r == 4u ? 2. : 1.); float d = length(I.p.xyz); vVe = 1. - smoothstep(uLejos * .86, uLejos * .98, d); { vec3 e = I.p.xyz; e += uEj[2].xyz * clamp(-dot(e, uEj[2].xyz), 0., 1.75 * I.q.x); vVe *= smoothstep(uCerca * .55, uCerca, length(e)); }
     vec3 Q; if (d < 60.) { postura(I.c.xy, I.b.xyz, r0, r1, r2); Q = I.a.xyz + gira(vec3(dot(r0, v), dot(r1, v), dot(r2, v)) * I.q.x, I.a.w); } else Q = P + I.a.xyz - I.p.xyz; vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(Q, 1); gl_Position = uVP * vec4(P, 1);
 #endif
 }

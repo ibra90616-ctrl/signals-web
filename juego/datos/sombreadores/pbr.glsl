@@ -1,5 +1,5 @@
 // Modelo de reflexion: GGX + Lambert, sombras en cascada, luces locales y ambiente por sonda.
-layout(binding = 16) uniform sampler2DArrayShadow tSombra;
+layout(binding = 16) uniform sampler2DArrayShadow tSombra; layout(binding = 54) uniform sampler2DArray tSomZ; // la misma textura leida sin comparar: a que altura esta lo que tapa
 layout(binding = 17) uniform samplerCube tAmb;    // prefiltrado GGX por nivel
 layout(binding = 18) uniform samplerCube tIrr;    // irradiancia / pi
 struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo (0 punto, 1 foco, 2 + largo: llama; + .25: solo el reflejo), direccion+cos (en una llama, tangente del cono que tapa la nave)
@@ -37,12 +37,17 @@ vec3 ambienteR(vec3 P, vec3 n, vec3 v, vec3 R, vec3 dif, vec3 f0, float r, float
 // Y con la luz de alrededor ya calculada (irr: irradiancia / pi; es: lo que se refleja), las dos expuestas.
 vec3 ambienteC(vec3 n, vec3 v, vec3 irr, vec3 es, vec3 dif, vec3 f0, float r, float ao, vec4 rf) { float nv = max(dot(n, v), 1e-3), aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return irr * dif * ao + mix(es * aoE, rf.rgb, rf.a) * envBRDF(f0, r, nv); }
 const vec2 VOG[12] = vec2[](vec2(-.326, -.406), vec2(-.840, -.074), vec2(-.696, .457), vec2(-.203, .621), vec2(.962, -.195), vec2(.473, -.480), vec2(.519, .767), vec2(.185, -.893), vec2(.507, .064), vec2(.896, .412), vec2(-.322, -.933), vec2(-.792, -.598));
+// El Sol no es un punto: la sombra sale filosa donde se apoya lo que la hace y se va ablandando con la distancia. Primero se busca a que altura esta lo que tapa y con eso se elige el ancho del borde.
 float sombra(vec3 p, vec3 n, vec2 px) { // p relativo a la camara
-    if (uLuces.y < .5) return 1.; float nl = clamp(dot(n, uSol.xyz), 0., 1.);
+    if (uLuces.y < .5) return 1.; float nl = clamp(dot(n, uSol.xyz), 0., 1.), si = sqrt(1. - nl * nl);
     for (int c = 0; c < 4; c++) {
         if (uSombK[c].y <= 0.) continue; float tx = uSombK[c].x; vec3 q = p + n * tx * (1.2 + 2.2 * (1. - nl)) + uSol.xyz * tx * .6; vec4 s = uSomb[c] * vec4(q, 1.); vec3 u = s.xyz; u.xy = u.xy * .5 + .5; vec2 m = abs(u.xy - .5);
         if (max(m.x, m.y) > .49 || u.z < 0. || u.z > 1.) continue;
-        float a = ignT(px) * 6.2832, ca = cos(a), sa = sin(a); mat2 R = mat2(ca, sa, -sa, ca); float rad = (c == 0 ? 1.8 : 1.4) / float(textureSize(tSombra, 0).x); float acc = 0.; int N = uLuces.z > .5 ? 12 : 5;
+        float a = ignT(px) * 6.2832, ca = cos(a), sa = sin(a); mat2 R = mat2(ca, sa, -sa, ca); float te = 1. / float(textureSize(tSombra, 0).x), rad = c == 0 ? 1.8 : 1.4, acc = 0.; int N = uLuces.z > .5 ? 12 : 5;
+        if (c < 2 && uLuces.z > 1.5) {
+            float rs = min(.34, tx * 26.), D = 0., K = 0.; vec4 t = uSomb[c] * vec4(q + n * (rs * si), 1.); vec2 w = t.xy * .5 + .5; for (int i = 0; i < 8; i++) { float h = textureLod(tSomZ, vec3(w + R * VOG[i] * (rs / tx * te), float(c)), 0.).r - t.z; if (h > 0.) D += h, K++; }
+            if (K > 0.) { float ab = clamp(D / K / uSombK[c].z * .0072 / tx, rad, 26.); if (ab > rad + .3) { rad = ab; s = uSomb[c] * vec4(q + n * (ab * tx * si), 1.); u = vec3(s.xy * .5 + .5, s.z); } } }
+        rad *= te;
         for (int i = 0; i < N; i++) acc += texture(tSombra, vec4(u.xy + R * VOG[i] * rad, float(c), u.z)); float f = acc / float(N); if (c == 3 || uSombK[min(c + 1, 3)].y <= 0.) f = mix(f, 1., smoothstep(.40, .49, max(m.x, m.y))); return f;
     }
     return 1.;

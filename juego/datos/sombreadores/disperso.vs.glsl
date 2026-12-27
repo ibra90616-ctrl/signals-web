@@ -15,7 +15,7 @@ vec3 mece(vec3 v, float z, float H, float sem, float cl, float t) {
     float k = W / (W + 9.); return (d * k * (.42 * g + .16 * sin(t * 2.3 + f * 2.)) - vec3(0)) * z * z * max(H, .1) * (cl < .5 ? 1. : .35) + vec3(sin(t * 8.1 + f * 3.), sin(t * 9.7 + f * 5.), 0.) * z * k * .02 * max(H, .1);
 }
 void main() {
-    Dis D = dis[aInst]; vec4 O = pag[aInst >> 6u], q = cuat(D.q), E = uEsp[D.d & 63u]; vec3 b = O.xyz + D.p.xyz; vec2 os = unpackUnorm2x16(D.e); float s = D.p.w * encoge(length(b), O.w, os.x, E), z = float(aMat.y) / 255.; vec3 v = gira(q, aPos * s); float H = aPos.z * s, t = uT.x; vec3 P = b + v + mece(v, z, H, os.y, E.z, t);
+    Dis D = dis[aInst]; vec4 O = pag[aInst >> 6u], q = cuat(D.q), E = uEsp[D.d & 63u]; vec3 b = O.xyz + D.p.xyz; vec2 os = unpackUnorm2x16(D.e); float s = abs(D.p.w) * encoge(length(b), O.w, os.x, E), z = float(aMat.y) / 255.; float al = poda(D) * smoothstep(.15, 2.1, aPos.z); vec3 v = gira(q, aPos * s + vec3(0, 0, al)); float H = aPos.z * s + al, t = uT.x; vec3 P = b + v + mece(v, z, H, os.y, E.z, t);
 #ifdef SOMBRA
     vUv = (floatBitsToUint(mats[MATID].e.z) & 4u) != 0u ? aUv : aUv * s; vMat = MATID; gl_Position = uLuz * vec4(P, 1);
 #else

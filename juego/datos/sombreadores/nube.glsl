@@ -46,5 +46,7 @@ float densidad(vec3 q, float H, vec4 w, float fp, bool fino) {
 // Cuanto Sol deja pasar la columna de nube que hay hacia el (pk en km): para las sombras en el suelo.
 float sombraNube(vec3 pk, vec3 s, float fp) {
     float r = length(pk); if (r > RB + NUB_B + 2.1) return 1.; float hs = max(NUB_B + .7, r - RB + .05); vec2 e = esfera(pk, s, RB + hs); if (e.y <= 0.) return 1.; vec3 p = pk + s * e.y; vec4 w = clima(p / length(p), fp); float c = cubre(w.r); if (c < .02) return 1.;
-    float f = max(fp, .03 + e.y * .009), d = densidad(giraN(p), hs, w, f, false), T = techo(w) - NUB_B; float od = d * NUB_K * T * .5; return mix(1., .16 + .84 * exp(-od * .5), smoothstep(-.02, .10, dot(p, s) / length(p)));
+    float T = techo(w) - NUB_B, f = max(fp, .012 + e.y * .0055), od = 0.; const float A[3] = float[3](.17, .40, .70); // tres alturas de la nube sobre el mismo rayo: el borde sale rasgado y mas claro donde la nube es fina
+    for (int i = 0; i < 3; i++) { float h = NUB_B + T * A[i]; if (h < r - RB + .02) continue; vec2 g = esfera(pk, s, RB + h); if (g.y <= 0.) continue; vec3 x = pk + s * g.y; od += densidad(giraN(x), h, w, f, i == 1); }
+    od *= NUB_K * T / 3.; return mix(1., .23 + .77 * exp(-od * .45), smoothstep(-.02, .10, dot(p, s) / length(p)));
 }

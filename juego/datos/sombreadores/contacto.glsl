@@ -1,0 +1,2 @@
+// La sombra del cielo. Un auto, una persona o un puesto le tapan un pedazo de cielo a lo que tienen al lado: por eso, aun sin sol, abajo de un auto esta oscuro. Cada uno es una caja y la cuenta es exacta (cuanto de la media esfera ocupan sus caras).
+struct Con { vec4 p, x, y, z, d; }; layout(std430, binding = 0) readonly buffer Cons { Con co[]; }; // p: centro (desde la camara) y cuanto oscurece; x, y, z: ejes y medio lado; d: hasta donde llega y hasta que altura sobre su base
