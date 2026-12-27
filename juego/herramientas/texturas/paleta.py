@@ -256,6 +256,12 @@ chaleco_fluo nylon cfe61e .3 1.2 0 .5 tela
 reflectante acero_liso d5d8da .3 1.1 .35 .5
 cuero_blanco goma f0ede6 .3 .8 0 .5 . {"brillo":1.2}
 hielo nieve e8f3fa 1.5 .5 0 .8
+librea_auto liso ffffff 1 .42 0 0 pintura,laca
+cromado liso eceef0 1 .10 1 0
+optica liso d9dde0 1 .16 1 0
+plastico_tablero plastico 202225 .35 1.25 0 .9
+tela_asiento tela 3a3d42 .25 1.15 0 1 tela
+alfombra manta 26282b .3 1.4 0 1 tela
 """
 # Como envejece cada material (lo usa el sombreador): 1 pintura sobre metal, 2 metal que no se oxida, 3 hierro/acero, 4 plastico y goma,
 # 5 papel/carton/madera, 6 tela, 7 mineral, 8 compuesto, 9 proteccion termica, 0 no envejece
@@ -281,7 +287,7 @@ for l in P.strip().splitlines():
     d.update(ex); D[n] = d; capa in capas or capas.append(capa)
 for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon hojarasca".split(): c in capas or capas.append(c)
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "datos")
-assert len(D) <= 255, f"{len(D)} materiales: el motor admite 255 (src/gfx/mesh.cpp)"
+assert len(D) <= 4000, f"{len(D)} materiales"
 with open(R + "/materiales.json", "w", encoding="utf8") as f:
     f.write('{"capas":' + json.dumps(capas) + ',\n"materiales":{\n' + ",\n".join(json.dumps(k) + ":" + json.dumps(v) for k, v in D.items()) + "\n}}\n")
 print(len(D), "materiales,", len(capas), "capas"); falta = [c for c in capas if not os.path.exists(f"{R}/texturas/mat/{c}_m.jpg")]; print("faltan texturas:", falta)

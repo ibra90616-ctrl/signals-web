@@ -1,6 +1,8 @@
 #include "comun.glsl"
 #include "malla.glsl"
-layout(location = 0) in vec3 aPos; layout(location = 1) in vec2 aNrm; layout(location = 2) in vec2 aTan; layout(location = 3) in vec2 aUv; layout(location = 4) in vec4 aCol; layout(location = 5) in uvec4 aMat; layout(location = 6) in uint aInst;
+layout(location = 0) in vec3 aPos; layout(location = 1) in vec2 aNrm; layout(location = 2) in vec2 aTan; layout(location = 3) in vec2 aUv; layout(location = 4) in vec4 aCol; layout(location = 5) in uvec4 aMat;
+#define MATID (aMat.x | aMat.w << 8u)
+ layout(location = 6) in uint aInst;
 #if defined(SOMBRA) || defined(VIVO)
 uniform mat4 uLuz;
 #endif
@@ -27,16 +29,16 @@ void main() {
         else { vec3 s = copa(aPos.x, 1., g, L, t); float h = aPos.y - 1.; p = s * (1. - h); p.xy += .006 * sin(h * 3.1416) * vec2(sin(t * 5. + aPos.x * 40.), cos(t * 4. + aPos.x * 31.)); p *= I.par.x; float di = length(vec3(dot(I.m0, vec4(p, 1)), dot(I.m1, vec4(p, 1)), dot(I.m2, vec4(p, 1)))), q = (aPos.z - 1.) * 6.2831853; n = vec3(cos(q), sin(q), 0); p += n * max(.00045 * I.par.x, di * .00042); }
     }
 #ifdef CAPA
-    bool cal = (floatBitsToUint(mats[aMat.x].e.z) & 512u) != 0u; if (cal != (CAPA == 1)) { gl_Position = vec4(2, 2, 2, 1); return; }
+    bool cal = (floatBitsToUint(mats[MATID].e.z) & 512u) != 0u; if (cal != (CAPA == 1)) { gl_Position = vec4(2, 2, 2, 1); return; }
 #endif
     vec4 q = vec4(p, 1); vec3 P = vec3(dot(I.m0, q), dot(I.m1, q), dot(I.m2, q));
 #ifdef ABOMBA
 #endif
 #ifdef SOMBRA
-    vUv = (floatBitsToUint(mats[aMat.x].e.z) & 4u) != 0u ? aUv : aUv * I.par.x; vMat = aMat.x; gl_Position = uLuz * vec4(P, 1);
+    vUv = (floatBitsToUint(mats[MATID].e.z) & 4u) != 0u ? aUv : aUv * I.par.x; vMat = MATID; gl_Position = uLuz * vec4(P, 1);
 #else
     vec3 t = octD(aTan); vPos = P; vN = vec3(dot(I.m0.xyz, n), dot(I.m1.xyz, n), dot(I.m2.xyz, n)); vT = vec3(dot(I.m0.xyz, t), dot(I.m1.xyz, t), dot(I.m2.xyz, t)); vNl = n; vSg = ((aMat.z & 1u) != 0u ? -1. : 1.) * I.ext2.z;
-    vLoc = p; vUv = aUv; vCol = aCol; vMat = aMat.xy; vI = k; vCl = uVPn * vec4(P, 1); vec3 Q = vec3(dot(I.p0, q), dot(I.p1, q), dot(I.p2, q)); vPr = uPVP * vec4(Q, 1); gl_Position = uVP * vec4(P, 1);
+    vLoc = p; vUv = aUv; vCol = aCol; vMat = uvec2(MATID, aMat.y); vI = k; vCl = uVPn * vec4(P, 1); vec3 Q = vec3(dot(I.p0, q), dot(I.p1, q), dot(I.p2, q)); vPr = uPVP * vec4(Q, 1); gl_Position = uVP * vec4(P, 1);
 #ifdef VIVO
     gl_Position = uLuz * vec4(P, 1);
 #endif

@@ -53,7 +53,7 @@ bool MeshLib::parse(const std::string& file, Pack& P) const {   // sin tocar nad
                 auto& k = l["k"]; if (k.size() != 10) return false; static const int comp[6] = {3, 2, 1, 2, 4, 3}; bool ok = true; for (int c = 0; c < 6; c++) ok = ok && F2[c].lee((int)k[(size_t)(3 + c)].num(), comp[c], nv, X[c], c != 2); ok = ok && F2[6].lee((int)k[9].num(), 1, ni, X[6], false); if (!ok) { LOGE("%s: malla danada %s", file.c_str(), m->name.c_str()); return false; }
                 const float pp = std::ldexp(1.f, (int)k[(size_t)0].num()); const int en = (int)k[1].num(); vb8.resize(nv * sizeof(Vertex)); ib8.resize((size_t)ni * 4); Vertex* o = (Vertex*)vb8.data(); u32* oi = (u32*)ib8.data(); auto par = [](const i32* a, int e) { return (u32)(u16)(i16)clampv(a[0] * e, -32767, 32767) | (u32)(u16)(i16)clampv(a[1] * e, -32767, 32767) << 16; };
                 for (size_t i = 0; i < nv; i++) {
-                    Vertex& q = o[i]; const i32 *a = &X[0][i * 3], *c = &X[4][i * 4], *t = &X[5][i * 3]; q.pos = vec3((float)a[0] * pp, (float)a[1] * pp, (float)a[2] * pp); q.nrm = par(&X[1][i * 2], en); q.tan = 0; q.mat = (u8)t[0]; q.zone = (u8)t[1]; q.flags = (u8)t[2]; q.pad = 0;
+                    Vertex& q = o[i]; const i32 *a = &X[0][i * 3], *c = &X[4][i * 4], *t = &X[5][i * 3]; q.pos = vec3((float)a[0] * pp, (float)a[1] * pp, (float)a[2] * pp); q.nrm = par(&X[1][i * 2], en); q.tan = 0; q.mat = (u8)t[0]; q.zone = (u8)t[1]; q.flags = (u8)t[2]; q.mat2 = 0;
                     const float uu = q.mat < calco.size() && calco[q.mat] ? 1 / 65536.f : 1 / 2048.f; q.uv = vec2((float)X[3][i * 2] * uu, (float)X[3][i * 2 + 1] * uu); auto oct = [](i32 x) { return (u32)clampv((i32)std::nearbyint(x * 8.5), 0, 255); }; q.color = oct(c[0]) | oct(c[1]) << 8 | (u32)(u8)c[2] << 16 | (u32)(u8)c[3] << 24;
                 }
                 i64 alto = 0; for (size_t i = 0; i < ni; i++) { i64 v = alto - X[6][i]; if (v < 0 || v >= (i64)nv) { LOGE("%s: indice danado %s", file.c_str(), m->name.c_str()); return false; } oi[i] = (u32)v; alto = maxv(alto, v + 1); } tangentes(o, nv, oi, ni, X[2]);
@@ -61,7 +61,7 @@ bool MeshLib::parse(const std::string& file, Pack& P) const {   // sin tocar nad
             if (m->lods >= 4) continue;
             MeshLod& L = m->lod[m->lods++]; L.baseVertex = (u32)v_.size(); L.firstIndex = (u32)i_.size(); L.count = ni; L.verts = nv; L.err = (float)l["e"].num();
             size_t a = v_.size(); v_.resize(a + nv); memcpy((void*)&v_[a], vb8.data(), vb8.size()); size_t c = i_.size(); i_.resize(c + ni); memcpy(&i_[c], ib8.data(), ib8.size());
-            for (size_t k = a; k < v_.size(); k++) { Vertex& q = v_[k]; q.mat = (u8)(q.mat < mm.size() ? mm[q.mat] : 0); if (m->lods == 1) m->box.add(q.pos); u32 fl = mats[q.mat].flags; if (fl & (MF_GLASS | MF_WATER)) m->blend = true; if (fl & MF_DECAL) m->decal = true; if (fl & MF_PAINT) m->paintable = true; }
+            for (size_t k = a; k < v_.size(); k++) { Vertex& q = v_[k]; q.material(q.mat < mm.size() ? mm[q.mat] : 0); if (m->lods == 1) m->box.add(q.pos); u32 fl = mats[(size_t)q.material()].flags; if (fl & (MF_GLASS | MF_WATER)) m->blend = true; if (fl & MF_DECAL) m->decal = true; if (fl & MF_PAINT) m->paintable = true; }
         }
         for (int l = 1; l < 4; l++) for (int q = 1; q < m->lods; q++) { const float e = m->lod[q].err; if ((e <= 0 ? q : e > .3f ? 1 : e > .14f ? 2 : 3) <= l) m->nivel[l] = (u8)q; }
         m->center = m->box.center(); m->radius = length(m->box.ext()); m->kmin = (float)m->extra["kmin"].num(0); m->centered = m->extra["centrada"].num(0) > 0; m->axX = m->extra["eje"].str() == "x"; if (m->axX) for (int q = 0; q < m->lods; q++) for (u32 w = 0; w < m->lod[q].verts; w++) v_[m->lod[q].baseVertex + w].flags |= 4;
@@ -112,7 +112,7 @@ int MeshLib::addDynamic(const std::string& name, const std::vector<Vertex>& v, c
         vb.destroy(); ib.destroy(); vb = a; ib = b; vCap_ = nv; iCap_ = ni; setupVao();
     }
     auto m = std::make_unique<Mesh>(); m->name = name; m->id = (int)meshes_.size(); m->lods = 1; m->lod[0] = {(u32)vUsed_, (u32)iUsed_, (u32)idx.size(), (u32)v.size(), 0};
-    for (auto& q : v) { m->box.add(q.pos); if (mats[q.mat].flags & (MF_GLASS | MF_WATER)) m->blend = true; } m->center = m->box.center(); m->radius = length(m->box.ext());
+    for (auto& q : v) { m->box.add(q.pos); if (mats[(size_t)q.material()].flags & (MF_GLASS | MF_WATER)) m->blend = true; } m->center = m->box.center(); m->radius = length(m->box.ext());
     vb.update(vUsed_ * sizeof(Vertex), v.size() * sizeof(Vertex), v.data()); ib.update(iUsed_ * 4, idx.size() * 4, idx.data()); vUsed_ += v.size(); iUsed_ += idx.size();
     if (!name.empty()) byName_[name] = m->id; int id = m->id; meshes_.push_back(std::move(m)); return id;
 }
@@ -139,7 +139,7 @@ void MeshLib::loadMaterials() {
         a.tint = a.tint * (float)m["brillo"].num(1); a.rough = (float)m["rug"].num(1); a.metal = (float)m["metal"].num(-1); a.uvScale = 1.f / (float)m["tam"].num(1); a.normal = (float)m["relieve"].num(1); a.emissive = (float)m["emision"].num(0); a.aux = (float)m["aux"].num(0); a.wear = m["vejez"].i(0);
         for (auto& f : m["marcas"].arr()) for (auto& q : F) if (f.str() == q.first) a.flags |= q.second; mats.push_back(a);
     }
-    if (mats.size() > 255) fatal("demasiados materiales (%zu)", mats.size());
+    if (mats.size() > 4000) fatal("demasiados materiales (%zu)", mats.size());
     int n = (int)layers.size(), S = texSize, lv = Texture::mips(S) - 2;
     tAlb.createArray(S, S, n, GL_COMPRESSED_SRGB_S3TC_DXT1_EXT, lv); tNrm.createArray(S, S, n, GL_COMPRESSED_RG_RGTC2, lv); tOrm.createArray(S, S, n, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, lv);
     for (Texture* t : {&tAlb, &tNrm, &tOrm}) t->aniso(8);

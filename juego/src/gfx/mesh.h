@@ -6,7 +6,8 @@ namespace ig {
 
 // 36 bytes. zone: fraccion del estirado longitudinal que recibe el vertice (piezas de largo variable).
 struct Vertex {
-    vec3 pos; u32 nrm; u32 tan; vec2 uv; u32 color; u8 mat, zone, flags, pad;
+    vec3 pos; u32 nrm; u32 tan; vec2 uv; u32 color; u8 mat, zone, flags, mat2;                                              // el material ocupa dos bytes: mat | mat2 << 8
+    int material() const { return mat | mat2 << 8; } void material(int m) { mat = (u8)m; mat2 = (u8)(m >> 8); }
 };
 static_assert(sizeof(Vertex) == 36);
 // color: R=oclusion ambiental, G=desgaste/borde, B=mascara de pintura (librea), A=emision

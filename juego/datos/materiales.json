@@ -200,8 +200,8 @@
 "pasto_hoja":{"capa": "pasto_matas", "color": "c4e0a6", "tam": 1.0, "rug": 1.9, "metal": 0.0, "relieve": 0.8, "marcas": ["follaje", "doble", "recorte"]},
 "pasto_hoja_claro":{"capa": "pasto_matas", "color": "e2eaa8", "tam": 1.0, "rug": 1.9, "metal": 0.0, "relieve": 0.8, "marcas": ["follaje", "doble", "recorte"], "brillo": 1.12},
 "flor_roja":{"capa": "pasto_matas", "color": "e0304a", "tam": 1.0, "rug": 1.9, "metal": 0.0, "relieve": 1.0, "marcas": ["follaje", "doble", "recorte"]},
-"corteza_palma":{"capa": "corteza_palma", "color": "bfb6a6", "tam": 1.0, "rug": 1.0, "metal": 0.0, "relieve": 0.9},
-"corteza_pino":{"capa": "corteza", "color": "c4a690", "tam": 1.0, "rug": 1.0, "metal": 0.0, "relieve": 1.0},
+"corteza_palma":{"capa": "corteza_palma", "color": "ffffff", "tam": 1.0, "rug": 1.0, "metal": 0.0, "relieve": 0.9},
+"corteza_pino":{"capa": "corteza", "color": "d6b8a0", "tam": 1.0, "rug": 1.0, "metal": 0.0, "relieve": 1.0},
 "corteza_rama":{"capa": "corteza2", "color": "b4a798", "tam": 1.0, "rug": 1.0, "metal": 0.0, "relieve": 1.0},
 "hojas_seco":{"capa": "liso", "color": "9b8a55", "tam": 1.0, "rug": 1.2, "metal": 0.0, "relieve": 0.0, "marcas": ["follaje", "doble"]},
 "cultivo":{"capa": "cultivo", "color": "ffffff", "tam": 0.8, "rug": 1.0, "metal": 0.0, "relieve": 1.0, "marcas": ["follaje"]},
@@ -252,5 +252,11 @@
 "chaleco_fluo":{"capa": "nylon", "color": "cfe61e", "tam": 0.3, "rug": 1.2, "metal": 0.0, "relieve": 0.5, "marcas": ["tela"], "vejez": 6},
 "reflectante":{"capa": "acero_liso", "color": "d5d8da", "tam": 0.3, "rug": 1.1, "metal": 0.35, "relieve": 0.5, "vejez": 4},
 "cuero_blanco":{"capa": "goma", "color": "f0ede6", "tam": 0.3, "rug": 0.8, "metal": 0.0, "relieve": 0.5, "vejez": 4, "brillo": 1.2},
-"hielo":{"capa": "nieve", "color": "e8f3fa", "tam": 1.5, "rug": 0.5, "metal": 0.0, "relieve": 0.8}
+"hielo":{"capa": "nieve", "color": "e8f3fa", "tam": 1.5, "rug": 0.5, "metal": 0.0, "relieve": 0.8},
+"librea_auto":{"capa": "liso", "color": "ffffff", "tam": 1.0, "rug": 0.42, "metal": 0.0, "relieve": 0.0, "marcas": ["pintura", "laca"], "vejez": 1},
+"cromado":{"capa": "liso", "color": "eceef0", "tam": 1.0, "rug": 0.1, "metal": 1.0, "relieve": 0.0, "vejez": 4},
+"optica":{"capa": "liso", "color": "d9dde0", "tam": 1.0, "rug": 0.16, "metal": 1.0, "relieve": 0.0, "vejez": 4},
+"plastico_tablero":{"capa": "plastico", "color": "202225", "tam": 0.35, "rug": 1.25, "metal": 0.0, "relieve": 0.9, "vejez": 4},
+"tela_asiento":{"capa": "tela", "color": "3a3d42", "tam": 0.25, "rug": 1.15, "metal": 0.0, "relieve": 1.0, "marcas": ["tela"], "vejez": 6},
+"alfombra":{"capa": "manta", "color": "26282b", "tam": 0.3, "rug": 1.4, "metal": 0.0, "relieve": 1.0, "marcas": ["tela"], "vejez": 4}
 }}
