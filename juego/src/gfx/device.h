@@ -74,6 +74,8 @@ private:
     std::map<std::string, std::unique_ptr<Shader>> all_;
 };
 
+int masCerca(const std::vector<dvec4>& q, const dvec3& cam, vec4* o, int max = 24);   // los que quedan mas cerca de la camara, relativos a ella: para pasarlos a un sombreador
+
 struct GpuTimer {  // mide el coste de una pasada en GPU
     GLuint q[2][4]{}; int f = 0; bool init = false; double ms = 0;
     void begin(); void end();

@@ -10,10 +10,13 @@ struct AutoD { const char* id; float largo, ancho, alto, eje /* entre ejes */, a
 enum AutoL : u8 { AL_FRENO = 1, AL_IZQ = 2, AL_DER = 4, AL_FAROS = 8, AL_BALIZA = 16 };
 struct AutoV { dvec3 pos; vec3 ade, arr; float v = 0, giro = 0 /* vuelta de las ruedas (rad) */, dir = 0 /* de las de adelante */; u32 id = 0, sem = 0, color = 0; u8 tipo = 0, luces = 0; };   // un auto para dibujar. pos: en el suelo, en el medio de los ejes; ade, arr: hacia adelante y hacia arriba
 
+struct ChocadoV { AutoV a; u64 id = 0; dvec3 v; double wz = 0, vz = 0; float fuerte = 0, t = 0, quieto = 0; u8 nb = 0; bool estaba = false, enAire = false; vec4 ab[12]; };   // un auto golpeado. ab: de a dos, como Renderer::abolla (en los ejes del auto: x derecha, y adelante, z arriba); estaba: era uno estacionado; t: desde el ultimo golpe
+
 enum PoseG : u8 { PO_CAMINA, PO_CORRE, PO_QUIETO, PO_TELEFONO, PO_CHARLA, PO_ESCUCHA, PO_SENTADO, PO_COMPRA, PO_FOTO, PO_SALUDA, PO_COUNT };
 struct PersonaV { vec3 p; float yaw = 0, esc = 1, fase = 0, fase2 = 0, mezcla = 0, v = 0; u32 sem = 0; u8 mod = 0, pose = 0, pose2 = 0; };          // p: desde Vida::centro(), en los ejes de la Tierra; yaw: desde el este hacia el norte; fase: vueltas de la animacion; mezcla: cuanto queda de pose2
 enum GenteM : u8 { G_M_REMERA, G_M_OFICINA, G_M_VESTIDO, G_M_ABRIGO, G_M_DEPORTE, G_M_MAYOR, G_M_MOCHILA, G_H_REMERA, G_H_TRAJE, G_H_CAMISA, G_H_CAMPERA, G_H_BUZO, G_H_MAYOR, G_H_TURISTA, G_H_OBRERO, G_H_REPARTO, G_N_NENA, G_N_NENE, G_COUNT }; const char* genteId(int m);
 
+class Entorno; struct Golpe;
 class Vida : NoCopy {
 public:
     Vida(); ~Vida();
@@ -23,6 +26,8 @@ public:
     void paso(double dt, const dvec3& cam, const dvec3& mira, double hora, float frio = 0, const Jugador* j = nullptr);
     void vacia();                                                                                                        // saca todo (al irse a otro lugar)
     const std::vector<AutoV>& autos() const; const std::vector<AutoV>& estacionados() const; const std::vector<PersonaV>& gente() const; const dvec3& centro() const;
+    // Los autos golpeados: salen del trafico (o de donde estaban estacionados) y siguen el envion. id: el de BultoV; v, wz: con que velocidad quedan; en, n: donde y hacia donde los empujaron; fuerte: m/s del golpe
+    void golpea(u64 id, const dvec3& v, double wz, const dvec3& en, const dvec3& n, double fuerte); void pasoChocados(double dt, Entorno& E, std::vector<Golpe>& g); const std::vector<ChocadoV>& chocados() const;
     int luz(const Tesela& t, u32 dat) const;                                                                             // de un semaforo (Cosa::dat): 0 rojo, 1 amarillo, 2 verde
     double reloj() const; float radioGente() const; float radioAutos() const; std::string estado() const; static float dura(int pose); static double horaSolar(const dvec3& dir, const dvec3& sol);
     // Para las pruebas

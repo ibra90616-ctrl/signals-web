@@ -58,6 +58,7 @@ struct Abolla { dvec3 p, d; double r = .4; };                                   
 struct Casco {
     std::vector<PuntoC> pt; std::vector<Abolla> ab; double largo = 4.5, ancho = 1.8, y0 = -2.2, y1 = 2.2, z0 = .2, z1 = 1.4;   // caja: atras, adelante, abajo, arriba
     void auto_(double y0, double y1, double ancho, double alto, double despeje, double capo, double techo0, double techo1, double anchoTecho);   // puntos alrededor de un auto
+    dvec3 corre(const dvec3& p) const;                                                                                         // cuanto se movio la chapa ahi (lo mismo que hace el sombreador)
     void abolla(const dvec3& p, const dvec3& d);                                                                            // suma una abolladura (junta las que estan cerca; quedan como mucho 16)
 };
 // Contra todo lo que hay alrededor, en un subpaso h. cg: centro de masa desde el origen del modelo. Devuelve la fuerza total (N), para el sonido de rozar.

@@ -3,6 +3,7 @@
 #pragma once
 #include "sim/vida.h"
 #include "core/core.h"
+#include <unordered_set>
 
 namespace ig {
 
@@ -36,7 +37,7 @@ struct Malla { // para encontrar vecinos: celdas de lado c que se repiten
     template <class F> void en(const vec2& p, float r, F&& f) const { const int x0 = (int)std::floor((p.x - r) / c), x1 = (int)std::floor((p.x + r) / c), y0 = (int)std::floor((p.y - r) / c), y1 = (int)std::floor((p.y + r) / c); for (int y = y0; y <= minv(y1, y0 + N - 1); y++) for (int x = x0; x <= minv(x1, x0 + N - 1); x++) for (i32 i = cab[(size_t)(y & (N - 1)) * N + (size_t)(x & (N - 1))]; i >= 0; i = sig[(size_t)i]) f(cu[(size_t)i]); }
 };
 struct Vida::Impl {
-    Vida& V; std::vector<std::shared_ptr<const Tesela>> fijas; double t = 0, Rt = 0; int ax = -1, ay = -1; double SA = 1; std::unordered_map<u64, std::shared_ptr<Red>> redes; std::vector<Auto> au; std::vector<Persona> pe; std::vector<AutoV> vAu, vEs; std::vector<PersonaV> vPe; Malla mAu, mPe; u32 nPaso = 0; Rng rn{7}; u32 nid = 10; double tPob = 0, tEst = -1, tQui = -1; vec2 cam, mira, estEn, quiEn; float camZ = 0; dvec3 ori; double hora = 12; float frio = 0, rA = 300, rG = 150, ultR = 0; bool llena = true, hayJ = false; Jugador ju; vec2 jp, jv, ja; std::vector<Persona> qu;
+    Vida& V; std::vector<std::shared_ptr<const Tesela>> fijas; double t = 0, Rt = 0; int ax = -1, ay = -1; double SA = 1; std::unordered_map<u64, std::shared_ptr<Red>> redes; std::vector<Auto> au; std::vector<Persona> pe; std::vector<AutoV> vAu, vEs; std::vector<PersonaV> vPe; Malla mAu, mPe; u32 nPaso = 0; Rng rn{7}; u32 nid = 10; double tPob = 0, tEst = -1, tQui = -1; vec2 cam, mira, estEn, quiEn; float camZ = 0; dvec3 ori; double hora = 12; float frio = 0, rA = 300, rG = 150, ultR = 0; bool llena = true, hayJ = false; Jugador ju; vec2 jp, jv, ja; std::vector<Persona> qu; std::vector<ChocadoV> cho; std::unordered_set<u32> sacados; u32 nch = 1; struct Pel { vec2 p, v, a; float L, W; }; std::vector<Pel> pel;   // cho: golpeados; sacados: estacionados que ya no estan en su lugar; pel: de lo que hay que correrse a pie
     explicit Impl(Vida& v) : V(v) {}
     vec2 aPlano(const Red& r, const vec2& p) const { const double k = SA / r.t->S; return {(float)((r.x - ax) * SA + p.x * k), (float)((ay - r.y) * SA + p.y * k)}; }
     vec2 aLocal(const Red& r, const vec2& q) const { const double k = r.t->S / SA; return {(float)((q.x - (r.x - ax) * SA) * k), (float)((q.y - (ay - r.y) * SA) * k)}; }
@@ -46,7 +47,7 @@ struct Vida::Impl {
     float latCarril(const Red& R, const Arista& A, u32 k, float c, bool rev) const; void punto(Auto& a, const vec2& p, float z, float v) const; EnAr enCarril(const Red& R, u32 e, bool rev, float s, float c) const; bool tramo(Auto& a, std::shared_ptr<const Red> R, u32 e, bool rev, float s0, float c0); bool extiende(Auto& a); u32 elige(Auto& a, const Red& R, u32 ce) const; void piensa(Auto& a) const; bool libre(const Auto& a, const Cruce& c, float d) const; bool choca(const Auto& a, const Cruce& c, const Auto& b, const Cruce& d) const; void mueve(Auto& a, float dt); bool nace(Auto& a, const std::shared_ptr<Red>& R, u32 e, bool rev, float s); void pueblaAutos(); void sacaAutos(); void cuerpos(); void pasoAutos(float dt); u8 tipoDe(const Red& R, const Arista& A, float g, u32 h, bool est) const;
     // Gente
     void pasoGente(float dt); void pueblaGente(); void quietos(); bool naceG(Persona& p, const std::shared_ptr<Red>& R, u32 e, bool rev, int lado, float s); bool sigueG(Persona& p) const; void entra(Persona& p, const std::shared_ptr<const Red>& R, u32 q, int lado, float s0) const; void cruza(Persona& p, const std::shared_ptr<const Red>& R, u32 o, float sg, float u) const; void vereda(Persona& p, const Red& R, u32 e, bool rev, int lado, float s0, float s1) const; vec2 esquina(const Red& R, u32 nodo, int j, float x, float& u, float& v) const; bool puedeCruzar(const Paso& c, const Persona& p) const; void mueveG(Persona& p, float dt); void quietaG(Persona& p, float dt); bool huye(Persona& p, float dt) const; void anima(Persona& p, u8 pose, float dt, float m) const; void viste(Persona& p, u32 h, float g, float neon) const; void saleG(); void puntoG(Persona& p, const Red& R, const vec2& w, float z, float iz, float de, bool puente) const;
-    void saleA(); void estac();
+    void saleA(); void estac(); void peligros();
 };
 u32 colorAuto(int tipo, int estilo, u32 h);
 

@@ -13,6 +13,7 @@ public:
     void cull(int pass, const vec4* pl, int np, double px, double texel); void barrier() const;
     void draw(int pass, const mat4* luz);
     bool active() const { return nItems_ > 0; } int items() const { return nItems_; } int cells() const { return (int)cells_.size(); }
+    std::vector<dvec4> quita;                                                                              // plantas que ya no estan (volteadas): donde nacen y a que distancia
     bool on = true; void clear(); void destroy(); double msUpdate = 0, msCull = 0; // costo en CPU del ultimo cuadro
     // Para medir: instancias y triangulos que dejo la GPU en una pasada (frena todo, no usar en el juego).
     void count(int pass, int& inst, double& tris) const;

@@ -25,6 +25,7 @@ void setObras(std::vector<Obra> v); int obrasVersion(); std::shared_ptr<const st
 // Piedras de mas de 35 cm y troncos de arboles cerca de un punto, para chocar.
 struct Obstacle { dvec3 c, half; dquat q; bool trunk = false; };         // elipsoide (piedra) o caja parada (tronco), en ejes fijos al planeta
 void rocksNear(BodyId b, const dvec3& dir, double radius, std::vector<Obstacle>& out);
+bool plantaCerca(BodyId b, const dvec3& p, ScatterItem& it, dvec3& o);       // el arbol cuyo tronco esta mas cerca de p (a menos de un metro) y el origen de su celda: para voltearlo
 double obstacleGap(const Obstacle& o, const dvec3& p, dvec3& n);         // distancia con signo a la superficie y normal hacia afuera
 
 } // namespace ig

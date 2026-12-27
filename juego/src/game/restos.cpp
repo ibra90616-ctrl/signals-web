@@ -1,0 +1,32 @@
+#include "game/restos.h"
+#include "sim/coche.h"
+#include "audio/audio.h"
+namespace ig {
+
+Resto& Restos::suelta(const MeshDraw& d, double masa, const dvec3& vel, const dvec3& giro, u8 su) {
+    if (v_.size() > 180) { size_t k = 0; double m = -1; for (size_t i = 0; i < v_.size(); i++) if (v_[i].duerme && v_[i].t > m) m = v_[i].t, k = i; v_.erase(v_.begin() + (long)k); }   // se van los mas viejos
+    const Mesh& M = MeshLib::get().at(d.mesh); Resto r; r.d = d; r.d.key = 1ull << 57 | id_++ << 4; r.d.shadow = true; r.q = dquat(d.rot); r.m = maxv(.2, masa); const double e = d.scale; const dvec3 lo = dvec3(M.box.lo) * e, hi = dvec3(M.box.hi) * e, h = (hi - lo) * .5; r.cg = (lo + hi) * .5; r.v = vel; r.w = giro; r.suena = su;
+    const dvec3 k(maxv(h.x, .02), maxv(h.y, .02), maxv(h.z, .02)); r.I = dvec3(k.y * k.y + k.z * k.z, k.x * k.x + k.z * k.z, k.x * k.x + k.y * k.y) * (r.m / 3); r.r = length(h); r.rueda = su == 3;
+    if (r.rueda) for (int i = 0; i < 12; i++) for (int s = -1; s <= 1; s += 2) { const double a = i * TAU / 12, R = maxv(h.y, h.z); r.pt.push_back(vec3(r.cg + dvec3(s * h.x * .85, std::cos(a) * R, std::sin(a) * R))); }
+    else { for (int i = 0; i < 8; i++) r.pt.push_back(vec3(i & 1 ? hi.x : lo.x, i & 2 ? hi.y : lo.y, i & 4 ? hi.z : lo.z)); const int eje = h.x > h.y ? (h.x > h.z ? 0 : 2) : (h.y > h.z ? 1 : 2); const double l = eje == 0 ? h.x : eje == 1 ? h.y : h.z, g = eje == 0 ? maxv(h.y, h.z) : eje == 1 ? maxv(h.x, h.z) : maxv(h.x, h.y); if (l > g * 3) for (int i = 0; i < 8; i++) { dvec3 p = dvec3(r.pt[(size_t)i]); (eje == 0 ? p.x : eje == 1 ? p.y : p.z) *= .4; if (eje == 0) p.x += r.cg.x * .6; else if (eje == 1) p.y += r.cg.y * .6; else p.z += r.cg.z * .6; r.pt.push_back(vec3(p)); } }   // lo largo apoya tambien en el medio
+    v_.push_back(std::move(r)); return v_.back();
+}
+void Restos::empuja(Resto& r, const dvec3& en, const dvec3& dv) { const dvec3 c = r.d.pos + r.q * r.cg, a = en - c; const double l = length(dv); if (l < 1e-6) return; const dvec3 n = dv / l, t = rotInv(r.q, cross(a, n)); const double k = 1 / r.m + t.x * t.x / r.I.x + t.y * t.y / r.I.y + t.z * t.z / r.I.z, J = l / k; r.v += n * (J / r.m); r.w += r.q * dvec3(t.x * J / r.I.x, t.y * J / r.I.y, t.z * J / r.I.z); r.duerme = false; r.quieto = 0; }
+void Restos::uno(Resto& r, double dt, Entorno& E, const Coche* co) {
+    r.t += dt; r.tSon = maxv(0., r.tSon - dt); dvec3 c = r.d.pos + r.q * r.cg;
+    if (co) { // el auto lo choca o lo empuja
+        const Casco& k = co->casco; const dvec3 l = rotInv(co->q, c - co->p); const double R = r.r + .1; if (l.x > -k.ancho * .5 - R && l.x < k.ancho * .5 + R && l.y > k.y0 - R && l.y < k.y1 + R && l.z > k.z0 - R && l.z < k.z1 + R) {
+            double mj = 1e9; dvec3 en, no; auto prueba = [&](const dvec3& w) { const dvec3 q = rotInv(co->q, w - co->p); const double dx = k.ancho * .5 - std::fabs(q.x), dy = minv(k.y1 - q.y, q.y - k.y0), up = (q.y > k.y1 - 1.1 || q.y < k.y0 + .7 ? .66 * k.z1 : k.z1) - q.z; if (dx < 0 || dy < 0 || up < 0 || q.z < k.z0 - .02) return; const double m = minv(minv(dx, dy), up); if (m < mj) { mj = m; en = w; no = co->q * (m == up ? dvec3(0, 0, 1) : m == dx ? dvec3(q.x > 0 ? 1 : -1, 0, 0) : dvec3(0, q.y > (k.y0 + k.y1) * .5 ? 1 : -1, 0)); } }; prueba(c); for (auto& p : r.pt) prueba(r.d.pos + r.q * dvec3(p));
+            if (mj < 1) { const dvec3 vr = r.v + cross(r.w, en - c) - co->velEn(rotInv(co->q, en - co->p)); const double vn = dot(vr, no); if (vn < .2) { empuja(r, en, no * (-vn * 1.15 + minv(2., mj * 6))); if (-vn > 2.5 && r.tSon <= 0) { static const Snd S[4] = {Snd::Clank, Snd::PlasticPop, Snd::WoodCrack, Snd::GroundHit}; Audio::get().playAt(S[r.suena & 3], en, (float)clampv(-vn / 14, .15, .9), (float)(.8 + .4 * hash01(hash3((int)r.t, (int)r.d.key, 3, 1)))); r.tSon = .25; } } r.d.pos += no * minv(mj, .05); c = r.d.pos + r.q * r.cg; r.duerme = false; r.quieto = 0; } } }
+    if (r.duerme) return; const int n = clampv((int)std::ceil(dt * 200), 1, 12); const double h = dt / n; const dvec3 up = normalize(c); double fuerte = 0; dvec3 donde;
+    for (int s = 0; s < n; s++) { r.v += up * (-E.g * h); r.v *= std::exp(-h * (.05 + 2. / r.m * minv(1., r.r) * .1)); r.w *= std::exp(-h * .35);
+        for (int it = 0; it < 2; it++) for (auto& p0 : r.pt) { const dvec3 a = r.q * (dvec3(p0) - r.cg), w = c + a, l = E.m.local(w); const double al = E.altoC(l.x, l.y, l.z + .3), pen = al - l.z; if (pen <= 0 || pen > 1.5) continue; const dvec3 u = r.v + cross(r.w, a); const double vn = dot(u, up); auto me = [&](const dvec3& d) { const dvec3 t = rotInv(r.q, cross(a, d)); return 1 / (1 / r.m + t.x * t.x / r.I.x + t.y * t.y / r.I.y + t.z * t.z / r.I.z); }; auto da = [&](const dvec3& j) { r.v += j / r.m; const dvec3 t = rotInv(r.q, cross(a, j)); r.w += r.q * dvec3(t.x / r.I.x, t.y / r.I.y, t.z / r.I.z); };
+                const double sube = minv(1.2, maxv(0., pen - .006) * .12 / h), vq = (vn < -1.2 ? -.24 * vn : 0) + sube; if (vn < vq) { if (-vn > fuerte) fuerte = -vn, donde = w; const double J = (vq - vn) * me(up) * .55; da(up * J); const dvec3 u2 = r.v + cross(r.w, a), t = u2 - up * dot(u2, up); const double lt = length(t); if (lt > 1e-4) { const dvec3 e = t / lt; const double mu = r.suena == 3 ? .8 : .52; da(e * -minv(mu * J, lt * me(e) * .5)); } } }
+        c += r.v * h; const double lw = length(r.w); if (lw > 40) r.w *= 40 / lw; if (lw > 1e-6) r.q = normalize(dquat::axisAngle(r.w / lw, minv(lw, 40.) * h) * r.q); }
+    r.d.pos = c - r.q * r.cg; r.d.rot = quat(r.q); if (fuerte > 1.4 && r.tSon <= 0) { static const Snd S[4] = {Snd::Clank, Snd::PlasticPop, Snd::WoodCrack, Snd::GroundHit}; Audio::get().playAt(S[r.suena & 3], donde, (float)clampv(fuerte / 9 * std::pow(r.m / 20, .25), .05, .9), (float)clampv(1.3 - .12 * std::log2(r.m), .55, 1.5)); r.tSon = .16; }
+    if (length2(r.v) < .02 && length2(r.w) < .04) { if ((r.quieto += dt) > .5) r.duerme = true, r.v = r.w = dvec3(0); } else r.quieto = 0;
+}
+void Restos::paso(double dt, Entorno& E, const Coche* c, const dvec3& cam) { if (dt <= 0) return; for (size_t i = 0; i < v_.size();) { Resto& r = v_[i]; const double d2 = length2(r.d.pos - cam); if ((r.t > 60 && d2 > 250 * 250.) || d2 > 900 * 900.) { v_.erase(v_.begin() + (long)i); continue; } uno(r, dt, E, c); i++; } }
+void Restos::draw(Renderer& R) const { for (auto& r : v_) { MeshDraw d = r.d; if (!r.ab.empty()) { d.nab = (u8)minv<size_t>(r.ab.size() / 2, 16); const int k = R.abolla(r.ab.data(), d.nab); d.ab = (i16)k; if (k < 0) d.nab = 0; } R.add(d); } }
+
+} // namespace ig

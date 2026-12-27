@@ -1,13 +1,13 @@
 // Evalua la superficie de una pieza: material, pintura, diseno, desgaste, hollin y calor.
 struct Sup { vec3 alb; vec3 n; float rug, met, ao; vec3 emi; float marca; float laca; float alfa; };
-in vec3 vPos, vN, vT, vLoc, vNl; in vec2 vUv; in vec4 vCol, vCl, vPr; flat in uvec2 vMat; flat in uint vI; flat in float vSg;
+in float vAb; in vec3 vPos, vN, vT, vLoc, vNl; in vec2 vUv; in vec4 vCol, vCl, vPr; flat in uvec2 vMat; flat in uint vI; flat in float vSg;
 float suave(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 Sup superficie(bool frente) {
     Inst I = inst[vI]; Mat M = mats[vMat.x]; uint fl = floatBitsToUint(M.e.z); Sup S; int vj = int(M.e.w + .5); float D = max(I.ext2.x, .02), sem = I.ext.w; vec2 um = vUv * I.par.x; // metros
     vec2 uv = (fl & 4u) != 0u ? vUv * M.p.z : um * M.p.z + vec2(sem * 7.31, sem * 3.17); float cap = M.t.w; vec4 A = texture(tAlb, vec3(uv, cap)); vec3 O = texture(tOrm, vec3(uv, cap)).rgb; vec2 nm = texture(tNrm, vec3(uv, cap)).rg * 2. - 1.; S.alfa = 1.;
     if ((fl & 8u) != 0u) { S.alfa = recorte(O.b, textureQueryLod(tOrm, uv).y, (fl & 4u) != 0u, ignT(gl_FragCoord.xy)); O.b = 1.; }
     S.alb = A.rgb * M.t.rgb; if ((fl & 4u) != 0u) S.alb *= mix(vec3(.84, .91, .80), vec3(1.16, 1.08, 1.02), fract(sem * 7.77)); S.rug = clamp(O.r * M.p.x, .04, 1.); S.met = M.p.y >= 0. ? M.p.y : O.g; float ao = vCol.r; S.emi = vec3(0); S.laca = (fl & 64u) != 0u ? 1. : 0.;
-    bool tapa = I.ext2.y > 1.5, cub = tapa && (fl & 1024u) != 0u, pint = (fl & 1u) != 0u || cub; float dif = tapa ? I.ext2.y - 2. : I.ext2.y; if (cub) { S.alb = A.rgb * 1.04; S.rug *= .82; }   // cub: espuma pintada
+    bool tapa = I.ext2.y > 1.5 && I.ext2.y < 7., cub = tapa && (fl & 1024u) != 0u, pint = (fl & 1u) != 0u || cub; float dif = tapa ? I.ext2.y - 2. : I.ext2.y > 7. ? 1. : I.ext2.y; if (cub) { S.alb = A.rgb * 1.04; S.rug *= .82; }   // cub: espuma pintada
     if (pint) { // color del jugador + diseno
         vec3 c = mix(I.c1.rgb, I.c2.rgb, suave(.45, .55, vCol.b));
         if (I.c1.w >= 0.) {
@@ -19,10 +19,10 @@ Sup superficie(bool frente) {
         S.alb *= c;
     }
     // ---------- Desgaste ----------
-    float W = I.ext.x; vec3 oxi = vec3(0); float relieve = M.p.w;
+    float gol = suave(.03, .55, vAb), W = max(I.ext.x, .62 * gol); vec3 oxi = vec3(0); float relieve = M.p.w;
     if (vj > 0 && W > .001) {
         float es = clamp(D * .8, .16, 4.); vec2 q = um / es + vec2(sem * 5.13, sem * 1.71); vec3 a = texture(tDesA, q).rgb, b = texture(tDesB, q * .73 + .31).rgb, a2 = texture(tDesA, q * 2.7 + .17).rgb;
-        float bor = suave(.25, .95, vCol.g) , cav = 1. - suave(.35, .95, ao), mug = clamp(a.g * .75 + cav * .9 - .28, 0., 1.), cho = b.r, man = b.g, pol = b.b; float hor = clamp(vNl.z, 0., 1.);
+        float bor = max(suave(.25, .95, vCol.g), gol * (.55 + .5 * a2.r)), cav = 1. - suave(.35, .95, ao), mug = clamp(a.g * .75 + cav * .9 - .28, 0., 1.), cho = b.r, man = b.g, pol = b.b; float hor = clamp(vNl.z, 0., 1.);
         vec3 tierra = uAtm.z > 4.5 ? vec3(.105, .094, .083) : uAtm.z > 3.5 ? vec3(.118, .107, .092) : uAtm.z > 2.5 ? vec3(.34, .17, .085) : uAtm.z > 1.5 ? vec3(.13, .125, .12) : vec3(.15, .12, .085);
         if (vj == 1) {
             S.alb = mix(S.alb, vec3(luma(S.alb)) * 1.04 + .012, .22 * W * suave(.35, .8, man)); // sol
@@ -47,10 +47,10 @@ Sup superficie(bool frente) {
         nm += (texture(tDesA, q + vec2(.002, 0)).b - a.b) * vec2(0.); // reservado
         ao *= 1. - .18 * W * mug;
     }
-    float ho = I.ext.y; if (ho > .001 && (fl & 2u) == 0u) { vec3 q3 = vLoc / D * 3. + sem; float r = fbm(q3) + .35 * texture(tDesB, um / clamp(D, .2, 4.) + .5).r; float h = clamp(ho * 1.6 * r + ho * .35, 0., .96); S.alb = mix(S.alb, vec3(.018, .017, .016), h); S.rug = mix(S.rug, .97, h); S.met *= 1. - h; S.laca *= 1. - h; }
+    float ho = I.ext.y < 1.5 ? I.ext.y : 0.; if (ho > .001 && (fl & 2u) == 0u) { vec3 q3 = vLoc / D * 3. + sem; float r = fbm(q3) + .35 * texture(tDesB, um / clamp(D, .2, 4.) + .5).r; float h = clamp(ho * 1.6 * r + ho * .35, 0., .96); S.alb = mix(S.alb, vec3(.018, .017, .016), h); S.rug = mix(S.rug, .97, h); S.met *= 1. - h; S.laca *= 1. - h; }
     float T = I.ext.z; if (T > 420.) { float t = T * (.93 + .10 * fbm(vLoc / D * 5. + 3.)); if (S.met > .5) S.alb = mix(S.alb, S.alb * vec3(.62, .52, .70), suave(480., 720., t) * .7); if (t > 760.) S.emi += negro(t) * 5.6e-3 * pow(t / 1000., 10.) * 18.; S.alb = mix(S.alb, vec3(.03), suave(900., 1500., t) * (1. - S.met)); }
     // ---------- Normal ----------
-    vec3 n = normalize(vN), t = normalize(vT - n * dot(n, vT)), bt = cross(n, t) * vSg; if (!frente) { n = -n; } nm *= relieve; S.n = normalize(t * nm.x + bt * nm.y + n * sqrt(max(1. - dot(nm, nm), .05)));
+    vec3 n = normalize(vN), t = normalize(vT - n * dot(n, vT)), bt = cross(n, t) * vSg; if (!frente) { n = -n; } nm *= relieve; if (gol > .02) { vec3 q = vLoc * 17. + sem, e = vec3(.25, 0, 0); float r0 = ruido(q) + .5 * ruido(q * 2.3); vec3 g = vec3(ruido(q + e.xyy) + .5 * ruido((q + e.xyy) * 2.3), ruido(q + e.yxy) + .5 * ruido((q + e.yxy) * 2.3), ruido(q + e.yyx) + .5 * ruido((q + e.yyx) * 2.3)) - r0; g = vec3(dot(I.m0.xyz, g), dot(I.m1.xyz, g), dot(I.m2.xyz, g)); n = normalize(n - (g - n * dot(g, n)) * 1.5 * gol); t = normalize(vT - n * dot(n, vT)); bt = cross(n, t) * vSg; } /* chapa arrugada */ S.n = normalize(t * nm.x + bt * nm.y + n * sqrt(max(1. - dot(nm, nm), .05)));
     S.ao = ao * mix(1., O.b, .8); if (M.e.x > 0.) S.emi += A.rgb * M.t.rgb * M.e.x * max(vCol.a, (fl & 16u) != 0u ? 1. : 0.) * 12.; { int mk = int(I.ext2.w + .5); if (mk > 0) { vec3 v = normalize(-vPos); float ri = pow(1. - abs(dot(S.n, v)), 1.6); vec3 cm = mk == 1 ? vec3(.35, .75, 1.) : mk == 2 ? vec3(1., .42, .06) : mk == 3 ? vec3(1., .10, .05) : vec3(.35, .70, 1.); S.emi += cm * (mk == 1 ? .02 + .30 * ri : mk == 2 ? .03 + .55 * ri : mk == 3 ? .12 + .5 * ri : .05 + .35 * ri) / max(uT.w, 1e-6); if (mk == 4) S.alb *= vec3(.75, .88, 1.); } } // resaltados del taller
     S.marca = float((fl & 4u) != 0u ? 1u : (fl & 256u) != 0u ? 2u : S.laca > .3 ? 3u : 0u); return S;
 }

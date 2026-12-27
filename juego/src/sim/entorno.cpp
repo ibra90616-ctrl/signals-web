@@ -63,6 +63,7 @@ void EntornoMundo::abre(const dvec3& cen, double radio) {
 void EntornoMundo::autos(const Vida& v, double radio) { // una vez por cuadro, despues de abre(): saca los del cuadro anterior
     for (auto it = bultos.begin(); it != bultos.end();) it = it->masa > 0 ? bultos.erase(it) : it + 1;
     auto pon = [&](const std::vector<AutoV>& l, bool est) { for (auto& a : l) { const dvec3 p = m.local(a.pos); if (std::fabs(p.x) > radio + 30 || std::fabs(p.y) > radio + 30 || std::fabs(p.z) > 30) continue; const AutoD& d = autoD(a.tipo); const dvec3 f = tmul(m.E, dvec3(a.ade)), u = tmul(m.E, dvec3(a.arr)); BultoV b; b.c = p + f * (d.eje * .5 + d.adel - d.largo * .5) + u * (d.alto * .5 + .1); b.h = {d.largo * .5, d.ancho * .5, d.alto * .5 - .1}; b.yaw = std::atan2(f.y, f.x); b.masa = d.masa; b.v = f * a.v; b.que = CQ_AUTO; b.id = (est ? 1ull << 40 : 0) | a.id; bultos.push_back(b); } }; pon(v.autos(), false); pon(v.estacionados(), true);
+    for (auto& c : v.chocados()) { const size_t k = bultos.size(); static thread_local std::vector<AutoV> u; u.assign(1, c.a); u[0].v = 0; pon(u, false); if (bultos.size() > k) { BultoV& b = bultos.back(); b.id = c.id; b.v = tmul(m.E, c.v); b.wz = c.wz; } }
 }
 
 } // namespace ig

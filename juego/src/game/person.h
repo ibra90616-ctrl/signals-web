@@ -16,6 +16,8 @@ PersonPose poseJump(double vz);
 PersonPose poseFloat(double t, const dvec3& push);                                  // sin peso; push: hacia donde empuja la mochila
 PersonPose poseSit();
 double stepLength(double speed, double g);
+dvec3 personHip(const char* model);                                                 // de la cadera (el origen de la persona sentada, con rise = 0) a los ojos, derecha
+void manosEn(const char* model, PersonPose& s, const dvec3 en[2], const bool va[2]);   // dobla los brazos para que las manos (0 izquierda, 1 derecha) lleguen a esos puntos. En los ejes de la persona, desde la cadera (para poses con rise = 0)
 double personHeight(const char* model);                                             // altura de los ojos sobre el piso (0 si falta el modelo)
 bool drawPerson(Renderer& R, const char* model, const dvec3& feet, const dquat& q, const PersonPose& s, u64 key, bool head = true, float wear = .35f, double size = 1);   // ejes de la persona: +Y adelante, +X derecha, +Z arriba
 bool personMeshes(std::vector<MeshDraw>& out, const char* model, const dvec3& feet, const dquat& q, const PersonPose& s, u64 key, bool head = true, float wear = .35f, double size = 1);

@@ -3,6 +3,7 @@
 #include "gfx/render.h"
 #include "sim/mundo.h"
 #include "sim/world.h"
+#include "sim/vehiculo.h"
 
 namespace ig {
 
@@ -17,20 +18,20 @@ static const vec3 BLANCO(1.f, .93f, .82f), ROJO(1.f, .035f, .015f), AMBAR(1.f, .
 CalleView::~CalleView() { for (auto& t : tl_) t.second.lu.destroy(); }
 void CalleView::fijas(Tl& l) { // faroles y balizas de los edificios altos: una sola vez por tesela
     if (l.nl >= 0) return; const Tesela& t = *l.t; auto& M = MeshLib::get(); std::vector<Luz> v; const double R = body(EARTH).radius; const vec3 up(normalize(t.o)); vec3 cab[3]; const u8 T[3] = {C_FAROL, C_FAROLB, C_FAROLP}; for (int k = 0; k < 3; k++) { cab[k] = vec3(0, 0, k == 2 ? 3.6f : 8.3f); if (mCo_[T[k]][0] >= 0) if (const Socket* s = M.at(mCo_[T[k]][0]).socket("luz")) cab[k] = s->pos; }
-    for (size_t i = 0; i < l.ob.size(); i++) { const Ob& o = l.ob[i]; const int k = o.tipo == C_FAROL ? 0 : o.tipo == C_FAROLB ? 1 : o.tipo == C_FAROLP ? 2 : -1; if (k < 0) continue; const u32 se = hash3((int)i, t.x, t.y, 17); const bool calida = h01(se, 5) < .35f; const vec3 p(o.p - t.o + dvec3(o.q * cab[k])); v.push_back({vec4(p, k == 2 ? .16f : .14f), vec4(0, 0, 0, 0), tono(calida ? vec3(1.f, .60f, .26f) : vec3(1.f, .86f, .68f)), bits(k == 2 ? .30f : 1.9f), oct(up * -1.f), k == 2 ? TODO : cono(.09f, -.05f, .75f)}); }
+    for (size_t i = 0; i < l.ob.size(); i++) { const Ob& o = l.ob[i]; const int k = o.tipo == C_FAROL ? 0 : o.tipo == C_FAROLB ? 1 : o.tipo == C_FAROLP ? 2 : -1; if (k < 0 || (nRotos_ && rotos->count(idCosa(t.x, t.y, i)))) continue; const u32 se = hash3((int)i, t.x, t.y, 17); const bool calida = h01(se, 5) < .35f; const vec3 p(o.p - t.o + dvec3(o.q * cab[k])); v.push_back({vec4(p, k == 2 ? .16f : .14f), vec4(0, 0, 0, 0), tono(calida ? vec3(1.f, .60f, .26f) : vec3(1.f, .86f, .68f)), bits(k == 2 ? .30f : 1.9f), oct(up * -1.f), k == 2 ? TODO : cono(.09f, -.05f, .75f)}); }
     for (auto& e : t.ed) { const float H = e.alto - e.base; if (H < 48 || (H < 90 && (hash3((int)(e.c.x * 3), (int)(e.c.y * 3), t.x, 5) & 3))) continue; const dvec3 p = t.dir(e.c.x, e.c.y) * (R + e.alto + 1.6) - t.o; const float f = h01(hash3((int)e.c.x, (int)e.c.y, t.y, 6), 1); v.push_back({vec4(vec3(p), .16f), vec4(0, 0, 0, 0), tono(ROJO, H > 110 ? 2 : 0, f), bits(H > 110 ? 1.4f : .10f), 0, TODO}); }
     l.nl = (int)v.size(); if (l.nl) l.lu.create(v.size() * sizeof(Luz), v.data());
 }
 void CalleView::luces(const FrameDesc& f, const Vida& v, bool noche) {
     lu_.clear(); noche_ = noche; const dvec3 cam = f.view.pos; const float rm = noche ? 2600.f : 260.f;
     auto pon = [&](const vec3& p, float r, const vec3& vel, u32 col, float I, const vec3& dir, u32 co) { lu_.push_back({vec4(p, r), vec4(vel, 0), col, bits(I), co == TODO ? 0u : oct(dir), co}); };
-    for (auto& a : v.autos()) {
-        const vec3 o(a.pos - cam); const float d = length(o); if (d > rm) continue; const AutoD& D = autoD(a.tipo); const vec3 z = normalize(cross(a.ade, a.arr)), vel = a.ade * a.v; const float an = D.ancho * .5f - (D.ancho > 1.2f ? .24f : D.ancho * .5f), fr = D.eje * .5f + D.adel, tr = D.eje * .5f - D.eje + -(D.largo - D.eje - D.adel) + D.eje * .5f - D.eje * .5f, alt = D.alto > 2.4f ? .85f : D.ancho < 1 ? .85f : .68f; const int nl = an > .1f ? 2 : 1; const u32 co = cono(.02f, .05f, .96f), cr = cono(.04f, -.15f, .85f);
+    auto uno = [&](const AutoV& a) {
+        const vec3 o(a.pos - cam); const float d = length(o); if (d > rm) return; const AutoD& D = autoD(a.tipo); const vec3 z = normalize(cross(a.ade, a.arr)), vel = a.ade * a.v; const float an = D.ancho * .5f - (D.ancho > 1.2f ? .24f : D.ancho * .5f), fr = D.eje * .5f + D.adel, tr = D.eje * .5f - D.eje + -(D.largo - D.eje - D.adel) + D.eje * .5f - D.eje * .5f, alt = D.alto > 2.4f ? .85f : D.ancho < 1 ? .85f : .68f; const int nl = an > .1f ? 2 : 1; const u32 co = cono(.02f, .05f, .96f), cr = cono(.04f, -.15f, .85f);
         for (int k = 0; k < nl; k++) { const float x = nl == 1 ? 0.f : k ? an : -an; const vec3 A = o + a.ade * fr + z * x + a.arr * alt, B = o + a.ade * tr + z * x + a.arr * (alt + .16f);
             if (noche && a.luces & AL_FAROS && d > 14) { pon(A, .075f, vel, tono(BLANCO), 1.5f, a.ade, co); pon(B, .07f, vel, tono(ROJO), .016f, a.ade * -1.f, cr); } if (a.luces & AL_FRENO && d > 24) pon(B, .075f, vel, tono(ROJO), .11f, a.ade * -1.f, cr);
             const bool gira = nl == 1 ? a.luces & (AL_IZQ | AL_DER) : a.luces & (k ? AL_DER : AL_IZQ); if (gira) { const float fa = h01(a.sem, 50); pon(A + z * (x * .16f), .045f, vel, tono(AMBAR, 1, fa), .22f, normalize(a.ade + z * (k ? .5f : -.5f)), cono(.05f, -.3f, .7f)); pon(B + z * (x * .12f), .045f, vel, tono(AMBAR, 1, fa), .16f, normalize(z * (k ? .5f : -.5f) - a.ade), cono(.05f, -.3f, .7f)); } }
         if (a.luces & AL_BALIZA) for (int k = 0; k < 4; k++) { const float x = ((float)k - 1.5f) * .26f; const bool pol = a.tipo == A_PATRULLA; pon(o - a.ade * .12f + z * x + a.arr * (D.alto + .10f), .06f, vel, tono(pol && k > 1 ? AZUL : ROJO, 3, k > 1 ? .5f : 0.f), .9f, a.arr, TODO); }
-    }
+    }; for (auto& a : v.autos()) uno(a); for (auto& c : v.chocados()) uno(c.a);
     if (!lu_.empty()) lb_.stream(lu_.data(), lu_.size() * sizeof(Luz)); nLuces = (int)lu_.size();
 }
 
@@ -38,7 +39,7 @@ void CalleView::luces(const FrameDesc& f, const Vida& v, bool noche) {
 void CalleView::telas(const FrameDesc& f, const Vista& w, const dvec2& cm) {
     te_.clear(); gu_.clear(); const dvec3 cam = f.view.pos, up = normalize(cam); const double R = body(EARTH).radius; vec3 vi(f.wind); vi = vi - vec3(up) * dot(vi, vec3(up)); if (length(vi) < .6f) { const dmat3 E = enuBasis(up); vi = vec3(E.c[0] * .9 + E.c[1] * .5); } const float rb = 420 * maxv(.6f, detalle), rg = 150 * maxv(.6f, detalle); static const char* OTRAS[14] = {"US", "GB", "FR", "DE", "JP", "ES", "IT", "BR", "CA", "MX", "AR", "KR", "SV", "AU"};
     for (auto& t : w.t) { if (!t || t->band.empty()) continue; const dvec2 c = t->local(cm); if (c.x < -rb || c.y < -rb || c.x > t->S + rb || c.y > t->S + rb) continue; const int propia = regionId(t->dir(t->S * .5, t->S * .5));
-        for (auto& b : t->band) { const float dx = b.a.x - (float)c.x, dy = b.a.y - (float)c.y, r = b.h > 0 ? rb : rg; if (dx * dx + dy * dy > r * r) continue; auto en = [&](const vec3& p) { return vec3(t->dir(p.x, p.y) * (R + p.z) - cam); }; const vec3 A = en(b.a), B = en(b.b); const float az = (float)(b.dat >> 8 & 0xffff) / 65536.f; const vec4 k(vi * (.7f + .6f * h01(b.dat, 3)), az);
+        for (auto& b : t->band) { const float dx = b.a.x - (float)c.x, dy = b.a.y - (float)c.y, r = b.h > 0 ? rb : rg; if (dx * dx + dy * dy > r * r) continue; if (b.h > 0 && !astas_.empty()) { const dvec3 pb = t->dir(b.a.x, b.a.y) * R; bool caida = false; for (auto& q : astas_) caida |= length(normalize(q) * R - pb) < 1.4; if (caida) continue; } auto en = [&](const vec3& p) { return vec3(t->dir(p.x, p.y) * (R + p.z) - cam); }; const vec3 A = en(b.a), B = en(b.b); const float az = (float)(b.dat >> 8 & 0xffff) / 65536.f; const vec4 k(vi * (.7f + .6f * h01(b.dat, 3)), az);
             if (b.h > 0) { int cual = propia; if (b.dat & 255) cual = codigo(OTRAS[(b.dat >> 12) % 14]); te_.push_back({vec4(A, b.h), vec4(B, (float)maxv(0, cual) + .25f), k}); } else { gu_.push_back({vec4(A, .03f * length(B - A)), vec4(B, 0), k}); ca_.push_back({vec4(A, .03f * length(B - A)), vec4(B, .007f)}); } } }
     if (!te_.empty()) tb_.stream(te_.data(), te_.size() * sizeof(Tela)); if (!gu_.empty()) gb_.stream(gu_.data(), gu_.size() * sizeof(Tela)); nTelas = (int)(te_.size() + gu_.size());
 }

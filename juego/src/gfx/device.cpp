@@ -8,6 +8,8 @@
 
 namespace ig {
 
+int masCerca(const std::vector<dvec4>& q, const dvec3& cam, vec4* o, int max) { if (q.empty()) return 0; static thread_local std::vector<std::pair<double, size_t>> l; l.clear(); for (size_t i = 0; i < q.size(); i++) l.push_back({length2(q[i].xyz() - cam), i}); const size_t n = minv<size_t>(q.size(), (size_t)max); std::partial_sort(l.begin(), l.begin() + (long)n, l.end()); for (size_t i = 0; i < n; i++) { const dvec4& a = q[l[i].second]; o[i] = vec4(vec3(a.xyz() - cam), (float)a.w); } return (int)n; }
+
 GLuint gEmptyVao = 0;
 static float gMaxAniso = 1; bool gSoftGL = false;
 

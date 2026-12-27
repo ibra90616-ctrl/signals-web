@@ -48,6 +48,11 @@ bool personMeshes(std::vector<MeshDraw>& out, const char* model, const dvec3& fe
     for (int i = 0; i < 15; i++) { if (i == 2 && !head) continue; MeshDraw d; d.mesh = r.m[i]->id; d.pos = feet + q0 * ((P[i] + dvec3(0, 0, up)) * size); d.rot = quat(q0 * Q[i]); d.scale = (float)size; d.skin.wear = wear; d.seed = (float)hash01(key); d.key = key + (u64)i; out.push_back(d); const std::string gl = r.m[i]->name + "__visor"; if (i == 2) if (const Mesh* g = MeshLib::get().find(gl)) { d.mesh = g->id; d.key = key + 15; out.push_back(d); } }
     return true;
 }
+dvec3 personHip(const char* model) { const Rig& r = rig(model); return r.ok ? dvec3(0, 0, r.eyes - r.legL) : dvec3(0, 0, .72); }
+void manosEn(const char* model, PersonPose& s, const dvec3 en[2], const bool va[2]) { // dos huesos: el codo sale de la distancia y el hombro de la direccion, sin buscar nada
+    const Rig& r = rig(model); if (!r.ok) return; const dquat Q0 = dquat::axisAngle(Z, s.twist * .5) * dquat::axisAngle(Y, s.side), Q1 = Q0 * r.rest[1] * (dquat::axisAngle(Z, -s.twist) * dquat::axisAngle(Y, -s.side * 1.5) * dquat::axisAngle(X, -s.lean)); const dvec3 P1 = Q0 * r.off[1];
+    for (int k = 0; k < 2; k++) { if (!va[k]) continue; const double La = length(r.off[5 + k]), Lb = length(r.off[7 + k]) + .07, o = k ? -1 : 1; const dvec3 t = rotInv(Q1 * r.rest[3 + k], en[k] - (P1 + Q1 * r.off[3 + k])); const double D = clampv(length(t), std::fabs(La - Lb) + .02, La + Lb - .004), e = PI - std::acos(clampv((La * La + Lb * Lb - D * D) / (2 * La * Lb), -1., 1.)); const double hy = Lb * std::sin(e), hz = -La - Lb * std::cos(e); const dvec3 u = t * (D / maxv(length(t), 1e-6)); const double si = clampv(u.x / hz, -.98, .98), th = std::asin(si), z2 = hz * std::cos(th); s.elbow[k] = e; s.armAb[k] = o * th; s.arm[k] = std::atan2(u.z, u.y) - std::atan2(z2, hy); s.arm[k] = std::remainder(s.arm[k], TAU); s.wrist[k] = .15; }
+}
 bool drawPerson(Renderer& R, const char* model, const dvec3& feet, const dquat& q, const PersonPose& s, u64 key, bool head, float wear, double size) { std::vector<MeshDraw> v; if (!personMeshes(v, model, feet, q, s, key, head, wear, size)) return false; for (auto& d : v) R.add(d); return true; }
 
 } // namespace ig

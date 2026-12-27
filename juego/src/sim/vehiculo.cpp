@@ -35,11 +35,12 @@ void Casco::auto_(double a0, double a1, double an, double al, double de, double 
     for (int s = -1; s <= 1; s += 2) { for (double y : {a1 - .55, a1 * .30, 0., a0 * .30, a0 + .55}) pon({s * a * .72, y, de}, {0, 0, 1}, .12, .10, 260e3, 900e3, 4); /* abajo */ for (double y : {t0, (t0 + t1) * .5, t1}) pon({s * at * .5, y, al - .03}, {-(double)s * .25, 0, -1}, .20, .35, 26e3, 260e3, 5); /* techo */ pon({s * a * .74, a1 - .35, ca - .04}, {0, .2, -1}, .2, .25, 14e3, 200e3, 0); pon({s * a * .74, a0 + .30, ca - .02}, {0, -.2, -1}, .2, .25, 14e3, 200e3, 1); }
     pon({0, a1 - .25, de + .04}, {0, 0, 1}, .12, .15, 120e3, 500e3, 4); pon({0, a0 + .25, de + .06}, {0, 0, 1}, .12, .15, 120e3, 500e3, 4);
 }
-void Casco::abolla(const dvec3& p, const dvec3& d) {
-    const double e = length(d); if (e < 1e-5) return; Abolla* j = nullptr; double mj = .34; for (auto& a : ab) { const double r = length(a.p - p); if (r < mj) mj = r, j = &a; }
+void Casco::abolla(const dvec3& p, const dvec3& d) { // d: todo lo que se corrio ese punto. Los puntos vecinos comparten una abolladura, que se queda con el mas hundido
+    const double e = length(d); if (e < .004) return; Abolla* j = nullptr; double mj = .34; for (auto& a : ab) { const double r = length(a.p - p); if (r < mj) mj = r, j = &a; }
     if (!j) { if (ab.size() >= 16) { size_t x = 0, y = 1; double m = 1e9; for (size_t i = 0; i < ab.size(); i++) for (size_t k = i + 1; k < ab.size(); k++) { const double r = length(ab[i].p - ab[k].p); if (r < m) m = r, x = i, y = k; } Abolla &a = ab[x], &b = ab[y]; const double la = length(a.d), lb = length(b.d), s = maxv(la + lb, 1e-9); a.p = (a.p * la + b.p * lb) / s; a.d = la > lb ? a.d : b.d; a.r = minv(1.3, maxv(a.r, b.r) + m * .5); ab.erase(ab.begin() + (long)y); } ab.push_back({p, dvec3(0), .25}); j = &ab.back(); }
-    j->d += d; const double t = length(j->d), k = e / maxv(t, 1e-9); j->p = lerp(j->p, p, minv(1., k)); if (t > .85) j->d = j->d * (.85 / t); j->r = clampv(.26 + 1.15 * length(j->d), .26, 1.2);
+    const double t = length(j->d); if (e > t) { if (t <= 0) j->p = p; else j->p = lerp(j->p, p, minv(.5, (e - t) / e)); j->d = d * minv(1., .9 / e); } j->r = clampv(.26 + 1.15 * length(j->d), .26, 1.2);
 }
+dvec3 Casco::corre(const dvec3& p) const { dvec3 s; double sw = 0; for (auto& a : ab) { const double q = length2(p - a.p) / (a.r * a.r); if (q >= 1) continue; const double w = (1 - q) * (1 - q); sw += w; s += a.d * w; } return s / maxv(1., sw); }
 
 // ---------- Choques ----------
 static void anota(std::vector<Golpe>& g, const dvec3& p, const dvec3& n, double v, double J, u8 que, u64 id) { for (auto& o : g) if (o.que == que && o.id == id) { o.J += J; if (v > o.v) o.v = v, o.p = p, o.n = n; return; } if (g.size() < 48) g.push_back({p, n, v, J, que, id, false, dvec3(0)}); }
@@ -55,7 +56,7 @@ double choca(Rigido& b, Casco& c, Entorno& w, const dvec3& cg, double h, std::ve
         const double ra = k.ancho * .5; const dvec3 l = k.c + k.d + k.n * ra - cg, P = b.p + Q * l, V = b.v + Q * cross(b.w, l), dentro = Q * k.n;
         auto toca = [&](const dvec3& n, double pen, double mu_, double tope, const dvec3& vo, double mo, bool chapa) -> double { // n: hacia el auto
             const dvec3 u = V - vo; const double vn = dot(u, n); double me = b.masa(l, n); if (mo > 0) me = 1 / (1 / me + 1 / mo); const double med = mo > 0 ? .5 : 1, Fy = k.ancho * (k.A + k.B * minv(k.hunde, .36)), kc = Fy / .022 * med; double F = kc * pen - .7 * std::sqrt(kc * me) * vn; if (vn > 0) F *= .16; if (F <= 0) return 0; const bool queda = k.hunde < k.max;
-            if (F > Fy && queda && chapa && vn < -.3) { const double dc = clampv((pen - Fy / kc) * med, 0., minv(k.max - k.hunde, -vn * h * med)); if (dc > 0) { const dvec3 nb = tmul(Q, n); k.hunde += dc; k.d += nb * dc; if (k.zona != 4) c.abolla(k.c + k.d, nb * dc); } } if (queda) F = minv(F, Fy); F = minv(F, me * (std::fabs(vn) / h * 1.1 + 400)); if (tope > 0) F = minv(F, tope);
+            if (F > Fy && queda && chapa && vn < -.3) { const double dc = clampv((pen - Fy / kc) * med, 0., minv(k.max - k.hunde, -vn * h * med)); if (dc > 0) { const dvec3 nb = tmul(Q, n); k.hunde += dc; k.d += nb * dc; if (k.zona != 4) c.abolla(k.c, k.d); } } if (queda) F = minv(F, Fy); F = minv(F, me * (std::fabs(vn) / h * 1.1 + 400)); if (tope > 0) F = minv(F, tope);
             const dvec3 t = u - n * vn; const double lt = length(t), Ft = lt > 1e-4 ? minv(mu_ * F, me * lt / h * .4) : 0; b.empuja(l, n * F - (lt > 1e-4 ? t * (Ft / lt) : dvec3(0))); roce = maxv(roce, Ft * lt); tot += F; return F; };
         if (P.z - ra < suelo + 1.2) { const double hs = w.altoC(P.x, P.y, P.z + .35), pen = hs - (P.z - ra); if (pen > 0) { const double vn = V.z, F = toca({0, 0, 1}, minv(pen, .4), .42, 0, dvec3(0), 0, k.zona != 4); if (F > 0 && vn < -.4) anota(g, w.m.fijo(P), w.m.E.c[2], -vn, F * h, CQ_PISO, 0); } }
         const dvec2 p2(P.x, P.y);

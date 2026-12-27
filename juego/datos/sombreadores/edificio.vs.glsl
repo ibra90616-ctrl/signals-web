@@ -4,6 +4,7 @@
 struct Blo { vec4 o, s; }; layout(std430, binding = 1) readonly buffer Blos { Blo blo[]; }; // donde empieza y cuanto mide el bloque; o.w: tesela; s.w: donde empiezan los datos
 struct Tes { vec4 e, n, u, c; }; layout(std430, binding = 2) readonly buffer Teses { Tes tes[]; }; // ejes en el centro de la tesela; e.w: curvatura de los meridianos; c: centro (altitud 0) desde la camara, 1 / radio
 layout(location = 6) in uint aInst;
+uniform vec4 uQui[24]; uniform int uNQui; // cercos volteados: el medio de cada tramo, desde la camara
 #ifdef SOMBRA
 uniform mat4 uLuz;
 #ifdef CALADO
@@ -17,6 +18,7 @@ float ang(uint v) { int s = int(v & 127u); if (s > 63) s -= 128; return float(s)
 void main() {
     Blo B = blo[aInst]; Tes T = tes[int(B.o.w)]; uint id = uint(gl_VertexID), k = id >> 2u, i = id & 3u; uvec4 a = cara[k * 2u], b = cara[k * 2u + 1u]; vec3 q0 = punta(a, b, i) * B.s.xyz, q = B.o.xyz + q0;
     float E = q.x * (1. - T.e.w * q.y), N = q.y + .5 * T.e.w * (q.x * q.x - q.y * q.y), f = 1. + q.z * T.c.w; vec3 P = T.c.xyz + (T.e.xyz * E + T.n.xyz * N) * f + T.u.xyz * (q.z - (E * E + N * N) * .5 * T.c.w);
+    if (uNQui > 0) { uint tq = b.w & 31u; if (tq == 12u || tq == 21u || tq == 22u) { vec3 m0 = B.o.xyz + (punta(a, b, 0u) + punta(a, b, 1u) + punta(a, b, 2u) + punta(a, b, 3u)) * .25 * B.s.xyz; float e = m0.x * (1. - T.e.w * m0.y), l = m0.y + .5 * T.e.w * (m0.x * m0.x - m0.y * m0.y); vec3 c = T.c.xyz + (T.e.xyz * e + T.n.xyz * l) * (1. + m0.z * T.c.w) + T.u.xyz * (m0.z - (e * e + l * l) * .5 * T.c.w); for (int j = 0; j < uNQui; j++) { vec3 d = c - uQui[j].xyz; float h = dot(d, T.u.xyz); if (abs(h) < 3.5 && dot(d, d) - h * h < .02) { gl_Position = vec4(0, 0, -1, 1); return; } } } }
 #ifdef SOMBRA
     gl_Position = uLuz * vec4(P, 1);
 #ifdef CALADO
