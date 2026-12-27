@@ -18,6 +18,7 @@ void TerrainView::init(int slots, int) {
 }
 void TerrainView::destroy() { det_.destroy(); zon_.destroy(); fot_.destroy(); while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); tmp_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
 
+void TerrainView::cupo(int n) { if (n == slots_ || !vao_) return; const BodyId b = body_; while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1)); slots_ = n; vb_.destroy(); vb_.create((size_t)n * V * sizeof(TV)); glVertexArrayVertexBuffer(vao_, 0, vb_.id, 0, sizeof(TV)); body_ = NO_BODY; fit_ = 1; setBody(b); }
 void TerrainView::setBody(BodyId b) {
     if (b == body_) return; body_ = b; gen_++; { std::lock_guard<std::mutex> g(m_); done_.clear(); } nodes_.clear(); vis_.clear(); freeSlots_.clear(); for (int i = slots_ - 1; i >= 0; i--) freeSlots_.push_back(i); colorOk_ = false;
     if (b == SUN || b == NO_BODY) return; Terrain::get().load(b); double arc = ig::body(b).radius * PI / 2; maxLevel_ = 0; while (arc / (1 << maxLevel_) / N > 0.62) maxLevel_++;

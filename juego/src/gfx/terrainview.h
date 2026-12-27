@@ -12,7 +12,7 @@ class TerrainView : NoCopy {
 public:
     struct TV { vec3 pos; float dh; u32 n, nc; u8 i, j, asp, mueve; u16 agua[2]; };   // 32 bytes; asp: aspereza del relieve, raiz de m / 4000; agua (media precision): hondura del mar (m), negativa en tierra, y metros hasta la orilla, negativos en tierra; mueve: cuanto oleaje entra (0: no es mar, 255: no se sabe)
     struct Node { int face, level, x, y; int child = -1; int state = 0; int slot = -1; dvec3 center; double radius = 0, size = 0; double hmin = 0, hmax = 0; u64 used = 0; dvec3 up, ex; double uvx = 0, uvy = 0, alt = 0; bool mal = false, rehace = false; u32 serie = 0; }; // state 0 nada, 1 en cola, 2 listo; mal: el suelo cambio desde que se hizo (llegaron calles o relieve); rehace: ya se esta haciendo de nuevo y mientras tanto se ve el viejo
-    void init(int slots, int quality);
+    void init(int slots, int quality); void cupo(int slots);   // cupo: cambia cuantos pedazos de suelo entran, con el juego andando
     void setBody(BodyId b);
     BodyId body() const { return body_; }
     // Elige los trozos visibles. wait: genera todo lo necesario antes de volver (capturas y cargas).
