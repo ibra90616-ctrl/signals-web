@@ -44,6 +44,12 @@ enum CosaT : u8 { C_FAROL, C_SEMAFORO, C_PARE, C_BANCO, C_PARADA, C_POSTE, C_TOR
 
 struct Pista { std::string ref; dvec2 a, b; float ancho = 30; u8 piso = 0; };                                              // a, b en el mapa (0..1)
 
+// Luces de una pista. p: x, y y altitud; az: hacia donde alumbra; fase: 0..255
+enum BalizaT : u8 { LB_BORDE, LB_FINAL /* amarilla: quedan 600 m */, LB_UMBRAL, LB_TOPE, LB_EJE, LB_EJE_ROJA, LB_RODAJE, LB_LLEGADA, LB_DESTELLO, LB_PAPI /* y las tres que siguen: de la mas cercana a la pista a la mas lejana */ };
+struct Baliza { vec3 p; float az = 0; u8 que = 0, fase = 0; };
+
+inline double anguloPapi(int que) { static const double A[4] = {3.5, 3.17, 2.83, 2.5}; return A[clampv(que - LB_PAPI, 0, 3)]; } // grados sobre el horizonte donde pasa de roja a blanca
+
 // Lo que solo necesita la placa de video: se suelta cuando ya esta subido.
 struct Cochera { vec2 p; float yaw; };                                                                                    // donde queda el auto de una casa, y hacia donde mira
 struct CercoM { vec2 a, b; float z, alto; u8 tipo; };                                                                     // paredones, rejas y tablas alrededor de las casas: z abajo, alto en metros; tipo: 1 pared, 2 pared baja con reja, 3 tablas, 4 alambre, 5 reja
@@ -58,7 +64,7 @@ struct Tesela {
     static constexpr int GC = 48;                                                                                        // celdas de las cosas de la vereda y de los cables: los dos van ordenados por celda, y celdaC y celdaH dicen donde empieza cada una
     static constexpr int GV = 64; std::vector<u8> vida, luces;                                                            // GV x GV: gente por metro de vereda (255 = 1 persona) en un mediodia, y cuanto cartel luminoso (255 = Times Square)
     std::vector<u8> cubA, cubB;                                                                                           // K x K: A (4 canales) cesped, pavimento, tierra, ciudad (0..191; de ahi a 255: vereda ancha del centro, hasta la pared); B (2) agua (128 en la orilla; ver orillaM) y bosque
-    mutable std::shared_ptr<Pintura> pin; std::vector<Arbol> arb; std::vector<Cosa> cosas; std::vector<Cable> cables; std::vector<Bandera> band; std::vector<LuzF> alum; std::vector<u32> celdaC, celdaH; std::vector<Pista> pistas; float densidad = 0; size_t bytes() const;
+    mutable std::shared_ptr<Pintura> pin; std::vector<Arbol> arb; std::vector<Cosa> cosas; std::vector<Cable> cables; std::vector<Bandera> band; std::vector<LuzF> alum; std::vector<u32> celdaC, celdaH; std::vector<Pista> pistas; std::vector<Baliza> balizas, papi; float densidad = 0; size_t bytes() const;
     std::vector<Cochera> cocheras; std::vector<CercoM> cercos; std::vector<u32> celdaV; /* cercos por celda, GC x GC */ u8 verde = 180, uCesped = 128, uCemento = 80; // de que son los patios: verde, que tan verde es el lugar; uCesped (/ 255) y uCemento (/ 127), desde donde hay pasto y cemento en las manchas de calles.glsl
     static constexpr int GO = 32; std::vector<u8> oleaje; std::vector<i16> costa; float mueve(double u, double w) const; float mCosta(double u, double w) const;   // (GO + 1)^2, solo si hay mar: cuanto entra el mar de afuera (1 darsena cerrada, 254 costa abierta; 0 lejos del mar). mueve: lo mismo, 0..1. costa: (H + 1)^2, centimetros hasta la orilla del mar sin contar los islotes, de -80 a 80 m; las olas grandes no giran alrededor de una piedra. mCosta: lo mismo, en metros
     std::vector<i16> muro; std::vector<float> fondo; float mMuro(double u, double w) const;                                // orilla a pique (murallon de ciudad, muelle): muro, (K + 1)^2, centimetros hasta la pared, positivos en el agua (32767: aca no hay); fondo: como h pero con el lecho pasando por debajo de la tierra, y h con la tierra pasando por encima del agua, para que el corte sea justo en la pared. mMuro: lo mismo que muro, en metros; 1e9 si no hay
@@ -116,14 +122,14 @@ private:
 
 // ---------- Piezas internas, tambien para las pruebas ----------
 struct PtC { int x, y; int con = -1; };                                                                                  // puntos en 1/4096 de tesela
-struct ViaCruda { u64 id = 0; u8 via = 0, piso = 0, flags = 0, sentido = 0, vel = 0; i8 nivel = 0; float ancho = 0; int nombre = -1; std::vector<PtC> p; };
+struct ViaCruda { u64 id = 0; u8 via = 0, piso = 0, flags = 0, sentido = 0, vel = 0; i8 nivel = 0; float ancho = 0; int nombre = -1; std::vector<PtC> p; u8 sup = 0; /* el mapa dice de que es el piso: 1 si, 2 asfalto */ };
 struct EdifCrudo { u64 id = 0, padre = 0; u8 clase = 0, sub = 0, techo = 0, matF = 0, matT = 0, pisos = 0; bool partes = false, parte = false; float alto = 0, minimo = 0, techoAlto = 0; u32 colF = 0, colT = 0; std::vector<std::vector<std::pair<int, int>>> an; };
 struct Crudo { int x = 0, y = 0; bool ok = false, conVias = false; std::vector<ViaCruda> vias; std::vector<EdifCrudo> ed; std::vector<u64> con; std::vector<std::string> nombres; };
 struct FormaB { u8 t = 0; std::vector<std::vector<std::pair<int, int>>> an; float ancho = 0; std::string ref; u8 piso = 0; };   // t: ver BaseT
 enum BaseT : u8 { B_NADA, B_CESPED, B_PAVIMENTO, B_TIERRA, B_ARENA, B_BOSQUE, B_CULTIVO, B_CIUDAD, B_NATURAL, B_AGUA, B_MAR, B_RIO /* linea */, B_PISTA, B_RODAJE, B_ARBOL, B_HILERA, B_FAROL, B_SEMAFORO, B_PARE, B_BANCO, B_PARADA, B_POSTE, B_TORRE, B_HIDRANTE, B_CESTO, B_CERCA, B_MURO, B_CANCHA, B_PISCINA, B_MUELLE, B_ESCOLLERA, B_COUNT };
-struct Base { int x = 0, y = 0; bool ok = false; std::vector<FormaB> f; };                                                  // tesela de nivel 13, en unidades de nivel 14 (0..8192)
+struct Base { int x = 0, y = 0; bool ok = false; u8 sale = 0; /* por que lados siguen sus pistas de aterrizaje: 1 oeste, 2 este, 4 norte, 8 sur */ std::vector<FormaB> f; };                                                  // tesela de nivel 13, en unidades de nivel 14 (0..8192)
 bool leeVias(const std::vector<u8>& b, Crudo& c); bool leeEdificios(const std::vector<u8>& b, Crudo& c); bool leeBase(const std::vector<u8>& b, Base& c);
-struct Pedido { int x = 0, y = 0; bool todo = true, conRelieve = true; std::shared_ptr<const Crudo> c[9]; std::shared_ptr<const Base> b; int region = 0; };   // c[4]: la tesela; las demas, sus vecinas (o nada)
+struct Pedido { int x = 0, y = 0; bool todo = true, conRelieve = true; std::shared_ptr<const Crudo> c[9]; std::shared_ptr<const Base> b; std::vector<std::shared_ptr<const Base>> bv; /* las de al lado, si una pista de aterrizaje sigue en ellas */ int region = 0; };   // c[4]: la tesela; las demas, sus vecinas (o nada)
 std::shared_ptr<Tesela> armaTesela(const Pedido& p);
 bool triangula(const std::vector<vec2>& p, const std::vector<int>& fin, std::vector<u32>& ix);                               // poligono con agujeros: fin[k] es donde termina cada anillo
 enum Lengua : u8 { L_ES, L_EN, L_FR, L_DE, L_IT, L_PT, L_JA, L_ZH, L_KO, L_AR, L_RU, L_HI, L_COUNT };                    // en que idioma estan los letreros de los negocios
