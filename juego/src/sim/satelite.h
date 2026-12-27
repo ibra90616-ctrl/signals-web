@@ -10,7 +10,7 @@ namespace ig {
 struct FotoSat {
     static constexpr int N = 2048; int niv = 0, gr = 12000, sal = 1, x0 = 0, y0 = 0;   // gr: puntos por grado; sal: de a cuantas columnas se juntan lejos del ecuador; x0, y0: esquina noroeste, contando desde 180 O y 90 N
     dvec3 c; dmat3 enu; double se = 0, co = 1, kx = 1, ky = 1;                          // el centro; seno y coseno de su latitud; 1 / ancho y 1 / alto, en radianes
-    std::vector<u8> px; mutable std::vector<std::vector<u8>> mip;                       // RGBA: color sRGB y en el cuarto 0 sin dato, 128 tierra, 255 agua; fila 0 al norte. mip: los niveles chicos, que el dibujo libera cuando ya los subio
+    std::vector<u8> px; mutable std::vector<std::vector<u8>> mip;                       // RGBA: color sRGB y en el cuarto 0 sin dato, 128 agua, 255 tierra; fila 0 al norte. mip: los niveles chicos, que el dibujo libera cuando ya los subio
     u32 ver = 0; bool falta = false;                                                    // falta: algun bloque no se pudo bajar
     bool uv(const dvec3& d, double& u, double& v) const;                                // 0..1 adentro de la ventana
 };
