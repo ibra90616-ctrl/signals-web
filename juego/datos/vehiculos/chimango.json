@@ -1,0 +1,24 @@
+{
+ "id": "chimango", "tipo": "avion", "malla": "avion_chimango", "nombre": ["Chimango 160", "Chimango 160"],
+ "dice": ["Avioneta de ala alta: cuatro asientos y 160 caballos. Despega en 300 metros, perdona casi todo y aterriza en cualquier pista.", "High-wing light plane: four seats and 160 hp. It takes off in 300 metres, forgives almost everything and lands on any strip."],
+ "masa": 850, "tanque": 150, "largo": 8.29, "envergadura": 11.0, "alto": 2.74, "inercia": [1825, 1285, 2667],
+ "superficies": [
+  {"n": "ala", "est": [[0, 0.05, 0.78, 1.62], [2.74, 0.05, 0.861, 1.62], [5.5, 0.05, 0.943, 1.12]], "incidencia": [1.5, -1.5], "alfa0": -2.1, "perdida": 16.0, "cd0": 0.0092, "diedro": 3.0, "flap": [0.62, 2.74, 0.26], "aleron": [2.75, 5.06, 0.25]},
+  {"n": "estabilizador", "est": [[0, -4.80, 0.155, 1.18], [1.70, -4.80, 0.155, 0.76]], "incidencia": [-1.0, -1.0], "perdida": 15.0, "cd0": 0.0095, "timon": 0.40},
+  {"n": "deriva", "est": [[0, -4.86, 0.05, 1.10], [0, -5.12, 1.36, 0.72]], "vertical": true, "perdida": 17.0, "cd0": 0.0095, "timon": 0.38}
+ ],
+ "patas": [
+  {"n": "rueda_N", "p": [0, 1.30, -1.14], "radio": 0.18, "sube": 0.15, "baja": 0.07, "giro": 30, "aguanta": 9},
+  {"n": "rueda_d", "p": [1.27, -0.38, -1.10], "radio": 0.22, "sube": 0.17, "baja": 0.09, "freno": 620},
+  {"n": "rueda_i", "p": [-1.27, -0.38, -1.10], "radio": 0.22, "sube": 0.17, "baja": 0.09, "freno": 620}
+ ],
+ "motores": [{"p": [0, 2.135, -0.05]}],
+ "motor": {"par": [[0, 250], [500, 330], [1000, 385], [1500, 415], [2000, 430], [2400, 428], [2700, 420], [2900, 385], [3100, 300]], "ralenti": 680, "corte": 2750, "inercia": 1.75, "consumo": 7.6e-8},
+ "helice": {"radio": 0.955, "paso": 1.66, "cuerda": 0.142, "palas": 2},
+ "flaps": [0, 10, 20, 30], "elevador": [-28, 23], "alerones": [-20, 15], "timon": 18,
+ "aire": {"cda": 0.30, "lado": 5.2, "techo": 7.5, "fuselaje": 2.4, "vne": 82, "perdida": 25, "aguanta": 6.2},
+ "fuselaje": [[2.10, 0.20, -0.30, 0.10], [1.95, 0.41, -0.44, 0.21], [1.30, 0.47, -0.62, 0.27], [0.60, 0.58, -0.63, 0.73], [-0.10, 0.62, -0.62, 0.93], [-0.80, 0.62, -0.60, 0.87], [-1.50, 0.43, -0.55, 0.68], [-2.20, 0.33, -0.41, 0.47], [-2.90, 0.25, -0.30, 0.35], [-3.60, 0.18, -0.20, 0.30], [-4.30, 0.13, -0.12, 0.25], [-5.10, 0.09, -0.08, 0.20]],
+ "puntos": [{"n": "ojo", "p": [-0.28, 0.02, 0.55]}, {"n": "ojo_acomp", "p": [0.28, 0.02, 0.55]}, {"n": "faro", "p": [0, 1.99, -0.333], "d": [0, 1, -0.09]}, {"n": "escape", "p": [0.085, 1.06, -0.625], "d": [0, -0.5, -0.86]}, {"n": "punta_d", "p": [5.5, -0.061, 0.96]}, {"n": "punta_i", "p": [-5.5, -0.061, 0.96]}, {"n": "cola", "p": [0, -5.37, -0.03], "d": [0, -1, 0]}],
+ "agujas": {"vel": [0, 0, -4.0], "alt": -0.41, "rpm": [125, -0.0714]},
+ "colores": [["#e9e9e6", "#b01c1c"], ["#e9e9e6", "#1c3a68"], ["#e9e9e6", "#1f6a44"], ["#e8b21c", "#17181b"], ["#1c3a68", "#e8b21c"], ["#b01c1c", "#e9e9e6"], ["#30363c", "#e06a1c"], ["#8fb6d6", "#e9e9e6"]]
+}
