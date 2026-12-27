@@ -18,7 +18,7 @@ void main() {
     vAlt = C.up.w + dot(aPos, C.up.xyz) + dot(aPos, aPos) / (2000. * uUp.w);
 #ifndef MAPA
     if (uAtm.z < 1.5 && aG.w > 0u) { // el mar se levanta con las olas y trepa por la playa; nunca por debajo del fondo
-        float mue = aG.w < 255u ? float(aG.w) / 254. : smoothstep(.30, .48, textureLod(tColor, up, 4.).a), e = -aAgua.x; vOri.y = mue; if (e >= 0. && vPaso > 1. && vAlt < 60.) P -= up * vAlt * smoothstep(-1.9, -.5, aAgua.y / vPaso) * smoothstep(1., 2.2, vPaso); /* de lejos hay un vertice cada varios metros: la tierra empieza a subir recien pasando la orilla, o el agua queda pintada en la ladera */ if (vPaso < 60.) { float z = 0.; if (e < 0.) z = max(alturaMar(vM, -e, aAgua.y, mue, vPaso), e); else if (e < 1.5 && aAgua.y > -15.8 && mue > .02) z = lamina(trepa(vM, faseOla(vM), uOlaR.z * mue), e); P += up * z; vPos = P; }
+        float mue = aG.w < 255u ? float(aG.w) / 254. : smoothstep(.30, .48, textureLod(tColor, up, 4.).a), e = -aAgua.x; vOri.y = mue; if (e >= 0. && e < 3. && vPaso > 1. && vAlt < 60.) P -= up * vAlt * smoothstep(-1.9, -.5, aAgua.y / vPaso) * smoothstep(1., 2.2, vPaso); /* de lejos hay un vertice cada varios metros: la tierra empieza a subir recien pasando la orilla, o el agua queda pintada en la ladera */ if (vPaso < 60.) { float z = 0.; if (e < 0.) z = max(alturaMar(vM, -e, aAgua.y, mue, vPaso), e); else if (e < 1.5 && aAgua.y > -15.8 && mue > .02) z = lamina(trepa(vM, faseOla(vM), uOlaR.z * mue), e); P += up * z; vPos = P; }
     }
 #endif
     vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(P, 1);

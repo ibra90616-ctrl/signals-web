@@ -14,7 +14,7 @@ Mu mundo(vec2 p, vec2 dx, vec2 dy) {
 vec3 marAdentro(Mu u) { // hacia donde se aleja la orilla, suavizado en unos metros
     float d = 3.6 * uMuK.y, l = max(log2(u.fp / 2.34), 0.); vec3 t = vec3(u.f, u.T.x), q = vec3(d, 0, 0); vec2 g = vec2(orM(textureLod(tCubB, t + q.xyz, l).r) - orM(textureLod(tCubB, t - q.xyz, l).r), orM(textureLod(tCubB, t + q.yxz, l).r) - orM(textureLod(tCubB, t - q.yxz, l).r)); return (uMuE.xyz * g.x + uMuN.xyz * g.y) / max(length(g), 1e-4);
 }
-vec3 colorArena(vec3 foto) { float l = max(luma(foto), .02); return clamp(foto / l, vec3(.80, .86, .58), vec3(1.24, 1.06, .98)) * vec3(1.025, .996, .944) * clamp(l * 1.12, .115, .46); } // el tono sale de la foto (negra de volcan, dorada o blanca de coral), sin la espuma ni la sombra que haya traido
+vec3 colorArena(vec3 foto) { float l = max(luma(foto), .02); vec3 c = clamp(foto / l, vec3(.80, .86, .58), vec3(1.24, 1.06, .98)); c.r = max(c.r, c.g * 1.035); c.b = min(c.b, c.g * .97); c.g = min(c.g, c.r * .965); return c * vec3(1.025, .996, .944) * clamp(l * (1.12 + .55 * smoothstep(.13, .25, l)), .115, .46); } // el tono sale de la foto (negra de volcan, dorada o blanca de coral), sin la espuma ni la sombra que haya traido; nunca verde, que es el del agua baja de al lado
 struct Via { float d, s, lat, hw, ver, l; vec2 dir; uint es; int i; bool can; }; // d: hasta el borde (m, negativa adentro); s: recorrido; lat: a la izquierda del eje; ver: vereda; can: con cantero de pasto entre el cordon y la vereda
 const Via NOVIA = Via(1e4, 0., 0., 1., 0., 1., vec2(1, 0), 0u, -1, false);
 float smin(float a, float b, float k) { if (k < .01) return min(a, b); float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
