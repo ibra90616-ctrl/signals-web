@@ -13,11 +13,18 @@ float difRug(float nl, float nv, float lv) {
     if (gReg) { float g = acos(clamp(lv, -1., 1.)), L = clamp(1. - .42 * g, 0., 1.); return (2. * L / max(nl + nv, .02) + 1. - L) * (.60 + .40 * exp(-1.7 * g) + .45 * exp(-g / .09)); } // Lommel-Seeliger y Lambert mezclados segun la fase (McEwen), con el resplandor alrededor de la propia sombra que se ve en las fotos de las Apolo
     if (gPoro <= 0.) return 1.; float q = .55 * gPoro, A = 1. / (1. + .904 * q), s = lv - nl * nv; return A * (1. + .38 * q) * (1. + q * clamp(s / (s > 0. ? max(max(nl, nv), .05) : 1.), -1., 2.4)); // Oren-Nayar, forma de Fujii
 }
+// Un metal aspero devuelve tambien la luz que rebota varias veces entre sus propios surcos: sin eso salia mas oscuro y mas gris de lo que es (Turquin). gMs se calcula una vez por punto.
+vec3 gMs = vec3(1.);
 vec3 brdf(vec3 n, vec3 v, vec3 l, vec3 dif, vec3 f0, float r) { // ya multiplicado por n.l
     float nl = dot(n, l); if (nl <= 0.) return vec3(0); vec3 h = normalize(v + l); float nv = max(abs(dot(n, v)), 1e-4), nh = clamp(dot(n, h), 0., 1.), vh = clamp(dot(v, h), 0., 1.), a = max(r * r, .002);
-    vec3 F = F_sch(f0, vh); return (dif * (1. - F) * difRug(nl, nv, dot(l, v)) / PI + F * D_ggx(nh, a) * V_smith(nv, nl, a)) * nl;
+    vec3 F = F_sch(f0, vh); return (dif * (1. - F) * difRug(nl, nv, dot(l, v)) / PI + F * D_ggx(nh, a) * V_smith(nv, nl, a) * gMs) * nl;
 }
-vec3 envBRDF(vec3 f0, float r, float nv) { vec4 c0 = vec4(-1, -.0275, -.572, .022), c1 = vec4(1, .0425, 1.04, -.04), q = r * c0 + c1; float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a + q.zw; return f0 * ab.x + ab.y * gF90; }
+// La pelusa de una tela brilla de costado (Charlie, con la visibilidad de Neubelt). La piel deja entrar la luz y la devuelve un poco mas alla, sobre todo la roja: el borde de la sombra queda tibio.
+float pelusa(vec3 n, vec3 v, vec3 l) { float nl = max(dot(n, l), 0.), nv = max(dot(n, v), .05), nh = clamp(dot(n, normalize(v + l)), 0., 1.); return .64 * (1. - nh * nh) * .25 / max(nl + nv - nl * nv, .05) * nl; }
+vec3 difPiel(float nl) { const vec3 w = vec3(.34, .13, .07); return max((vec3(nl) + w) / ((1. + w) * (1. + w)), 0.) / PI; }
+vec2 dfg(float r, float nv) { vec4 c0 = vec4(-1, -.0275, -.572, .022), c1 = vec4(1, .0425, 1.04, -.04), q = r * c0 + c1; float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; return vec2(-1.04, 1.04) * a + q.zw; }
+void rebotes(vec3 f0, float r, float nv) { vec2 e = dfg(r, nv); gMs = 1. + f0 * (1. / clamp(e.x + e.y, .3, 1.) - 1.); }
+vec3 envBRDF(vec3 f0, float r, float nv) { vec4 c0 = vec4(-1, -.0275, -.572, .022), c1 = vec4(1, .0425, 1.04, -.04), q = r * c0 + c1; float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a + q.zw; return (f0 * ab.x + ab.y * gF90) * gMs; }
 vec3 ambiente(vec3 n, vec3 v, vec3 dif, vec3 f0, float r, float ao) {
     float nv = max(dot(n, v), 1e-3); vec3 R = reflect(-v, n); vec3 irr = texture(tIrr, n).rgb, esp = textureLod(tAmb, R, r * 5.).rgb; vec3 e = envBRDF(f0, r, nv);
     float aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return (irr * dif * ao + esp * e * aoE) * uAmb.x;
@@ -35,7 +42,7 @@ vec3 ambienteR(vec3 P, vec3 n, vec3 v, vec3 R, vec3 dif, vec3 f0, float r, float
     float nv = max(dot(n, v), 1e-3), aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return texture(tIrr, n).rgb * dif * ao * uAmb.x + mix(entorno(P, R, r * 5.) * aoE * uAmb.x, rf.rgb, rf.a) * envBRDF(f0, r, nv);
 }
 // Y con la luz de alrededor ya calculada (irr: irradiancia / pi; es: lo que se refleja), las dos expuestas.
-vec3 ambienteC(vec3 n, vec3 v, vec3 irr, vec3 es, vec3 dif, vec3 f0, float r, float ao, vec4 rf) { float nv = max(dot(n, v), 1e-3), aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return irr * dif * ao + mix(es * aoE, rf.rgb, rf.a) * envBRDF(f0, r, nv); }
+vec3 ambienteC(vec3 n, vec3 v, vec3 irr, vec3 es, vec3 dif, vec3 f0, float r, float ao, vec4 rf) { float nv = max(dot(n, v), 1e-3), aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); vec3 e = envBRDF(f0, r, nv); return irr * dif * (1. - min(e, .9)) * ao + mix(es * aoE, rf.rgb, rf.a) * e; }
 const vec2 VOG[12] = vec2[](vec2(-.326, -.406), vec2(-.840, -.074), vec2(-.696, .457), vec2(-.203, .621), vec2(.962, -.195), vec2(.473, -.480), vec2(.519, .767), vec2(.185, -.893), vec2(.507, .064), vec2(.896, .412), vec2(-.322, -.933), vec2(-.792, -.598));
 // El Sol no es un punto: la sombra sale filosa donde se apoya lo que la hace y se va ablandando con la distancia. Primero se busca a que altura esta lo que tapa y con eso se elige el ancho del borde.
 float sombra(vec3 p, vec3 n, vec2 px) { // p relativo a la camara

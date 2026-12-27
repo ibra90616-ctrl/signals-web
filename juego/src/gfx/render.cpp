@@ -103,7 +103,7 @@ Renderer::Pass Renderer::pack(std::vector<std::pair<u32, u32>>& v) {
     Pass p; p.off = cmds_.size(); auto& M = MeshLib::get(); std::sort(v.begin(), v.end()); for (size_t i = 0; i < v.size();) { size_t j = i; while (j < v.size() && v[j].first == v[i].first) j++; const MeshLod& L = M.at((int)(v[i].first >> 2)).lod[v[i].first & 3]; cmds_.push_back({L.count, (u32)(j - i), L.firstIndex, (i32)L.baseVertex, (u32)ids_.size()}); drawnTris += (size_t)L.count / 3 * (j - i); for (size_t k = i; k < j; k++) ids_.push_back(v[k].second); i = j; } p.n = (int)(cmds_.size() - p.off); return p;
 }
 void Renderer::drawPass(const Pass& p) { if (!p.n) return; glBindBuffer(GL_DRAW_INDIRECT_BUFFER, bCmd_.id); glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, (void*)(p.off * sizeof(Cmd)), p.n, 0); }
-void Renderer::bindMesh() { auto& M = MeshLib::get(); glBindVertexArray(M.vao); glVertexArrayVertexBuffer(M.vao, 1, bIds_.id, 0, 4); bInst_.bindBase(GL_SHADER_STORAGE_BUFFER, 0); M.matBuf.bindBase(GL_SHADER_STORAGE_BUFFER, 1); M.tAlb.bind(0); M.tNrm.bind(1); M.tOrm.bind(2); M.tDes.bind(3); M.tWearA.bind(4); M.tWearB.bind(5); M.tDecal.bind(6); if (Patentes::get().hay()) Patentes::get().usa(57); }
+void Renderer::bindMesh() { auto& M = MeshLib::get(); glBindVertexArray(M.vao); glVertexArrayVertexBuffer(M.vao, 1, bIds_.id, 0, 4); bInst_.bindBase(GL_SHADER_STORAGE_BUFFER, 0); M.matBuf.bindBase(GL_SHADER_STORAGE_BUFFER, 1); M.tAlb.bind(0); M.tNrm.bind(1); M.tOrm.bind(2); M.usaRelieve(); M.tDes.bind(3); M.tWearA.bind(4); M.tWearB.bind(5); M.tDecal.bind(6); if (Patentes::get().hay()) Patentes::get().usa(57); }
 
 // ---------- Atmosfera y sonda ----------
 void Renderer::lutUpdate(const FrameDesc& f) {
@@ -198,7 +198,7 @@ void Renderer::shadows(const FrameDesc& f) {
 // ---------- G-buffer y luz ----------
 // Deja el programa del suelo con todo lo que necesita, menos los planos de recorte
 void Renderer::usaSuelo(const FrameDesc& f, Shader& s) {
-    s.use(); auto& M = MeshLib::get(); M.tAlb.bind(0); M.tNrm.bind(1); M.tOrm.bind(2); terrain.bindColor(7); luces_.bind(19); terrain.setLayers(s); terrain.bindDetail(s, f.view.pos); if (f.body == EARTH) { noise_.bind(15); mar_.bind(s); mundo.ground(s); } else s.set("uMuOn", 0);
+    s.use(); auto& M = MeshLib::get(); M.tAlb.bind(0); M.tNrm.bind(1); M.tOrm.bind(2); M.usaRelieve(); terrain.bindColor(7); luces_.bind(19); terrain.setLayers(s); terrain.bindDetail(s, f.view.pos); if (f.body == EARTH) { noise_.bind(15); mar_.bind(s); mundo.ground(s); } else s.set("uMuOn", 0);
     int n = minv((int)marks_.size(), 12); s.set("uNZ", n); std::vector<vec4> v; for (int i = 0; i < n; i++) { v.push_back(vec4(vec3(marks_[(size_t)i].pos - f.view.pos), marks_[(size_t)i].r1)); v.push_back({marks_[(size_t)i].r2, (float)marks_[(size_t)i].type, 0, 0}); } if (n) s.set("uZona", v.data(), n * 2);
 }
 void Renderer::hierba(const FrameDesc& f) { // el suelo de alrededor visto desde arriba, para plantar la grama

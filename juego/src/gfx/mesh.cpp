@@ -1,4 +1,5 @@
 #include "gfx/mesh.h"
+#include <complex>
 
 namespace ig {
 
@@ -140,11 +141,39 @@ static bool decodeTex(const std::vector<u8>& b, Image& im) {
     if (b.size() < 16 || memcmp(b.data(), "IGFO", 4)) return !b.empty() && decodeImage(b.data(), b.size(), im, 4); Fotos F; if (!leeFotos(b, F)) return false; const size_t N = (size_t)F.n * F.n; const bool sueltos = F.canales == 1; const int C = minv(3, sueltos ? F.capas : F.canales);
     im.w = im.h = F.n; im.n = 4; im.px.assign(N * 4, 255); for (size_t i = 0; i < N; i++) { u8* d = &im.px[i * 4]; for (int c = 0; c < C; c++) d[c] = sueltos ? F.px[N * (size_t)c + i] : F.px[i * (size_t)F.canales + (size_t)c]; if (C == 2) { const float x = d[0] / 127.5f - 1, y = d[1] / 127.5f - 1; d[2] = (u8)std::lround(std::sqrt(maxv(0.f, 1 - x * x - y * y)) * 127.5f + 127.5f); } } return true;
 }
+// ---------- Relieve de las texturas ----------
+// La altura de cada punto no viene en el paquete: sale de las normales, que son la pendiente. Se integran con una transformada de Fourier (Frankot y Chellappa), y como la textura se repite los bordes empalman solos.
+static void fourier(std::complex<float>* a, int n, bool inv) {
+    for (int i = 1, j = 0; i < n; i++) { int b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) std::swap(a[i], a[j]); }
+    for (int L = 2; L <= n; L <<= 1) { const double an = TAU / L * (inv ? 1 : -1); std::vector<std::complex<float>> w((size_t)L / 2); for (int k = 0; k < L / 2; k++) w[(size_t)k] = {(float)std::cos(an * k), (float)std::sin(an * k)};
+        for (int i = 0; i < n; i += L) for (int k = 0; k < L / 2; k++) { const auto u = a[i + k], v = a[i + k + L / 2] * w[(size_t)k]; a[i + k] = u + v; a[i + k + L / 2] = u - v; } }
+}
+static void fourier2(std::vector<std::complex<float>>& a, int n, bool inv) { for (int v = 0; v < 2; v++) { for (int y = 0; y < n; y++) fourier(&a[(size_t)y * n], n, inv); for (int y = 0; y < n; y++) for (int x = 0; x < y; x++) std::swap(a[(size_t)y * n + x], a[(size_t)x * n + y]); } }
+// D: alto total en lados de textura, altura media 0..1 y cuanta pendiente (varianza) se pierde al mirar desde lejos, niveles 2 a 7. px: normales con v = 0 abajo.
+static void alturas(std::vector<u8> px, int n0, std::vector<u8>& h8, float* D) {
+    constexpr int N = 512; int n = n0; double tot = -1; auto pend = [](const u8* q, float& a, float& b) { const float x = q[0] / 127.5f - 1, y = q[1] / 127.5f - 1, z = std::sqrt(maxv(.02f, 1 - x * x - y * y)); a = -x / z; b = -y / z; };
+    std::vector<std::complex<float>> A; for (int m = 0; m < 8 && n >= 4; m++) { double s = 0; const size_t K = (size_t)n * n; if (n == N) A.resize(K); for (size_t i = 0; i < K; i++) { float a, b; pend(&px[i * 4], a, b); s += a * a + b * b; if (n == N) A[i] = {a, b}; } s /= 2. * (double)K; if (tot < 0) tot = s; if (m >= 2) D[m] = (float)maxv(0., tot - s); if (n > 4) { px = normalDownsample2(px.data(), n, n); n /= 2; } }
+    fourier2(A, N, false); std::vector<std::complex<float>> H(A.size()); const std::complex<float> I(0, 1);
+    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { const auto z = A[(size_t)y * N + x], c = std::conj(A[(size_t)((N - y) % N) * N + (N - x) % N]), P = (z + c) * .5f, Q = (z - c) * std::complex<float>(0, -.5f); const float kx = (float)(x < N / 2 ? x : x - N), ky = (float)(y < N / 2 ? y : y - N); H[(size_t)y * N + x] = -I * (kx * P + ky * Q) / (float)(TAU * (kx * kx + ky * ky + 2.25)); }
+    H[0] = 0; fourier2(H, N, true); std::vector<float> h(H.size()), o; for (size_t i = 0; i < h.size(); i++) h[i] = H[i].real() / (float)(N * N); o = h; const size_t a = h.size() / 200, b = h.size() - 1 - a; std::nth_element(o.begin(), o.begin() + (long)a, o.end()); const float lo = o[a]; std::nth_element(o.begin(), o.begin() + (long)b, o.end()); const float hi = maxv(o[b], lo + 1e-6f);
+    D[0] = hi - lo; double me = 0; h8.resize(h.size()); for (size_t i = 0; i < h.size(); i++) { const float v = clampv((h[i] - lo) / (hi - lo), 0.f, 1.f); me += v; h8[i] = (u8)std::lround(v * 255); } D[1] = (float)(me / (double)h.size());
+}
+void MeshLib::cargaRelieve(const std::string& cdir) {
+    constexpr int N = 512, NV = 8; const int n = (int)layers.size(); const bool R8 = gSoftGL; std::vector<std::vector<u8>> out((size_t)n); std::vector<float> D((size_t)n * 8, 0.f); size_t want = 32; for (int m = 0, w = N; m < NV; m++, w /= 2) want += R8 ? (size_t)w * w : (size_t)maxv(1, w / 4) * maxv(1, w / 4) * 8;
+    Jobs::get().parallelFor(n, 1, [&](int a, int b) { for (int l = a; l < b; l++) {
+        auto& o = out[(size_t)l]; float d[8] = {}; std::vector<u8> raw; readTex("texturas/mat/" + layers[(size_t)l] + "_n", raw); u64 hh = 1469598103934665603ull + (R8 ? 911 : 907); for (size_t i = 0; i < raw.size(); i += 7) { hh ^= raw[i]; hh *= 1099511628211ull; } const std::string cf = cdir.empty() ? "" : cdir + strf("%016llx.rel", (unsigned long long)hh); if (!cf.empty() && fs::read(cf, o) && o.size() == want) { memcpy(&D[(size_t)l * 8], o.data(), 32); continue; }
+        Image im; std::vector<u8> h(N * N, 128); if (decodeTex(raw, im) && im.w == im.h && im.w >= N && (im.w & (im.w - 1)) == 0) { const size_t rb = (size_t)im.w * 4; for (int y = 0; y < im.h / 2; y++) std::swap_ranges(&im.px[(size_t)y * rb], &im.px[(size_t)y * rb] + rb, &im.px[(size_t)(im.h - 1 - y) * rb]); alturas(std::move(im.px), im.w, h, d); }
+        o.resize(32); memcpy(o.data(), d, 32); for (int m = 0, w = N; m < NV; m++) { if (R8) o.insert(o.end(), h.begin(), h.end()); else { auto c = compressBC4(h.data(), w, w); o.insert(o.end(), c.begin(), c.end()); } if (m + 1 == NV) break; const int W = w / 2; std::vector<u8> q((size_t)W * W); for (int y = 0; y < W; y++) for (int x = 0; x < W; x++) q[(size_t)y * W + x] = (u8)((h[(size_t)y * 2 * w + x * 2] + h[(size_t)y * 2 * w + x * 2 + 1] + h[((size_t)y * 2 + 1) * w + x * 2] + h[((size_t)y * 2 + 1) * w + x * 2 + 1] + 2) / 4); h.swap(q); w = W; }
+        memcpy(&D[(size_t)l * 8], d, 32); if (!cf.empty()) fs::writeAtomic(cf, o.data(), o.size()); } });
+    const GLenum fm = R8 ? GL_R8 : GL_COMPRESSED_RED_RGTC1; tAlt.createArray(N, N, n, fm, NV); glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    for (int l = 0; l < n; l++) { size_t off = 32; for (int m = 0, w = N; m < NV; m++, w /= 2) { const size_t sz = R8 ? (size_t)w * w : (size_t)maxv(1, w / 4) * maxv(1, w / 4) * 8; if (R8) glTextureSubImage3D(tAlt.id, m, 0, 0, l, w, w, 1, GL_RED, GL_UNSIGNED_BYTE, &out[(size_t)l][off]); else glCompressedTextureSubImage3D(tAlt.id, m, 0, 0, l, w, w, 1, fm, (GLsizei)sz, &out[(size_t)l][off]); off += sz; } }
+    capBuf.create(D.size() * 4, D.data());
+}
 void MeshLib::loadMaterials() {
     std::string s, err; Json j; if (!fs::readText(fs::data("materiales.json"), s) || !Json::parse(s, j, &err)) fatal("materiales.json: %s", err.c_str());
     layers.clear(); for (auto& l : j["capas"].arr()) layers.push_back(l.str());
     auto layerOf = [&](const std::string& n) { for (size_t i = 0; i < layers.size(); i++) if (layers[i] == n) return (int)i; LOGW("capa desconocida %s", n.c_str()); return 0; };
-    static const std::pair<const char*, u32> F[] = {{"pintura", MF_PAINT}, {"vidrio", MF_GLASS}, {"follaje", MF_FOLIAGE}, {"recorte", MF_CUTOUT}, {"emisivo", MF_EMISSIVE}, {"doble", MF_TWOSIDED}, {"laca", MF_CLEARCOAT}, {"agua", MF_WATER}, {"tela", MF_FABRIC}, {"calco", MF_DECAL}, {"espuma", MF_FOAM}, {"patente", MF_PLATE}};
+    static const std::pair<const char*, u32> F[] = {{"pintura", MF_PAINT}, {"vidrio", MF_GLASS}, {"follaje", MF_FOLIAGE}, {"recorte", MF_CUTOUT}, {"emisivo", MF_EMISSIVE}, {"doble", MF_TWOSIDED}, {"laca", MF_CLEARCOAT}, {"agua", MF_WATER}, {"tela", MF_FABRIC}, {"calco", MF_DECAL}, {"espuma", MF_FOAM}, {"patente", MF_PLATE}, {"piel", MF_SKIN}};
     for (auto& p : j["materiales"].items()) {
         const Json& m = p.second; Material a; a.name = p.first; a.layer = layerOf(m["capa"].str("liso")); if (m["color"].type() == Json::Str) a.tint = srgb((u32)strtoul(m["color"].str().c_str(), nullptr, 16));
         a.tint = a.tint * (float)m["brillo"].num(1); a.rough = (float)m["rug"].num(1); a.metal = (float)m["metal"].num(-1); a.uvScale = 1.f / (float)m["tam"].num(1); a.normal = (float)m["relieve"].num(1); a.emissive = (float)m["emision"].num(0); a.aux = (float)m["aux"].num(0); a.wear = m["vejez"].i(0);
@@ -171,6 +200,7 @@ void MeshLib::loadMaterials() {
     });
     for (int k = 0; k < n * 3; k++) { Texture* t = k % 3 == 0 ? &tAlb : k % 3 == 1 ? &tNrm : &tOrm; size_t off = 0; for (int m = 0, w = S; m < lv; m++) { size_t sz = (size_t)maxv(1, w / 4) * maxv(1, w / 4) * (k % 3 == 1 ? 16 : 8); glCompressedTextureSubImage3D(t->id, m, 0, 0, k / 3, w, w, 1, t->fmt, (GLsizei)sz, &out[(size_t)k][off]); off += sz; w = maxv(1, w / 2); } }
     if (made) LOGI("texturas comprimidas y guardadas en cache: %d", made.load());
+    cargaRelieve(cdir);
     uploadMats(); LOGI("materiales: %zu en %d capas de %d px (%.1f s)", mats.size(), n, S, nowSeconds() - t0);
 }
 

@@ -48,19 +48,19 @@ acero_rojo pintura a8322a 1.2 .95 0 .6
 inox placas e6eaee 4 .55 1 .7
 inox_pulido acero_liso eceff2 2 .35 1 .4
 inox_usado metal_rayado d8d6d2 2 1.4 1 1
-titanio titanio a9a49c 1 .9 1 .7
+titanio titanio a9a49c 1 .9 1 .7 . {"brillo":1.35}
 titanio_quemado titanio 8a7fa0 1 .8 1 .7
 inconel metal_usado b3aca2 1 .8 1 .8
 niobio acero_liso 6b6f86 1 .75 1 .6
-cobre cobre ffffff .6 .8 1 1
+cobre cobre ffffff .6 .8 1 1 . {"brillo":1.6}
 laton acero d8b25a .6 .7 1 .8
 galvanizado galvanizado c9ccce 1.5 1.6 1 .6
 oxidado oxidado ffffff 2 1 -1 1
 oxido oxido ffffff 2 1 0 1
-hierro hierro 4b4a48 1.5 1.1 1 1
+hierro hierro 6a6866 1.5 1.1 1 1
 carbono fibra_carbono ffffff .32 1 0 .8 laca
 carbono_mate fibra_carbono d8d8d8 .32 1.8 0 .6
-carbono_carbono fibra_carbono 6a6a6c .6 2.2 0 1
+carbono_carbono fibra_carbono b0b0b2 .6 2.2 0 1
 fibra_vidrio fibra_vidrio e8ebd8 .25 1 0 .6
 fibra_vidrio_verde fibra_vidrio 9fb97e .25 .9 0 .6
 tobera_canales canales d2cfca .4 1 1 1
@@ -81,10 +81,10 @@ losetas_blancas losetas f0f0f0 2.4 1 0 1 . {"brillo":7}
 ablativo ablativo ffffff 1 1 0 1
 ablativo_quemado ablativo 3a2c24 1 1.1 0 1
 manta manta ffffff 1 1 0 1
-goma goma 1b1b1c .5 1.6 0 .7
+goma goma 2c2c2d .5 1.6 0 .7
 goma_roja goma a82a20 .5 1.4 0 .6
 plastico_blanco plastico f1f1ee .6 .8 0 .5
-plastico_negro plastico 17181a .6 .9 0 .5
+plastico_negro plastico 242528 .6 .9 0 .5
 plastico_gris plastico 8f9296 .6 .9 0 .5
 plastico_rojo plastico cc2a22 .6 .75 0 .5
 plastico_azul plastico 1f5fc0 .6 .75 0 .5
@@ -107,7 +107,7 @@ agua_tanque liso 7fc3dc 1 .06 0 0 vidrio {"aux":0.45}
 agua_pileta liso 7fd0d6 1 .05 0 0 vidrio,agua
 etiqueta plastico e23b30 .6 .6 0 .3 pintura
 cinta_plata acero_liso b9bcc0 .3 1.5 .6 1
-cinta_aislante plastico 1c1c1e .3 .7 0 1
+cinta_aislante plastico 28282b .3 .7 0 1
 papel liso f7f5ee 1 1.6 0 .4 pintura
 carton carton ffffff .4 1 0 1
 carton_pintado liso ffffff 1 1.2 0 .4 pintura
@@ -198,7 +198,7 @@ epoxi_azul liso 27496e 4 .4 0 .2 laca
 linea_amarilla pintura_vieja f2bd18 2 1 0 .5
 linea_blanca pintura_vieja f5f5f2 2 1 0 .5
 linea_roja pintura_vieja c5271f 2 1 0 .5
-linea_negra pintura_vieja 1a1a1b 2 1 0 .5
+linea_negra pintura_vieja 262628 2 1 0 .5
 tejas tejas ffffff 2.2 1 0 1
 tejas_rojas tejas_rojas ffffff 2.4 1 0 1
 tejas_grises tejas d4d8dc 2.2 1 0 1 . {"brillo":1.7}
@@ -240,10 +240,10 @@ marte_hormigon hormigon c98f68 4 1.1 0 1
 arena arena ffffff 2 1.1 0 1
 grava grava ffffff 1.5 1.1 0 1
 tierra laterita b9a07e 2 1.1 0 1 . {"brillo":1.8}
-piel liso d9a07c 1 1.1 0 0
-piel_clara liso e9b898 1 1.1 0 0
-piel_media liso b67c56 1 1.1 0 0
-piel_oscura liso 7a4f37 1 1.05 0 0
+piel liso d9a07c 1 1.1 0 0 piel
+piel_clara liso e9b898 1 1.1 0 0 piel
+piel_media liso b67c56 1 1.1 0 0 piel
+piel_oscura liso 7a4f37 1 1.05 0 0 piel
 labios liso c0796a 1 .9 0 0
 labios_osc liso 70443a 1 .9 0 0
 ojo liso f1ede6 1 .35 0 0 laca
@@ -278,7 +278,7 @@ hielo nieve e8f3fa 1.5 .5 0 .8
 librea_auto liso ffffff 1 .42 0 0 pintura,laca
 cromado liso eceef0 1 .10 1 0
 optica liso d9dde0 1 .16 1 0
-plastico_tablero plastico 202225 .35 1.25 0 .9
+plastico_tablero plastico 292b2f .35 1.25 0 .9
 tela_asiento tela 3a3d42 .25 1.15 0 1 tela
 alfombra manta 26282b .3 1.4 0 1 tela
 """

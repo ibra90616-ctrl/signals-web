@@ -145,7 +145,7 @@ int CalleView::reparte(const vec4* pl, int np, double pxK, bool so) const { // q
 }
 static void usaMalla(const Buffer& ids, const Buffer& pe, const Buffer& hu) { auto& M = MeshLib::get(); glBindVertexArray(M.vao); glVertexArrayVertexBuffer(M.vao, 1, ids.id, 0, 4); pe.bindBase(GL_SHADER_STORAGE_BUFFER, 0); M.matBuf.bindBase(GL_SHADER_STORAGE_BUFFER, 1); hu.bindBase(GL_SHADER_STORAGE_BUFFER, 2); }
 void CalleView::draw(const vec4* pl, int np, double pxK) const {
-    if (!on_) return; auto& L = ShaderLib::get(); auto& M = MeshLib::get(); tri = 0; nGente = 0; if (!pe_.empty()) if ((nGente = reparte(pl, np, pxK, false)) > 0) { Shader& s = L.gfx("gente.vs.glsl", "gente.fs.glsl"); s.use(); s.set("uEj", ej_, 3); s.set("uLejos", (float)lejos_); s.set("uCerca", maxv(cerca, .05f)); M.tAlb.bind(0); M.tNrm.bind(1); M.tOrm.bind(2); usaMalla(ib_, pb_, hu_); glBindBuffer(GL_DRAW_INDIRECT_BUFFER, cb_.id); glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, nullptr, (GLsizei)cmd_.size(), 0); }
+    if (!on_) return; auto& L = ShaderLib::get(); auto& M = MeshLib::get(); tri = 0; nGente = 0; if (!pe_.empty()) if ((nGente = reparte(pl, np, pxK, false)) > 0) { Shader& s = L.gfx("gente.vs.glsl", "gente.fs.glsl"); s.use(); s.set("uEj", ej_, 3); s.set("uLejos", (float)lejos_); s.set("uCerca", maxv(cerca, .05f)); M.tAlb.bind(0); M.tNrm.bind(1); M.tOrm.bind(2); M.usaRelieve(); usaMalla(ib_, pb_, hu_); glBindBuffer(GL_DRAW_INDIRECT_BUFFER, cb_.id); glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, nullptr, (GLsizei)cmd_.size(), 0); }
     dibujaMenudo(pxK);
 }
 void CalleView::cables(double pxK) const { // en la pasada de los transparentes: cada pixel se tapa en la medida justa y no salen punteados
