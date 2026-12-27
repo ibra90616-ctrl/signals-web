@@ -10,6 +10,7 @@ layout(binding = 8) uniform sampler2D g0; layout(binding = 9) uniform sampler2D 
 uniform float uRell; // luz de relleno en el vacio, en brillo de pantalla
 #include "reflejo.glsl"
 #include "humo.glsl"
+#include "campo.glsl"
 in vec2 vUv; out vec4 o;
 // Venus: la luz del cielo cambia con la altura del suelo lejano y, cerca, las sombras de la luz cenital hacen de oclusion bajo los objetos.
 float luzV(vec3 P, vec3 n, vec3 pk, vec3 ck) {
@@ -38,7 +39,7 @@ void main() {
     if (mk == 4) { // el agua: el rayo no puede salir hacia abajo, y al ras se ven las caras de ola que miran hacia aca
         vec3 up = normalize(pk); float al2 = clamp(r * r * r * r, 1e-4, .16), al = sqrt(al2), ru = dot(R, up); R = normalize(R + up * (max(-2. * ru, 0.) + .85 * al * (1. - smoothstep(.0, .5, abs(ru))))); if (uCam.w < 2e4) rf = reflejo(P, up, R, min(r, .55), az);
         c += texture(tIrr, up).rgb * dif * uAmb.x + mix(textureLod(tAmb, R, r * 3.2).rgb * uAmb.x, rf.rgb, rf.a) * fresnelAgua(max(dot(n, v), .0), al2);
-    } else { if (capa || r < .45 || (met > .3 && r < .62)) rf = reflejo(P, n, R, capa ? .12 : r, az); vec3 kv = vec3(VENUS && uAmb.y < .5 ? luzV(P, n, pk, ck) : 1.); if (uAtm.z < 1.5 && (mk == 1 || mk == 6)) kv *= mix(vec3(1.10, 1.08, .50), vec3(1), smoothstep(.30, .95, a.a)); /* entre las copas llega la luz que dejan pasar las hojas */ c += ambienteR(P, n, v, R, dif, f0, r, ao, capa ? vec4(0) : rf) * kv; if (capa) { float F = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.); c += mix(entorno(P, R, .4) * ao * uAmb.x, rf.rgb, rf.a) * F * m.a; } }
+    } else { if (capa || r < .45 || (met > .3 && r < .62)) rf = reflejo(P, n, R, capa ? .12 : r, az); vec3 kv = vec3(VENUS && uAmb.y < .5 ? luzV(P, n, pk, ck) : 1.); if (uAtm.z < 1.5 && (mk == 1 || mk == 6)) kv *= mix(vec3(1.10, 1.08, .50), vec3(1), smoothstep(.30, .95, a.a)); /* entre las copas llega la luz que dejan pasar las hojas */ Campo q = campo(P, n, R); vec3 irr = texture(tIrr, n).rgb * uAmb.x, es = entorno(P, R, r * 5.) * uAmb.x; if (q.w > 0.) { irr = mix(irr, q.irr * uT.w, q.w); es = mix(es, mix(q.esp * uT.w, es, q.cielo), q.w); } /* en la ciudad: la luz que de verdad llega a este punto */ c += ambienteC(n, v, irr, es, dif, f0, r, ao, capa ? vec4(0) : rf) * kv; if (capa) { float F = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.); vec3 e2 = entorno(P, R, .4) * uAmb.x; if (q.w > 0.) e2 = mix(e2, mix(q.esp * uT.w, e2, q.cielo), q.w); c += mix(e2 * ao, rf.rgb, rf.a) * F * m.a; } }
     if (uRell > 0.) { float dia = min(luma(solEn(pk, s)), 1.), nv = max(dot(n, v), 0.), L = length(P), su = fract(m.b * 8. + .06) > .2 ? .3 * (1. - smoothstep(150., 1500., L)) : 1. - smoothstep(6e3, 2e4, L); c += (dif * .9 + f0 * .35) * uRell * su * mix(1., .15, dia) * (.3 + .7 * nv) * ao; } // naves (y un poco el suelo cercano) visibles donde no llega el Sol
     if (uAtm.z < 1.5 && uAmb.y < .5) { float nn = smoothstep(-.09, -.24, dot(uUp.xyz, uSolReal.xyz)); if (nn > 0.) c += (dif + f0 * .3) * vec3(.56, .70, 1.) * uNube.w * 8.4 * nn * (.35 + .65 * max(dot(n, uUp.xyz), 0.)) * ao * (1. - smoothstep(3e4, 2e5, uCam.w) * .8); } // luz de las estrellas y del aire: de noche el suelo no queda en negro
     if (uLuces.x > .5) c += mk == 4 ? lucesAgua(P, n, v, dif, clamp(r * r * r * r, 2e-4, .16)) : lucesLocales(P, n, v, dif, f0, r) * (.35 + .65 * ao);

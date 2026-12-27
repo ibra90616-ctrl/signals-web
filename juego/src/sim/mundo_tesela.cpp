@@ -7,7 +7,7 @@
 
 namespace ig {
 
-size_t Tesela::bytes() const { size_t n = h.size() * 4 + suave.size() + tramos.size() * sizeof(Tramo) + (celda.size() + lista.size() + celdaE.size() + listaE.size()) * 4 + cubA.size() + cubB.size() + ed.size() * sizeof(Edificio) + ep.size() * 8 + pts.size() * 20 + trAr.size() * 4 + cosas.size() * sizeof(Cosa) + arb.size() * sizeof(Arbol) + vida.size() * 2; if (pin) n += pin->ca.size() * sizeof(Cara) + pin->de.size() * sizeof(DatoEd); return n; }
+size_t Tesela::bytes() const { size_t n = h.size() * 4 + suave.size() + tramos.size() * sizeof(Tramo) + (celda.size() + lista.size() + celdaE.size() + listaE.size()) * 4 + cubA.size() + cubB.size() + ed.size() * sizeof(Edificio) + ep.size() * 8 + pts.size() * 20 + trAr.size() * 4 + cosas.size() * sizeof(Cosa) + arb.size() * sizeof(Arbol) + vida.size() * 2 + alum.size() * sizeof(LuzF); if (pin) n += pin->ca.size() * sizeof(Cara) + pin->de.size() * sizeof(DatoEd); return n; }
 static inline void cr(double f, double* w) { const double a = f * f, b = a * f; w[0] = -.5 * b + a - .5 * f; w[1] = 1.5 * b - 2.5 * a + 1; w[2] = -1.5 * b + 2 * a + .5 * f; w[3] = .5 * b - .5 * a; }
 double Tesela::altura(double u, double w) const {
     if (h.empty()) return 0; const int W = H + 3; double x = clampv(u / S, 0., 1.) * H + 1, y = clampv(w / S, 0., 1.) * H + 1; const int i = clampv((int)x, 1, H), j = clampv((int)y, 1, H); double a[4], b[4]; cr(x - i, a); cr(y - j, b); double r = 0; for (int k = 0; k < 4; k++) { const float* p = &h[(size_t)(j - 1 + k) * W + i - 1]; r += b[k] * (a[0] * p[0] + a[1] * p[1] + a[2] * p[2] + a[3] * p[3]); } return r;

@@ -2,7 +2,7 @@
 layout(binding = 16) uniform sampler2DArrayShadow tSombra;
 layout(binding = 17) uniform samplerCube tAmb;    // prefiltrado GGX por nivel
 layout(binding = 18) uniform samplerCube tIrr;    // irradiancia / pi
-struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo (0 punto, 1 foco, 2 + largo: llama), direccion+cos (en una llama, tangente del cono que tapa la nave)
+struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo (0 punto, 1 foco, 2 + largo: llama; + .25: solo el reflejo), direccion+cos (en una llama, tangente del cono que tapa la nave)
 layout(std430, binding = 3) readonly buffer Luces { LuzG luces[]; };
 float D_ggx(float nh, float a) { float a2 = a * a, f = (nh * a2 - nh) * nh + 1.; return a2 / (PI * f * f); }
 float V_smith(float nv, float nl, float a) { float a2 = a * a; return .5 / max(nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2), 1e-5); }
@@ -34,6 +34,8 @@ vec3 entorno(vec3 P, vec3 R, float lod) {
 vec3 ambienteR(vec3 P, vec3 n, vec3 v, vec3 R, vec3 dif, vec3 f0, float r, float ao, vec4 rf) {
     float nv = max(dot(n, v), 1e-3), aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return texture(tIrr, n).rgb * dif * ao * uAmb.x + mix(entorno(P, R, r * 5.) * aoE * uAmb.x, rf.rgb, rf.a) * envBRDF(f0, r, nv);
 }
+// Y con la luz de alrededor ya calculada (irr: irradiancia / pi; es: lo que se refleja), las dos expuestas.
+vec3 ambienteC(vec3 n, vec3 v, vec3 irr, vec3 es, vec3 dif, vec3 f0, float r, float ao, vec4 rf) { float nv = max(dot(n, v), 1e-3), aoE = clamp(pow(nv + ao, exp2(-16. * r - 1.)) - 1. + ao, 0., 1.); return irr * dif * ao + mix(es * aoE, rf.rgb, rf.a) * envBRDF(f0, r, nv); }
 const vec2 VOG[12] = vec2[](vec2(-.326, -.406), vec2(-.840, -.074), vec2(-.696, .457), vec2(-.203, .621), vec2(.962, -.195), vec2(.473, -.480), vec2(.519, .767), vec2(.185, -.893), vec2(.507, .064), vec2(.896, .412), vec2(-.322, -.933), vec2(-.792, -.598));
 float sombra(vec3 p, vec3 n, vec2 px) { // p relativo a la camara
     if (uLuces.y < .5) return 1.; float nl = clamp(dot(n, uSol.xyz), 0., 1.);
@@ -57,7 +59,7 @@ vec3 tramoLlama(LuzG L, vec3 p, vec3 Rf, inout float e, out float k) {
 }
 vec3 lucesLocales(vec3 p, vec3 n, vec3 v, vec3 dif, vec3 f0, float r) {
     vec3 s = vec3(0), l; int N = int(uLuces.x);
-    for (int i = 0; i < N; i++) { LuzG L = luces[i]; float at = llega(L, p, l); if (at <= 0.) continue; if (L.c.w < 1.5) { s += brdf(n, v, l, dif, f0, max(r, .11)) * L.c.rgb * at; continue; }
+    for (int i = 0; i < N; i++) { LuzG L = luces[i]; float at = llega(L, p, l); if (at <= 0.) continue; if (L.c.w < 1.5) { s += brdf(n, v, l, fract(L.c.w) > .1 ? vec3(0) : dif, f0, max(r, .11)) * L.c.rgb * at; continue; }
         float e = max(r * r, .006), k, nl = max(dot(n, l), 0.); vec3 q = tramoLlama(L, p, reflect(-v, n), e, k); s += (dif * nl * difRug(max(nl, 1e-3), max(abs(dot(n, v)), 1e-4), dot(l, v)) / PI + brdf(n, v, q, vec3(0), f0, sqrt(e)) * k) * L.c.rgb * at; }
     return s * uT.w;
 }

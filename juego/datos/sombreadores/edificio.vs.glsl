@@ -1,4 +1,4 @@
-// variantes: | SOMBRA 1
+// variantes: | SOMBRA 1 | SOMBRA 1;BAJOS 1
 #include "comun.glsl"
 #include "edificio.glsl"
 struct Blo { vec4 o, s; }; layout(std430, binding = 1) readonly buffer Blos { Blo blo[]; }; // donde empieza y cuanto mide el bloque; o.w: tesela; s.w: donde empiezan los datos
@@ -16,6 +16,9 @@ void main() {
     float E = q.x * (1. - T.e.w * q.y), N = q.y + .5 * T.e.w * (q.x * q.x - q.y * q.y), f = 1. + q.z * T.c.w; vec3 P = T.c.xyz + (T.e.xyz * E + T.n.xyz * N) * f + T.u.xyz * (q.z - (E * E + N * N) * .5 * T.c.w);
 #ifdef SOMBRA
     gl_Position = uLuz * vec4(P, 1);
+#ifdef BAJOS
+    { uint t = b.w & 31u; if (t != 1u && t != 4u && t != 7u && t != 8u && t != 14u && t != 18u) gl_Position = vec4(0, 0, -1, 1); } // solo lo que puede tener aire abajo
+#endif
 #else
     vec3 p0 = punta(a, b, 0u) * B.s.xyz, p1 = punta(a, b, 1u) * B.s.xyz, p2 = punta(a, b, 2u) * B.s.xyz, p3 = punta(a, b, 3u) * B.s.xyz, n = cross(p2 - p0, p3 - p1); n = normalize(n + vec3(0, 0, 1e-9)); uint ti = b.w & 31u, d = uint(B.s.w) + (b.z & 65535u); uvec4 D = cara[d * 2u + 1u]; float piso = uintBitsToFloat(D.z) - B.o.z, lar = float(b.w >> 5u & 8191u) * .1, u0 = float(b.z >> 16u) * .05; bool fin = i == 1u || i == 2u;
     vec3 t = length(n.xy) > .02 ? normalize(vec3(-n.y, n.x, 0)) : vec3(1, 0, 0), m = n; bool cartel = ti == 14u || ti >= 16u; float da = cartel ? 0. : ang(b.w >> 18u), db = cartel ? 0. : ang(b.w >> 25u);
