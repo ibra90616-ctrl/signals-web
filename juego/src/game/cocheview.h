@@ -10,7 +10,7 @@ public:
     bool crea(const CocheD& d); bool ok() const { return cu_ != nullptr; } void repara();                         // crea: falso si falta el modelo
     struct Ver { bool adentro = false, noche = false; const char* quien = nullptr /* modelo de quien maneja */; double t = 0; bool acomp = false; };
     void paso(double dt, const Coche& c, const std::vector<Golpe>& g, Restos& r); void draw(Renderer& R, const Coche& c, const Ver& v);
-    Skin pintura; double mugre = 0; double abre[5] = {0, 0, 0, 0, 0};                                           // abre: cuanto se quiere abierta cada puerta (0..1): adelante derecha, izquierda, atras derecha, izquierda; baul
+    Skin pintura; float brillo_ = 1; double mugre = 0; double abre[5] = {0, 0, 0, 0, 0};                                           // abre: cuanto se quiere abierta cada puerta (0..1): adelante derecha, izquierda, atras derecha, izquierda; baul
     dvec3 ojo(const Coche& c) const { return c.en(ojo_); } const dvec3& ojoL() const { return ojo_; } dvec3 puerta(const Coche& c, int lado) const;   // donde se para quien sube: lado 0 derecha, 1 izquierda
     double abierta(int k) const { return pa_[k].ang; } bool rota(int k) const { return pa_[k].est == 2; }
     enum Pi { P_DD, P_DI, P_TD, P_TI, P_CAPO, P_BAUL, P_PARA_D, P_PARA_T, P_ESP_D, P_ESP_I, P_PARAB, P_LUNETA, P_N };

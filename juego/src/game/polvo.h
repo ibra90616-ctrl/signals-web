@@ -17,10 +17,10 @@ public:
     void pedacitos(const dvec3& p, const vec3& v, int n, const vec3& c, float r = .012f);      // plastico, pintura, astillas
     void hojas(const dvec3& p, const vec3& v, int n, const vec3& c);
     void chorro(const dvec3& p, double seg) { if (ch_.size() < 6) ch_.push_back({p, seg, 0}); } // hidrante roto
-    void paso(double dt, const Entorno& E); void draw(Renderer& R, const dvec3& cam, float lluvia, double t) const;
+    void paso(double dt, const Entorno& E); void salpica(const dvec3& cam, const vec3& fw, const Entorno& E, double dt, double llu); void draw(Renderer& R, const dvec3& cam) const;
 private:
     struct G { dvec3 p; vec3 v, c, e; float t = 0, life = 1, r0 = .1f, r1 = .5f, a = 1, k = 1 /* freno del aire (1/s) */, g = 0, sem = 0, rot = 0, sub = 0, z = -1e9f; u8 tipo = 0; bool piso = false; }; struct Ch { dvec3 p; double t; double ac; };
-    std::vector<G> v_; std::vector<Ch> ch_; u32 s_ = 2463534242u; float u() { s_ ^= s_ << 13; s_ ^= s_ >> 17; s_ ^= s_ << 5; return (float)(s_ >> 8) * (1.f / 16777216.f); } float b() { return u() * 2 - 1; } vec3 bola() { for (;;) { const vec3 q(b(), b(), b()); if (length2(q) <= 1) return q; } } void pon(G g) { if (v_.size() < (size_t)(1500 * calidad)) { g.sem = u() * .98f; g.rot = u() * 6.28f; v_.push_back(g); } }
+    std::vector<G> v_; std::vector<Ch> ch_; double acS_ = 0; u32 s_ = 2463534242u; float u() { s_ ^= s_ << 13; s_ ^= s_ >> 17; s_ ^= s_ << 5; return (float)(s_ >> 8) * (1.f / 16777216.f); } float b() { return u() * 2 - 1; } vec3 bola() { for (;;) { const vec3 q(b(), b(), b()); if (length2(q) <= 1) return q; } } void pon(G g) { if (v_.size() < (size_t)(1500 * calidad)) { g.sem = u() * .98f; g.rot = u() * 6.28f; v_.push_back(g); } }
 };
 
 } // namespace ig
