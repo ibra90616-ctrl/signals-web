@@ -13,6 +13,7 @@ public:
     void tierra(const dvec3& p, const vec3& v, float k, const vec3& c);                       // polvo y terroncitos que levanta una rueda. k: 0..1
     void agua(const dvec3& p, const vec3& v, float k);                                        // salpicadura
     void chispas(const dvec3& p, const vec3& v, const vec3& hacia, int n, float rapido = 7);
+    void fuego(const dvec3& p, const vec3& v, float r, float dura = .6f);                      // una llamarada; el humo negro va aparte
     void vidrio(const dvec3& p, const vec3& v, int n);                                        // granitos de vidrio templado
     void pedacitos(const dvec3& p, const vec3& v, int n, const vec3& c, float r = .012f);      // plastico, pintura, astillas
     void hojas(const dvec3& p, const vec3& v, int n, const vec3& c);

@@ -70,11 +70,11 @@ struct CosaM { double r = .1, largo = 0 /* si es alargada, segmento en y */, alt
 inline u64 idCosa(int x, int y, size_t i) { return 1ull << 60 | (u64)x << 46 | (u64)y << 32 | (u64)i; } inline u64 idCerco(int x, int y, size_t i) { return 2ull << 60 | (u64)x << 46 | (u64)y << 32 | (u64)i; }
 class EntornoMundo : public Entorno {
 public:
-    explicit EntornoMundo(int cuerpo_ = 1) : cuerpo(cuerpo_) {} int cuerpo; const std::vector<Collider>* cajas = nullptr; const Weather* clima = nullptr; double t = 0;   // cajas: lo construido en las bases; t: hora del juego, para las rafagas
+    explicit EntornoMundo(int cuerpo_ = 1) : cuerpo(cuerpo_) {} int cuerpo; const std::vector<Collider>* cajas = nullptr; const Weather* clima = nullptr; double t = 0, arriba = 0 /* a que altura del suelo va el vehiculo: muy arriba no hay arboles ni casas que juntar */;   // cajas: lo construido en las bases; t: hora del juego, para las rafagas
     void abre(const dvec3& centro, double radio) override; double alto(double x, double y, double z) const override; double altoC(double x, double y, double z) const override; PisoV piso(double x, double y, double z) const override; double aire(double z) const override; dvec3 viento(const dvec3& p) const override;
     void autos(const Vida& v, double radio); double agua(double x, double y) const;                              // suma los autos que circulan y los estacionados; altura del agua que hay ahi, o -1e9
 private:
-    static constexpr int N = 512; static constexpr double PASO = .25; double ro_ = 0, R_ = 1, radio_ = 0; u32 ver_ = ~0u; bool hay_ = false, puente_ = false, agua_ = false, techos_ = false; size_t nb_ = 0; mutable std::vector<float> gr_; struct Losa { double x, y, hx, hy, c, s, z; }; std::vector<Losa> losas_;
+    static constexpr int N = 512; static constexpr double PASO = .25; double ro_ = 0, R_ = 1, radio_ = 0; u32 ver_ = ~0u; int nivel_ = 0; bool hay_ = false, puente_ = false, agua_ = false, techos_ = false; size_t nb_ = 0; mutable std::vector<float> gr_; struct Losa { double x, y, hx, hy, c, s, z; }; std::vector<Losa> losas_;
     double suelo(double x, double y) const; dvec3 dir(double x, double y) const { return normalize(m.fijo({x, y, 0})); } double zDe(double alt, double x, double y) const { return (R_ + alt) * (1 - (x * x + y * y) / (2 * R_ * R_)) - ro_; } double altDe(double z) const { return z + ro_ - R_; }
 };
 

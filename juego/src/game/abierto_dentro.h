@@ -1,6 +1,7 @@
 // Ignis — mundo abierto por dentro: el estado de la escena. abierto.cpp: manejo, camaras, choques y efectos; abierto_ui.cpp: tablero, mapas y menues.
 #pragma once
 #include "game/abierto.h"
+#include "game/avionview.h"
 #include "game/cocheview.h"
 #include "game/person.h"
 #include "game/polvo.h"
@@ -26,14 +27,14 @@ private:
 int paisDe(const dvec3& dir);                                                                            // lugar en paisesDelMundo(), -1 si no se sabe
 double inclinaVista(double al); View vistaGlobo(const dvec3& c, double h, double al, double ru, double inc); // la camara que mira el suelo desde 'al' metros: de lejos derecho hacia abajo, de cerca inclinada
 struct MemoriaMundo { static MemoriaMundo& get(); std::vector<SalidaMundo> r; /* los ultimos lugares; el primero es donde se dejo de jugar */ void anota(const SalidaMundo& s); private: MemoriaMundo(); void guarda() const; };
-std::vector<CocheD> autosDelJuego(); Skin pinturaDe(const CocheD& d, int color); bool fichasColor(Rect f, const CocheD& d, int& k);   // fichasColor: los circulitos para elegir la pintura
+std::vector<CocheD> autosDelJuego(); std::vector<AvionD> avionesDelJuego(); Skin pinturaDe(const std::vector<Json>& colores, int color); bool fichasColor(Rect f, const std::vector<Json>& colores, int& k);   // fichasColor: los circulitos para elegir la pintura
 
 
 class Abierto final : public Scene {
 public:
     explicit Abierto(SalidaMundo s) : st(std::move(s)) {} void enter() override; void leave() override; void update(double dt) override; void frame(FrameDesc& f) override; void ui() override; void back() override; std::string info() override; bool orden(const std::vector<std::string>& w) override;
 private:
-    enum Modo : int { CARGA, AUTO, PIE } modo = CARGA; enum Cam : int { C_ATRAS, C_LEJOS, C_CAPOT, C_CABINA, C_N };
+    enum Modo : int { CARGA, AUTO, PIE, AVION } modo = CARGA; enum Cam : int { C_ATRAS, C_LEJOS, C_CAPOT, C_CABINA, C_N };
     App& A = App::get(); Renderer& R = Renderer::get(); Mundo& M = Mundo::get(); SalidaMundo st; dvec3 dir_; double RT = 6371000;
     // tiempo y clima
     double t_ = 0, hLleva_ = 0 /* horas que faltan pasar rapido */, tr_ = 0 /* segundos de juego */; Weather wx_; int clima_ = 1; double nub_ = .3, llu_ = 0, moj_ = 0; void clima(int k, bool ya); bool noche() const;
@@ -41,6 +42,9 @@ private:
     EntornoMundo E{EARTH}; Vida vi; std::vector<Golpe> go_; Restos re; Polvo po; double gracia_ = 0; int mTabla_ = -1, mCano_ = -1, mPlast_ = -1;
     // el auto
     std::vector<CocheD> autos_; int cual_ = 0, color_ = 0; Coche co; CocheView cv; bool faroAuto_ = true; double tBoc_ = 0, golpeT_ = 0, tVuelco_ = 0, humoR_[4] = {0, 0, 0, 0}, humoM_ = 0; const char* quien_ = "vecino_a"; void eligeAuto(int k, int color); void ponAuto(const dvec3& d, double rumbo); void alaCalle(); double rumboAuto() const;
+    // el avion (abierto_avion.cpp). ave_: el vehiculo de esta salida es el avion
+    std::vector<AvionD> aviones_; bool ave_ = false; int avi_ = 0; Avion av; AvionView avv; enum CamA : int { A_ATRAS, A_LEJOS, A_CABINA, A_ALA, A_PASADA, A_NC }; int camA_ = A_ATRAS; bool gasConW_ = false, sinPista_ = false, tocoFlap_ = false; double alto_ = 0 /* de las ruedas al suelo */, tFlap_ = 0, fuego_ = 0, tRoto_ = 0, pitS_ = 0, rolS_ = 0, humoA_ = 0, tToque_ = 0; dvec3 pasada_, ventA_; LightDef luzF_; bool hayLuzF_ = false; double mandoT_ = 0, mandoV_[5] = {0, 0, 0, 0, 0}; std::string aero_; dvec3 aeroD_; Pista pis_; bool hayPis_ = false; std::vector<dvec3> aeros_; size_t aeroI_ = 0;
+    void eligeAvion(int k, int color); bool buscaAero(); void arrancaAvion(); void ponAvion(const dvec3& d, double rumbo); void enPista(bool cerca); void mandosAvion(double dt); void teclasAvion(); void pasoAvion(double dt); void efectosAvion(double dt); void camaraAvion(double dt); void tableroAvion(), avisos(); void brujula(); double altura() const; dvec3 puertaV(int lado) const { return ave_ ? avv.puerta(av, lado) : cv.puerta(co, lado); } const dvec3& vehiculo() const { return ave_ ? av.p : co.p; }
     // quien camina
     struct { dvec3 p, v; double yaw = 0, cara = 0, pit = -.08, fase = 0, vz = 0, dist = 3.2, paso = 0, mez = 0; bool piso = true, primera = false; PersonPose pose; } pie; double tSube_ = 0, tBaja_ = 0; void pasoPie(double dt); bool cercaPuerta() const; void sube(); void baja();
     // camaras
@@ -51,7 +55,7 @@ private:
     bool pausa_ = false, mapa_ = false, ops_ = false, guia_ = false, clim_ = false; double mapaE_ = 3 /* metros por punto */; dvec2 mapaC_; bool mapaSigue_ = true, mapaT_ = false; DondeM donde_; double ayuda_ = 0; int gps_ = 0; dvec3 meta_; void tablero(); void miniMapa(Rect r, double metros, double giro, const dvec3& cen, bool grande); void mapaGrande(); void menuPausa(); void hudPie(); void cargando();
     void mandos(double dt); void teclas(); void choques(double dt); void rompe(const Golpe& g); void efectos(double dt); void suena(double dt); void irA(const dvec3& dir, bool cerca); void anota();
     bool kp(Act a) const { const int k = A.set.keys[(int)a]; return k > 0 && k < 512 && A.in.pressed[k] && !Ui::get().typing(); } bool kd(Act a) const { const int k = A.set.keys[(int)a]; return k > 0 && k < 512 && A.in.down[k] && !Ui::get().typing(); } bool pp(int b) const { return A.in.hasPad && A.in.ppressed[b]; } bool pd(int b) const { return A.in.hasPad && A.in.pdown[b]; }
-    dvec3 foco() const { return modo == PIE ? pie.p : modo == AUTO ? co.p : dir_ * RT; } double piso(const dvec3& p) const;
+    dvec3 foco() const { return modo == PIE ? pie.p : modo == AUTO ? co.p : modo == AVION ? av.p : dir_ * RT; } double piso(const dvec3& p) const;
 };
 
 } // namespace ig
