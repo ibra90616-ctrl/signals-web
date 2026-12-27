@@ -37,6 +37,6 @@ void main() {
     else if (ti == 7u) vW = vec4(u0 + (fin ? length(p1.xy - p0.xy) : 0.), (i < 2u ? -.5 : .5) * (fin ? length(p2.xy - p1.xy) : length(p3.xy - p0.xy)), (fin ? length(p2.xy - p1.xy) : length(p3.xy - p0.xy)) * .5, lar);
     else if (abs(n.z) > .7) vW = vec4(dot(q0, t), dot(q0, cross(n, t)), 0., lar);
     else vW = vec4(u0 + (fin ? length(p1.xy - p0.xy) : 0.), q0.z - (ti > 7u && ti < 13u ? 0. : piso), (fin ? p2.z : p3.z) - piso, lar);
-    vPos = P; vN = T.e.xyz * m.x + T.n.xyz * m.y + T.u.xyz * m.z; vT = T.e.xyz * t.x + T.n.xyz * t.y + T.u.xyz * t.z; vI = uvec4(d, ti, b.w >> 18u, k); vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(P, 1); gl_Position = uVP * vec4(P, 1);
+    vPos = P; vN = T.e.xyz * m.x + T.n.xyz * m.y + T.u.xyz * m.z; vT = T.e.xyz * t.x + T.n.xyz * t.y + T.u.xyz * t.z; vI = uvec4(d, ti, b.w >> 18u, k); vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(P, 1); gl_Position = uVP * vec4(P, 1); gl_ClipDistance[0] = dot(uFilo, vec4(P, 1));
 #endif
 }

@@ -133,5 +133,6 @@ float neonEn(const dvec3& dir);                                                 
 
 struct Lugar { std::string nombre, iata, icao, ciudad; float lat = 0, lon = 0; u8 pais = 0, pob = 0; };                         // pob: 20 veces el logaritmo de la poblacion
 struct Pais { std::string es, en; Region r; }; const std::vector<Pais>& paisesDelMundo(); std::vector<Lugar> lugaresDelMundo(bool aeropuertos);
+double habitantes(const dvec3& dir);   // gente que tiene la ciudad o el pueblo en el que cae el punto (menos en las afueras); en el campo, casi nadie. Dice que tan altos son los edificios que el mapa trae sin altura
 
 } // namespace ig

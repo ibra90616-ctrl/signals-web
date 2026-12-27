@@ -1,9 +1,10 @@
+#include "core/core.h"
 #include "audio/ambientes.h"
 
 namespace ig::snd {
 
 struct Amb { float lv, ref; };                              // nivel nominal (calibrado midiendo) y distancia de referencia
-static const Amb AMB[LOOP_COUNT] = {{-24, 30}, {-18, 60}, {-31, 8}, {-27, 15}, {-35, 20}, {-30, 12}, {-23, 12}, {-35, 20}, {-35, 60}, {-35, 40}, {-32, 60}, {-41, 10}, {-39.5f, 15}, {-32, 40}, {-40, 40}, {-40, 60}, {-22.5f, 15}, {-23, 50}, {-39.5f, 3}, {-27, 15}, {-33, 60}, {-33, 8}, {-23, 8}, {-31, 8}, {-23, 6}, {-26, 9}};
+static const Amb AMB[LOOP_COUNT] = {{-24, 30}, {-18, 60}, {-31, 8}, {-27, 15}, {-35, 20}, {-30, 12}, {-23, 12}, {-35, 20}, {-35, 60}, {-35, 40}, {-32, 60}, {-41, 10}, {-39.5f, 15}, {-32, 40}, {-40, 40}, {-40, 60}, {-22.5f, 15}, {-23, 50}, {-39.5f, 3}, {-27, 15}, {-33, 60}, {-33, 8}, {-23, 8}, {-31, 8}, {-23, 6}, {-26, 9}, {-25, 26}};
 float loopLevel(int k) { return AMB[k].lv; } float loopRef(int k) { return AMB[k].ref; }
 
 void LoopVoice::start(const LoopParam& p, u32 seed, const Bank* b) {
@@ -56,6 +57,9 @@ void LoopVoice::program(Prog& p) {
         case L_SCRAPE: { const float a = std::exp(.6f * w(0, 13) + .5f * w(1, 37)), b = std::exp(.9f * w(2, 9)); F(330, 1150, 2700, 5600); Q(.8f, 1.2f, 1.4f, .7f); G(.45f * a, .60f * a, .55f * a * b, .38f * a); T(1240 * s * (1 + .03f * w(3, 6)), .20f * b * a, 1873 * s, .13f * a, 2950 * s * (1 + .02f * w(4, 5)), .12f * b, 3710 * s, .08f * a); grain(150, 700, 5200, .006f, .5f, .9f); break; }
         case L_ROOF: { const float a = std::exp(.14f * w(0, .3f)); F(170, 480, 1350, 3300); Q(.7f, .6f, .6f, .5f); G(.30f, .42f * a, .30f * a, .10f); grain(230 * lv + 30, 260, 2700, .007f, .85f, .85f); break; }
         case L_STALL: { const float k = 1 + .015f * w(0, 9) + .02f * lv; F(500, 1100, 2100, 3600); G(.03f, .05f, .05f, .03f); T(512 * k, .55f, 1024 * k, .42f, 1536 * k, .30f, 2560 * k, .20f); break; }
+        case L_SURF: { // cada ola suena cuando se la ve llegar: crece el rumor, se desploma y el agua vuelve silbando por la arena. La fase es la misma del dibujo (faseOla en mar.glsl)
+            const float f = maxv(c.pitch, 0.f), n = std::floor(f), t = (f - n) * 8.f; auto am = [](float q) { return .50f + 1.f * hash01(hash3((int)q, 5, 3, 1)); }; const float A = am(n), B = am(n + 1), k = clampv((t - 3.6f) / 4.4f, 0.f, 1.f), sw = B * k * k + A * std::exp(-t / .40f), cr = A * minv(1.f, .15f + t / .22f) * (.72f * std::exp(-t / .85f) + .28f * std::exp(-t / 2.4f)) + .30f * B * sqr(clampv((t - 6.8f) / 1.2f, 0.f, 1.f)), wa = A * hump(t - .6f, 1.5f, 5.6f), a = std::exp(.24f * w(0, 3)), b = std::exp(.30f * w(1, 7));
+            F(74, 290, 1050, 4100); Q(.6f, .5f, .5f, .45f); G((.16f + .85f * sw + .75f * cr) * a, (.08f + .36f * sw + 1.10f * cr) * a, (.03f + .10f * sw + 1.05f * cr + .14f * wa) * b, (.015f + .04f * sw + .46f * cr + .34f * wa) * b); grain(4 + 46 * wa + 60 * cr, 1400, 7600, .0036f, .30f, .8f); break; }
         case L_JET_WATER: { const float a = std::exp(.2f * w(0, 4)); F(210, 900, 3100, 7600); Q(.6f, .5f, .5f, .5f); G(.32f * a, .50f * a, .75f, .62f * std::exp(.12f * w(1, 7))); grain(110, 600, 3600, .005f, .35f, .85f); break; }
         default: { float a = 1 + .15f * w(0, 2); F(100, 410, 1500, 3600); G(.3f, .3f, .18f, .09f); T(105 * s, .28f * a, 210 * s, .5f, 315 * s, .24f * a, 1260 * s, .12f); grain(4 * s, 700, 1900, .03f, .5f, .8f); break; }                                                                                                                                       // grua
     }

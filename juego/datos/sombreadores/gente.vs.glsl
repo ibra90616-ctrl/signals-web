@@ -25,6 +25,6 @@ void main() {
 #else
     vec3 n = octD(aNrm), t = octD(aTan); vN = gira(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)), I.p.w); vT = gira(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)), I.p.w); vPos = P; vUv = aUv; vAo = aCol.r; vMat = aMat.x | aMat.w << 8u; vSg = (aMat.z & 1u) != 0u ? -1. : 1.;
     uint r = uint(aCol.b * 6.375 + .5), c = r == 1u ? I.c.z : r == 2u ? I.c.w : r == 3u ? I.d.x : r == 4u ? I.d.y : r == 5u ? I.d.z : r == 6u ? I.d.w : 0u; vTinte = vec4(color(c), r == 0u ? 0. : r == 4u ? 2. : 1.); float d = length(I.p.xyz); vVe = 1. - smoothstep(uLejos * .86, uLejos * .98, d); { vec3 e = I.p.xyz; e += uEj[2].xyz * clamp(-dot(e, uEj[2].xyz), 0., 1.75 * I.q.x); vVe *= smoothstep(uCerca * .90, uCerca, length(e)); /* franja angosta: si no, el que se queda parado al lado de la camara parece un fantasma */ }
-    vec3 Q; if (d < 60.) { postura(I.c.xy, I.b.xyz, r0, r1, r2); Q = I.a.xyz + gira(vec3(dot(r0, v), dot(r1, v), dot(r2, v)) * I.q.x, I.a.w); } else Q = P + I.a.xyz - I.p.xyz; vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(Q, 1); gl_Position = uVP * vec4(P, 1);
+    vec3 Q; if (d < 60.) { postura(I.c.xy, I.b.xyz, r0, r1, r2); Q = I.a.xyz + gira(vec3(dot(r0, v), dot(r1, v), dot(r2, v)) * I.q.x, I.a.w); } else Q = P + I.a.xyz - I.p.xyz; vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(Q, 1); gl_Position = uVP * vec4(P, 1); gl_ClipDistance[0] = dot(uFilo, vec4(P, 1));
 #endif
 }

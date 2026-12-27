@@ -42,4 +42,9 @@ void SeaView::zona(const dvec3& d, bool cut) { // a 3 y a 8 km ya no se ve el fo
     if (cut) col_ = meta_; else col_ = col_ + (meta_ - col_) * .02f;
 }
 void SeaView::bind(Shader& s) { if (!lista_) return; s.set("uMarC", col_); t_.bind(36); s.set("uOlaM", m_, NB * 2); s.set("uOlaB", b_, NB); s.set("uOlaL", l_, NL); s.set("uOlaR", vec4(rest_, U_, alto_, 0)); }
+double SeaView::fase(const dvec3& dir, double t) {
+    double s, q; const dvec3 d = normalize(dir); Terrain::face(d, s, q); const double arc = body(EARTH).radius * PI / 4; auto des = [&](double x) { return (float)std::fmod((std::atan(x) * 4 / PI + 1) * arc, 1024.); }; const vec2 m(des(s), des(q));
+    auto fr = [](float x) { return x - std::floor(x); }; auto h2 = [&](vec2 p) { vec3 v(fr(p.x * .1031f), fr(p.y * .1031f), fr(p.x * .1031f)); const float k = dot(v, vec3(v.y + 33.33f, v.z + 33.33f, v.x + 33.33f)); v = v + vec3(k, k, k); return fr((v.x + v.y) * v.z); }; auto rq = [&](vec2 p, float per) { const vec2 i(std::floor(p.x), std::floor(p.y)); vec2 f(p.x - i.x, p.y - i.y); auto mo = [per](float x) { return x - per * std::floor(x / per); }; const vec2 a(mo(i.x), mo(i.y)), b(mo(i.x + 1), mo(i.y + 1)); f = vec2(f.x * f.x * (3 - 2 * f.x), f.y * f.y * (3 - 2 * f.y)); return lerp(lerp(h2(a), h2(vec2(b.x, a.y)), f.x), lerp(h2(vec2(a.x, b.y)), h2(b), f.x), f.y); };
+    return std::fmod(std::fmod(t, 86400.), 7200.) / 8 + ((rq(m * (1 / 256.f) + vec2(3, 3), 4) - .5) * 4.2 + (rq(m * (1 / 64.f), 16) - .5) * 1.9 + (rq(m * (1 / 16.f) + vec2(5, 5), 64) - .5) * .7) * .1591549;
+}
 } // namespace ig

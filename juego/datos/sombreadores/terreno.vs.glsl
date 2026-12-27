@@ -25,7 +25,7 @@ void main() {
 #ifdef MAPA
     gl_Position = uLuz * vec4(P, 1);
 #else
-    gl_Position = uVP * vec4(P, 1);
+    gl_Position = uVP * vec4(P, 1); gl_ClipDistance[0] = aAgua.x > .02 && dot(uFilo.xyz, uFilo.xyz) > .5 ? -1. : dot(uFilo, vec4(P, 1)); // en un reflejo plano el agua misma no esta
 #endif
 }
 #endif

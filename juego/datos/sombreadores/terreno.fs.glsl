@@ -174,6 +174,7 @@ void main() {
     oC = vec4(sqrt(clamp(alb, 0., 1.)), ag > .003 ? 0. : clamp(gh.x, 0., 1.)); oH = vec2(dot(vPos - uMapaC.xyz, uMapaU.xyz), gh.x > .004 ? gh.y / gh.x : 0.);
 #else
     float gr = cu < 1.5 && ag < .003 ? gh.x * uGrama.z * (1. - smoothstep(uGrama.x, uGrama.y, dist)) : 0.; gr *= mix(1., .35, smoothstep(6., 26., dist)); alb *= 1. - .40 * gr; som *= 1. - .30 * gr; /* lejos hay menos hojas y se ve mas el piso;  entre las hojas de pasto el piso esta a la sombra */
+    if (marca == 4. && dot(uFilo.xyz, uFilo.xyz) > .5) discard; // el rio visto desde abajo, en su propio reflejo
     o0 = vec4(sqrt(clamp(alb, 0., 1.)), (1. - .64 * copas) * som * sCie); o1 = octE(n); o2 = vec4(rug, met, (marca + (uAtm.z < 1.5 && uAtm.y > .5 ? (marca == 4. ? 0. : .45 * clamp(sSol, 0., 1.)) : .25)) / 8., laca); /* el .25 avisa que es suelo; en la Tierra ese lugar es para la sombra propia del relieve */ o3 = emi; o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
 #endif
 }

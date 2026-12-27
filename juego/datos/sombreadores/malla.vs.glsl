@@ -48,7 +48,7 @@ void main() {
     vUv = (floatBitsToUint(mats[MATID].e.z) & 4u) != 0u ? aUv : aUv * I.par.x; vMat = MATID; gl_Position = uLuz * vec4(P, 1);
 #else
     vec3 t = octD(aTan); vPos = P; vN = vec3(dot(I.m0.xyz, n), dot(I.m1.xyz, n), dot(I.m2.xyz, n)); vT = vec3(dot(I.m0.xyz, t), dot(I.m1.xyz, t), dot(I.m2.xyz, t)); vNl = n; vSg = ((aMat.z & 1u) != 0u ? -1. : 1.) * I.ext2.z;
-    vAb = ab; vLoc = p; vUv = aUv; vCol = aCol; vMat = uvec2(MATID, aMat.y); vI = k; vCl = uVPn * vec4(P, 1); vec3 Q = vec3(dot(I.p0, q), dot(I.p1, q), dot(I.p2, q)); vPr = uPVP * vec4(Q, 1); gl_Position = uVP * vec4(P, 1);
+    vAb = ab; vLoc = p; vUv = aUv; vCol = aCol; vMat = uvec2(MATID, aMat.y); vI = k; vCl = uVPn * vec4(P, 1); vec3 Q = vec3(dot(I.p0, q), dot(I.p1, q), dot(I.p2, q)); vPr = uPVP * vec4(Q, 1); gl_Position = uVP * vec4(P, 1); gl_ClipDistance[0] = dot(uFilo, vec4(P, 1));
 #ifdef VIVO
     gl_Position = uLuz * vec4(P, 1);
 #endif

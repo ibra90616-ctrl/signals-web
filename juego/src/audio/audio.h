@@ -46,6 +46,7 @@ enum LoopKind : int {
     L_ROOF,       // lluvia contra el techo, desde adentro
     L_STALL,      // chicharra de perdida de un avion
     L_JET_WATER,  // chorro de agua a presion (un hidrante roto)
+    L_SURF,       // la rompiente de una playa: pitch = olas que llegaron (la fraccion dice por donde va la que viene), level = tamaño
     LOOP_COUNT
 };
 

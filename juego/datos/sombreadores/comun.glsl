@@ -28,6 +28,11 @@ layout(std140, binding = 0) uniform Cuadro {
     vec4 uLlama[2]; // de noche, la llama mas fuerte alumbra las nubes: donde esta (km, desde el centro del planeta), 1 si hay; color: klx ya expuestos a 1 km
     vec4 uLluvia;   // cuanto llueve ahora (0 a 1); yzw: desde donde se mira, respecto de la camara (cero, menos al dibujar el cubo de los reflejos)
     vec4 uCubo[2];  // cubo de los reflejos (trazo.glsl): su centro respecto de la camara y si esta; pixeles por cara, 1 si la camara va adentro de la cabina
+    vec4 uFilo;    // al dibujar un reflejo plano: el plano que recorta la escena (normal y distancia, respecto de la camara). Cero en la vista normal
+    vec4 uPlano[2]; // reflejo plano (plano.glsl): el plano, normal y distancia respecto de la camara; si esta, cuanto puede apartarse un punto (m), 1 si es agua, pixeles por radian
+    vec4 uRetro;    // lo que ven los espejos del auto: si esta, pixeles por radian
+    mat4 uPlVP;     // desde donde se dibujo el reflejo plano
+    mat4 uReVP;     // y lo de los espejos
 };
 float luma(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 vec2 octW(vec2 v) { return (1. - abs(v.yx)) * vec2(v.x >= 0. ? 1. : -1., v.y >= 0. ? 1. : -1.); }

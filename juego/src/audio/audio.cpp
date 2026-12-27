@@ -156,7 +156,7 @@ const char* Audio::name(Snd s) {
     static_assert(sizeof N / sizeof *N == (size_t)Snd::COUNT); return (int)s >= 0 && s < Snd::COUNT ? N[(int)s] : "?";
 }
 const char* Audio::name(Track t) { static const char* N[] = {"None", "Menu", "Neighborhood", "Workshop", "Industry", "Launch", "Ascent", "Orbit", "Moon", "Mars", "Venus", "Mercury", "Triumph", "Failure"}; static_assert(sizeof N / sizeof *N == TRACKS); return (int)t >= 0 && (int)t < TRACKS ? N[(int)t] : "?"; }
-const char* Audio::loopName(int k) { static const char* N[] = {"viento", "reentrada", "ruedas", "bombas", "ventilacion", "fuego", "grillos", "pajaros", "mar", "viento_marte", "viento_venus", "estacion", "taller", "lluvia", "brisa", "centro_espacial", "paracaidas", "diluvio", "traje", "grua", "ciudad", "gente", "raspa", "techo", "perdida", "chorro"}; static_assert(sizeof N / sizeof *N == LOOP_COUNT); return k >= 0 && k < LOOP_COUNT ? N[k] : "?"; }
+const char* Audio::loopName(int k) { static const char* N[] = {"viento", "reentrada", "ruedas", "bombas", "ventilacion", "fuego", "grillos", "pajaros", "mar", "viento_marte", "viento_venus", "estacion", "taller", "lluvia", "brisa", "centro_espacial", "paracaidas", "diluvio", "traje", "grua", "ciudad", "gente", "raspa", "techo", "perdida", "chorro", "rompiente"}; static_assert(sizeof N / sizeof *N == LOOP_COUNT); return k >= 0 && k < LOOP_COUNT ? N[k] : "?"; }
 const char* Audio::engineName(int k) { static const char* N[] = {"liquido", "solido", "agua", "gas_frio", "hidrogeno", "ionico", "modelismo"}; static_assert(sizeof N / sizeof *N == EK_COUNT); return k >= 0 && k < EK_COUNT ? N[k] : "?"; }
 
 } // namespace ig

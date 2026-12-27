@@ -37,6 +37,6 @@ void main() {
 #ifdef SOMBRA
     gl_Position = uLuz * vec4(P, 1);
 #else
-    vN = E * (G * n); vPos = P; vC = pow(unpackUnorm4x8(c).rgb, vec3(2.2)); vL = l; vW = w; vZ = z; vT = vec2(float(A.c.x >> 24u), float(A.c.y >> 24u) / 255.); vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(P - A.v.xyz * uT.y, 1); gl_Position = uVP * vec4(P, 1);
+    vN = E * (G * n); vPos = P; vC = pow(unpackUnorm4x8(c).rgb, vec3(2.2)); vL = l; vW = w; vZ = z; vT = vec2(float(A.c.x >> 24u), float(A.c.y >> 24u) / 255.); vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(P - A.v.xyz * uT.y, 1); gl_Position = uVP * vec4(P, 1); gl_ClipDistance[0] = dot(uFilo, vec4(P, 1));
 #endif
 }

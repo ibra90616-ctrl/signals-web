@@ -23,7 +23,7 @@ void main() {
 #ifdef SOMBRA
     gl_Position = uLuz * vec4(c + (gira(q, r) * k.x + gira(q, u) * k.y) * C.w * s + gira(q, vec3(0, 0, al * .5 * k.y * u.z)), 1);
 #else
-    vec3 P = c + (gira(q, r) * k.x + gira(q, u) * k.y + v * .5) * C.w * s + gira(q, vec3(0, 0, al * .5 * k.y * u.z)); /* la tarjeta se estira: el pie no se despega del suelo */ vPos = P; vQ = q; vSem = os.y; vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(P, 1); gl_Position = uVP * vec4(P, 1);
+    vec3 P = c + (gira(q, r) * k.x + gira(q, u) * k.y + v * .5) * C.w * s + gira(q, vec3(0, 0, al * .5 * k.y * u.z)); /* la tarjeta se estira: el pie no se despega del suelo */ vPos = P; vQ = q; vSem = os.y; vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(P, 1); gl_Position = uVP * vec4(P, 1); gl_ClipDistance[0] = dot(uFilo, vec4(P, 1));
 #endif
 }
 #endif
