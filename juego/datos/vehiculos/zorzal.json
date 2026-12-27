@@ -1,0 +1,17 @@
+{
+ "id": "zorzal", "tipo": "auto", "malla": "auto_zorzal", "nombre": ["Zorzal 1.6", "Zorzal 1.6"],
+ "dice": ["Sedán familiar: 1.6 de 115 caballos, tracción delantera. Noble, económico y fácil de manejar.", "Family sedan: 1.6 litre, 115 hp, front-wheel drive. Honest, frugal and easy to drive."],
+ "masa": 1180, "largo": 4.38, "ancho": 1.82, "alto": 1.45, "tanque": 48, "cg": [0, 0.10, 0.52],
+ "adelante": {"y": 1.34, "x": 0.770, "radio": 0.322, "goma": 0.205, "resorte": 24500, "comprime": 1500, "estira": 2850, "barra": 11500, "sube": 0.085, "baja": 0.092, "masa": 37, "freno": 2050, "rolido": 0.05, "motriz": true, "dirige": true},
+ "atras": {"y": -1.34, "x": 0.775, "radio": 0.322, "goma": 0.205, "resorte": 23000, "comprime": 1350, "estira": 2600, "barra": 6500, "sube": 0.095, "baja": 0.085, "masa": 34, "freno": 1050, "rolido": 0.11},
+ "motor": {"par": [[0, 60], [800, 92], [1500, 126], [2500, 145], [3900, 156], [4800, 152], [5800, 138], [6500, 116], [7200, 60]], "ralenti": 800, "corte": 6500, "inercia": 0.13, "roce": 14, "roce_rpm": 0.0035},
+ "caja": {"marchas": [3.45, 1.95, 1.31, 0.97, 0.76, 0.62], "atras": 3.36, "final": 3.94, "eficiencia": 0.93, "traba": 40, "cambio": 0.24, "automatica": true},
+ "aire": {"cd": 0.31, "area": 2.16, "sube_adelante": 0.05, "sube_atras": 0.04},
+ "giro_max": 0.60, "vuelta": 15.2,
+ "goma": {"largo": 1.00, "costado": 0.90, "deriva": 0.125, "patina": 0.11, "cae": 1.45, "carga": 0.13},
+ "puntos": [
+  {"n": "ojo", "p": [-0.37, -0.10, 1.135]}, {"n": "ojo_acomp", "p": [0.37, -0.10, 1.135]}, {"n": "faro_d", "p": [0.655, 2.061, 0.673], "d": [0, 1, -0.02]}, {"n": "faro_i", "p": [-0.655, 2.061, 0.673], "d": [0, 1, -0.02]},
+  {"n": "tras_d", "p": [0.640, -2.134, 0.885], "d": [0, -1, 0]}, {"n": "tras_i", "p": [-0.640, -2.134, 0.885], "d": [0, -1, 0]}, {"n": "escape", "p": [0.415, -2.200, 0.318], "d": [0, -1, 0]}
+ ],
+ "colores": [["#8f1016", "#8f1016"], ["#e9e9e6", "#e9e9e6"], ["#0d0e10", "#0d0e10"], ["#4b4f54", "#4b4f54"], ["#1c3a68", "#1c3a68"], ["#a9adb0", "#a9adb0"], ["#1f4a34", "#1f4a34"], ["#c8541a", "#c8541a"]]
+}
