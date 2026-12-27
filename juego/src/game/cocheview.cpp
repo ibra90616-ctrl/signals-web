@@ -16,7 +16,7 @@ bool CocheView::crea(const CocheD& d) {
 }
 void CocheView::chapas(Renderer& R, const Coche& c, const Ver& v, int parte, const dvec3& p, const dquat& q) const { // la patente: con el formato de donde es el auto. Va con la parte que la lleva (paragolpe, baul) y con un golpe fuerte se pierde
     static const char* MA[3] = {"patente_corta", "patente_media", "patente_larga"}; if (!v.casa) return; for (int t = 0; t < 2; t++) { const Chapa& h = ch_[t]; if (h.en != parte) continue; const dvec3 l = p + q * h.p, co = c.casco.corre(l); if (length(co) > .10) continue; u32 s = 5381; for (char x : c.d.id) s = s * 33 + (u8)x; const Patentes::Placa pl = Patentes::get().de(normalize(*v.casa), (s & 0x7fffffffu) | Patentes::LOCAL, Patentes::PARTICULAR, t == 1); const Mesh* m = pl.capa < 0 ? nullptr : MeshLib::get().find(MA[pl.malla]); if (!m) continue;
-        MeshDraw d; pon(d, c, m, l + co, q * h.q, (u64)(240 + t)); d.skin = Skin(); d.skin.vs = (float)pl.capa; d.skin.wear = clampv(.06f + (float)mugre * .5f, 0.f, 1.f); d.skin.soot = t && luz_[2] > .3 ? -.012f : 0.f; d.scale = pl.esc * h.k; d.diam = .4f; d.shadow = false; R.add(d); }
+        MeshDraw d; pon(d, c, m, l + co, q * h.q, (u64)(240 + t)); d.skin = Skin(); d.skin.vs = (float)pl.capa; d.skin.wear = clampv(.06f + (float)mugre * .5f, 0.f, 1.f); d.skin.soot = t && luz_[2] > .3 ? -.0016f : 0.f; d.scale = pl.esc * h.k; d.diam = .4f; d.shadow = false; R.add(d); }
 }
 void CocheView::repara() { for (auto& p : pa_) p.ang = p.va = 0, p.est = 0, p.raja = 0; for (bool& r : rota_) r = false; mugre = 0; for (double& a : abre) a = 0; }
 dvec3 CocheView::puerta(const Coche& c, int l) const { return c.en({(l ? -1 : 1) * (c.d.ancho * .5 + .55), pa_[l ? P_DI : P_DD].m ? pa_[l ? P_DI : P_DD].p.y - .75 : 0, 0}); }

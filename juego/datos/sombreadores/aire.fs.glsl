@@ -31,7 +31,7 @@ vec3 halos(vec3 d, float D, float j, float a0, float mu) {
         if (ty > .5 && ty < 1.5) { /* un foco: solo el tramo del rayo que pasa por adentro del haz; repartidas en todo el rayo, las muestras casi nunca caian ahi y el haz salia a puntitos */
             float C2 = L.d.w * L.d.w, m = dot(d, L.d.xyz), n = -dot(L.p.xyz, L.d.xyz), A2 = m * m - C2, B2 = m * n + C2 * b, K; if (abs(A2) < 1e-6) A2 = 1e-6; K = B2 * B2 - A2 * (n * n - C2 * dot(L.p.xyz, L.p.xyz));
             if (K <= 0.) { if (A2 < 0.) continue; } else { float r = sqrt(K), r0 = (-B2 - r) / A2, r1 = (-B2 + r) / A2; if (A2 < 0.) { if (m * .5 * (r0 + r1) + n < 0.) continue; t0 = max(t0, r1); t1 = min(t1, r0); } else if (m > 0.) t0 = max(t0, r1); else t1 = min(t1, r0); } if (t1 <= t0) continue; }
-        float h = sqrt(max(h2, .01)), A = atan((t0 - b) / h), B = atan((t1 - b) / h); for (int k = 0; k < 3; k++) { float x = (float(k) + fract(j + float(i) * .618034)) / 3., w = h * tan(mix(A, B, x)), t = b + w; float at = llega(L, d * t, l); if (at <= 0.) continue; float c = dot(l, d); s += L.c.rgb * (at * (.6 * hg1(c, .70) + .4 * .0796) * bruma(a0 + mu * t, t) * (B - A) * (h * h + w * w) / h / 3.); } }
+        float h = sqrt(max(h2, .01)), A = atan((t0 - b) / h), B = atan((t1 - b) / h); for (int k = 0; k < 3; k++) { float x = (float(k) + fract(j + float(i) * .618034)) / 3., w = h * tan(mix(A, B, x)), t = b + w; float at = llega(L, d * t, l); if (ty > .5 && ty < 1.5) at *= smoothstep(.4, 3.5, t); /* del propio faro, visto desde el capot, no se ve la punta del haz */ if (at <= 0.) continue; float c = dot(l, d); s += L.c.rgb * (at * (.6 * hg1(c, .70) + .4 * .0796) * bruma(a0 + mu * t, t) * (B - A) * (h * h + w * w) / h / 3.); } }
     return s;
 }
 void main() {
