@@ -1,6 +1,8 @@
 // Pruebas de los autos y los aviones en una pista de ensayo sin pantalla.
 #include "prueba.h"
 #include "sim/coche.h"
+#include "sim/avion.h"
+#include "sim/body.h"
 using namespace ig;
 
 struct Pista0 : Entorno { // plano, con lo que haga falta encima
@@ -57,4 +59,51 @@ PRUEBA(auto_torogoz_calle) { // un auto tan bajo tiene que poder andar por la ca
 }
 PRUEBA(auto_adentro) { // si una casa aparece encima del auto, lo saca despacio y sano
     Pista0 w; CasaV c; c.ini = (u32)w.pts.size(); for (const dvec2& p : {dvec2(-6, -5), dvec2(7, -5), dvec2(7, 6), dvec2(-6, 6)}) w.pts.push_back(p); c.n = 4; c.z0 = -1; c.z1 = 6; c.caja = {-6, -5, 7, 6}; w.casas.push_back(c); Coche k = armado(w); Anda a{w, k}; double vm = 0; for (int i = 0; i < 60 * 8; i++) { a.paso(1 / 60.); vm = maxv(vm, length(k.v)); } INFO("sale a lo sumo a %.1f m/s, golpe total %.2f", vm, k.danado()); SI(vm < 4); SI(k.danado() < .15);
+}
+
+// ---------- Aviones ----------
+struct Cielo0 : Entorno { // el planeta liso, lejos del polo: ahi el rumbo no significa nada
+    double R = body(EARTH).radius; PisoV s; dvec3 vi, c0 = geoDir(.3, .2); Cielo0() { g = 9.81; abre(c0 * R, 0); } void abre(const dvec3& c, double) override { m.o = normalize(c) * R; m.E = enuBasis(normalize(c)); } double alto(double x, double y, double) const override { return -(x * x + y * y) / (2 * R); } PisoV piso(double, double, double) const override { return s; } dvec3 viento(const dvec3&) const override { return vi; } double aire(double z) const override { return 1.225 * std::pow(maxv(.2, 1 - 2.2558e-5 * z), 4.2559); }
+    dvec3 en(double x, double y, double z = 0) const { const dmat3 E = enuBasis(c0); return normalize(c0 * R + E * dvec3(x, y, 0)) * (R + z); }
+};
+static AvionD fichaA(const char* id) { std::string s, e; Json j; AvionD d; if (fs::readText(std::string("datos/vehiculos/") + id + ".json", s) && Json::parse(s, j, &e)) AvionD::lee(j, d); return d; }
+struct Vuela { Cielo0& w; Avion& a; std::vector<Golpe> g; double t = 0; dvec3 o0, E0, N0; Vuela(Cielo0& w_, Avion& a_) : w(w_), a(a_), o0(w_.c0 * w_.R), E0(enuBasis(w_.c0).c[0]), N0(enuBasis(w_.c0).c[1]) {} void paso(double dt = 1 / 60.) { g.clear(); a.paso(dt, w, g); t += dt; } void por(double s) { const double f = t + s; while (t < f - 1e-6) paso(); }
+    double x() const { return dot(a.p - o0, E0); } double y() const { return dot(a.p - o0, N0); } double z() const { double q = 0; for (auto& P : a.d.pata) q = minv(q, P.p.z - P.r); return length(a.p) - w.R + q; } };
+// Aproximacion completa como la haria una persona: baja por una senda de 3 grados hacia el origen, corta el motor y levanta la trompa antes de tocar. Devuelve la velocidad vertical al tocar.
+struct Baja0 { double vz = 0, x = 0, y = 0, v = 0, para = 0, fuera = 0; bool toco = false; };
+static Baja0 aterriza(Cielo0& w, Avion& a, Vuela& V, double d0, bool facil, double vRef) {
+    Baja0 r; a.enElAire(w.en(-d0, 0, d0 * std::tan(3 * DEG) + 1.4), 0, vRef); a.ay.facil = facil; a.m.flap = 3; a.flap = 30; a.m.gas = a.gas = .45; double iv = .45, ic = 0, viejo = 0;
+    for (int i = 0; i < 60 * 240; i++) { const double x = V.x(), z = V.z(), y = V.y(), vx = dot(a.v, V.E0), vy = dot(a.v, V.N0), vz = a.vs; viejo = vz; const bool tierra = a.enSuelo > 0;
+        if (!r.toco) { const double sen = maxv(0., -x) * std::tan(3 * DEG); double vzQ = clampv(-vx * std::tan(3 * DEG) + (sen - z) * .22, -4., .5); const bool vuelve = z < 6; if (vuelve) vzQ = -minv(2.3, .45 + z * .34); const double ev = vRef - a.ias; iv = clampv(iv + ev * .0009, 0., .9); a.m.gas = vuelve ? maxv(0., a.m.gas - .012) : clampv(iv + ev * .05, 0., 1.); ic = clampv(ic + (vzQ - vz) * .0022, -.7, .9); a.m.cab = clampv(ic + (vzQ - vz) * .16, -1., 1.); const double rq = clampv((-y * .010 - vy * .055), -.35, .35); a.m.ala = clampv((-rq - a.rolido()) * 2.2, -1., 1.); a.m.tim = 0; a.m.freno = 0;
+            if (facil) { const double ga = std::asin(clampv(vz / maxv(8., length(a.v)), -1., 1.)), gq = std::asin(clampv(vzQ / maxv(8., length(a.v)), -1., 1.)); a.m.cab = z < 8 ? 0 : std::fabs(gq - ga) < .5 * DEG ? 0 : clampv((gq - ga) * 7, -.7, .7); a.m.gas = z < 5 ? maxv(0., a.m.gas - .02) : a.m.gas; a.m.ala = clampv(-rq / (52 * DEG), -.6, .6); /* en facil la computadora redondea sola: cerca del piso solo hay que soltar y cortar el motor */ }
+            else if (z < 3) a.m.tim = clampv(a.rumbo() * 4, -1., 1.); }
+        else { a.m.gas = 0; a.m.cab = .25; a.m.freno = V.t - r.para > 1 ? .8 : 0; a.m.ala = clampv(-a.rolido() * 3, -1., 1.); a.m.tim = clampv((a.rumbo() + y * .03 + vy * .06) * 3, -1., 1.); }
+        V.paso(); if (!r.toco && a.enSuelo > 0) { r.toco = true; r.vz = -viejo; r.x = x; r.y = y; r.v = a.ias; r.para = V.t; } r.fuera = r.toco ? maxv(r.fuera, std::fabs(y)) : r.fuera; if (r.toco && length(a.v) < .3) break; (void)tierra; }
+    r.para = V.x() - r.x; return r;
+}
+
+PRUEBA(avion_quieto) { // estacionado: no tiembla, no se va y cada rueda lleva lo suyo
+    Cielo0 w; Avion a; a.crea(fichaA("chimango")); SI(a.d.ok); a.turb = 0; a.pone(w.en(0, 0), 0, w); a.m.mano = true; Vuela V(w, a); V.por(4); const dvec3 p = a.p; double vm = 0; for (int i = 0; i < 180; i++) { V.paso(); vm = maxv(vm, length(a.v)); } CERCA(length(a.p - p), 0, .003); CERCA(vm, 0, .004); double N = 0; for (auto& r : a.ru) N += r.N; CERCA(N, a.peso() * 9.81, 80); CERCA(V.z(), 0, .06); INFO("ruedas %.0f %.0f %.0f N", a.ru[0].N, a.ru[1].N, a.ru[2].N); SI(!a.roto && a.dano < 1e-6);
+}
+PRUEBA(avion_despega) {
+    Cielo0 w; Avion a; a.crea(fichaA("chimango")); a.turb = 0; a.pone(w.en(0, 0), 0, w); a.enciende(true); Vuela V(w, a); V.por(3); const double x0 = V.x(); a.m.gas = 1; a.m.flap = 1; double xs = 0, vs = 0, t0 = V.t, x15 = 0; while (V.t < t0 + 90) { a.m.cab = a.ias > 26.5 ? clampv((9 * DEG - a.cabeceo()) * 5, -1., 1.) : 0; a.m.tim = clampv(a.rumbo() * 4, -1., 1.); V.paso(); if (!xs && !a.enSuelo) xs = V.x() - x0, vs = a.ias; if (!x15 && V.z() > 15.2) x15 = V.x() - x0; if (V.z() > 300) break; }
+    INFO("despega en %.0f m a %.0f km/h, pasa 15 m a los %.0f m, llega a 300 m en %.0f s", xs, vs * 3.6, x15, V.t - t0); SI(xs > 150 && xs < 340); SI(x15 < 620); SI(V.z() > 295 && V.t - t0 < 95); CERCA(V.y(), 0, 60); SI(!a.roto);
+}
+PRUEBA(avion_crucero) { // el piloto automatico mantiene altura y rumbo, y a fondo llega a lo que dice la ficha
+    Cielo0 w; Avion a; a.crea(fichaA("chimango")); a.turb = .4; a.enElAire(w.en(0, 0, 600), .4, 52); a.m.gas = 1; a.ap = true; a.apAlt = 600; a.apRumbo = .4; Vuela V(w, a); V.por(60); double lo = 1e9, hi = -1e9, ru = 0; for (int i = 0; i < 60 * 40; i++) { V.paso(); const double h = length(a.p) - w.R; lo = minv(lo, h); hi = maxv(hi, h); ru = maxv(ru, std::fabs(std::remainder(a.rumbo() - a.apRumbo, TAU))); }
+    INFO("a fondo %.0f km/h con rafagas; la altura se mueve %.1f m y el rumbo %.1f grados", a.ias * 3.6, hi - lo, ru / DEG); CERCA(a.ias * 3.6, 226, 16); SI(hi - lo < 30); SI(ru < 5 * DEG);
+}
+PRUEBA(avion_aterriza) { // senda de 3 grados, flaps abajo, corta y toca: suave, derecho y para antes de medio kilometro
+    for (int k = 0; k < 4; k++) { Cielo0 w; w.vi = k == 2 ? dvec3(-5, 0, 0) : k == 3 ? dvec3(-2, 4.5, 0) : dvec3(0); Avion a; a.crea(fichaA("chimango")); a.turb = k == 1 ? .5 : 0; Vuela V(w, a); const Baja0 r = aterriza(w, a, V, 1500, k != 0, 33); INFO("%s: toca a %.2f m/s de bajada y %.0f km/h, a %.0f m de donde apuntaba y %.1f del medio; para en %.0f m, se corre hasta %.1f m", k == 0 ? "sin ayudas" : k == 1 ? "con rafagas" : k == 2 ? "viento de frente" : "viento cruzado", r.vz, r.v * 3.6, r.x, r.y, r.para, r.fuera); SI(r.toco); SI(r.vz < 1.9); SI(r.para < 480); SI(r.fuera < 9); SI(!a.roto && a.dano < .02); }
+}
+PRUEBA(avion_golpe) { // caer plano: a 2 m/s aguanta, a 5 se resiente el tren, a 11 se rompe
+    double da[3]; int i = 0; for (double v : {1.8, 5., 11.}) { Cielo0 w; Avion a; a.crea(fichaA("chimango")); a.turb = 0; a.pone(w.en(0, 0), 0, w); a.p += normalize(a.p) * .25; a.v = w.m.E * dvec3(26, 0, -v); for (auto& r : a.ru) r.w = 26 / .22; a.m.freno = 0; Vuela V(w, a); V.por(3); da[i] = a.dano; int rr = 0; for (auto& r : a.ru) rr += r.rota; INFO("a %.1f m/s: dano %.2f, ruedas rotas %d, roto %d", v, a.dano, rr, (int)a.roto); if (i == 0) SI(!a.roto && !rr && a.dano < .02); if (i == 2) SI(a.roto || rr); i++; } SI(da[1] >= da[0] && da[2] > da[1]);
+}
+PRUEBA(avion_perdida) { // en realista: sin motor y sin querer bajar, avisa, tiembla, se le cae la trompa y sale soltando. En facil no deja caer en perdida
+    Cielo0 w; Avion a; a.crea(fichaA("chimango")); a.turb = 0; a.ay.facil = false; a.ay.tecla = false; a.enElAire(w.en(0, 0, 1500), 0, 38); a.m.gas = 0; Vuela V(w, a); double tAv = 0, vAv = 0, tCae = 0, vMin = 1e9, thMin = 1, ic = 0, sale = 0, h0 = 0; while (V.t < 60) { if (!tCae) { ic = clampv(ic + (0 - a.vs) * .0016, -.5, 1.); a.m.cab = clampv(ic - a.vs * .06, -1., 1.); } else a.m.cab = V.t < tCae + 2.5 ? -.15 : clampv((38 - a.ias) * -.05, -.3, .5); a.m.ala = clampv(-a.rolido() * 1.5, -.5, .5); V.paso(); if (!tAv && a.avisa) tAv = V.t, vAv = a.ias; if (!tCae && a.bata > .12 && a.vs < -3) tCae = V.t, h0 = length(a.p); if (!tCae) vMin = minv(vMin, a.ias); else { if (V.t < tCae + 5) thMin = minv(thMin, a.cabeceo()); if (!sale && a.ias > 32 && a.bata < .02 && a.vs > -1) sale = h0 - length(a.p); } }
+    INFO("la chicharra suena a %.0f km/h (%.1f s), cae a los %.1f s, minima %.0f km/h, trompa hasta %.0f grados; sale perdiendo %.0f m; al final %.0f km/h y rolido %.0f", vAv * 3.6, tAv, tCae, vMin * 3.6, thMin / DEG, sale, a.ias * 3.6, a.rolido() / DEG); SI(tAv > 0 && tCae > tAv); SI(vMin > 20 && vMin < 28); SI(a.ias > 30 && a.bata < .05); SI(sale > 10 && sale < 160); SI(std::fabs(a.rolido()) < 25 * DEG);
+    Avion b; b.crea(fichaA("chimango")); b.turb = 0; b.enElAire(w.en(0, 0, 1500), 0, 38); b.m.gas = .2; Vuela U(w, b); double m = 1e9, bm = 0; for (int i = 0; i < 60 * 40; i++) { b.m.cab = 1; b.m.ala = i > 1200 ? 1 : 0; U.paso(); if (i > 300) m = minv(m, b.ias), bm = maxv(bm, b.bata); } INFO("facil, tirando a fondo y doblando: minima %.0f km/h, tiembla %.2f, rolido %.0f", m * 3.6, bm, b.rolido() / DEG); SI(m > 24.5); SI(std::fabs(b.rolido()) < 62 * DEG);
+}
+PRUEBA(avion_dobla) { // en facil, doblar mantiene la altura y al soltar se nivela
+    Cielo0 w; Avion a; a.crea(fichaA("chimango")); a.turb = 0; a.enElAire(w.en(0, 0, 800), 0, 48); a.m.gas = .8; Vuela V(w, a); V.por(3); const double h0 = length(a.p), r0 = a.rumbo(); a.m.ala = 1; double gi = 0, an = r0; for (int i = 0; i < 60 * 12; i++) { V.paso(); gi += std::remainder(a.rumbo() - an, TAU); an = a.rumbo(); } const double ph = a.rolido(); a.m.ala = 0; V.por(5); INFO("en 12 s dobla %.0f grados inclinado %.0f, cambia %.0f m de altura; al soltar queda en %.1f", -gi / DEG, ph / DEG, length(a.p) - h0, a.rolido() / DEG); SI(-gi > 90 * DEG); SI(std::fabs(length(a.p) - h0) < 45); CERCA(a.rolido(), 0, 3 * DEG);
 }
