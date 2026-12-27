@@ -22,7 +22,7 @@ void CalleView::fijas(Tl& l) { // faroles y balizas de los edificios altos: una 
     for (auto& e : t.ed) { const float H = e.alto - e.base; if (H < 48 || (H < 90 && (hash3((int)(e.c.x * 3), (int)(e.c.y * 3), t.x, 5) & 3))) continue; const dvec3 p = t.dir(e.c.x, e.c.y) * (R + e.alto + 1.6) - t.o; const float f = h01(hash3((int)e.c.x, (int)e.c.y, t.y, 6), 1); v.push_back({vec4(vec3(p), .16f), vec4(0, 0, 0, 0), tono(ROJO, H > 110 ? 2 : 0, f), bits(H > 110 ? 1.4f : .10f), 0, TODO}); }
     l.nl = (int)v.size(); if (l.nl) l.lu.create(v.size() * sizeof(Luz), v.data());
 }
-void CalleView::luces(const FrameDesc& f, const Vida& v, bool noche) {
+void CalleView::luces(Renderer& R, const FrameDesc& f, const Vida& v, bool noche) {
     lu_.clear(); noche_ = noche; const dvec3 cam = f.view.pos; const float rm = noche ? 2600.f : 260.f;
     auto pon = [&](const vec3& p, float r, const vec3& vel, u32 col, float I, const vec3& dir, u32 co) { lu_.push_back({vec4(p, r), vec4(vel, 0), col, bits(I), co == TODO ? 0u : oct(dir), co}); };
     auto uno = [&](const AutoV& a) {
@@ -31,6 +31,11 @@ void CalleView::luces(const FrameDesc& f, const Vida& v, bool noche) {
             if ((noche || f.rain > .3f) && a.luces & AL_FAROS && d > 14) { pon(A, .075f, vel, tono(BLANCO), 1.5f, a.ade, co); pon(B, .07f, vel, tono(ROJO), .016f, a.ade * -1.f, cr); } if (a.luces & AL_FRENO && d > 24) pon(B, .075f, vel, tono(ROJO), .11f, a.ade * -1.f, cr);
             const bool gira = nl == 1 ? a.luces & (AL_IZQ | AL_DER) : a.luces & (k ? AL_DER : AL_IZQ); if (gira) for (int m = 0; m < 2; m++) { const vec3 g = gui_[a.tipo][m]; const float s = nl == 1 ? (a.luces & AL_DER ? 1.f : -1.f) : k ? 1.f : -1.f, I = (m ? .16f : .20f) * lerp(noche ? .40f : .16f, 1.f, smoothstep(9.f, 55.f, d)); /* de cerca se ve el color del plastico, no un sol */ pon(o + z * (g.x * s) + a.ade * g.y + a.arr * g.z, D.ancho < 1 ? .028f : .042f, vel, tono(AMBAR, 1, h01(a.sem, 50)), I, normalize(z * (s * .5f) + a.ade * (m ? -1.f : 1.f)), cono(.05f, -.3f, .7f)); } }
         if (a.luces & AL_BALIZA) for (int k = 0; k < 4; k++) { const float x = ((float)k - 1.5f) * .26f; const bool pol = a.tipo == A_PATRULLA; pon(o - a.ade * .12f + z * x + a.arr * (D.alto + .10f), .06f, vel, tono(pol && k > 1 ? AZUL : ROJO, 3, k > 1 ? .5f : 0.f), .9f, a.arr, TODO); }
+        // Lo que esas luces le hacen a la calle: el asfalto rojo detras del que frena, el amarillo del guino que va y viene, la baliza que barre las paredes
+        if (!noche || d > (a.luces & AL_BALIZA ? 90.f : 42.f)) return; auto foco = [&](const vec3& p, const vec3& n, float ex, const vec3& c, float r) { R.add(LuzCerca{vec4(p, r), vec4(n, ex), vec4(0, 0, 0, 0), vec4(c, length(n) > .5f ? 1.f : 2.f), vec4(0, 0, 0, 0)}); }; const vec3 at = o + a.ade * (tr - .10f) + a.arr * (alt + .12f); const float T = (float)std::fmod(std::fmod(f.time, 86400.), 7200.);
+        if (a.luces & AL_FRENO) foco(at, a.ade * -1.f, .8f, ROJO * .16f, 9.f); else if (a.luces & AL_FAROS) foco(at, a.ade * -1.f, .8f, ROJO * .022f, 4.5f);
+        if (a.luces & (AL_IZQ | AL_DER) && std::fmod(T * 1.45f + std::floor(h01(a.sem, 50) * 32) / 32, 1.f) >= .5f) for (int k = 0; k < 2; k++) if (a.luces & (k ? AL_DER : AL_IZQ)) for (int m = 0; m < 2; m++) { const float s = k ? 1.f : -1.f; foco(o + z * (s * (an + .1f)) + a.ade * (m ? tr - .08f : fr + .08f) + a.arr * (alt + .05f), normalize(z * (s * .8f) + a.ade * (m ? -1.f : 1.f)), .7f, AMBAR * .085f, 6.f); }
+        if (a.luces & AL_BALIZA) { const bool pol = a.tipo == A_PATRULLA; for (int k = 0; k < 2; k++) { const float r = std::fmod(T * 1.7f + (k ? .5f : 0.f), 1.f), I = r < .07f || (r > .14f && r < .21f) || (r > .28f && r < .35f) ? 1.f : 0.f; if (I > 0) foco(o - a.ade * .12f + z * (k ? .36f : -.36f) + a.arr * (D.alto + .14f), vec3(0.f), 1, (pol && k ? AZUL * 1.6f : ROJO) * 1.1f, 26.f); } }
     }; for (auto& a : v.autos()) uno(a); for (auto& c : v.chocados()) uno(c.a);
     if (!lu_.empty()) lb_.stream(lu_.data(), lu_.size() * sizeof(Luz)); nLuces = (int)lu_.size();
 }

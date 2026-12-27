@@ -4,6 +4,7 @@
 #include "gfx/render.h"
 #include "sim/terrain.h"
 #include "sim/world.h"
+#include "sim/teselas.h"
 
 namespace ig {
 
@@ -15,7 +16,7 @@ void CampoLuz::crea() {
     // Rayos: franjas de altura, mas finas cerca del horizonte, que es por donde se cuela la luz en una calle
     static const float B[9] = {-1, -.62f, -.22f, 0, .13f, .32f, .56f, .81f, 1}; static const int C[8] = {2, 4, 4, 8, 8, 7, 5, 2}; float az = 0; for (int b = 0; b < 8; b++) { const float z = (B[b] + B[b + 1]) * .5f, r = std::sqrt(1 - z * z); az += 2.399963f; for (int k = 0; k < C[b]; k++) { const float a = az + (float)TAU * (float)k / (float)C[b]; dir_.push_back(vec4(std::cos(a) * r, std::sin(a) * r, z, (B[b + 1] - B[b]) * .5f / (float)C[b])); } }
 }
-void CampoLuz::destroy() { for (Texture* t : {&atlas_, &crudo_, &mapa_, &pisoN_, &piso_}) t->destroy(); for (int i = 0; i < 5; i++) z_[i].destroy(), fb_[i].destroy(); bl_.destroy(); le_.clear(); dir_.clear(); apaga(); }
+void CampoLuz::destroy() { for (Texture* t : {&atlas_, &crudo_, &mapa_, &pisoN_, &piso_}) t->destroy(); for (int i = 0; i < 5; i++) z_[i].destroy(), fb_[i].destroy(); bl_.destroy(); bCe_.destroy(); viva_.clear(); nCerca = 0; le_.clear(); dir_.clear(); apaga(); }
 
 // ---------- Que alumbra ----------
 const std::vector<CampoLuz::LuzE>& CampoLuz::lucesDe(const Tesela& t, const MundoView& mu) { // en ejes del planeta, desde el centro de la tesela
@@ -62,6 +63,23 @@ void CampoLuz::paso(const FrameDesc& f, const MundoView& mu, const Dibuja& dib, 
     crea(); reloj_ += minv((float)f.dt, .5f) * 1.0; const bool todo = f.waitTerrain; for (int vez = 0; vez < (todo ? NIV : 1); vez++) {
         if (obra_ < 0 && !planea(f, mu, todo)) return; if (fase_ == 0) { junta(mu); mapas(f, dib); fase_ = 1; if (!todo) return; } const int CORTE = 8, por = NZ / CORTE; if (todo) { for (; fase_ <= CORTE; fase_++) rayos(f, (fase_ - 1) * por, por, unidad, suelo); cierra(); continue; } if (fase_ <= CORTE) { rayos(f, (fase_ - 1) * por, por, unidad, suelo); fase_++; } else cierra(); }
 }
-void CampoLuz::usa(Shader& s, const dvec3& cam) const { vec4 v[12]; for (int l = 0; l < NIV; l++) { const Niv& n = nv_[l]; const float H = (float)lado(l); v[l * 4] = vec4(n.e, H); v[l * 4 + 1] = vec4(n.n, l == 0 ? 4.f : l == 1 ? 7.f : 11.f); v[l * 4 + 2] = vec4(n.u, 2 * H / N); v[l * 4 + 3] = vec4(vec3(n.c - cam), on && n.ok ? 1.f : 0.f); } s.set("uCampo", v, 12); if (atlas_.id) { atlas_.bind(49); piso_.bind(50); } }
+void CampoLuz::usa(Shader& s, const dvec3& cam) const { vec4 v[12]; for (int l = 0; l < NIV; l++) { const Niv& n = nv_[l]; const float H = (float)lado(l); v[l * 4] = vec4(n.e, H); v[l * 4 + 1] = vec4(n.n, l == 0 ? 4.f : l == 1 ? 7.f : 11.f); v[l * 4 + 2] = vec4(n.u, 2 * H / N); v[l * 4 + 3] = vec4(vec3(n.c - cam), on && n.ok ? 1.f : 0.f); } s.set("uCampo", v, 12); s.set("uCerca", nCerca); if (nCerca) bCe_.bindBase(GL_SHADER_STORAGE_BUFFER, 7); if (atlas_.id) { atlas_.bind(49); piso_.bind(50); } }
+
+// ---------- Lo que alumbra de cerca ----------
+// El campo de luz tiene celdas de cuatro metros: sirve para la claridad de la cuadra, no para el charco de luz que deja una vidriera en la vereda ni para una pantalla que cambia de anuncio. Las mas importantes van aparte, con su forma.
+void CampoLuz::cerca(const FrameDesc& f, const MundoView& mu, const std::vector<LuzCerca>& otras, int tope) {
+    nCerca = 0; const Vista* w = hay() ? Mundo::get().vista() : nullptr; const dvec3 cam = f.view.pos, up = normalize(cam); const float osc = 1 - smoothstep(-.02f, .10f, (float)dot(normalize(f.sun), up)); if (!w || osc <= 0) { viva_.clear(); return; }
+    struct Op { float q; u64 id; const LuzF* l; const Tesela* t; }; static std::vector<Op> op; op.clear(); const double R = body(EARTH).radius; const dvec2 cm = merc::of(up); const float RM = 75, t0 = (float)std::fmod(std::fmod(f.time, 86400.), 7200.), alt = (float)(length(cam) - R); 
+    for (auto& t : w->t) { if (!t || t->alum.empty()) continue; const dvec2 c = t->local(cm); if (c.x < -RM || c.y < -RM || c.x > t->S + RM || c.y > t->S + RM) continue; const dmat3 E = enuBasis(normalize(t->o)); const vec3 fl((float)dot(f.view.fwd, E.c[0]), (float)dot(f.view.fwd, E.c[1]), (float)dot(f.view.fwd, E.c[2])); const int len = clampv<int>(regionDe(t->dir(t->S * .5, t->S * .5)).lengua, 0, L_COUNT - 1);
+        for (size_t i = 0; i < t->alum.size(); i++) { const LuzF& l = t->alum[i]; const vec3 d(l.p.x - (float)c.x, l.p.y - (float)c.y, l.p.z - alt); const float D2 = dot(d, d); if (D2 > RM * RM) continue; const vec3 L = mu.brilloDe(l, len); const float y = (.3f * L.x + .6f * L.y + .1f * L.z) * l.a * ((float)l.k / 255.f); if (y < .004f) continue; const float D = std::sqrt(D2), ad = dot(d, fl); op.push_back({y / (D2 + l.a * .3f + 6.f) * (ad > -.2f * D - 3 ? 1.f : .25f) * (1 - smoothstep(RM * .75f, RM, D)), (u64)(u32)t->x << 44 ^ (u64)(u32)t->y << 24 ^ (u64)i, &l, t.get()}); } }
+    const size_t TOPE = (size_t)tope; if (op.size() > TOPE) { std::nth_element(op.begin(), op.begin() + (long)TOPE, op.end(), [](const Op& a, const Op& b) { return a.q > b.q; }); } for (auto& v : viva_) v.second.va = false; for (size_t i = 0; i < op.size() && i < TOPE; i++) viva_[op[i].id].va = true;
+    const float dt = f.waitTerrain ? 9.f : minv((float)f.dt, .1f) / .45f; for (auto it = viva_.begin(); it != viva_.end();) { it->second.f = clampv(it->second.f + (it->second.va ? dt : -dt), 0.f, 1.f); it = it->second.f <= 0 && !it->second.va ? viva_.erase(it) : std::next(it); }
+    static std::vector<LuzCerca> o; o.clear(); for (auto& q : op) { auto it = viva_.find(q.id); if (it == viva_.end() || o.size() >= TOPE + 22) continue; const LuzF& l = *q.l; const Tesela& t = *q.t; const dmat3 E = enuBasis(t.dir(l.p.x, l.p.y)); const float k = (float)l.k / 255.f * it->second.f * osc; const int len = clampv<int>(regionDe(t.dir(t.S * .5, t.S * .5)).lengua, 0, L_COUNT - 1); const vec3 m = mu.brilloDe(l, len), c = mu.brilloDe(l, len, t0); float W = std::sqrt(l.a), H = W; const int fo = l.cual >> 5 & 3;
+        if (l.tipo == 0) { if (fo == 0) W = std::sqrt(l.a * .5f), H = 2 * W; else if (fo == 1) H = std::sqrt(l.a * .5f), W = 2 * H; else if (fo == 3) H = 1, W = l.a; } else if (l.tipo == 3) H = 2.35f, W = l.a / H;
+        LuzCerca z; const vec3 p(t.dir(l.p.x, l.p.y) * (R + l.p.z) - cam); const float I = maxv(m.x, maxv(m.y, m.z)) * l.a; vec3 n((float)l.n[0] / 127.f, (float)l.n[1] / 127.f, (float)l.n[2] / 127.f); const bool pt = length(n) < .5f; const float al = clampv(std::sqrt(I / .0016f), 5.f, 70.f);
+        if (pt) { z = {vec4(p, al), vec4(0, 0, 0, 0), vec4(0, 0, 0, 0), vec4(c * (l.a * k), 2), vec4(m * (l.a * k), l.a)}; } else { n = normalize(n); const vec3 N(E.c[0] * (double)n.x + E.c[1] * (double)n.y + E.c[2] * (double)n.z), U = std::fabs(n.z) > .7f ? vec3(E.c[0]) : normalize(cross(vec3(E.c[2]), N)); z = {vec4(p, al), vec4(N, W * .5f), vec4(U, H * .5f), vec4(c * k, 0), vec4(m * k, l.a)}; }
+        o.push_back(z); }
+    for (auto& q : otras) if (o.size() < TOPE + 54) o.push_back(q); nCerca = (int)o.size(); if (nCerca) bCe_.stream(o.data(), o.size() * sizeof(LuzCerca));
+}
 
 } // namespace ig

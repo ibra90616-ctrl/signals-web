@@ -19,7 +19,7 @@ public:
     void update(const dvec3& cam, bool wait);                                                  // cada cuadro, antes de las sombras: sube lo nuevo, suelta lo que quedo lejos y prepara las teselas para esta camara
     void ground(Shader& s) const;                                                              // lo que necesita calles.glsl
     void draw(const vec4* pl, int np, double pxK) const; void shadow(const mat4& luz, const vec4* pl, int np, float tx, bool bajos = false) const;   // bajos: solo lo que se puede ver desde abajo (puentes, aleros, toldos)
-    vec3 brilloDe(const LuzF& l, int lengua) const;                                            // luminancia media de noche (kcd/m2)
+    vec3 brilloDe(const LuzF& l, int lengua, float t = -1) const;                                            // luminancia media de noche (kcd/m2)
     bool activo() const { return on_; } int falta() const { return falta_; } size_t bytes() const; void destroy();   // falta: teselas a medio subir
     std::vector<dvec4> quita;                                                                 // tramos de cerco volteados: el medio de cada uno
     u32 cambios = 0;                                                                          // sube cada vez que aparece o se va una tesela

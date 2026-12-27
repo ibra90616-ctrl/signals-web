@@ -80,7 +80,7 @@ static void smokeShade(const std::vector<ParticleDef>& ps, const std::vector<u32
         float sl = 0, su = 0, tl = p.size * .45f + G[0].h * .5f, tu = p.size * .45f + G[0].h; for (int j = 0; j < ng; j++) { sl += G[j].march(p.pos, L, tl, 14, 1.18f, tl); su += G[j].march(p.pos, up, tu, 7, 1.45f, tu); }
         out[k] = vec2(.82f * std::exp(-sl * .55f) + .18f * std::exp(-sl * .07f), .30f + .70f * std::exp(-su * .22f)); } });
 }
-void Renderer::begin() { helices.clear(); draws_.clear(); lights_.clear(); plumes_.clear(); parts_.clear(); sky_.clear(); marks_.clear(); extraStars_.clear(); bollo_.clear(); cont_.clear(); smokeDir = vec3(0.f); calle.begin(); Patentes::get().cuadro(); }
+void Renderer::begin() { helices.clear(); draws_.clear(); lights_.clear(); cerca_.clear(); plumes_.clear(); parts_.clear(); sky_.clear(); marks_.clear(); extraStars_.clear(); bollo_.clear(); cont_.clear(); smokeDir = vec3(0.f); calle.begin(); Patentes::get().cuadro(); }
 int Renderer::abolla(const vec4* v, int n) { if (n < 1 || bollo_.size() + (size_t)n * 2 > 512) return -1; const int i = (int)(bollo_.size() / 2); bollo_.insert(bollo_.end(), v, v + n * 2); return i; }
 void Renderer::planes(const mat4& m, vec4 o[6]) { auto row = [&](int r) { return vec4(m.c[0][r], m.c[1][r], m.c[2][r], m.c[3][r]); }; vec4 x = row(0), y = row(1), w = row(3); o[0] = w + x; o[1] = w - x; o[2] = w + y; o[3] = w - y; for (int i = 0; i < 4; i++) { float l = length(o[i].xyz()); o[i] = o[i] * (1 / maxv(l, 1e-12f)); } }
 void Renderer::setUb() { if (!bUb_.id) bUb_.create(sizeof(UB), nullptr, GL_DYNAMIC_DRAW); bUb_.update(0, sizeof(UB), &ub_); bUb_.bindBase(GL_UNIFORM_BUFFER, 0); if (bAtm_.id) bAtm_.bindBase(GL_UNIFORM_BUFFER, 1); if (!bBol_.id) { const std::vector<vec4> z(512); bBol_.create(512 * sizeof(vec4), z.data(), GL_DYNAMIC_DRAW); } bBol_.bindBase(GL_UNIFORM_BUFFER, 2); }
@@ -143,7 +143,7 @@ void Renderer::probe(const FrameDesc& f) {
 void Renderer::campo(const FrameDesc& f) {
     const double alt = length(f.view.pos) - body(f.body).radius; if (f.body != EARTH || f.interior || !drawGround(f) || !mundo.activo() || alt > 1.4e4 || !campo_.on) { campo_.apaga(); return; }
     tTrans_.bind(20); tMulti_.bind(21); tSky_.bind(22); clima_.bind(14); noise_.bind(15); env_.bind(17); irr_.bind(18); vec3 g = terrain.body() == f.body ? terrain.averageColor(normalize(f.view.pos)) : vec3(.12f);
-    campo_.paso(f, mundo, [&](int que, const mat4& m, const vec4* pl, double tx) { if (que == 0) { if (!terrain.visible()) return; Shader& t = SL().gfx("terreno.vs.glsl", "nada.fs.glsl", "SOMBRA=1"); t.use(); t.set("uLuz", m); terrain.draw(pl, 4); } else if (que < 3) mundo.shadow(m, pl, 4, (float)tx, que == 2); else if (scatter.active()) { if (que == 3) scatter.cull(1, pl, 4, 0, tx), scatter.barrier(); else scatter.draw(1, &m); } }, ambE_, g);
+    campo_.paso(f, mundo, [&](int que, const mat4& m, const vec4* pl, double tx) { if (que == 0) { if (!terrain.visible()) return; Shader& t = SL().gfx("terreno.vs.glsl", "nada.fs.glsl", "SOMBRA=1"); t.use(); t.set("uLuz", m); terrain.draw(pl, 4); } else if (que < 3) mundo.shadow(m, pl, 4, (float)tx, que == 2); else if (scatter.active()) { if (que == 3) scatter.cull(1, pl, 4, 0, tx), scatter.barrier(); else scatter.draw(1, &m); } }, ambE_, g); campo_.cerca(f, mundo, cerca_, cfg_.detail < 1 ? 12 : cfg_.detail < 2 ? 22 : 34);
 }
 
 // ---------- Sonda viva ----------

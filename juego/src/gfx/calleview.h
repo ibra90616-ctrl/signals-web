@@ -28,7 +28,7 @@ private:
     // Lo menudo (calleluz.cpp)
     struct Luz { vec4 p, v; u32 c, i, dir, cono; }; struct Tela { vec4 a, b, c; }; struct Ave { vec4 p, q, v; u32 c[4]; }; struct Ave1 { vec2 p, ph{1e6f, 0}; float h = 0 /* suelo bajo sus patas, y donde se midio */, yaw = 0, t = 0, fase = 0; u32 sem = 0; u8 est = 0; }; void viste(MeshDraw& d, const Tesela& t, size_t i, const Ob& o, bool izq) const; size_t nRotos_ = 0; std::vector<dvec3> astas_; /* mastiles caidos */ struct Bandada { dvec3 c; double alt = 0, r = 3; float vuela = -1; u8 tipo = 0; bool suelo = false; std::vector<Ave1> a; };
     std::vector<Luz> lu_; std::vector<Tela> te_, gu_; std::vector<Ave> av_; int nFino_ = 0; /* las primeras, de cerca, van con todo el detalle */ std::unordered_map<u64, Bandada> ba_; bool noche_ = false; dvec3 cam_;
-    void fijas(Tl& l); void luces(const FrameDesc& f, const Vida& v, bool noche); void telas(const FrameDesc& f, const Vista& w, const dvec2& cm); void aves(Renderer& R, const FrameDesc& f, const Vida& v); void cargaBanderas(); static int codigo(const char* c); void dibujaMenudo(double pxK) const;
+    void fijas(Tl& l); void luces(Renderer& R, const FrameDesc& f, const Vida& v, bool noche); void telas(const FrameDesc& f, const Vista& w, const dvec2& cm); void aves(Renderer& R, const FrameDesc& f, const Vida& v); void cargaBanderas(); static int codigo(const char* c); void dibujaMenudo(double pxK) const;
     void prepara(); void huesos(); int reparte(const vec4* pl, int np, double pxK, bool sombra) const; Tl& tesela(const std::shared_ptr<const Tesela>& t);
 };
 
