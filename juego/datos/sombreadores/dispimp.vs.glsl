@@ -4,11 +4,12 @@
 #ifdef HORNO
 struct Mat { vec4 t, p, e; }; layout(std430, binding = 1) readonly buffer Mats { Mat mats[]; };
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec2 aNrm; layout(location = 2) in vec2 aTan; layout(location = 3) in vec2 aUv; layout(location = 4) in vec4 aCol; layout(location = 5) in uvec4 aMat;
+#define MATID (aMat.x | aMat.w << 8u)
 uniform vec4 uCen; uniform vec3 uDir; out vec3 vN, vT; out vec2 vUv; out float vAO; flat out uint vMat; flat out float vSg; // uCen: centro y radio
-void main() { vec3 r = normalize(cross(vec3(0, 0, 1), uDir)), u = cross(uDir, r), p = (aPos - uCen.xyz) / uCen.w; gl_Position = vec4(dot(p, r), dot(p, u), .5 + .49 * dot(p, uDir), 1); vN = octD(aNrm); vT = octD(aTan); vSg = (aMat.z & 1u) != 0u ? -1. : 1.; vUv = aUv; vAO = aCol.r; vMat = aMat.x; }
+void main() { vec3 r = normalize(cross(vec3(0, 0, 1), uDir)), u = cross(uDir, r), p = (aPos - uCen.xyz) / uCen.w; gl_Position = vec4(dot(p, r), dot(p, u), .5 + .49 * dot(p, uDir), 1); vN = octD(aNrm); vT = octD(aTan); vSg = (aMat.z & 1u) != 0u ? -1. : 1.; vUv = aUv; vAO = aCol.r; vMat = MATID; }
 #else
 #include "disperso.glsl"
-layout(location = 6) in uint aInst; uniform vec4 uCen[48]; uniform vec4 uCapaI[48]; uniform mat4 uLuz; out vec3 vPos; out vec2 vUv; out vec4 vCl, vPr; flat out vec4 vQ; flat out float vCapa, vSem; flat out vec4 vTin;
+layout(location = 6) in uint aInst; uniform vec4 uCen[64]; uniform vec4 uCapaI[64]; uniform mat4 uLuz; out vec3 vPos; out vec2 vUv; out vec4 vCl, vPr; flat out vec4 vQ; flat out float vCapa, vSem; flat out vec4 vTin;
 void main() {
     Dis D = dis[aInst]; vec4 O = pag[aInst >> 6u], q = cuat(D.q); uint sp = D.d & 63u; vec4 E = uEsp[sp], C = uCen[sp]; vec3 b = O.xyz + D.p.xyz; vec2 os = unpackUnorm2x16(D.e); float s = D.p.w * encoge(length(b), O.w, os.x, E); vec3 c = b + gira(q, C.xyz * s), v =
 #ifdef SOMBRA

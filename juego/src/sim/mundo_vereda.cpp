@@ -13,7 +13,7 @@ void Armador::enArista(const Arista& a, float x, vec2& p, vec2& t, float& h, flo
 u32 Armador::nombreH(const Arista& a) const { u32 h = 2166136261u; if (a.nombre >= 0) for (char c : T.nombres[(size_t)a.nombre]) h = (h ^ (u8)c) * 16777619u; else h ^= a.via * 77u; h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; return h ^ h >> 15; }
 static inline float al(float x, float y, int k) { return (float)(hash3((int)std::lround(x * 10), (int)std::lround(y * 10), k, 41) & 0xffff) / 65535.f; }
 bool Armador::pon(const vec2& p, float yaw, int tipo, u32 dat, float mCalle, float mCasa, bool forzar) {
-    const float S = (float)T.S; if (p.x < 0 || p.y < 0 || p.x >= S || p.y >= S) return false; if (!forzar && (enCalle(p, mCalle) || enCasa(p, mCasa) || enAgua(p))) return false; Cosa c; c.p = p; c.yaw = yaw; c.tipo = (u8)tipo; c.var = (u8)(al(p.x, p.y, 77) * 255); c.dat = dat; T.cosas.push_back(c); return true;
+    const float S = (float)T.S; if (p.x < 0 || p.y < 0 || p.x >= S || p.y >= S) return false; if (!forzar && (enCalle(p, mCalle) || enCasa(p, mCasa) || enPorche(p, .25f) || enAgua(p))) return false; Cosa c; c.p = p; c.yaw = yaw; c.tipo = (u8)tipo; c.var = (u8)(al(p.x, p.y, 77) * 255); c.dat = dat; T.cosas.push_back(c); return true;
 }
 
 // ---------- Cuanta gente ----------

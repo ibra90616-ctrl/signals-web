@@ -2,6 +2,7 @@
 #include "disperso.glsl"
 struct Mat { vec4 t, p, e; }; layout(std430, binding = 1) readonly buffer Mats { Mat mats[]; };
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec2 aNrm; layout(location = 2) in vec2 aTan; layout(location = 3) in vec2 aUv; layout(location = 4) in vec4 aCol; layout(location = 5) in uvec4 aMat; layout(location = 6) in uint aInst;
+#define MATID (aMat.x | aMat.w << 8u)
 #ifdef SOMBRA
 uniform mat4 uLuz; out vec2 vUv; flat out uint vMat;
 #else
@@ -16,9 +17,9 @@ vec3 mece(vec3 v, float z, float H, float sem, float cl, float t) {
 void main() {
     Dis D = dis[aInst]; vec4 O = pag[aInst >> 6u], q = cuat(D.q), E = uEsp[D.d & 63u]; vec3 b = O.xyz + D.p.xyz; vec2 os = unpackUnorm2x16(D.e); float s = D.p.w * encoge(length(b), O.w, os.x, E), z = float(aMat.y) / 255.; vec3 v = gira(q, aPos * s); float H = aPos.z * s, t = uT.x; vec3 P = b + v + mece(v, z, H, os.y, E.z, t);
 #ifdef SOMBRA
-    vUv = (floatBitsToUint(mats[aMat.x].e.z) & 4u) != 0u ? aUv : aUv * s; vMat = aMat.x; gl_Position = uLuz * vec4(P, 1);
+    vUv = (floatBitsToUint(mats[MATID].e.z) & 4u) != 0u ? aUv : aUv * s; vMat = MATID; gl_Position = uLuz * vec4(P, 1);
 #else
-    vPos = P; vN = gira(q, octD(aNrm)); vT = gira(q, octD(aTan)); vSg = (aMat.z & 1u) != 0u ? -1. : 1.; vUv = (floatBitsToUint(mats[aMat.x].e.z) & 4u) != 0u ? aUv : aUv * s + os.y * vec2(7.31, 3.17); vMat = uvec2(aMat.x, uint(E.z + .5)); vTin = vec4(unpackUnorm4x8(D.d).yzw, os.y); vTin.rgb *= vTin.rgb; vChica = E.z > 2.5 && E.z < 3.5 ? 1. - smoothstep(.06, .20, 2. * E.y * s) : 0.; vAlto = H * mix(1., .16 / max(2. * E.y * s, .01), vChica); vAO = aCol.r; vBos = float(D.d >> 6u & 3u) / 3.;
+    vPos = P; vN = gira(q, octD(aNrm)); vT = gira(q, octD(aTan)); vSg = (aMat.z & 1u) != 0u ? -1. : 1.; vUv = (floatBitsToUint(mats[MATID].e.z) & 4u) != 0u ? aUv : aUv * s + os.y * vec2(7.31, 3.17); vMat = uvec2(MATID, uint(E.z + .5)); vTin = vec4(unpackUnorm4x8(D.d).yzw, os.y); vTin.rgb *= vTin.rgb; vChica = E.z > 2.5 && E.z < 3.5 ? 1. - smoothstep(.06, .20, 2. * E.y * s) : 0.; vAlto = H * mix(1., .16 / max(2. * E.y * s, .01), vChica); vAO = aCol.r; vBos = float(D.d >> 6u & 3u) / 3.;
     vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(b + v + mece(v, z, H, os.y, E.z, t - uT.y), 1); gl_Position = uVP * vec4(P, 1);
 #endif
 }
