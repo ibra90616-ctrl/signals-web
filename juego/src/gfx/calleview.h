@@ -12,6 +12,7 @@ class CalleView : NoCopy {
 public:
     void begin() { on_ = false; }                                                             // cuadro nuevo: si nadie llama a arma, no hay calles vivas
     void arma(Renderer& R, const FrameDesc& f, const Vida& v);                                // despues de Renderer::begin: pide las mallas de este cuadro y deja listos la gente y los cables
+    void gente(const FrameDesc& f, const std::vector<PersonaV>& ge, const dvec3& centro, float radio);                                 // la multitud sola (arma ya la llama)
     void draw(const vec4* pl, int np, double pxK) const; void shadow(const mat4& luz, const vec4* pl, int np, float tx) const;
     float detalle = 1; int faros = 10, faroles = 26;                                          // detalle: hasta donde se ven las cosas chicas (1 = 170 m); cuantas luces de autos y de la calle alumbran de verdad
     int nAutos = 0, nCosas = 0, nCables = 0; mutable int nGente = 0; mutable size_t tri = 0;   // dibujado en el ultimo cuadro
