@@ -12,3 +12,10 @@ Campo campo(vec3 P, vec3 n, vec3 R) {
         o.irr += w * mix(li, nl, smoothstep(.50, .80, x)); o.esp += w * max(c0 + vec3(dot(r.yzw, S), dot(g.yzw, S), dot(b.yzw, S)), c0 * .10); o.cielo += w * clamp((v.x + dot(v.yzw, S)) / (.5 + .75 * max(S.z, 0.)), 0., 1.) * smoothstep(-.12, .06, S.z); o.w += w; }
     return o;
 }
+// La luz que anda suelta en el aire de un lugar, viniendo de todos lados (media, kcd/m2); w: cuanto creerle. Para la bruma: de noche toma el color de los carteles.
+vec4 campoAire(vec3 P) {
+    vec4 o = vec4(0); for (int l = 0; l < 3; l++) {
+        vec4 A = uCampo[l * 4], B = uCampo[l * 4 + 1], U = uCampo[l * 4 + 2], C = uCampo[l * 4 + 3]; if (C.w < .5) continue; vec3 q = P - C.xyz; q = vec3(dot(q, A.xyz), dot(q, B.xyz), dot(q, U.xyz)); vec2 a = abs(q.xy) / A.w; float w = (1. - smoothstep(.86, .98, max(a.x, a.y))) * (1. - o.w); if (w <= 0.) continue;
+        vec2 uv = q.xy / (2. * A.w) + .5; float h = q.z - texture(tPiso, vec3(uv, float(l))).r, k = 3. * log2(1. + max(h, 0.) / B.w); w *= 1. - smoothstep(14., 17., k); if (w <= 0.) continue; o += vec4(max(vec3(campoT(uv, k, l, 0).x, campoT(uv, k, l, 1).x, campoT(uv, k, l, 2).x), 0.), 1.) * w; if (o.w > .98) break; }
+    return o;
+}

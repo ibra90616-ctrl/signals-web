@@ -16,7 +16,7 @@ public:
 private:
     enum Pi { FLAP_D, FLAP_I, ALE_D, ALE_I, ELEV, TIMON, NARIZ, PU_D, PU_I, VOL_I, VOL_D, ACEL, HOR, P_N }; enum { A_VEL, A_ALT, A_ALT2, A_VERT, A_RPM, A_RUM, A_N }; enum { L_NAVI, L_NAVD, L_COLA, L_BALIZA, L_DEST, L_ATER, L_N };
     struct Parte { const Mesh* m = nullptr; dvec3 p, ej{0, 0, 1}; double ang = 0; }; Parte pa_[P_N], ag_[A_N], he_[4], bru_; double brA_ = 0, brV_ = 0; bool brYa_ = false; /* la rosa de la brujula flota: llega tarde y se hamaca */ const Mesh *cu_ = nullptr, *lu_[L_N]{}, *ru_[4]{}; int cubo_ = -1, palas_ = -1, trozo_[4] = {-1, -1, -1, -1} /* cuerpo, ala derecha, ala izquierda, cola */; size_t nH_ = 0;
-    dvec3 rue_[4], ojo_, naP_, naE_; const AvionD* d_ = nullptr; bool roto_ = false, suelto_[3] = {false, false, false}, ruRota_[4] = {false, false, false, false}; double lP_[3] = {0, 0, 0}, vH_ = 0;
+    dvec3 rue_[4], ojo_, naP_, naE_; const AvionD* d_ = nullptr; bool roto_ = false, suelto_[3] = {false, false, false}, ruRota_[4] = {false, false, false, false}; double lP_[3] = {0, 0, 0}, vH_ = 0, dt_ = 0;
     void pon(MeshDraw& d, const Avion& a, int malla, const dvec3& p, const dquat& q, u64 k) const; int bollos(Renderer& R, const Avion& a, const Mesh& m, const dvec3& p, const dquat& q, u8& n) const; void parte(); void corta();
 };
 
