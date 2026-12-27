@@ -97,8 +97,19 @@ void MeshLib::setupVao() {
     glEnableVertexArrayAttrib(vao, 5); glVertexArrayAttribIFormat(vao, 5, 4, GL_UNSIGNED_BYTE, offsetof(Vertex, mat)); glVertexArrayAttribBinding(vao, 5, 0);
     glEnableVertexArrayAttrib(vao, 6); glVertexArrayAttribIFormat(vao, 6, 1, GL_UNSIGNED_INT, 0); glVertexArrayAttribBinding(vao, 6, 1);
 }
+void MeshLib::funde() { // cada auto del trafico con las ruedas puestas en sus enganches, en una sola malla ("<auto>__entero"): para los estacionados y los que andan lejos
+    const size_t n = meshes_.size(); for (size_t i = 0; i < n; i++) {
+        const Mesh& b = *meshes_[i]; if (b.name.compare(0, 8, "trafico_") || b.name.find("__") != std::string::npos || !b.lods) continue; auto m = std::make_unique<Mesh>(); m->name = b.name + "__entero"; m->lods = b.lods; m->blend = b.blend; m->decal = b.decal; m->paintable = b.paintable; m->box = b.box; memcpy(m->nivel, b.nivel, 4); bool hay = false;
+        for (int l = 0; l < b.lods; l++) {
+            const MeshLod B = b.lod[l]; MeshLod& L = m->lod[l]; L.baseVertex = (u32)v_.size(); L.firstIndex = (u32)i_.size(); L.err = B.err; auto copia = [&](const MeshLod& O) { const size_t a = v_.size(), c = i_.size(); v_.resize(a + O.verts); i_.resize(c + O.count); memcpy((void*)&v_[a], &v_[O.baseVertex], O.verts * sizeof(Vertex)); const u32 d = (u32)a - L.baseVertex; for (u32 k = 0; k < O.count; k++) i_[c + k] = i_[O.firstIndex + k] + d; return a; }; copia(B);
+            for (auto& s : b.sockets) { if (s.name.compare(0, 6, "rueda_")) continue; const bool g = s.size > .4f; const Mesh* w = find(g ? "trafico_rueda_g" : "trafico_rueda"); if (!w || !w->lods) continue; hay = true; const float k = s.size / (g ? .48f : .32f), si = s.pos.x < 0 ? -1.f : 1.f; const size_t a = copia(w->lod[minv(l, w->lods - 1)]);
+                auto gira = [si](u32& p) { float x = (float)(i16)(p & 0xffff) / 32767, y = (float)(i16)(p >> 16) / 32767, z = 1 - std::fabs(x) - std::fabs(y); if (z < 0) { const float t = x; x = (1 - std::fabs(y)) * (t < 0 ? -1.f : 1.f); y = (1 - std::fabs(t)) * (y < 0 ? -1.f : 1.f); } x *= si; y *= si; if (z < 0) { const float t = x; x = (1 - std::fabs(y)) * (t < 0 ? -1.f : 1.f); y = (1 - std::fabs(t)) * (y < 0 ? -1.f : 1.f); } auto q = [](float e) { return (u32)(u16)(i16)clampv((int)std::lround(e * 32767), -32767, 32767); }; p = q(x) | q(y) << 16; };
+                for (size_t q = a; q < v_.size(); q++) { Vertex& v = v_[q]; v.pos = vec3(v.pos.x * si, v.pos.y * si, v.pos.z) * k + s.pos; if (si < 0) gira(v.nrm), gira(v.tan); if (!l) m->box.add(v.pos); } }
+            L.verts = (u32)v_.size() - L.baseVertex; L.count = (u32)i_.size() - L.firstIndex; }
+        if (!hay) continue; m->center = m->box.center(); m->radius = length(m->box.ext()); m->id = (int)meshes_.size(); byName_[m->name] = m->id; meshes_.push_back(std::move(m)); }
+}
 void MeshLib::finish() {
-    vUsed_ = v_.size(); iUsed_ = i_.size(); vCap_ = vUsed_ + 400000; iCap_ = iUsed_ + 1200000;
+    funde(); vUsed_ = v_.size(); iUsed_ = i_.size(); vCap_ = vUsed_ + 400000; iCap_ = iUsed_ + 1200000;
     vb.create(vCap_ * sizeof(Vertex)); ib.create(iCap_ * 4); if (vUsed_) { vb.update(0, vUsed_ * sizeof(Vertex), v_.data()); ib.update(0, iUsed_ * 4, i_.data()); }
     std::vector<u32> ids(1 << 17); for (u32 i = 0; i < ids.size(); i++) ids[i] = i; instIds.create(ids.size() * 4, ids.data());
     setupVao(); LOGI("geometria: %.1f M vertices, %.1f M indices (%.0f MB)", (double)vUsed_ / 1e6, (double)iUsed_ / 1e6, (double)(vUsed_ * sizeof(Vertex) + iUsed_ * 4) / 1e6);

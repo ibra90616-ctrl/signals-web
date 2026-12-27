@@ -61,7 +61,7 @@ private:
     std::vector<std::unique_ptr<Mesh>> meshes_; std::unordered_map<std::string, int> byName_;
     struct Pack { std::vector<Vertex> v; std::vector<u32> i; std::vector<std::unique_ptr<Mesh>> m; }; bool parse(const std::string& file, Pack& out) const; void append(Pack& p);
     std::vector<Vertex> v_; std::vector<u32> i_; size_t vCap_ = 0, iCap_ = 0, vUsed_ = 0, iUsed_ = 0;
-    void uploadMats(); void setupVao();
+    void uploadMats(); void setupVao(); void funde();
 };
 
 } // namespace ig

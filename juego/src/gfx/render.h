@@ -4,6 +4,7 @@
 #include "gfx/terrainview.h"
 #include "gfx/scatter.h"
 #include "gfx/mundoview.h"
+#include "gfx/calleview.h"
 #include "gfx/mar.h"
 #include "gfx/humo.h"
 #include "sim/venusluz.h"
@@ -46,7 +47,7 @@ public:
     void thumb(const std::vector<MeshDraw>& ds, const View& v, Texture& atlas, int x, int y, int size, float soft = 0);
     bool screenshot(const std::string& path, int w, int h);
     vec3 reflectanceAt(float u, float v) const;                            // desarrollo: pi L / E del ultimo cuadro en un punto de la pantalla (0..1, desde abajo), para comparar con mediciones reales
-    TerrainView terrain; ScatterView scatter; MundoView mundo; vec3 smokeDir; /* hacia donde se estira la nube de humo (la trinchera de la plataforma); cero si da lo mismo */ int smokeCal = -1; /* calidad del humo de volumen: -1 la de las nubes, 0 apagado .. 3 */ float exposure = 0.05f; bool groundLoading = false; /* el suelo de este cuadro todavia no esta completo */ float gpuMs = 0; int drawnInst = 0; size_t drawnTris = 0;
+    TerrainView terrain; ScatterView scatter; MundoView mundo; CalleView calle; vec3 smokeDir; /* hacia donde se estira la nube de humo (la trinchera de la plataforma); cero si da lo mismo */ int smokeCal = -1; /* calidad del humo de volumen: -1 la de las nubes, 0 apagado .. 3 */ float exposure = 0.05f; bool groundLoading = false; /* el suelo de este cuadro todavia no esta completo */ float gpuMs = 0; int drawnInst = 0; size_t drawnTris = 0;
     vec3 sunAt(const FrameDesc& f, const dvec3& p) const;                  // color del sol en un punto (transmitancia aproximada en CPU)
     void resetHistory() { cut_ = true; } bool lightsReady() const { return !luzD_; }
 private:
