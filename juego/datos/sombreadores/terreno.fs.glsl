@@ -126,5 +126,5 @@ void main() {
     }
     float som = 1.; if (mu.hay && ag < .003) { mat2 rot = mat2(dot(uMuE.xyz, ex), dot(uMuE.xyz, ey), dot(uMuN.xyz, ex), dot(uMuN.xyz, ey)); Piel P = Piel(alb, vec2(0), rug, met, 1.); float k = 0.; cubiertas(mu, dist, mc.rgb, P, k); if (mu.fp < 8.) calzadas(mu, calles(mu), dist, rot, P, k); alb = P.a; rug = P.r; met = P.m; som = P.ao; n = normalize(mix(n, normalize(N + (ex * P.n.x + ey * P.n.y) * (1. - smoothstep(60., 900., dist) * .7)), k)); copas *= 1. - k; if (k > .5) marca = 0.; }
     if (cu < 1.5 && uCam.w > 5e3) emi += ciudades(up, uSolReal.xyz, max(length(gDx), length(gDy)) * .001) * smoothstep(5e3, 22e3, uCam.w);
-    o0 = vec4(sqrt(clamp(alb, 0., 1.)), (1. - .64 * copas) * som); o1 = octE(n); o2 = vec4(rug, met, (marca + .25) / 8., 0); o3 = emi; o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
+    o0 = vec4(sqrt(clamp(alb, 0., 1.)), (1. - .64 * copas) * som); o1 = octE(n); o2 = vec4(rug, met, (marca + (uAtm.z < 1.5 && uAtm.y > .5 ? 0. : .25)) / 8., 0); /* el .25 avisa que es suelo; en la Tierra ese lugar es para la sombra propia del relieve */ o3 = emi; o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
 }
