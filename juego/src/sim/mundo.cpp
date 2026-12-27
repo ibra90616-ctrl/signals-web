@@ -79,6 +79,7 @@ double Mundo::listo(int an) const { Impl& I = *i_; std::lock_guard<std::mutex> g
 bool Mundo::sinRed() const { return !red::available() || (red::offline() && i_->fallas > 0); }
 std::string Mundo::estado() const { Impl& I = *i_; std::lock_guard<std::mutex> g(I.m); size_t b = 0, n = 0, f = 0; for (auto& t : I.ts) if (t.second.t) { b += t.second.t->bytes(); (t.second.t->h.empty() ? f : n)++; } return strf("%zu teselas (%zu lejanas), %.0f MB, %d armando, %d por red, %.1f MB bajados%s", n, f, b / 1e6, I.armando, I.conRed, red::bytes() / 1e6, red::offline() ? ", SIN RED" : ""); }
 void Mundo::espera(double seg, int an) { const double t = nowSeconds() + seg; while (nowSeconds() < t && listo(an) < .9999) std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+void Mundo::avisa(const dvec3& dir, double r) { Impl& I = *i_; std::lock_guard<std::mutex> g(I.m); I.camb.push_back({++I.ver, dir, 0, r, true}); I.publica(); }
 void Mundo::cambios(u32 desde, std::vector<Cambio>& o) const { Impl& I = *i_; std::lock_guard<std::mutex> g(I.m); for (auto& c : I.camb) if (c.ver > desde) o.push_back(c); }
 
 // ---------- Consultas ----------

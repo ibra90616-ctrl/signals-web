@@ -46,7 +46,7 @@ public:
     bool addInset(BodyId b, const std::string& file, double lat, double lon);
     const std::vector<Inset>& insets(BodyId b) const { return d_[b].ins; }
     // Color del suelo en CPU (albedo lineal). Verdadero si sale de un recorte fino; si todavia no hay mapa, deja c como estaba.
-    bool color(BodyId b, const dvec3& dir, vec3& c) const;
+    int color(BodyId b, const dvec3& dir, vec3& c) const;   // 0: el mapa grueso; 1: hay foto de la zona; 2: hay foto del satelite, con los verdes bien separados
     void setColor(BodyId b, int n, const std::vector<u8>& rgb); bool hasColor(BodyId b) const { return d_[b].cn > 0; }   // seis caras de n x n, sRGB
     int version() const { return ver_; }       // cambia cuando se agregan zonas planas, recortes o color
     float lo(BodyId b) const { return d_[b].lo; }

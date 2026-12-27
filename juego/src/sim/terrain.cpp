@@ -1,5 +1,6 @@
 #include "sim/terrain.h"
 #include "sim/mundo.h"
+#include "sim/satelite.h"
 #include "stb/stb_image.h"
 
 namespace ig {
@@ -189,12 +190,12 @@ double Terrain::water(const dvec3& dir) const { // en los recortes manda su prop
     double w = waterBase(dir), R = body(EARTH).radius; { Orilla o; if (shore(dir, w, o)) w = mixd(w, o.agua, o.k); } for (auto& I : d_[EARTH].ins) { double e, n, m; if (inside(I, dir, R, e, n, m)) w = mixd(w, insetH(I, e, n) < 0 ? 1 : 0, 1 - smoothstep(I.half - I.fade, I.half, m)); } return w;
 }
 void Terrain::setColor(BodyId b, int n, const std::vector<u8>& rgb) { Data& D = d_[b]; if (D.cn) return; D.col = rgb; D.cn = n; ver_++; }
-bool Terrain::color(BodyId b, const dvec3& dir, vec3& c) const {
+int Terrain::color(BodyId b, const dvec3& dir, vec3& c) const {
     static const std::vector<float> G = [] { std::vector<float> g(256); for (int i = 0; i < 256; i++) g[(size_t)i] = srgbToLin(i / 255.f); return g; }(); const Data& D = d_[b]; double R = body(b).radius;
     auto bil = [&](const u8* p, int n, double x, double y) { int ix = clampv((int)std::floor(x), 0, n - 2), iy = clampv((int)std::floor(y), 0, n - 2); float fx = (float)saturate(x - ix), fy = (float)saturate(y - iy); vec3 o; for (int k = 0; k < 3; k++) { const u8* a = p + ((size_t)iy * n + ix) * 3 + k; const u8* q = a + (size_t)n * 3; float u = G[a[0]] + (G[a[3]] - G[a[0]]) * fx, v = G[q[0]] + (G[q[3]] - G[q[0]]) * fx; o[k] = u + (v - u) * fy; } return o; };
     if (D.cn) { double s, t; int f = face(dir, s, t), n = D.cn; c = bil(&D.col[(size_t)f * n * n * 3], n, (s * .5 + .5) * n - .5, (t * .5 + .5) * n - .5); }
-    if (b == EARTH && cropColor(dir, c)) return true;
-    for (auto& I : D.ins) { double e, n, m; if (!I.cn || !inside(I, dir, R, e, n, m)) continue; float w = (float)(1 - smoothstep(I.half - I.fade, I.half, m)); c = c + (bil(I.rgb.data(), I.cn, (e / I.half * .5 + .5) * I.cn - .5, (n / I.half * .5 + .5) * I.cn - .5) - c) * w; return w > .5f; } return false;
+    const bool foto = b == EARTH && Satelite::get().color(dir, c); if (b == EARTH && cropColor(dir, c)) return 1; if (foto) return 2;
+    for (auto& I : D.ins) { double e, n, m; if (!I.cn || !inside(I, dir, R, e, n, m)) continue; float w = (float)(1 - smoothstep(I.half - I.fade, I.half, m)); c = c + (bil(I.rgb.data(), I.cn, (e / I.half * .5 + .5) * I.cn - .5, (n / I.half * .5 + .5) * I.cn - .5) - c) * w; return w > .5f; } return 0;
 }
 double Terrain::natural(BodyId b, const dvec3& dir, double lambda, double* rough) const { // el relieve del astro, sin las cosas del juego
     const Data& D = d_[b]; double s, t, rel; int f = face(dir, s, t); double h = base(D, f, s, t, &rel);

@@ -16,7 +16,7 @@ void TerrainView::init(int slots, int) {
     at(0, 3, GL_FLOAT, false, offsetof(TV, pos)); at(1, 1, GL_FLOAT, false, offsetof(TV, dh)); at(2, 2, GL_SHORT, true, offsetof(TV, n)); at(3, 2, GL_SHORT, true, offsetof(TV, nc)); glEnableVertexArrayAttrib(vao_, 4); glVertexArrayAttribIFormat(vao_, 4, 4, GL_UNSIGNED_BYTE, offsetof(TV, i)); glVertexArrayAttribBinding(vao_, 4, 0); at(5, 1, GL_FLOAT, false, offsetof(TV, agua));
     glEnableVertexArrayAttrib(vao_, 6); glVertexArrayAttribIFormat(vao_, 6, 1, GL_UNSIGNED_INT, 0); glVertexArrayAttribBinding(vao_, 6, 1);
 }
-void TerrainView::destroy() { det_.destroy(); zon_.destroy(); while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); tmp_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
+void TerrainView::destroy() { det_.destroy(); zon_.destroy(); fot_.destroy(); while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(2)); vb_.destroy(); ib_.destroy(); inst_.destroy(); ids_.destroy(); cmd_.destroy(); color_.destroy(); tmp_.destroy(); if (vao_) glDeleteVertexArrays(1, &vao_); vao_ = 0; }
 
 void TerrainView::setBody(BodyId b) {
     if (b == body_) return; body_ = b; gen_++; { std::lock_guard<std::mutex> g(m_); done_.clear(); } nodes_.clear(); vis_.clear(); freeSlots_.clear(); for (int i = slots_ - 1; i >= 0; i--) freeSlots_.push_back(i); colorOk_ = false;
@@ -68,7 +68,7 @@ void TerrainView::select(int n, const dvec3& cam, std::vector<std::pair<double, 
     vis_.push_back(n); if (nd.mal && !nd.rehace) malos_.push_back(n);
 }
 void TerrainView::cambios() { // que trozos hay que rehacer porque llego (o se fue) un pedazo del mundo real
-    auto& M = Mundo::get(); const u32 v = M.version(); if (v == verM_) return; std::vector<Mundo::Cambio> c; M.cambios(verM_, c); verM_ = v; if (c.empty()) return; const double R = ig::body(EARTH).radius; for (auto& n : nodes_) { if (!n.state || n.size > 60000) continue; const dvec3 d = normalize(n.center); for (auto& q : c) { const double x = length(d - q.dir) * R, r = n.size * .75; if (x - r < q.r1 && x + r > q.r0) { n.mal = true; break; } } }
+    auto& M = Mundo::get(); const u32 v = M.version(); if (v == verM_) return; std::vector<Mundo::Cambio> c; M.cambios(verM_, c); verM_ = v; if (c.empty()) return; const double R = ig::body(EARTH).radius; for (auto& n : nodes_) { if (!n.state || n.size > 60000) continue; const dvec3 d = normalize(n.center); for (auto& q : c) { if (q.color) continue; const double x = length(d - q.dir) * R, r = n.size * .75; if (x - r < q.r1 && x + r > q.r0) { n.mal = true; break; } } }
 }
 void TerrainView::update(const dvec3& cam, const dvec3& fwd, double cone, double k, bool wait) {
     if (body_ == NO_BODY || body_ == SUN) return;

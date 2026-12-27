@@ -32,7 +32,7 @@ void main() {
     vec3 t = length(n.xy) > .02 ? normalize(vec3(-n.y, n.x, 0)) : vec3(1, 0, 0), m = n; bool cartel = ti == 14u || ti >= 16u; float da = cartel ? 0. : ang(b.w >> 18u), db = cartel ? 0. : ang(b.w >> 25u);
     if (ti == 15u) { float h = fin ? da : -da, v = i < 2u ? -db : db; m.xy = mat2(cos(h), sin(h), -sin(h), cos(h)) * m.xy; float r = length(m.xy), z = m.z; m = vec3(m.xy / max(r, 1e-4) * (r * cos(v) - z * sin(v)), z * cos(v) + r * sin(v)); }
     else if (abs(da) + abs(db) > 0.) { float h = fin ? db : da; m.xy = mat2(cos(h), sin(h), -sin(h), cos(h)) * m.xy; }
-    if (ti == 1u || ti == 2u || ti == 5u && abs(n.z) > .7) { if (abs(n.z) > .995) { float r = (float(cara[d * 2u].w >> 16u) / 65535. - .5) * 6.2831853; t = vec3(cos(r), sin(r), 0); } vW = vec4(dot(q0, t), dot(q0, cross(n, t)), 0., lar); }
+    if (ti == 1u || ti == 2u || ti == 5u && abs(n.z) > .7) { if (abs(n.z) > .995) { float r = (float(cara[d * 2u].w >> 16u) / 65535. - .5) * 6.2831853; t = vec3(cos(r), sin(r), 0); } vW = vec4(dot(q0, t), dot(q0, cross(n, t)), u0, lar); }
     else if (cartel) vW = vec4(fin ? 1. : 0., i >= 2u ? 1. : 0., length(p3 - p0), length(p1 - p0));
     else if (ti == 7u) vW = vec4(u0 + (fin ? length(p1.xy - p0.xy) : 0.), (i < 2u ? -.5 : .5) * (fin ? length(p2.xy - p1.xy) : length(p3.xy - p0.xy)), (fin ? length(p2.xy - p1.xy) : length(p3.xy - p0.xy)) * .5, lar);
     else if (abs(n.z) > .7) vW = vec4(dot(q0, t), dot(q0, cross(n, t)), 0., lar);

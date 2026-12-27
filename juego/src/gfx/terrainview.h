@@ -3,6 +3,7 @@
 #include "gfx/device.h"
 #include "gfx/suelodet.h"
 #include "gfx/zonas.h"
+#include "gfx/fotoview.h"
 #include "sim/terrain.h"
 
 namespace ig {
@@ -25,11 +26,11 @@ public:
     bool loading() const { return body_ != NO_BODY && body_ != SUN && (!colorOk_ || (body_ == EARTH && (!det_.ready() || !zon_.done()))); }   // falta el color del planeta, las fotos del suelo o las de la zona
     int visible() const { return (int)vis_.size(); } double fit() const { return fit_; } int freeSlots() const { return (int)freeSlots_.size(); } int pending() const { return inFlight_.load(); }
     void pollUploads(int maxN);
-    void bindDetail(Shader& s, const dvec3& cam) const { det_.bind(s); if (body_ == EARTH) zon_.bind(s, cam); else s.set("uNRec", 0); } ZoneView& zones() { return zon_; } GroundDetail& detail() { return det_; }
+    void bindDetail(Shader& s, const dvec3& cam) const { det_.bind(s); if (body_ == EARTH) zon_.bind(s, cam), fot_.bind(s, cam); else s.set("uNRec", 0), s.set("uNSat", 0); } FotoView& fotos() { return fot_; } ZoneView& zones() { return zon_; } GroundDetail& detail() { return det_; }
     static constexpr int N = 64, V = (N + 1) * (N + 1) + 4 * (N + 1);
     void destroy();
 private:
-    GroundDetail det_; ZoneView zon_;
+    GroundDetail det_; ZoneView zon_; FotoView fot_;
     struct Ready { int node; u32 gen, serie; std::vector<TV> v; double hmin, hmax, radius; dvec3 center; double alt; };
     BodyId body_ = NO_BODY; u32 gen_ = 0; std::vector<Node> nodes_; std::vector<int> freeSlots_; int maxLevel_ = 18, slots_ = 0; u64 frame_ = 0; double k_ = 1.6, fit_ = 1, cone_ = PI; dvec3 fwd_; bool full_ = false; u32 verM_ = 0; std::vector<int> malos_; void cambios();   // fit_: baja sola si no alcanzan los lugares
     Buffer vb_, ib_, inst_, ids_; mutable Buffer cmd_; GLuint vao_ = 0; int idxCount_ = 0; std::vector<int> vis_; std::mutex m_; std::vector<Ready> done_; std::atomic<int> inFlight_{0};

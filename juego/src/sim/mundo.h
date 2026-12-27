@@ -98,7 +98,7 @@ public:
     double techo(const dvec3& dir) const;                                                                                 // altitud del techo del edificio que hay ahi, o -1e9
     std::shared_ptr<const Pintura> pintura(const Tesela* t) const; void suelta(const Tesela* t) const;                      // para el dibujo: lo que hay que subir a la placa, y avisar que ya esta (se libera esa memoria). Si se pide de nuevo devuelve nada y la tesela se arma otra vez
     // Que partes del suelo cambiaron desde una version: centro, radio y hueco interior sin cambios (m)
-    struct Cambio { u32 ver; dvec3 dir; double r0, r1; }; void cambios(u32 desde, std::vector<Cambio>& o) const;
+    struct Cambio { u32 ver; dvec3 dir; double r0, r1; bool color = false; }; void cambios(u32 desde, std::vector<Cambio>& o) const; void avisa(const dvec3& dir, double r);   // color: solo cambio la foto, el relieve es el mismo; avisa: lo anota
     // Camino para autos mas cercano a un lugar: donde aparecer. rumbo: angulo desde el este hacia el norte.
     bool calleCerca(const dvec3& dir, double radio, dvec3& en, double& rumbo, std::string* nombre = nullptr, int hasta = V_SERVICIO, bool orilla = false) const; /* en: sobre el carril, lejos de las esquinas; orilla: arrimado al cordon, donde se estaciona */ bool pistaCerca(const dvec3& dir, double radio, Pista& p) const;
 private:

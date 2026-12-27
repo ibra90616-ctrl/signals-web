@@ -1,4 +1,5 @@
 #include "game/app.h"
+#include "sim/satelite.h"
 #include "plat/steam.h"
 #include "plat/system.h"
 #include "game/person.h"
@@ -76,7 +77,7 @@ bool App::boot(int argc, char** argv) {
     Ui::get().sound = [this](int k) { static const Snd S[] = {Snd::UiHover, Snd::UiClick, Snd::UiBack, Snd::UiError, Snd::UiOpen}; if (k >= 0 && k < 5) sound(S[k]); }; applySettings(); world.t = dateToTime({2027, 4, 10, 14, 0, 0}); if (!test) { std::string x; Json j; if (fs::readText(fs::userDir() + "taller.json", x) && Json::parse(x, j)) design.load(j); } loading(.98f, T("Planetas", "Planets")); tierra.join(); loading(1, T("Listo", "Ready")); LOGI("arranque: %.1f s, %d mallas", nowSeconds(), M.count()); return true;
 }
 int App::run(int argc, char** argv) {
-    if (!boot(argc, argv)) { Jobs::get().stop(); plat.shutdown(); return 1; } sc_ = makeMenu(); sc_->enter(); fade_ = 1; loop(); if (sc_) sc_->leave(); sc_.reset(); next_.reset(); Mundo::get().para(); if (!test) set.save(); Steam::get().shutdown(); Audio::get().shutdown(); Jobs::get().stop(); plat.shutdown(); return 0;
+    if (!boot(argc, argv)) { Jobs::get().stop(); plat.shutdown(); return 1; } sc_ = makeMenu(); sc_->enter(); fade_ = 1; loop(); if (sc_) sc_->leave(); sc_.reset(); next_.reset(); Satelite::get().para(); Mundo::get().para(); if (!test) set.save(); Steam::get().shutdown(); Audio::get().shutdown(); Jobs::get().stop(); plat.shutdown(); return 0;
 }
 void App::loop() {
     double last = nowSeconds(); Renderer& R = Renderer::get(); Ui& u = Ui::get(); int lw = plat.w, lh = plat.h;
