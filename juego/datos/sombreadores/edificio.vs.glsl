@@ -1,0 +1,30 @@
+// variantes: | SOMBRA 1
+#include "comun.glsl"
+#include "edificio.glsl"
+struct Blo { vec4 o, s; }; layout(std430, binding = 1) readonly buffer Blos { Blo blo[]; }; // donde empieza y cuanto mide el bloque; o.w: tesela; s.w: donde empiezan los datos
+struct Tes { vec4 e, n, u, c; }; layout(std430, binding = 2) readonly buffer Teses { Tes tes[]; }; // ejes en el centro de la tesela; e.w: curvatura de los meridianos; c: centro (altitud 0) desde la camara, 1 / radio
+layout(location = 6) in uint aInst;
+#ifdef SOMBRA
+uniform mat4 uLuz;
+#else
+out vec3 vPos, vN; flat out vec3 vT; out vec4 vW, vCl, vPr; flat out uvec4 vI; // vT: a lo largo de la cara; vW: metros por la cara, altura sobre el piso, tope; vI: datos, tipo, largo, cara
+#endif
+vec3 punta(uvec4 a, uvec4 b, uint i) { uvec3 j = uvec3(0, 1, 2) + i * 3u, r; for (int k = 0; k < 3; k++) { uint w = j[k] >> 1u, v = w < 4u ? a[w] : b[w - 4u]; r[k] = (j[k] & 1u) == 1u ? v >> 16u : v & 65535u; } return vec3(r) / 65535.; }
+float ang(uint v) { int s = int(v & 127u); if (s > 63) s -= 128; return float(s) * (.5235988 / 63.); }
+void main() {
+    Blo B = blo[aInst]; Tes T = tes[int(B.o.w)]; uint id = uint(gl_VertexID), k = id >> 2u, i = id & 3u; uvec4 a = cara[k * 2u], b = cara[k * 2u + 1u]; vec3 q0 = punta(a, b, i) * B.s.xyz, q = B.o.xyz + q0;
+    float E = q.x * (1. - T.e.w * q.y), N = q.y + .5 * T.e.w * (q.x * q.x - q.y * q.y), f = 1. + q.z * T.c.w; vec3 P = T.c.xyz + (T.e.xyz * E + T.n.xyz * N) * f + T.u.xyz * (q.z - (E * E + N * N) * .5 * T.c.w);
+#ifdef SOMBRA
+    gl_Position = uLuz * vec4(P, 1);
+#else
+    vec3 p0 = punta(a, b, 0u) * B.s.xyz, p1 = punta(a, b, 1u) * B.s.xyz, p2 = punta(a, b, 2u) * B.s.xyz, p3 = punta(a, b, 3u) * B.s.xyz, n = cross(p2 - p0, p3 - p1); n = normalize(n + vec3(0, 0, 1e-9)); uint ti = b.w & 31u, d = uint(B.s.w) + (b.z & 65535u); uvec4 D = cara[d * 2u + 1u]; float piso = uintBitsToFloat(D.z) - B.o.z, lar = float(b.w >> 5u & 8191u) * .1, u0 = float(b.z >> 16u) * .05; bool fin = i == 1u || i == 2u;
+    vec3 t = length(n.xy) > .02 ? normalize(vec3(-n.y, n.x, 0)) : vec3(1, 0, 0), m = n; float da = ang(b.w >> 18u), db = ang(b.w >> 25u);
+    if (ti == 15u) { float h = fin ? da : -da, v = i < 2u ? -db : db; m.xy = mat2(cos(h), sin(h), -sin(h), cos(h)) * m.xy; float r = length(m.xy), z = m.z; m = vec3(m.xy / max(r, 1e-4) * (r * cos(v) - z * sin(v)), z * cos(v) + r * sin(v)); }
+    else if (abs(da) + abs(db) > 0.) { float h = fin ? db : da; m.xy = mat2(cos(h), sin(h), -sin(h), cos(h)) * m.xy; }
+    if (ti == 1u || ti == 2u || ti == 5u && abs(n.z) > .7) { if (abs(n.z) > .995) { float r = (float(cara[d * 2u].w >> 16u) / 65535. - .5) * 6.2831853; t = vec3(cos(r), sin(r), 0); } vW = vec4(dot(q0, t), dot(q0, cross(n, t)), 0., lar); }
+    else if (ti == 7u) vW = vec4(u0 + (fin ? length(p1.xy - p0.xy) : 0.), (i < 2u ? -.5 : .5) * (fin ? length(p2.xy - p1.xy) : length(p3.xy - p0.xy)), (fin ? length(p2.xy - p1.xy) : length(p3.xy - p0.xy)) * .5, lar);
+    else if (abs(n.z) > .7) vW = vec4(dot(q0, t), dot(q0, cross(n, t)), 0., lar);
+    else vW = vec4(u0 + (fin ? length(p1.xy - p0.xy) : 0.), q0.z - (ti > 7u && ti < 13u ? 0. : piso), (fin ? p2.z : p3.z) - piso, lar);
+    vPos = P; vN = T.e.xyz * m.x + T.n.xyz * m.y + T.u.xyz * m.z; vT = T.e.xyz * t.x + T.n.xyz * t.y + T.u.xyz * t.z; vI = uvec4(d, ti, 0u, k); vCl = uVPn * vec4(P, 1); vPr = uPVP * vec4(P, 1); gl_Position = uVP * vec4(P, 1);
+#endif
+}

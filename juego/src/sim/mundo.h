@@ -37,7 +37,8 @@ enum CosaT : u8 { C_FAROL, C_SEMAFORO, C_PARE, C_BANCO, C_PARADA, C_POSTE, C_TOR
 struct Pista { std::string ref; dvec2 a, b; float ancho = 30; u8 piso = 0; };                                              // a, b en el mapa (0..1)
 
 // Lo que solo necesita la placa de video: se suelta cuando ya esta subido.
-struct Pintura { std::vector<Cara> ca; std::vector<DatoEd> de; std::vector<Bloque> bl; };
+struct Pintura { std::vector<Cara> ca; std::vector<DatoEd> de; std::vector<Bloque> bl; std::vector<u8> mA, mB; };         // mA, mB: cubA y cubB achicadas a la mitad una y otra vez, de K / 2 a 1
+void achicaCub(const std::vector<u8>& a, int canales, std::vector<u8>& o);
 struct Tesela {
     static constexpr int H = 512, G = 192, K = 1024, GE = 96;                                                             // muestras de relieve por lado; celdas de caminos; puntos de la cubierta; celdas de edificios
     int x = 0, y = 0; double S = 1; u32 num = 0; bool firme = false, conVias = false, conRelieve = false; dvec3 o; float hmin = 0, hmax = 0;                 // S: metros de lado; firme: se armo sabiendo lo que hay en las vecinas; o: centro (marco fijo de la Tierra)
@@ -73,9 +74,11 @@ public:
     bool relieve(const dvec3& dir, AlturaM& a) const;                                                                     // relieve de satelite, sin calles
     bool tesela(const dvec3& dir, double& h, double& k, double& suave) const;                                              // suelo de la tesela: ya con calles y nivelado; k: cuanto manda
     SueloM suelo(const dvec3& dir, double alt = 1e9) const; double puente(const dvec3& dir, double alt) const;   // puente: altitud del tablero mas alto que quede por debajo de alt, o -1e9
+    bool agua(const dvec3& dir, double& metros) const;                                                                    // agua del mapa de calles (mar, rios, lagos): metros hacia adentro de la orilla, negativo en tierra (hasta 16). Falso: ahi no hay tesela
     bool ocupado(const dvec3& dir, double margen) const;                              // ocupado: camino, edificio o agua a menos de margen
     int choques(const dvec3& dir, double radio, double alt, ChoqueM* out, int max) const;                                   // paredes a menos de radio de un punto que esta a esa altitud
     double techo(const dvec3& dir) const;                                                                                 // altitud del techo del edificio que hay ahi, o -1e9
+    std::shared_ptr<const Pintura> pintura(const Tesela* t) const; void suelta(const Tesela* t) const;                      // para el dibujo: lo que hay que subir a la placa, y avisar que ya esta (se libera esa memoria). Si se pide de nuevo devuelve nada y la tesela se arma otra vez
     // Que partes del suelo cambiaron desde una version: centro, radio y hueco interior sin cambios (m)
     struct Cambio { u32 ver; dvec3 dir; double r0, r1; }; void cambios(u32 desde, std::vector<Cambio>& o) const;
     // Camino para autos mas cercano a un lugar: donde aparecer. rumbo: angulo desde el este hacia el norte.

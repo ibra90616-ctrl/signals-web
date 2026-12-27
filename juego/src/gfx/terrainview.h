@@ -10,7 +10,7 @@ namespace ig {
 class TerrainView : NoCopy {
 public:
     struct TV { vec3 pos; float dh; u32 n, nc; u8 i, j, asp, libre; float agua; };   // 32 bytes; asp: aspereza del relieve, raiz de m / 4000; agua: hondura del mar (m), negativa en tierra
-    struct Node { int face, level, x, y; int child = -1; int state = 0; int slot = -1; dvec3 center; double radius = 0, size = 0; double hmin = 0, hmax = 0; u64 used = 0; dvec3 up, ex; double uvx = 0, uvy = 0, alt = 0; }; // state 0 nada, 1 en cola, 2 listo
+    struct Node { int face, level, x, y; int child = -1; int state = 0; int slot = -1; dvec3 center; double radius = 0, size = 0; double hmin = 0, hmax = 0; u64 used = 0; dvec3 up, ex; double uvx = 0, uvy = 0, alt = 0; bool mal = false, rehace = false; u32 serie = 0; }; // state 0 nada, 1 en cola, 2 listo; mal: el suelo cambio desde que se hizo (llegaron calles o relieve); rehace: ya se esta haciendo de nuevo y mientras tanto se ve el viejo
     void init(int slots, int quality);
     void setBody(BodyId b);
     BodyId body() const { return body_; }
@@ -30,8 +30,8 @@ public:
     void destroy();
 private:
     GroundDetail det_; ZoneView zon_;
-    struct Ready { int node; u32 gen; std::vector<TV> v; double hmin, hmax, radius; dvec3 center; double alt; };
-    BodyId body_ = NO_BODY; u32 gen_ = 0; std::vector<Node> nodes_; std::vector<int> freeSlots_; int maxLevel_ = 18, slots_ = 0; u64 frame_ = 0; double k_ = 1.6, fit_ = 1, cone_ = PI; dvec3 fwd_; bool full_ = false;   // fit_: baja sola si no alcanzan los lugares
+    struct Ready { int node; u32 gen, serie; std::vector<TV> v; double hmin, hmax, radius; dvec3 center; double alt; };
+    BodyId body_ = NO_BODY; u32 gen_ = 0; std::vector<Node> nodes_; std::vector<int> freeSlots_; int maxLevel_ = 18, slots_ = 0; u64 frame_ = 0; double k_ = 1.6, fit_ = 1, cone_ = PI; dvec3 fwd_; bool full_ = false; u32 verM_ = 0; std::vector<int> malos_; void cambios();   // fit_: baja sola si no alcanzan los lugares
     Buffer vb_, ib_, inst_, ids_; mutable Buffer cmd_; GLuint vao_ = 0; int idxCount_ = 0; std::vector<int> vis_; std::mutex m_; std::vector<Ready> done_; std::atomic<int> inFlight_{0};
     Texture color_; mutable Texture tmp_; std::atomic<int> colorState_{0}; bool colorOk_ = false; std::vector<std::vector<u8>> colorData_; int colorN_ = 0; bool colorW_ = false; std::vector<u8> avg_; int avgN_ = 0; std::vector<vec4> sph_;
     void request(int n); void select(int n, const dvec3& cam, std::vector<std::pair<double, int>>& want); void split(int n); static Ready build(BodyId b, Node nd, int id, u32 gen); void evict(); bool coarse(const dvec3& cam) const; void loadColor(BodyId b);

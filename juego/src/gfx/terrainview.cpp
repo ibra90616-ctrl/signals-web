@@ -1,5 +1,6 @@
 #include "gfx/terrainview.h"
 #include "gfx/mesh.h"
+#include "sim/mundo.h"
 
 namespace ig {
 
@@ -41,12 +42,12 @@ TerrainView::Ready TerrainView::build(BodyId b, Node nd, int id, u32 gen) {
     r.radius = rad + sk; return r;
 }
 void TerrainView::request(int n) {
-    Node& nd = nodes_[(size_t)n]; nd.state = 1; inFlight_++; Node cp = nd; u32 g = gen_; BodyId b = body_;
-    Jobs::get().push([this, cp, n, g, b] { if (g == gen_) { Ready r = build(b, cp, n, g); std::lock_guard<std::mutex> l(m_); done_.push_back(std::move(r)); } inFlight_--; });
+    Node& nd = nodes_[(size_t)n]; if (nd.state == 2) nd.rehace = true; else nd.state = 1; nd.mal = false; nd.serie++; inFlight_++; Node cp = nd; u32 g = gen_; BodyId b = body_;
+    Jobs::get().push([this, cp, n, g, b] { if (g == gen_) { Ready r = build(b, cp, n, g); r.serie = cp.serie; std::lock_guard<std::mutex> l(m_); done_.push_back(std::move(r)); } inFlight_--; });
 }
 void TerrainView::pollUploads(int maxN) {
     std::vector<Ready> t; { std::lock_guard<std::mutex> l(m_); while (!done_.empty() && (int)t.size() < maxN) { t.push_back(std::move(done_.back())); done_.pop_back(); } }
-    for (auto& r : t) { if (r.gen != gen_) continue; if (freeSlots_.empty()) evict(); Node& nd = nodes_[(size_t)r.node]; if (freeSlots_.empty()) { nd.state = 0; full_ = true; continue; } nd.slot = freeSlots_.back(); freeSlots_.pop_back(); vb_.update((size_t)nd.slot * V * sizeof(TV), V * sizeof(TV), r.v.data()); nd.center = r.center; nd.radius = r.radius; nd.hmin = r.hmin; nd.hmax = r.hmax; nd.alt = r.alt; nd.state = 2; nd.used = frame_;
+    for (auto& r : t) { if (r.gen != gen_ || r.serie != nodes_[(size_t)r.node].serie) continue; const bool otra = nodes_[(size_t)r.node].slot >= 0; if (!otra && freeSlots_.empty()) evict(); Node& nd = nodes_[(size_t)r.node]; nd.rehace = false; if (!otra) { if (freeSlots_.empty()) { nd.state = 0; full_ = true; continue; } nd.slot = freeSlots_.back(); freeSlots_.pop_back(); } vb_.update((size_t)nd.slot * V * sizeof(TV), V * sizeof(TV), r.v.data()); nd.center = r.center; nd.radius = r.radius; nd.hmin = r.hmin; nd.hmax = r.hmax; nd.alt = r.alt; nd.state = 2; nd.used = frame_;
         nd.up = normalize(nd.center); double inv = 2.0 / (1 << nd.level), a = -1 + nd.x * inv, b = -1 + nd.y * inv; dvec3 p = Terrain::dirOf(nd.face, warp(a + inv * 0.5), warp(b + inv * 0.5)), q = Terrain::dirOf(nd.face, warp(a + inv * 0.5 + 1e-5), warp(b + inv * 0.5)); nd.ex = normalize(q - p); double arc = ig::body(body_).radius * PI / 4; nd.uvx = std::fmod((a + 1) * arc, 1024.0); nd.uvy = std::fmod((b + 1) * arc, 1024.0); }
     if (colorState_ == 2 && !colorOk_ && !colorData_.empty()) { // color del planeta listo
         const int S = colorN_, lv = Texture::mips(S) - 2; const GLenum fm = gSoftGL ? GL_SRGB8_ALPHA8 : GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM; color_.createCube(S, fm, lv); color_.aniso(gSoftGL ? 1 : 8);
@@ -55,7 +56,7 @@ void TerrainView::pollUploads(int maxN) {
     }
 }
 void TerrainView::evict() { // libera las mallas menos usadas que no esten a la vista
-    std::vector<std::pair<u64, int>> c; for (size_t i = 0; i < nodes_.size(); i++) if (nodes_[i].slot >= 0 && nodes_[i].used + 2 < frame_ && nodes_[i].level > 0) c.push_back({nodes_[i].used, (int)i}); size_t k = minv<size_t>(c.size(), 48); std::partial_sort(c.begin(), c.begin() + (long)k, c.end()); for (size_t i = 0; i < k; i++) { Node& n = nodes_[(size_t)c[i].second]; freeSlots_.push_back(n.slot); n.slot = -1; n.state = 0; }
+    std::vector<std::pair<u64, int>> c; for (size_t i = 0; i < nodes_.size(); i++) if (nodes_[i].slot >= 0 && nodes_[i].used + 2 < frame_ && nodes_[i].level > 0) c.push_back({nodes_[i].used, (int)i}); size_t k = minv<size_t>(c.size(), 48); std::partial_sort(c.begin(), c.begin() + (long)k, c.end()); for (size_t i = 0; i < k; i++) { Node& n = nodes_[(size_t)c[i].second]; freeSlots_.push_back(n.slot); n.slot = -1; n.state = 0; n.mal = n.rehace = false; n.serie++; }
 }
 void TerrainView::split(int n) { if (nodes_[(size_t)n].child >= 0) return; int c = (int)nodes_.size(); Node p = nodes_[(size_t)n]; double R = ig::body(body_).radius; for (int i = 0; i < 4; i++) { Node q; q.face = p.face; q.level = p.level + 1; q.x = p.x * 2 + (i & 1); q.y = p.y * 2 + (i >> 1); q.size = p.size / 2; double inv = 2.0 / (1 << q.level); q.center = Terrain::dirOf(q.face, warp(-1 + (q.x + 0.5) * inv), warp(-1 + (q.y + 0.5) * inv)) * (R + p.alt); q.radius = q.size * 0.8 + (p.hmax - p.hmin) * 0.5; q.alt = p.alt; q.hmin = p.hmin; q.hmax = p.hmax; nodes_.push_back(q); } nodes_[(size_t)n].child = c; }
 void TerrainView::select(int n, const dvec3& cam, std::vector<std::pair<double, int>>& want) {
@@ -64,11 +65,14 @@ void TerrainView::select(int n, const dvec3& cam, std::vector<std::pair<double, 
     if (nd.state != 2) { if (nd.state == 0) want.push_back({nd.level * 1.0 + (nd.level ? d / nd.size : 0) * 0.01, n}); return; }
     double kk = k_; if (d > 0 && cone_ < PI) { dvec3 q = nd.center - cam; double l = length(q); if (std::acos(clampv(dot(q, fwd_) / l, -1.0, 1.0)) - std::asin(minv(1.0, nd.radius / l)) > cone_) kk *= .42; }
     bool sp = nd.level < maxLevel_ && d < nd.size * kk; if (sp) { split(n); int c = nodes_[(size_t)n].child; bool ok = true; for (int i = 0; i < 4; i++) { Node& q = nodes_[(size_t)(c + i)]; q.used = frame_; if (q.state != 2) { ok = false; if (q.state == 0) want.push_back({maxv(0.0, length(cam - q.center) - q.radius) / q.size + q.level * 0.02, c + i}); } } if (ok) { for (int i = 0; i < 4; i++) select(c + i, cam, want); return; } }
-    vis_.push_back(n);
+    vis_.push_back(n); if (nd.mal && !nd.rehace) malos_.push_back(n);
+}
+void TerrainView::cambios() { // que trozos hay que rehacer porque llego (o se fue) un pedazo del mundo real
+    auto& M = Mundo::get(); const u32 v = M.version(); if (v == verM_) return; std::vector<Mundo::Cambio> c; M.cambios(verM_, c); verM_ = v; if (c.empty()) return; const double R = ig::body(EARTH).radius; for (auto& n : nodes_) { if (!n.state || n.size > 60000) continue; const dvec3 d = normalize(n.center); for (auto& q : c) { const double x = length(d - q.dir) * R, r = n.size * .75; if (x - r < q.r1 && x + r > q.r0) { n.mal = true; break; } } }
 }
 void TerrainView::update(const dvec3& cam, const dvec3& fwd, double cone, double k, bool wait) {
     if (body_ == NO_BODY || body_ == SUN) return;
-    fwd_ = fwd; cone_ = cone; frame_++; if (body_ == EARTH) { det_.poll(wait); zon_.poll(wait); }
+    fwd_ = fwd; cone_ = cone; frame_++; if (body_ == EARTH) { det_.poll(wait); zon_.poll(wait); cambios(); }
     if (nodes_.size() > 60000) { // poda ocasional del arbol
         while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         { std::lock_guard<std::mutex> l(m_); done_.clear(); }
@@ -78,9 +82,9 @@ void TerrainView::update(const dvec3& cam, const dvec3& fwd, double cone, double
     }
     double t0 = nowSeconds(); bool prisa = false; // recien cargado o tras un salto grande: lo que hay bajo la camara es demasiado grueso (la costa saldria como mar) y se espera al detalle minimo de la zona
     for (int it = 0; it < (wait || prisa ? 400 : 1); it++) {
-        k_ = k * fit_ * (prisa ? .55 : 1.); full_ = false; pollUploads(wait ? 100000 : 10); vis_.clear();
+        k_ = k * fit_ * (prisa ? .55 : 1.); full_ = false; pollUploads(wait ? 100000 : 10); vis_.clear(); malos_.clear();
         std::vector<std::pair<double, int>> want; for (int f = 0; f < 6; f++) select(f, cam, want);
-        if (!wait && (it == 0 || prisa)) { bool g = coarse(cam); if (g && !prisa) { prisa = true; k_ = k * fit_ * .55; vis_.clear(); want.clear(); for (int f = 0; f < 6; f++) select(f, cam, want); } else if (!g && prisa) { LOGI("terreno: detalle minimo listo en %.2f s (%d trozos)", nowSeconds() - t0, (int)vis_.size()); break; } }
+        if (!wait && (it == 0 || prisa)) { bool g = coarse(cam); if (g && !prisa) { prisa = true; k_ = k * fit_ * .55; vis_.clear(); malos_.clear(); want.clear(); for (int f = 0; f < 6; f++) select(f, cam, want); } else if (!g && prisa) { LOGI("terreno: detalle minimo listo en %.2f s (%d trozos)", nowSeconds() - t0, (int)vis_.size()); break; } }
         size_t need = 0; for (auto& w : want) need += w.first < 1e8;
         if (need > freeSlots_.size()) evict();
         if (full_ || need > freeSlots_.size() + (wait || prisa ? 0u : 24u)) { // no entra: menos detalle en vez de generar y tirar sin parar
@@ -88,10 +92,11 @@ void TerrainView::update(const dvec3& cam, const dvec3& fwd, double cone, double
         } else if (!wait && fit_ < 1 && freeSlots_.size() > (size_t)slots_ / 6) fit_ = minv(1.0, fit_ * 1.003);
         std::sort(want.begin(), want.end()); int room = wait || prisa ? 100000 : maxv(0, Jobs::get().threads() * 3 - inFlight_.load());
         for (auto& w : want) { if (room-- <= 0) break; if (w.first > 1e8 && (wait || prisa)) continue; request(w.second); }
+        if (room > 0 && !malos_.empty()) { std::vector<std::pair<double, int>> m; for (int n : malos_) m.push_back({length(nodes_[(size_t)n].center - cam) - nodes_[(size_t)n].radius, n}); std::sort(m.begin(), m.end()); for (auto& w : m) { if (room-- <= 0) break; request(w.second); } }
         if (!wait && !prisa) break;
         while (inFlight_ > 0) std::this_thread::sleep_for(std::chrono::microseconds(300));
         if (prisa) { pollUploads(100000); continue; }
-        if (!need && done_.empty() && (colorOk_ || colorState_ == 0)) break;
+        if (!need && done_.empty() && malos_.empty() && (colorOk_ || colorState_ == 0)) break;
     }
 }
 bool TerrainView::coarse(const dvec3& cam) const { // el trozo que se dibuja bajo la camara tiene celdas enormes para la altura a la que esta

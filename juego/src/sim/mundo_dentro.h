@@ -28,7 +28,7 @@ struct Armador {
     const Pedido& P; Tesela& T; Pintura& D_; std::vector<float> hwP, veP; std::vector<u8> mar, agua_; bool hayAgua = false; std::function<double(double, double)> alto1, altoP; std::vector<float> den; int dn = 0; double dm = 0, dc = 1;   // hwP, veP: medio ancho y vereda en cada punto
     Armador(const Pedido& p, Tesela& t) : P(p), T(t), D_(*t.pin) {}
     void caminos(); void cadenas(); void anchos(); void pinta(); void pistas(); void relieve(); void usos(); void orilla(); void densidad(); void puentes(); void tramos(); void edificios(); void objetos(); void muros(); void perfiles(); void nivela();
-    double dens(const vec2& p) const; vec2 sale(u32 brazo, float d) const; static u16 media(float f); static float demedia(u16 h); void bloque(Lote& l); bool enCalle(const vec2& p, float margen) const;
+    double dens(const vec2& p) const; vec2 sale(u32 brazo, float d) const; static u16 media(float f); static float demedia(u16 h); void bloque(Lote& l); bool enCalle(const vec2& p, float margen) const; bool enPista(const vec2& p) const;
     double altura(double u, double w) const { return T.h.empty() ? suelo(u, w) : T.altura(u, w); } double suelo(double u, double w) const;   // suelo: sin relieve propio (teselas lejanas)
 };
 

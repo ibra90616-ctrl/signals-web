@@ -185,6 +185,7 @@ static bool inside(const Inset& I, const dvec3& dir, double R, double& e, double
 static double insetH(const Inset& I, double e, double n) {
     double x = (e / I.half * 0.5 + 0.5) * (I.n - 1), y = (n / I.half * 0.5 + 0.5) * (I.n - 1); int ix = clampv((int)x, 1, I.n - 3), iy = clampv((int)y, 1, I.n - 3); double wx[4], wy[4]; crw(x - ix, wx); crw(y - iy, wy); double v = 0; for (int j = 0; j < 4; j++) { const float* r = &I.h[(size_t)(iy - 1 + j) * I.n + ix - 1]; v += wy[j] * (wx[0] * r[0] + wx[1] * r[1] + wx[2] * r[2] + wx[3] * r[3]); } return v; }
 double Terrain::water(const dvec3& dir) const { // en los recortes manda su propia costa
+    double me; if (Mundo::get().agua(dir, me)) return me > 0 ? 1 : 0;
     double w = waterBase(dir), R = body(EARTH).radius; { Orilla o; if (shore(dir, w, o)) w = mixd(w, o.agua, o.k); } for (auto& I : d_[EARTH].ins) { double e, n, m; if (inside(I, dir, R, e, n, m)) w = mixd(w, insetH(I, e, n) < 0 ? 1 : 0, 1 - smoothstep(I.half - I.fade, I.half, m)); } return w;
 }
 void Terrain::setColor(BodyId b, int n, const std::vector<u8>& rgb) { Data& D = d_[b]; if (D.cn) return; D.col = rgb; D.cn = n; ver_++; }
