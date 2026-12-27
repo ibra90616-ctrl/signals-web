@@ -6,7 +6,21 @@ P = """
 librea pintura ffffff 1.2 .8 0 .5 pintura
 librea_inox placas e9edf0 4 .62 1 .7 pintura
 librea_mate liso ffffff 1 1.3 0 .3 pintura
+librea_auto liso ffffff 1 .42 0 0 pintura,laca
+negro_laca liso 1d1d1f 1 .45 0 0 laca {"vejez":1}
+carbono_fino fibra_carbono ffffff .10 1 0 .8 laca
+llanta_plata liso ebedef 1 .72 .72 0 . {"vejez":2}
+disco_ceramico liso 6b6b6d 1 .9 .3 0 . {"vejez":3}
+pinza_roja liso c21416 1 .6 0 0 laca {"vejez":1}
+panal panal ffffff .15 1 -1 1 . {"vejez":3}
+optica_roja liso b4080f 1 .16 0 0 laca {"vejez":1}
+optica_ambar liso f29a26 1 .24 0 0 laca {"vejez":1}
+optica_clara liso f4f6fa 1 .5 0 0 laca {"vejez":1}
+cuero_rojo goma b5191c .3 .78 0 .5
+alcantara tela 464648 .10 .95 0 .7 tela
+satinado_negro liso 47474a 1 .62 .2 0
 pintura_blanca pintura f2f3f2 1.2 .8 0 .5 pintura
+esmalte_blanco pintura f2f3f2 1.2 .8 0 .5 . {"vejez":1}
 pintura_negra pintura 1a1b1d 1.2 .85 0 .5
 pintura_gris pintura 8b9096 1.2 .85 0 .5
 pintura_gris_osc pintura 3c4046 1.2 .9 0 .5
@@ -129,7 +143,9 @@ tela_naranja tela e2661c .4 1.1 0 .8 tela
 acolchado acolchado 5c6470 .8 1 0 1 tela
 arcilla goma a86a4a .4 2 0 1
 tenis tela d3e14a .12 1.6 0 1 tela
-vidrio liso cfe0e4 1 .06 0 0 vidrio {"aux":0.15}
+vidrio liso cfe0e4 1 .06 0 0 vidrio {"aux":0.05}
+vidrio_auto liso b9c2c4 1 .05 0 0 vidrio {"aux":0.03}
+vidrio_claro liso f3f6f7 1 .04 0 0 vidrio {"aux":0.03}
 vidrio_lechoso liso b9c6ae 1 .34 0 0 vidrio,doble {"aux":0.5}
 vidrio_oscuro liso 1c2226 1 .06 0 0 laca
 mosquitero liso 6f7776 1 .16 0 0 vidrio,doble
@@ -147,6 +163,8 @@ luz_blanca liso fff2dc 1 1 0 0 emisivo {"emision":60}
 luz_fria liso e6f1ff 1 1 0 0 emisivo {"emision":60}
 luz_calida liso ffd29a 1 1 0 0 emisivo {"emision":30}
 pantalla liso 5fc6ff 1 1 0 0 emisivo {"emision":2.5}
+pantalla_clara liso e7edf3 1 1 0 0 emisivo {"emision":1.6}
+pantalla_roja liso ff3020 1 1 0 0 emisivo {"emision":2.2}
 rejilla rejilla ffffff 1.2 1 1 1 recorte,doble
 calco liso ffffff 1 1.1 0 0 calco
 chapa_diamante chapa_diamante b8bcc0 1 1.4 1 1
@@ -306,7 +324,8 @@ def vejez(n, capa, marcas):
     if n.startswith(("nylon", "tela", "acolchado", "cuerda", "kevlar", "tenis", "traje_", "jean", "algodon", "gabardina", "chaleco")): return 6
     if n.startswith(("hormigon", "ladrillo", "bloque", "estuco", "asfalto", "tejas", "azulejo", "yeso", "marte_hormigon")): return 7
     return 4
-D = {}; capas = []
+R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "datos")
+D = {}; capas = json.load(open(R + "/materiales.json", encoding="utf8"))["capas"] if os.path.exists(R + "/materiales.json") else []   # las capas no cambian de numero: las nuevas van al final
 def leer(T):
     for l in T.strip().splitlines():
         c = l.split(None, 8); n, capa, col, tam, rug, met, rel = c[:7]; mk = c[7] if len(c) > 7 else "."; ex = json.loads(c[8]) if len(c) > 8 else {}
@@ -319,7 +338,6 @@ def leer(T):
 leer(P)
 for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon hojarasca".split(): c in capas or capas.append(c)
 leer(P_ARBOLES)
-R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "datos")
 assert len(D) <= 4000, f"{len(D)} materiales"
 with open(R + "/materiales.json.tmp", "w", encoding="utf8") as f:   # aparte y despues se renombra: otros programas lo leen todo el tiempo
     f.write('{"capas":' + json.dumps(capas) + ',\n"materiales":{\n' + ",\n".join(json.dumps(k) + ":" + json.dumps(v) for k, v in D.items()) + "\n}}\n")

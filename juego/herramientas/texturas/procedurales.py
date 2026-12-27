@@ -61,6 +61,10 @@ def nieve(o): h = espectro(2.6, 51, 2) * 5 + espectro(1.2, 52, 60) * .6; guardar
 def fibra_carbono(o):
     p = 32; u = (X // p + Y // p) % 4 < 2; f = np.where(u, np.sin(X * 2 * math.pi / 4), np.sin(Y * 2 * math.pi / 4)); lomo = np.where(u, np.cos(((Y % p) / p - .5) * math.pi), np.cos(((X % p) / p - .5) * math.pi)); h = lomo * 2.2 + f * .12
     guardar(o, "fibra_carbono", np.repeat((.115 + .05 * lomo + .015 * f + np.where(u, .02, 0))[..., None], 3, 2) * np.array([1, 1.01, 1.04]), h, .45, .36 + .08 * (1 - lomo), .0)
+def panal(o):   # malla hexagonal de alambre negro: 16 celdas por vuelta; los huecos son oscuros (atras no hay nada que ver)
+    nx, ny = 16, 18; u, v = X / N * nx, Y / N * ny; d = np.full((N, N), 9.)
+    for j in range(-1, 3): a = np.floor(v) + j - 1; du = u - (a % 2) * .5; du = np.abs(du - np.round(du)); dv = np.abs(v - a) * .8660254; d = np.minimum(d, np.maximum(du, du * .5 + dv * .8660254))
+    al = np.clip((d - .385) / .035, 0, 1); lomo = np.sqrt(np.clip(1 - ((d - .5) / .115) ** 2, 0, 1)); guardar(o, "panal", (.02 + (.205 + .02 * espectro(1.6, 65, 8)) * al)[..., None] * np.array([1, 1, 1.02]), lomo * 9, .5, 1 - .52 * al, al, ao=.12 + .88 * al)
 def fibra_vidrio(o):
     p = 16; u = (X // p + Y // p) % 2 == 0; lomo = np.where(u, np.cos(((Y % p) / p - .5) * math.pi), np.cos(((X % p) / p - .5) * math.pi)); guardar(o, "fibra_vidrio", var("e9ebdf", lomo - .6 + espectro(1.8, 61) * .5, .05), lomo * .8, .4, .42 + .1 * (1 - lomo))
 def mli(o):
@@ -122,7 +126,7 @@ def hojarasca(o):
     hojas(5200, 5, 13, secas + ["4d3b2c"] * 3, 0, .4); agujas(5200, pino); hojas(620, 24, 44, secas, 0, 1.); agujas(3600, pino); ramas(16); hojas(330, 26, 46, secas, 0, 1.4); hojas(70, 48, 74, ["7e5a3c", "916d48"], .55, 1.6); agujas(1500, pino[:3]); hojas(150, 5, 11, ["5d6b34", "6f7a40"], 0, .4); ramas(9)
     b = lambda a: (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4; h = b(H); c = b(C); ao = 1 - np.clip(sum(np.maximum(gauss(h, s) - h, 0) * f for s, f in ((2.5, .10), (7, .07), (18, .035))), 0, .72); c = c * (.55 + .45 * ao[..., None]); c = np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055)
     guardar(o, "hojarasca", c, h * .5, .42, .80 + .06 * espectro(1.4, 143, 30), 0., ao)
-T = dict(hojarasca=hojarasca, liso=liso, regolito=regolito, marte_suelo=marte_suelo, marte_piedra=marte_piedra, playa=playa, nieve=nieve, fibra_carbono=fibra_carbono, fibra_vidrio=fibra_vidrio, mli=mli, espuma=espuma, losetas=losetas, ablativo=ablativo, nylon=nylon, canales=canales, placas=placas, azulejo=azulejo, manta=acolchado_blanco, cultivo=cultivo)
+T = dict(hojarasca=hojarasca, liso=liso, regolito=regolito, marte_suelo=marte_suelo, marte_piedra=marte_piedra, playa=playa, nieve=nieve, fibra_carbono=fibra_carbono, fibra_vidrio=fibra_vidrio, panal=panal, mli=mli, espuma=espuma, losetas=losetas, ablativo=ablativo, nylon=nylon, canales=canales, placas=placas, azulejo=azulejo, manta=acolchado_blanco, cultivo=cultivo)
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
     for k in (sys.argv[2:] or T): T[k](sys.argv[1])
