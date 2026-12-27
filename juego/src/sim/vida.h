@@ -24,6 +24,7 @@ public:
     struct Jugador { dvec3 pos, vel, ade; float largo = 4.5f, ancho = 1.8f; bool enAuto = true, hayAuto = false; dvec3 autoPos, autoAde; };   // el auto de quien juega, o el caminando (y donde dejo el auto: largo y ancho son los del auto)
     // Cada cuadro. mira: hacia donde ve la camara; hora: solar del lugar (0 a 24); frio: 0 remera, 1 abrigo
     void paso(double dt, const dvec3& cam, const dvec3& mira, double hora, float frio = 0, const Jugador* j = nullptr);
+    void despeja(const dvec3& p, double r); /* ahi no queda ningun auto estacionado: hace falta el lugar */
     void vacia();                                                                                                        // saca todo (al irse a otro lugar)
     const std::vector<AutoV>& autos() const; const std::vector<AutoV>& estacionados() const; const std::vector<PersonaV>& gente() const; const dvec3& centro() const;
     // Los autos golpeados: salen del trafico (o de donde estaban estacionados) y siguen el envion. id: el de BultoV; v, wz: con que velocidad quedan; en, n: donde y hacia donde los empujaron; fuerte: m/s del golpe

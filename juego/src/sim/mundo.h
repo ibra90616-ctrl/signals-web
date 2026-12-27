@@ -25,6 +25,8 @@ inline constexpr float ANCHO_EST = 2.15f, LARGO_EST = 6.1f;                     
 
 struct Nudo { vec2 p; float z = 0; u8 grado = 0, semaforo = 0; std::vector<u32> ar; };                                      // ar: aristas que llegan (numero * 2 + 1 si es la punta b)
 struct Arista { u32 ini = 0, n = 0; int a = -1, b = -1; float L = 0, hw = 3, vereda = 0, corteA = 0, corteB = 0; u8 via = 0, piso = 0, sentido = 0 /* 0 doble, 1 de a hacia b */, der = 1, izq = 1, flags = 0, vel = 50; i8 nivel = 0; int cadena = 0, nombre = -1; u32 est = 0; bool cantero = false; /* entre el cordon y la vereda va una franja de pasto */ bool propia = true; /* el centro cae en esta tesela */ };
+inline float latCarril(const Arista& A, float hw, float c, bool rev, bool izq) { // centro del carril c (desde el cordon), en metros hacia la izquierda de a -> b. hw: medio ancho ahi; izq: se maneja por la izquierda
+    const float pd = A.est & E_ESTD ? ANCHO_EST : 0.f, pi = A.est & E_ESTI ? ANCHO_EST : 0.f; const int nd = A.der > 1 ? A.der : 1, ni = A.sentido ? 0 : A.izq > 1 ? A.izq : 1; const float lw = (2 * hw - pd - pi) / (float)(nd + ni), x = rev && ni ? 2 * hw - pi - (c + .5f) * lw : pd + (c + .5f) * lw; float lat = x - hw; if (ni && nd + ni == 2 && std::fabs(lat) < 1.06f && pd + pi == 0) lat = rev ? 1.06f : -1.06f; return izq ? -lat : lat; }
 
 struct Edificio { u32 ini = 0; u16 n = 0, dato = 0 /* en Pintura::de */; u8 uso = 0, techo = 0; vec2 c; float r = 0, base = 0 /* altura del piso */, alto = 0 /* tope de las paredes sobre el nivel del mar */, cumbre = 0; vec4 caja; u32 color = 0; };   // caja: x0, y0, x1, y1
 enum CaraT : u16 { K_PARED, K_TECHO /* plano */, K_FALDON /* inclinado */, K_PRETIL, K_ALERO, K_CAJA /* cuarto de escalera, equipos */, K_TANQUE, K_CALZADA, K_COSTADO /* del puente */, K_BARANDA, K_PILA, K_MURO, K_CERCA, K_CIMIENTO, K_TOLDO, K_CUPULA, K_LETRERO /* cartel que sale de la pared */, K_PANTALLA /* anuncio o pantalla de luces */, K_MARQUESINA, K_MARCO /* lo que los sostiene */, K_BANDEROLA, K_PIEZA /* losas, cornisas, postes, chimeneas */, K_REJA /* barandas y todo lo calado */, K_AIRE, K_ROPA }; inline bool calada(int k) { return k == K_CERCA || k == K_REJA || k == K_ROPA; }
@@ -98,7 +100,7 @@ public:
     // Que partes del suelo cambiaron desde una version: centro, radio y hueco interior sin cambios (m)
     struct Cambio { u32 ver; dvec3 dir; double r0, r1; }; void cambios(u32 desde, std::vector<Cambio>& o) const;
     // Camino para autos mas cercano a un lugar: donde aparecer. rumbo: angulo desde el este hacia el norte.
-    bool calleCerca(const dvec3& dir, double radio, dvec3& en, double& rumbo, std::string* nombre = nullptr, int hasta = V_SERVICIO) const; bool pistaCerca(const dvec3& dir, double radio, Pista& p) const;
+    bool calleCerca(const dvec3& dir, double radio, dvec3& en, double& rumbo, std::string* nombre = nullptr, int hasta = V_SERVICIO, bool orilla = false) const; /* en: sobre el carril, lejos de las esquinas; orilla: arrimado al cordon, donde se estaciona */ bool pistaCerca(const dvec3& dir, double radio, Pista& p) const;
 private:
     struct Impl; std::unique_ptr<Impl> i_; std::atomic<const Vista*> v_{nullptr}; bool activo_ = false; Mundo(); ~Mundo();
 };

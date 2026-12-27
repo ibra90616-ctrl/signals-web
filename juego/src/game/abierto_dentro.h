@@ -6,20 +6,28 @@
 #include "game/polvo.h"
 #include "sim/vida.h"
 #include "sim/dispersion.h"
+#include <unordered_map>
 
 namespace ig {
 
 double solarHour(BodyId b, double lon, double t); double timeForHour(BodyId b, double lon, double t0, double hour);
 
 struct DondeM { std::string calle, ciudad, pais; double t = -1e9; bool lista = false; };                 // donde esta el jugador, para el cartel de arriba
-class Lugares { // la lista de ciudades del mundo, cargada una sola vez en otro hilo
+class Lugares { // las ciudades y los aeropuertos del mundo: se cargan una sola vez, en otro hilo
 public:
     static Lugares& get(); void pide(); bool lista() const { return ok_; } const std::vector<Lugar>& ciudades() const { return c_; } const std::vector<Lugar>& aero() const { return a_; }
     const Lugar* cerca(double lat, double lon, double* km = nullptr) const;                              // la ciudad a la que pertenece ese punto: pesa mas la mas grande
-    std::string pais(const Lugar& l) const;
+    std::string pais(const Lugar& l) const; std::string nombre(const Lugar& l) const;                    // nombre: en castellano si lo tiene (Londres, Pekin)
+    const std::vector<u32>& porTamano() const { return ord_; } const vec3& dir(u32 i) const { return di_[i]; }
+    struct Hallado { const Lugar* l = nullptr; bool aero = false, punto = false; double la = 0, lo = 0; float s = 0; }; std::vector<Hallado> busca(const std::string& q, size_t max) const;   // por el comienzo de cualquier palabra, sin acentos; tambien codigos de aeropuerto y "lat, lon"
 private:
-    std::vector<Lugar> c_, a_; std::atomic<bool> ok_{false}, va_{false};
+    std::vector<Lugar> c_, a_; std::vector<u32> ord_; std::vector<vec3> di_; std::unordered_map<u32, std::string> es_; struct Texto { std::string t; std::vector<u32> i; } tc_, ta_; std::vector<std::string> tp_; std::atomic<bool> ok_{false}, va_{false}; void prepara();
 };
+int paisDe(const dvec3& dir);                                                                            // lugar en paisesDelMundo(), -1 si no se sabe
+double inclinaVista(double al); View vistaGlobo(const dvec3& c, double h, double al, double ru, double inc); // la camara que mira el suelo desde 'al' metros: de lejos derecho hacia abajo, de cerca inclinada
+struct MemoriaMundo { static MemoriaMundo& get(); std::vector<SalidaMundo> r; /* los ultimos lugares; el primero es donde se dejo de jugar */ void anota(const SalidaMundo& s); private: MemoriaMundo(); void guarda() const; };
+std::vector<CocheD> autosDelJuego(); Skin pinturaDe(const CocheD& d, int color); bool fichasColor(Rect f, const CocheD& d, int& k);   // fichasColor: los circulitos para elegir la pintura
+
 
 class Abierto final : public Scene {
 public:
@@ -32,7 +40,7 @@ private:
     // el mundo de los choques, la calle y lo que hay encima
     EntornoMundo E{EARTH}; Vida vi; std::vector<Golpe> go_; Restos re; Polvo po; double gracia_ = 0; int mTabla_ = -1, mCano_ = -1, mPlast_ = -1;
     // el auto
-    std::vector<std::string> ids_; std::vector<CocheD> autos_; int cual_ = 0, color_ = 0; Coche co; CocheView cv; bool faroAuto_ = true; double tBoc_ = 0, golpeT_ = 0, tVuelco_ = 0, humoR_[4] = {0, 0, 0, 0}, humoM_ = 0; const char* quien_ = "vecino_a"; void eligeAuto(int k, int color); void ponAuto(const dvec3& d, double rumbo); void alaCalle(); double rumboAuto() const;
+    std::vector<CocheD> autos_; int cual_ = 0, color_ = 0; Coche co; CocheView cv; bool faroAuto_ = true; double tBoc_ = 0, golpeT_ = 0, tVuelco_ = 0, humoR_[4] = {0, 0, 0, 0}, humoM_ = 0; const char* quien_ = "vecino_a"; void eligeAuto(int k, int color); void ponAuto(const dvec3& d, double rumbo); void alaCalle(); double rumboAuto() const;
     // quien camina
     struct { dvec3 p, v; double yaw = 0, cara = 0, pit = -.08, fase = 0, vz = 0, dist = 3.2, paso = 0, mez = 0; bool piso = true, primera = false; PersonPose pose; } pie; double tSube_ = 0, tBaja_ = 0; void pasoPie(double dt); bool cercaPuerta() const; void sube(); void baja();
     // camaras
@@ -41,7 +49,7 @@ private:
     double zoom_ = 0, tCarga_ = 0, negro_ = 1, pr_ = 0; bool listo_ = false, sinRed_ = false; void carga(double dt); void arranca();
     // pausa, mapa y avisos
     bool pausa_ = false, mapa_ = false, ops_ = false, guia_ = false, clim_ = false; double mapaE_ = 3 /* metros por punto */; dvec2 mapaC_; bool mapaSigue_ = true, mapaT_ = false; DondeM donde_; double ayuda_ = 0; int gps_ = 0; dvec3 meta_; void tablero(); void miniMapa(Rect r, double metros, double giro, const dvec3& cen, bool grande); void mapaGrande(); void menuPausa(); void hudPie(); void cargando();
-    void mandos(double dt); void teclas(); void choques(double dt); void rompe(const Golpe& g); void efectos(double dt); void suena(double dt); void irA(const dvec3& dir, bool cerca);
+    void mandos(double dt); void teclas(); void choques(double dt); void rompe(const Golpe& g); void efectos(double dt); void suena(double dt); void irA(const dvec3& dir, bool cerca); void anota();
     bool kp(Act a) const { const int k = A.set.keys[(int)a]; return k > 0 && k < 512 && A.in.pressed[k] && !Ui::get().typing(); } bool kd(Act a) const { const int k = A.set.keys[(int)a]; return k > 0 && k < 512 && A.in.down[k] && !Ui::get().typing(); } bool pp(int b) const { return A.in.hasPad && A.in.ppressed[b]; } bool pd(int b) const { return A.in.hasPad && A.in.pdown[b]; }
     dvec3 foco() const { return modo == PIE ? pie.p : modo == AUTO ? co.p : dir_ * RT; } double piso(const dvec3& p) const;
 };

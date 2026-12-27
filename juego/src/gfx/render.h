@@ -47,7 +47,7 @@ public:
     void render(const FrameDesc& f, int screenW, int screenH);            // dibuja y deja la imagen en el framebuffer 0
     void captureProbe(const FrameDesc& f, const dvec3& pos);              // sonda de ambiente de un interior
     // Miniatura de una malla con sus partes: dibuja en la capa 'x,y' del atlas dado.
-    void thumb(const std::vector<MeshDraw>& ds, const View& v, Texture& atlas, int x, int y, int size, float soft = 0);
+    void thumb(const std::vector<MeshDraw>& ds, const View& v, Texture& atlas, int x, int y, int size, float soft = 0, bool corta = true /* falso: se llama cuadro a cuadro y no reinicia el suavizado de la escena */); template <class Q> std::vector<MeshDraw> aparte(Q&& q) { auto a = std::move(draws_); auto b = std::move(lights_); auto p = std::move(parts_); draws_.clear(); lights_.clear(); parts_.clear(); q(); auto o = std::move(draws_); draws_ = std::move(a); lights_ = std::move(b); parts_ = std::move(p); return o; } /* lo que dibujaria q, sin ponerlo en la escena */
     bool screenshot(const std::string& path, int w, int h);
     vec3 reflectanceAt(float u, float v) const;                            // desarrollo: pi L / E del ultimo cuadro en un punto de la pantalla (0..1, desde abajo), para comparar con mediciones reales
     TerrainView terrain; ScatterView scatter; MundoView mundo; CalleView calle; Huellas huellas; vec3 smokeDir; /* hacia donde se estira la nube de humo (la trinchera de la plataforma); cero si da lo mismo */ int smokeCal = -1; /* calidad del humo de volumen: -1 la de las nubes, 0 apagado .. 3 */ float exposure = 0.05f; bool groundLoading = false; /* el suelo de este cuadro todavia no esta completo */ float gpuMs = 0; int drawnInst = 0; size_t drawnTris = 0;
