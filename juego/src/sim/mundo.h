@@ -24,10 +24,11 @@ struct Nudo { vec2 p; float z = 0; u8 grado = 0, semaforo = 0; std::vector<u32> 
 struct Arista { u32 ini = 0, n = 0; int a = -1, b = -1; float L = 0, hw = 3, vereda = 0, corteA = 0, corteB = 0; u8 via = 0, piso = 0, sentido = 0 /* 0 doble, 1 de a hacia b */, der = 1, izq = 1, flags = 0, vel = 50; i8 nivel = 0; int cadena = 0, nombre = -1; u32 est = 0; bool propia = true; /* el centro cae en esta tesela */ };
 
 struct Edificio { u32 ini = 0; u16 n = 0; u8 uso = 0, techo = 0; vec2 c; float r = 0, base = 0 /* altura del piso */, alto = 0 /* tope de las paredes sobre el nivel del mar */, cumbre = 0; vec4 caja; u32 color = 0; };   // caja: x0, y0, x1, y1
-enum CaraT : u16 { K_PARED, K_TECHO /* plano */, K_FALDON /* inclinado */, K_PRETIL, K_ALERO, K_CAJA /* cuarto de escalera, equipos */, K_TANQUE, K_CALZADA, K_COSTADO /* del puente */, K_BARANDA, K_PILA, K_MURO, K_CERCA, K_CIMIENTO, K_TOLDO };
-struct VertEd { vec3 p; u32 n; float u, v; u16 largo, tipo; u32 e; };                                                      // 32 bytes. p: respecto del centro de la tesela (ejes fijos al planeta); u, v: metros por la pared y desde el piso; largo: de la pared, cm*2; e: numero en datos
-struct DatoEd { u32 color, semilla; float pisos, alto; u32 uso; float base, luz; u32 color2; };                             // por edificio, para el sombreador (32 bytes)
-struct Bloque { u32 ini = 0, n = 0, ini2 = 0, n2 = 0; vec3 c; float r = 0; u32 hasta[4]{}; };                               // rango de indices de un pedazo de la tesela, de los edificios mas grandes a los mas chicos; ini2, n2: lo chiquito (pretiles, aleros, tanques), solo de cerca; hasta[k]: cuantos indices alcanzan si no se ve nada de menos de CHICO[k] metros
+enum CaraT : u16 { K_PARED, K_TECHO /* plano */, K_FALDON /* inclinado */, K_PRETIL, K_ALERO, K_CAJA /* cuarto de escalera, equipos */, K_TANQUE, K_CALZADA, K_COSTADO /* del puente */, K_BARANDA, K_PILA, K_MURO, K_CERCA, K_CIMIENTO, K_TOLDO, K_CUPULA };
+struct Cara { u16 p[12]; u32 a, b; };                                                                                      // una cara de cuatro puntas (o tres, con la ultima repetida), 32 bytes. p: x, y, z de cada punta dentro del bloque (0..65535); a: numero en datos | metros recorridos en la primera punta * 20 << 16; b: tipo (CaraT) | largo de la fachada * 10 << 5 | cuanto se dobla la normal en cada punta (7 bits con signo cada una, 63 = 30 grados) << 18 y << 25
+static_assert(sizeof(Cara) == 32);
+struct DatoEd { u32 color, color2, uso, semilla; float pisos, alto, piso, luz; };                                            // por edificio, para el sombreador (32 bytes). color: pared y MatP << 24; color2: techo y MatT << 24; semilla: 16 bits al azar | rumbo << 16; alto: de cada piso; piso: altitud. En un puente: est, , 200 | via << 8, , medio ancho, largo, corteA, corteB
+struct Bloque { u32 ini = 0, n = 0, ini2 = 0, n2 = 0; vec3 o, s, c; float r = 0; u32 hasta[4]{}; };                         // un pedazo de la tesela, de los edificios mas grandes a los mas chicos. o, s: donde empieza y cuanto mide (metros desde el centro de la tesela; z: altitud); c, r: esfera que lo envuelve, en los mismos metros; ini2, n2: lo chiquito (pretiles, aleros, tanques), solo de cerca; hasta[k]: cuantas caras alcanzan si no se ve nada de menos de CHICO[k] metros
 inline constexpr float CHICO[4] = {0, 9, 18, 36};
 struct Arbol { vec2 p; float h; u8 tipo; };
 struct Cosa { vec2 p; float yaw; u8 tipo; };                                                                              // faroles, semaforos, bancos...
@@ -36,7 +37,7 @@ enum CosaT : u8 { C_FAROL, C_SEMAFORO, C_PARE, C_BANCO, C_PARADA, C_POSTE, C_TOR
 struct Pista { std::string ref; dvec2 a, b; float ancho = 30; u8 piso = 0; };                                              // a, b en el mapa (0..1)
 
 // Lo que solo necesita la placa de video: se suelta cuando ya esta subido.
-struct Pintura { std::vector<VertEd> v; std::vector<u32> ix; std::vector<DatoEd> de; std::vector<Bloque> bl; };
+struct Pintura { std::vector<Cara> ca; std::vector<DatoEd> de; std::vector<Bloque> bl; };
 struct Tesela {
     static constexpr int H = 512, G = 192, K = 1024, GE = 96;                                                             // muestras de relieve por lado; celdas de caminos; puntos de la cubierta; celdas de edificios
     int x = 0, y = 0; double S = 1; u32 num = 0; bool firme = false, conVias = false, conRelieve = false; dvec3 o; float hmin = 0, hmax = 0;                 // S: metros de lado; firme: se armo sabiendo lo que hay en las vecinas; o: centro (marco fijo de la Tierra)
