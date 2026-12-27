@@ -192,6 +192,7 @@ asfalto_calle asfalto_viejo a9abad 4 1.1 0 1
 asfalto_parche asfalto a2a2a4 3 1.1 0 1
 fondo_pileta estuco 9fdce6 2.5 1 0 1
 epoxi_gris hormigon b9bfc4 6 .45 0 .25 laca
+patente liso ffffff 1 .8 0 0 patente {"vejez":1}
 epoxi_blanco liso e6e8ea 4 .4 0 .2 laca
 epoxi_azul liso 27496e 4 .4 0 .2 laca
 linea_amarilla pintura_vieja f2bd18 2 1 0 .5

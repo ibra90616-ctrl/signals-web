@@ -936,12 +936,19 @@ def dens(d, nv):
 def texto_chapa(M, p, n, t, alto, m, ancho=None):
     """Texto pintado sobre una chapa."""
     with M.en(M=marco_pared(p, n)): rotulo(M, t, (0, 0, .0012), alto, m, ancho)
-def patente(M, c, p, n, w=.34, h=.125, t="K41 7RM"):
-    """Chapa patente inventada sobre un marco negro."""
-    with M.en(M=c.marco(p, n)):
-        if M.nv > 1: M.cuad((-w / 2, -h / 2, .02), (w / 2, -h / 2, .02), (w / 2, h / 2, .02), (-w / 2, h / 2, .02), BL, n=(0, 0, 1), bd=0); return
-        M.caja((-w / 2 - .012, -h / 2 - .012, -.02), (w / 2 + .012, h / 2 + .012, .008), PN, sin="z"); M.caja((-w / 2, -h / 2, .008), (w / 2, h / 2, .0105), BL, sin="z", bd=0)
-    with M.hasta(0): a, k = c.pega(p, n); texto_chapa(M, a + k * .0105, k, t, h * .56, "pintura_negra", w * .88)
+def pon_patente(M, F, atras, k=1.0):
+    """Donde va la patente (F: marco con Z hacia afuera): el juego le pinta a cada auto la suya, con el formato del lugar (gfx/patentes.cpp). k: tamano (las de moto son mas chicas)."""
+    F = np.asarray(F, float); M.eng("patente_t" if atras else "patente_d", F[:3, 3], Matrix(F[:3, :3].tolist()).to_quaternion(), k)
+def patente(M, c, p, n): pon_patente(M, c.marco(p, n), n[1] < 0)
+def chapa_patente(w, h, tornillos):
+    """La chapa sola: portapatente negro, canto de aluminio, la cara (UV de 0 a 1, para que el juego la pinte entera) y los tornillos."""
+    def f(M):
+        k = M.k(4, 2, 0, 0); r = .011; rr = lambda a, b, r: [(sx * (a / 2 - r) + r * math.cos((q + 90 * i / max(k, 1)) * RAD), sy * (b / 2 - r) + r * math.sin((q + 90 * i / max(k, 1)) * RAD)) for sx, sy, q in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for i in range(k + 1)] if k else [(a / 2, b / 2), (-a / 2, b / 2), (-a / 2, -b / 2), (a / 2, -b / 2)]
+        if M.nv < 2: M.losa(rr(w + .016, h + .016, .015), -.024, .0042, PN, tapas="+", bd=.2); M.losa(rr(w, h, r), .0042, .0066, "aluminio", tapas="", bd=0)
+        X = [-w / 2 + r - r * math.cos(90 * i / k * RAD) for i in range(k + 1)] if k else [-w / 2]; X = X + [-x for x in X[::-1]]; Y = [h / 2 - r + r * math.sqrt(max(0, 1 - ((x + w / 2 - r) / r) ** 2)) if x < -w / 2 + r - 1e-9 else h / 2 - r + r * math.sqrt(max(0, 1 - ((x - w / 2 + r) / r) ** 2)) if x > w / 2 - r + 1e-9 else h / 2 for x in X] if k else [h / 2] * 2
+        P = np.array([[(a, -p, .0066), (b, -q, .0066), (b, q, .0066), (a, p, .0066)] for a, b, p, q in zip(X, X[1:], Y, Y[1:])]); N = np.zeros_like(P); N[..., 2] = 1; M._add(P, N, P[..., :2] / (w, h) + .5, "patente", 0)
+        with M.hasta(0): [M.torno([(.0068, .0062), (.0064, .0088), (.0035, .0100), (0, .0102)], "acero", 9, c=(x, y, 0), bd=.2) for x, y in tornillos]
+    return f
 def espejo_(M, p, k=1.0, m=P_, s=1):
     """Retrovisor: carcasa de chapa, pie negro y luna mirando atras."""
     with M.en(p, esc=(s, 1, 1)):
@@ -1304,9 +1311,7 @@ def pickup(M):
         for s in (-1, 1): M.cano([(s * .86, 1.10, .37), (s * .93, 1.0, .355), (s * .93, -1.0, .355), (s * .86, -1.10, .37)], .036, "aluminio_negro", 8); [M.caja((s * .93 - .045, a, .385), (s * .93 + .035, b, .396), "goma", bd=0) for a, b in ((.25, .75), (-.70, -.20))]
     # paragolpes trasero cromado con escalon y patente
     M.loft([[(x, y, z) for y, z in ((-2.74 + k, .46), (-2.865 + k, .48), (-2.875 + k, .62), (-2.76 + k, .645))][::-1] for x, k in ((-.90, .10), (-.80, .01), (-.28, 0), (.28, 0), (.80, .01), (.90, .10))[M.k(0, 0, 0, 1)::M.k(1, 1, 1, 3)]], "cromado", tapas=(True, True), liso=30, bd=0); M.caja((-.26, -2.868, .642), (.26, -2.72, .652), PN, bd=0) if M.nv < 3 else None
-    with M.en(M=marco_pared((0, -2.874, .55), CO)):
-        M.caja((-.18, -.07, -.01), (.18, .07, .004), PN, bd=0) if M.nv < 3 else None; M.caja((-.17, -.0625, .004), (.17, .0625, .0065), BL, sin="z" if M.nv < 3 else "xXyYz", bd=0)
-        with M.hasta(0): texto_chapa(M, (0, 0, .0065), (0, 0, 1), "K41 7RM", .07, "pintura_negra", .30)
+    pon_patente(M, marco_pared((0, -2.874, .55), CO), True)
     with M.hasta(2): [espejo_(M, (s * .895, .83, 1.17), 1.2, P_, s) for s in (1, -1)]
     M.varilla((-.80, 1.22, 1.14), (-.80, 1.10, 1.75), .004, PN, 4) if M.nv < 2 else None
     M.col((-.93, -2.8, .3), (.93, 2.5, 1.15)); M.col((-.72, -1.0, 1.15), (.72, .95, 1.77))
@@ -1334,7 +1339,7 @@ def camion(M):
     """Camion de reparto inventado de 9,1 m: cabina adelantada en librea_auto, bastidor a la vista y caja cerrada de 7 m con dos puertas atras."""
     d = CAMION; c = casco("camion"); c.dibujar(M); ruedas(M, [("D", 2.30), ("T", -2.30)], d["x"], d["r"]); pasarruedas(M, c, d, P_, None); faros(M, c, d); f = "pintura_gris_osc"; n = "aluminio_negro"; M.caja((-1.06, 2.88, .42), (1.06, 3.40, .46), "hollin", bd=0); M.caja((-.5, 1.70, .60), (.5, 3.40, .64), "hollin", bd=0)
     # frente: parrilla, paragolpes, patente, juntas, limpiaparabrisas y visera
-    c.pano(M, *tomas((.62, 1.02, .66, 1.30), 3.65), PN); c.pano(M, *tomas((.46, .56, .46, .74), 3.65), "hollin"); patente(M, c, (0, 3.65, .82), FR, .42, .13)
+    c.pano(M, *tomas((.62, 1.02, .66, 1.30), 3.65), PN); c.pano(M, *tomas((.46, .56, .46, .74), 3.65), "hollin"); patente(M, c, (0, 3.65, .82), FR)
     with M.hasta(1): rejas(M, c, 3.64, tuple((1.065 + i * .062, .60) for i in range(4)), "plastico_gris", .022); rejas(M, c, 3.63, ((1.325, .68),), "cromado", .022); rejas(M, c, 3.65, ((.60, .45), (.65, .45), (.70, .45)), "plastico_gris", .014); [lente(M, c, (s * .74, 3.6, .56), (s * .3, 1, 0), .046, aro=None) for s in (-1, 1)]; limpia(M, c, [[(.10, 3.6, 1.62), (.50, 3.57, 1.66), (.96, 3.42, 1.72)], [(-.86, 3.45, 1.62), (-.42, 3.58, 1.66), (.02, 3.6, 1.70)]])
     juntas(M, c, [([(1.2, 3.30, 1.52), (1.2, 3.17, 1.36), (1.2, 2.97, 1.05), (1.2, 2.95, .98)], LD, 1), ([(1.2, 1.80, 2.36), (1.2, 1.80, 1.0)], LD, 1), ([(1.2, 3.22, 2.36), (1.2, 1.80, 2.37)], LD, 1), ([(-1.05, 3.45, 1.0), (-.6, 3.6, 1.0), (0, 3.65, 1.0), (.6, 3.6, 1.0), (1.05, 3.45, 1.0)], FR, 0), ([(-1.02, 3.44, 1.44), (0, 3.6, 1.44), (1.02, 3.44, 1.44)], FR, 0)])
     burletes(M, c, [([(2, 1, 5), (2, 1, 6), (2, 2, 6), (2, 3, 6), (2, 3, 5), (2, 2, 5), (2, 1, 5)], 1), ([(2, 0, 5), (2, 0, 6)], 1), ([(2, 0, 6), (1, 0, 6), (0, 0, 6), (-1, 0, 6), (-2, 0, 6)], 0), ([(2, 0, 5), (1, 0, 5), (0, 0, 5), (-1, 0, 5), (-2, 0, 5)], 0)], .024); manijas(M, c, ((1.98, 1.36),), PN)
@@ -1370,9 +1375,7 @@ def camion(M):
     M.caja((-1.12, y0 - .05, .50), (1.12, y0 + .02, .66), f, ch=.01 if M.nv < 1 else 0, bd=.3); [M.caja((s * .60 - .04, y0 - .02, .60), (s * .60 + .04, y0 + .10, 1.02), f, bd=.3) for s in (-1, 1)] if M.nv < 3 else None; M.caja((-1.10, y0 - .02, .78), (1.10, y0 + .03, .96), f, bd=.3)
     for s in (-1, 1):
         for a, b_ in COLAS(s): a, b_ = np.minimum(a, b_), np.maximum(a, b_); M.caja(a, b_, "plastico_rojo", ch=.008 if M.nv < 1 else 0, bd=0); M.caja((a[0] if s > 0 else b_[0] - .05, a[1] - .002, a[2] + .01), (a[0] + .05 if s > 0 else b_[0], a[1] + .004, b_[2] - .01), "optica", bd=0) if M.nv < 2 else None; M.caja((min(s * 1.0, s * 1.05), a[1] - .002, a[2] + .01), (max(s * 1.0, s * 1.05), a[1] + .004, b_[2] - .01), "plastico_naranja", bd=0) if M.nv < 2 else None
-    with M.en(M=marco_pared((0, y0 - .021, .87), CO)):
-        M.caja((-.19, -.065, 0), (.19, .065, .005), BL, sin="z" if M.nv < 3 else "xXyYz", bd=0)
-        with M.hasta(0): texto_chapa(M, (0, 0, .005), (0, 0, 1), "K41 7RM", .07, "pintura_negra", .32)
+    pon_patente(M, marco_pared((0, y0 - .021, .87), CO), True)
     M.col((-1.14, 1.66, .4), (1.14, 3.6, 2.7)); M.col((-w, y0, z0), (w, y1, z1)); M.col((-1.1, y0, .5), (1.1, 1.6, z0))
 def camion_luz(freno):
     def f(M):
@@ -1471,7 +1474,7 @@ def moto(M):
     M.loft([el2(-.20, .125, .66, .775, .6), el2(-.42, .138, .69, .785, .6), el2(-.64, .125, .745, .835, .6), el2(-.82, .098, .795, .905, .6), el2(-.90, .070, .825, .895, .6)][::M.k(1, 1, 2, 2)], P_, tapas=(True, True), liso=50, bd=0); y, z = MOTO["cola"][1:]; M.caja((-.062, y - .006, z - .028), (.062, y + .012, z + .028), "plastico_rojo", ch=.006 if M.nv < 1 else 0, bd=0)
     with M.hasta(1):
         M.loft([[(x, -.80, .80), (x, -.86, .78), (x, -1.0, .575), (x, -.99, .565), (x, -.84, .73)] for x in (-.05, .05)], PN, tapas=(True, True), liso=0, bd=0)
-        with M.en(M=marco_pared((0, -.985, .635), (0, -1, .55))): M.caja((-.105, -.075, 0), (.105, .075, .004), BL, bd=0); texto_chapa(M, (0, 0, .004), (0, 0, 1), "K41 7R", .058, "pintura_negra", .17)
+        pon_patente(M, marco_pared((0, -.985, .635), (0, -1, .55)), True, .62)
         M.cano([(-.10, -.62, .86), (-.10, -.84, .93), (.10, -.84, .93), (.10, -.62, .86)], .010, nr, 6, tapas=False)
     jinete(M, (-.30, .925), (-.135, 1.395), (-.055, 1.60), (.325, .255, 1.095), ((.175, -.165, .425), (.175, -.165, .425)), ("cuero_negro", "jean", "cuero_marron", "goma"), "cuero_negro", (1, -.4, -.35), (.16, 1, .3), 1.06, 4); casco_moto(M, (0, -.045, 1.60), P_)
     M.col((-.2, -1.0, .2), (.2, 1.0, 1.0)); M.col((-.27, -.5, .9), (.27, .1, 1.74))
@@ -1484,6 +1487,7 @@ MODELOS = [
     *[q for n, f in (("sedan", sedan), ("taxi", taxi), ("suv", suv), ("hatch", hatch), ("van", van), ("colectivo", colectivo), ("pickup", pickup), ("patrulla", patrulla), ("ambulancia", ambulancia)) for q in (Modelo("trafico_" + n, f, (.015, .05, .1)), Modelo(f"trafico_{n}__luz_pos", luz_pos(n), (0, 0, 0), 2), Modelo(f"trafico_{n}__luz_freno", luz_freno(n), (0, 0, 0), 2))], *[Modelo(f"trafico_{n}__baliza_{l}", balizas(p, w, d, m, a, h, o), (0, 0, 0), 2) for n, p, w, d, h, L in (("patrulla", (0, -.02, 1.452), .56, .14, .105, (("a", "led_rojo", -1, ()), ("b", "led_azul", 1, ()))), ("ambulancia", (0, .42, 2.392), .70, .15, .12, (("a", "led_rojo", -1, LADOS[-1]), ("b", "luz_fria", 1, LADOS[1])))) for l, m, a, o in L],
     Modelo("trafico_camion", camion, (.02, .06, .12)), Modelo("trafico_camion__luz_pos", camion_luz(False), (0, 0, 0), 2), Modelo("trafico_camion__luz_freno", camion_luz(True), (0, 0, 0), 0),
     Modelo("trafico_moto", moto, (.012, .035, .06)), Modelo("trafico_moto__luz_pos", moto_pos, (0, 0, 0), 1), Modelo("trafico_moto__luz_freno", moto_freno, (0, 0, 0), 0), Modelo("trafico_bici", ciclista, (.008, .03, .05)), Modelo("trafico_bici__luz_pos", ciclista_luz, (0, 0, 0), 0),
+    Modelo("patente_corta", chapa_patente(.305, .152, [(x, y) for x in (-.089, .089) for y in (-.060, .060)]), (0, 0, 0), 2), Modelo("patente_media", chapa_patente(.400, .130, [(x, .047) for x in (-.105, .105)]), (0, 0, 0), 2), Modelo("patente_larga", chapa_patente(.520, .112, []), (0, 0, 0), 2),
     Modelo("trafico_rueda", rueda, (.01, .02, .03)), Modelo("trafico_rueda_g", rueda_g, (.01, .02, .03)),
     Modelo("calle_farol", farol, (.05, .12, .2)), Modelo("calle_farol__luz", farol_luz, lod=0), Modelo("calle_farol_b", farol_b, (.05, .12, .2)), Modelo("calle_farol_b__luz", farol_b_luz, lod=0), Modelo("calle_farol_plaza", farol_plaza, (.03, .08, .16)), Modelo("calle_farol_plaza__luz", farol_plaza_luz, lod=0),
     Modelo("calle_semaforo", semaforo, (.03, .1, .25)), *[Modelo("calle_semaforo__" + n, semaforo_luz(i, m), (0, 0, 0), 2) for n, i, m in (("rojo", 1, "led_rojo"), ("amarillo", 0, "led_ambar"), ("verde", -1, "led_verde"))],

@@ -1,4 +1,5 @@
 #include "gfx/render.h"
+#include "gfx/patentes.h"
 #include "sim/body.h"
 
 namespace ig {
@@ -78,7 +79,7 @@ static void smokeShade(const std::vector<ParticleDef>& ps, const std::vector<u32
         float sl = 0, su = 0, tl = p.size * .45f + G[0].h * .5f, tu = p.size * .45f + G[0].h; for (int j = 0; j < ng; j++) { sl += G[j].march(p.pos, L, tl, 14, 1.18f, tl); su += G[j].march(p.pos, up, tu, 7, 1.45f, tu); }
         out[k] = vec2(.82f * std::exp(-sl * .55f) + .18f * std::exp(-sl * .07f), .30f + .70f * std::exp(-su * .22f)); } });
 }
-void Renderer::begin() { helices.clear(); draws_.clear(); lights_.clear(); plumes_.clear(); parts_.clear(); sky_.clear(); marks_.clear(); extraStars_.clear(); bollo_.clear(); cont_.clear(); smokeDir = vec3(0.f); calle.begin(); }
+void Renderer::begin() { helices.clear(); draws_.clear(); lights_.clear(); plumes_.clear(); parts_.clear(); sky_.clear(); marks_.clear(); extraStars_.clear(); bollo_.clear(); cont_.clear(); smokeDir = vec3(0.f); calle.begin(); Patentes::get().cuadro(); }
 int Renderer::abolla(const vec4* v, int n) { if (n < 1 || bollo_.size() + (size_t)n * 2 > 512) return -1; const int i = (int)(bollo_.size() / 2); bollo_.insert(bollo_.end(), v, v + n * 2); return i; }
 void Renderer::planes(const mat4& m, vec4 o[6]) { auto row = [&](int r) { return vec4(m.c[0][r], m.c[1][r], m.c[2][r], m.c[3][r]); }; vec4 x = row(0), y = row(1), w = row(3); o[0] = w + x; o[1] = w - x; o[2] = w + y; o[3] = w - y; for (int i = 0; i < 4; i++) { float l = length(o[i].xyz()); o[i] = o[i] * (1 / maxv(l, 1e-12f)); } }
 void Renderer::setUb() { if (!bUb_.id) bUb_.create(sizeof(UB), nullptr, GL_DYNAMIC_DRAW); bUb_.update(0, sizeof(UB), &ub_); bUb_.bindBase(GL_UNIFORM_BUFFER, 0); if (bAtm_.id) bAtm_.bindBase(GL_UNIFORM_BUFFER, 1); if (!bBol_.id) { const std::vector<vec4> z(512); bBol_.create(512 * sizeof(vec4), z.data(), GL_DYNAMIC_DRAW); } bBol_.bindBase(GL_UNIFORM_BUFFER, 2); }
@@ -101,7 +102,7 @@ Renderer::Pass Renderer::pack(std::vector<std::pair<u32, u32>>& v) {
     Pass p; p.off = cmds_.size(); auto& M = MeshLib::get(); std::sort(v.begin(), v.end()); for (size_t i = 0; i < v.size();) { size_t j = i; while (j < v.size() && v[j].first == v[i].first) j++; const MeshLod& L = M.at((int)(v[i].first >> 2)).lod[v[i].first & 3]; cmds_.push_back({L.count, (u32)(j - i), L.firstIndex, (i32)L.baseVertex, (u32)ids_.size()}); drawnTris += (size_t)L.count / 3 * (j - i); for (size_t k = i; k < j; k++) ids_.push_back(v[k].second); i = j; } p.n = (int)(cmds_.size() - p.off); return p;
 }
 void Renderer::drawPass(const Pass& p) { if (!p.n) return; glBindBuffer(GL_DRAW_INDIRECT_BUFFER, bCmd_.id); glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, (void*)(p.off * sizeof(Cmd)), p.n, 0); }
-void Renderer::bindMesh() { auto& M = MeshLib::get(); glBindVertexArray(M.vao); glVertexArrayVertexBuffer(M.vao, 1, bIds_.id, 0, 4); bInst_.bindBase(GL_SHADER_STORAGE_BUFFER, 0); M.matBuf.bindBase(GL_SHADER_STORAGE_BUFFER, 1); M.tAlb.bind(0); M.tNrm.bind(1); M.tOrm.bind(2); M.tDes.bind(3); M.tWearA.bind(4); M.tWearB.bind(5); M.tDecal.bind(6); }
+void Renderer::bindMesh() { auto& M = MeshLib::get(); glBindVertexArray(M.vao); glVertexArrayVertexBuffer(M.vao, 1, bIds_.id, 0, 4); bInst_.bindBase(GL_SHADER_STORAGE_BUFFER, 0); M.matBuf.bindBase(GL_SHADER_STORAGE_BUFFER, 1); M.tAlb.bind(0); M.tNrm.bind(1); M.tOrm.bind(2); M.tDes.bind(3); M.tWearA.bind(4); M.tWearB.bind(5); M.tDecal.bind(6); if (Patentes::get().hay()) Patentes::get().usa(57); }
 
 // ---------- Atmosfera y sonda ----------
 void Renderer::lutUpdate(const FrameDesc& f) {

@@ -18,3 +18,4 @@ layout(binding = 3) uniform sampler2DArray tDis;
 layout(binding = 4) uniform sampler2D tDesA;
 layout(binding = 5) uniform sampler2D tDesB;
 layout(binding = 6) uniform sampler2D tCalco;
+layout(binding = 57) uniform sampler2DArray tPat;   // patentes: una capa por auto; en el alfa, cuanto sobresale la chapa estampada

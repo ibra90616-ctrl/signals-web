@@ -36,7 +36,7 @@ struct Design { std::string id, name[2]; int mode = 0; float per = 1; }; // modo
 struct Material {
     std::string name; int layer = 0; vec3 tint{1, 1, 1}; float rough = 1, metal = -1, uvScale = 1, normal = 1, emissive = 0; u32 flags = 0; float aux = 0; int wear = 0;
 };
-enum MatFlags : u32 { MF_PAINT = 1, MF_GLASS = 2, MF_FOLIAGE = 4, MF_CUTOUT = 8, MF_EMISSIVE = 16, MF_TWOSIDED = 32, MF_CLEARCOAT = 64, MF_WATER = 128, MF_FABRIC = 256, MF_DECAL = 512, MF_FOAM = 1024 };
+enum MatFlags : u32 { MF_PAINT = 1, MF_GLASS = 2, MF_FOLIAGE = 4, MF_CUTOUT = 8, MF_EMISSIVE = 16, MF_TWOSIDED = 32, MF_CLEARCOAT = 64, MF_WATER = 128, MF_FABRIC = 256, MF_DECAL = 512, MF_FOAM = 1024, MF_PLATE = 2048 };
 
 class MeshLib : NoCopy {
 public:

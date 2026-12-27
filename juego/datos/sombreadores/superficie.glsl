@@ -8,6 +8,10 @@ Sup superficie(bool frente) {
     if ((fl & 8u) != 0u) { S.alfa = recorte(O.b, textureQueryLod(tOrm, uv).y, (fl & 4u) != 0u, ignT(gl_FragCoord.xy)); O.b = 1.; }
     S.alb = A.rgb * M.t.rgb; if ((fl & 4u) != 0u) S.alb *= mix(vec3(.84, .91, .80), vec3(1.16, 1.08, 1.02), fract(sem * 7.77)); S.rug = clamp(O.r * M.p.x, .04, 1.); S.met = M.p.y >= 0. ? M.p.y : O.g; float ao = vCol.r; S.emi = vec3(0); S.laca = (fl & 64u) != 0u ? 1. : 0.;
     bool tapa = I.ext2.y > 1.5 && I.ext2.y < 7., cub = tapa && (fl & 1024u) != 0u, pint = (fl & 1u) != 0u || cub; float dif = tapa ? I.ext2.y - 2. : I.ext2.y > 7. ? 1. : I.ext2.y; if (cub) { S.alb = A.rgb * 1.04; S.rug *= .82; }   // cub: espuma pintada
+    if ((fl & 2048u) != 0u) { // patente: la pinta el juego para cada auto (gfx/patentes.cpp)
+        vec3 q = vec3(vUv, I.c3.w); vec4 L = texture(tPat, q); S.alb = L.rgb * .96; S.rug = mix(.36, .48, L.a); float cer = clamp(1.6 - textureQueryLod(tPat, vUv).y, 0., 1.); nm = vec2(texture(tPat, q - vec3(.0022, 0, 0)).a - texture(tPat, q + vec3(.0022, 0, 0)).a, texture(tPat, q - vec3(0, .0085, 0)).a - texture(tPat, q + vec3(0, .0085, 0)).a) * .75 * cer;
+        if (I.ext.y < 0.) S.emi += L.rgb * -I.ext.y; // la luz de la chapa
+    }
     if (pint) { // color del jugador + diseno
         vec3 c = mix(I.c1.rgb, I.c2.rgb, suave(.45, .55, vCol.b));
         if (I.c1.w >= 0.) {

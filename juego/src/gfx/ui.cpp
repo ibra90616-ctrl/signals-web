@@ -3,7 +3,6 @@
 #pragma GCC diagnostic ignored "-Wunused-function"
 #pragma GCC diagnostic ignored "-Wsign-compare"
 #define STB_TRUETYPE_IMPLEMENTATION
-#define STBTT_STATIC
 #include "stb/stb_truetype.h"
 #pragma GCC diagnostic pop
 

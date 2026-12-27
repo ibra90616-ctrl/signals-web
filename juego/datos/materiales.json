@@ -189,6 +189,7 @@
 "asfalto_parche":{"capa": "asfalto", "color": "a2a2a4", "tam": 3.0, "rug": 1.1, "metal": 0.0, "relieve": 1.0, "vejez": 7},
 "fondo_pileta":{"capa": "estuco", "color": "9fdce6", "tam": 2.5, "rug": 1.0, "metal": 0.0, "relieve": 1.0, "vejez": 4},
 "epoxi_gris":{"capa": "hormigon", "color": "b9bfc4", "tam": 6.0, "rug": 0.45, "metal": 0.0, "relieve": 0.25, "marcas": ["laca"], "vejez": 7},
+"patente":{"capa": "liso", "color": "ffffff", "tam": 1.0, "rug": 0.8, "metal": 0.0, "relieve": 0.0, "marcas": ["patente"], "vejez": 1},
 "epoxi_blanco":{"capa": "liso", "color": "e6e8ea", "tam": 4.0, "rug": 0.4, "metal": 0.0, "relieve": 0.2, "marcas": ["laca"], "vejez": 7},
 "epoxi_azul":{"capa": "liso", "color": "27496e", "tam": 4.0, "rug": 0.4, "metal": 0.0, "relieve": 0.2, "marcas": ["laca"], "vejez": 7},
 "linea_amarilla":{"capa": "pintura_vieja", "color": "f2bd18", "tam": 2.0, "rug": 1.0, "metal": 0.0, "relieve": 0.5, "vejez": 1},
