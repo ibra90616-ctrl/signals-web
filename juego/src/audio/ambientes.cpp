@@ -3,7 +3,7 @@
 namespace ig::snd {
 
 struct Amb { float lv, ref; };                              // nivel nominal (calibrado midiendo) y distancia de referencia
-static const Amb AMB[LOOP_COUNT] = {{-24, 30}, {-18, 60}, {-31, 8}, {-27, 15}, {-35, 20}, {-30, 12}, {-23, 12}, {-35, 20}, {-35, 60}, {-35, 40}, {-32, 60}, {-41, 10}, {-39.5f, 15}, {-32, 40}, {-40, 40}, {-40, 60}, {-22.5f, 15}, {-23, 50}, {-39.5f, 3}, {-27, 15}};
+static const Amb AMB[LOOP_COUNT] = {{-24, 30}, {-18, 60}, {-31, 8}, {-27, 15}, {-35, 20}, {-30, 12}, {-23, 12}, {-35, 20}, {-35, 60}, {-35, 40}, {-32, 60}, {-41, 10}, {-39.5f, 15}, {-32, 40}, {-40, 40}, {-40, 60}, {-22.5f, 15}, {-23, 50}, {-39.5f, 3}, {-27, 15}, {-33, 60}, {-33, 8}, {-23, 8}, {-31, 8}, {-23, 6}, {-26, 9}};
 float loopLevel(int k) { return AMB[k].lv; } float loopRef(int k) { return AMB[k].ref; }
 
 void LoopVoice::start(const LoopParam& p, u32 seed, const Bank* b) {
@@ -20,7 +20,8 @@ void LoopVoice::events() {
         case L_CRICKETS: if (a) { if (r_.chance(.3f)) spawn(FX_TERO, -3, .9f); e1_ = r_.range(35, 90); } if (b) { spawn(FX_DOG, 0, .8f); e2_ = r_.range(28, 70); } break;
         case L_SEA: if (a) { spawn(FX_GULL, 0, .9f); e1_ = r_.range(9, 34); } break; case L_WORKSHOP: if (a) { spawn(FX_TOOLS, 0, .8f); e1_ = r_.range(4, 13); } break;
         case L_SPACEPORT: if (a) { spawn(FX_YARD, 0, .8f); e1_ = r_.range(8, 22); } if (b) { spawn(r_.chance(.5f) ? FX_SPARROW : FX_TERO, -5, .9f); e2_ = r_.range(18, 50); } break;
-        case L_STATION: if (a) { spawn(FX_CABIN, 0, .7f); e1_ = r_.range(6, 19); } break; case L_VENUS: if (a) { spawn(FX_GROAN, 0, .5f); e1_ = r_.range(7, 19); } break; case L_RAIN: if (b) { if (cur_.level > .45f) spawn(FX_THUNDER, 0, .3f); e2_ = r_.range(38, 110); } if (a) e1_ = 99; break; default: e1_ = e2_ = 99; break; }
+        case L_STATION: if (a) { spawn(FX_CABIN, 0, .7f); e1_ = r_.range(6, 19); } break; case L_VENUS: if (a) { spawn(FX_GROAN, 0, .5f); e1_ = r_.range(7, 19); } break; case L_RAIN: if (b) { if (cur_.level > .45f) spawn(FX_THUNDER, 0, .3f); e2_ = r_.range(38, 110); } if (a) e1_ = 99; break;
+        case L_CITY: if (a) { const float u = r_.uni(); spawn(u < .62f ? FX_HORN_FAR : u < .80f ? FX_HISS : FX_DOG, u < .62f ? -2 : -5, .9f); e1_ = r_.expo(9.f / maxv(cur_.pitch, .15f)) + .8f; } if (b) { if (cur_.level > .45f) spawn(FX_SIREN, -3, .6f); e2_ = r_.range(55, 170); } break; default: e1_ = e2_ = 99; break; }
 }
 // Como suena cada cosa ahora. g: parte de cada banda (izquierda, derecha); tf/ta: tonos; rate..gs: granos por segundo, alturas, duracion, fuerza y dispersion.
 void LoopVoice::program(Prog& p) {
@@ -49,6 +50,13 @@ void LoopVoice::program(Prog& p) {
         case L_DELUGE: { float a = std::exp(.18f * w(0, 3)); F(88, 400, 1700, 5800); Q(.6f, .5f, .5f, .5f); G(.65f * a, .8f, .8f * std::exp(.12f * w(1, 5)), .6f); grain(120, 700, 4200, .004f, .3f, .8f); break; }
         case L_SUIT: { // una respiracion cada 4,4 s: entra aire (mas agudo), sale aire (mas grave), pausa
             et_ += BDT / (4.4f * (1 + .1f * w(0, .1f))) * clampv(s, .5f, 2.5f); if (et_ >= 1) et_ -= 1; float in = std::pow(hump(et_ - .02f, .2f, .35f), 1.3f), ou = std::pow(hump(et_ - .44f, .09f, .4f), 1.2f), k = 1 + .1f * in - .12f * ou; F(520 * k, 1150 * k, 2250 * k, 3500 * k); Q(2.6f, 2.8f, 2.8f, 2); G(.05f + .5f * in + 1.1f * ou, .04f + .8f * in + .75f * ou, .03f + .75f * in + .36f * ou, .02f + .5f * in + .12f * ou); T(238, .042f, 476.5f, .026f, 716, .012f, 1190, .008f); break; }
+        case L_CITY: { // transito lejano: un rumor que nunca para, con autos que se acercan y se van por cada lado
+            const float a = std::exp(.55f * w(0, .11f) + .25f * w(1, .5f)), b = std::exp(.55f * w(2, .13f) + .25f * w(3, .45f)); F(58, 170, 560, 1700); Q(.6f, .55f, .5f, .5f); const float v[4] = {.80f, .62f, .34f, .11f}; for (int i = 0; i < 4; i++) { p.g[0][i] = v[i] * (i ? a : .5f * (a + b)); p.g[1][i] = v[i] * (i ? b : .5f * (a + b)); } break; }
+        case L_CROWD: { const float a = std::exp(.22f * w(0, .3f)); F(190, 520, 1500, 3600); G(.03f, .05f * a, .035f * a, .012f); p.crk = .95f * a; p.crkHz = 45 * s; p.tab = TAB_VOCES; break; }
+        case L_SCRAPE: { const float a = std::exp(.6f * w(0, 13) + .5f * w(1, 37)), b = std::exp(.9f * w(2, 9)); F(330, 1150, 2700, 5600); Q(.8f, 1.2f, 1.4f, .7f); G(.45f * a, .60f * a, .55f * a * b, .38f * a); T(1240 * s * (1 + .03f * w(3, 6)), .20f * b * a, 1873 * s, .13f * a, 2950 * s * (1 + .02f * w(4, 5)), .12f * b, 3710 * s, .08f * a); grain(150, 700, 5200, .006f, .5f, .9f); break; }
+        case L_ROOF: { const float a = std::exp(.14f * w(0, .3f)); F(170, 480, 1350, 3300); Q(.7f, .6f, .6f, .5f); G(.30f, .42f * a, .30f * a, .10f); grain(230 * lv + 30, 260, 2700, .007f, .85f, .85f); break; }
+        case L_STALL: { const float k = 1 + .015f * w(0, 9) + .02f * lv; F(500, 1100, 2100, 3600); G(.03f, .05f, .05f, .03f); T(512 * k, .55f, 1024 * k, .42f, 1536 * k, .30f, 2560 * k, .20f); break; }
+        case L_JET_WATER: { const float a = std::exp(.2f * w(0, 4)); F(210, 900, 3100, 7600); Q(.6f, .5f, .5f, .5f); G(.32f * a, .50f * a, .75f, .62f * std::exp(.12f * w(1, 7))); grain(110, 600, 3600, .005f, .35f, .85f); break; }
         default: { float a = 1 + .15f * w(0, 2); F(100, 410, 1500, 3600); G(.3f, .3f, .18f, .09f); T(105 * s, .28f * a, 210 * s, .5f, 315 * s, .24f * a, 1260 * s, .12f); grain(4 * s, 700, 1900, .03f, .5f, .8f); break; }                                                                                                                                       // grua
     }
 }
@@ -68,7 +76,7 @@ void LoopVoice::render(Bus& out) {
     // tonos: cuatro osciladores por rotacion
     bool tn = p.ta[0] + p.ta[1] + p.ta[2] + p.ta[3] + ta_[0] + ta_[1] > 0; float cs[4], sn[4]; for (int i = 0; i < 4; i++) { float w = p.tf[i] * DT; cs[i] = sinr(w + .25f); sn[i] = sinr(w); } f4 C = _mm_loadu_ps(cs), S = _mm_loadu_ps(sn), X = px_, Y = py_, ta = _mm_loadu_ps(ta_), dt = (_mm_loadu_ps(p.ta) - ta) * K; memcpy(ta_, p.ta, sizeof ta_);
     // ruido con ondas de choque (reentrada)
-    const Clip* tab = p.crk > 0 && bank_ ? bank_->table(TAB_JET_LO) : nullptr; const u64 inc = (u64)(p.crkHz / 45 * 4294967296.0), end = tab ? (u64)tab->n << 32 : 0; if (tab) { cp_ %= end; cq_ %= end; } float k0 = ck_, dk = (p.crk - ck_) / BLK; ck_ = tab ? p.crk : 0; const float fk = 1.f / 4294967296.f, tg = tab ? tab->g : 0;
+    const Clip* tab = p.crk > 0 && bank_ ? bank_->table(p.tab) : nullptr; const u64 inc = (u64)(p.crkHz / 45 * 4294967296.0), end = tab ? (u64)tab->n << 32 : 0; if (tab) { cp_ %= end; cq_ %= end; } float k0 = ck_, dk = (p.crk - ck_) / BLK; ck_ = tab ? p.crk : 0; const float fk = 1.f / 4294967296.f, tg = tab ? tab->g : 0;
     f4 y1 = y1_, y2 = y2_; bool gn = p.rate > 0;
     for (int n = 0; n < BLK; n++) {
         f4 lo, bd, hi, s; a_.in(n_(), lo, bd, hi); s = bd * A0; b_.in(m_(), lo, bd, hi); s = s + bd * B0; A0 = A0 + da; B0 = B0 + db; s = _mm_add_ps(s, _mm_movehl_ps(s, s)); alignas(16) float v[4]; _mm_store_ps(v, s); float L = v[0], R = v[1], M = 0;

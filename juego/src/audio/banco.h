@@ -12,9 +12,9 @@ struct Clip {                                              // inmutable una vez 
 
 // Clips internos que no son parte de Snd: transitorios de motores y sucesos de los ambientes.
 enum Fx : int { FX0 = (int)Snd::COUNT, FX_IGN_BIG = FX0, FX_IGN_MID, FX_IGN_SMALL, FX_IGN_MODEL, FX_CUT, FX_WATER_POP, FX_GAS,
-    FX_KISKADEE, FX_HORNERO, FX_THRUSH, FX_SPARROW, FX_DOVE, FX_TERO, FX_DOG, FX_GULL, FX_THUNDER, FX_TOOLS, FX_YARD, FX_CABIN, FX_GROAN, FX_COUNT };
+    FX_KISKADEE, FX_HORNERO, FX_THRUSH, FX_SPARROW, FX_DOVE, FX_TERO, FX_DOG, FX_GULL, FX_THUNDER, FX_TOOLS, FX_YARD, FX_CABIN, FX_GROAN, FX_HORN_FAR, FX_SIREN, FX_HISS, FX_COUNT };
 // Tablas en bucle: ruido de chorro con ondas de choque para tres tamanos de motor (joroba en 45, 320 y 1600 Hz a velocidad 1).
-enum Tab : int { TAB_JET_LO, TAB_JET_MD, TAB_JET_HI, TAB_COUNT }; constexpr float TAB_HZ[TAB_COUNT] = {45, 320, 1600};
+enum Tab : int { TAB_JET_LO, TAB_JET_MD, TAB_JET_HI, TAB_JETS, TAB_VOCES = TAB_JETS, TAB_COUNT }; constexpr float TAB_HZ[TAB_JETS] = {45, 320, 1600};   // VOCES: murmullo de gente hablando
 
 class Bank : NoCopy {
 public:

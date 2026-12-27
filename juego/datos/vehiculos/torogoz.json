@@ -1,5 +1,5 @@
 {
- "id": "torogoz", "tipo": "auto", "malla": "auto_torogoz", "nombre": ["Torogoz V12", "Torogoz V12"],
+ "id": "torogoz", "tipo": "auto", "sonido": "v12", "malla": "auto_torogoz", "nombre": ["Torogoz V12", "Torogoz V12"],
  "dice": ["Superdeportivo híbrido: V12 en el medio, 963 caballos y tracción trasera. De 0 a 100 en 3 segundos y más de 350 km/h.", "Hybrid supercar: mid-mounted V12, 963 hp and rear-wheel drive. 0 to 100 km/h in 3 seconds and over 350 km/h."],
  "masa": 1520, "largo": 4.70, "ancho": 1.99, "alto": 1.116, "tanque": 86, "cg": [0, -0.235, 0.41], "inercia": [2250, 620, 2450], "despeje": 0.115,
  "adelante": {"y": 1.325, "x": 0.8115, "radio": 0.321, "goma": 0.265, "resorte": 47500, "comprime": 3000, "estira": 5600, "barra": 36000, "sube": 0.070, "baja": 0.055, "masa": 42, "freno": 3700, "rolido": 0.035, "dirige": true, "motriz": false},

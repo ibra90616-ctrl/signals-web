@@ -58,12 +58,20 @@ float verdeAire(vec3 T, vec3 L, float nube) { if (uPant.z <= 0.) return 1.; vec3
 float verdeAire(vec3 T, vec3 L) { return verdeAire(T, L, 0.); }
 float velo(vec3 T) { float l = luma(T); return 1. - uCapa.z * l * l; }
 vec3 limpio(vec3 T) { float l = luma(T); return mix(T, vec3(l), uCapa.z * l * l); } // al sacar velo azul hay que devolver tambien lo que el aire le comio al azul: si no, desde el avion las nubes quedan color crema
+// Con el cielo cerrado casi no llega el Sol al aire que esta debajo del manto: si no, la tormenta quedaba envuelta en una bruma celeste y brillante. h: altura en km.
+float bajoManto(float h) { return uAtm.z > 1.5 || uLocal.w <= 1. ? 1. : 1. - min((uLocal.w - 1.) * 1.7, 1.) * .93 * (1. - smoothstep(uCapa.x + .2, uCapa.x + 2.4, h)); }
+// La luz que atraviesa un manto cerrado sale gris: ya paso por miles de gotas y perdio el azul del cielo.
+vec3 plomo(vec3 c) { float k = uAtm.z > 1.5 || uLocal.w <= 1. ? 0. : min((uLocal.w - 1.) * 2., 1.) * .78 * smoothstep(-.04, .10, dot(uUp.xyz, uSolReal.xyz)); return mix(c, luma(c) * vec3(.975, 1., 1.03), k); }
+// Lo que brilla la cortina de lluvia: el cielo de alrededor y, si justo cae un rayo, el fogonazo. a: luz que llega de todos lados
+vec3 brilloLluvia(vec3 a) { vec3 c = plomo(a); if (uLlama[0].w > .5) { vec3 q = uLlama[0].xyz - uCam.xyz; c += uLlama[1].rgb * .035 / (dot(q, q) + .5); } return c; }
+// Cortina de lluvia: que parte de lo que hay a km kilometros se ve a traves de ella. Tormenta fuerte: se ve hasta unos 2.5 km.
+float cortina(float km) { float k = uAtm.z > 1.5 ? 0. : uLluvia.x * (1. - smoothstep(uCapa.x - .1, uCapa.x + 1.2, uCam.w * .001)); return k <= 0. ? 1. : exp(-1.45 * pow(k, 1.35) * km); }
 vec3 marchar(vec3 o, vec3 d, float t0, float t1, int n, vec3 s, float tem, out vec3 T) {
     if (VENUS) return marcharV(o, d, t0, t1, n, tem, T);
     float c = dot(d, s); float pR = faseR(c); vec3 pM = faseM(c); vec3 L = vec3(0); T = vec3(1); float ant = t0, h0 = length(o + d * t0) - RB, h1 = length(o + d * t1) - RB; int md = h1 < h0 * .6 ? 1 : h0 > 45. && h1 > 45. ? 2 : 0; // los pasos se juntan donde el aire es mas denso: cerca de la camara, al final o en el medio
     for (int i = 0; i < n; i++) {
         float f = (float(i) + 1.) / float(n), x = 2. * f - 1.; f = md == 0 ? f * f * .55 + f * .45 : md == 1 ? 1. - (1. - f) * ((1. - f) * .7 + .3) : .5 + .5 * x * (abs(x) * .65 + .35); float t = mix(t0, t1, f), dt = t - ant; vec3 p = o + d * (ant + dt * tem); ant = t; vec3 sR, sM, ex; medio(length(p) - RB, sR, sM, ex);
-        vec3 S = transSol(p, s) * (sR * pR + sM * pM) + multi(p, s) * (sR + sM); vec3 tr = exp(-ex * dt); L += T * (S - S * tr) / max(ex, vec3(1e-7)); T *= tr;
+        vec3 S = (transSol(p, s) * (sR * pR + sM * pM) + multi(p, s) * (sR + sM)) * bajoManto(length(p) - RB); vec3 tr = exp(-ex * dt); L += T * (S - S * tr) / max(ex, vec3(1e-7)); T *= tr;
     }
     return L;
 }

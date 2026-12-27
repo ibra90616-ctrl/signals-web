@@ -7,8 +7,8 @@ namespace ig {
 
 enum AutoT : u8 { A_SEDAN, A_HATCH, A_SUV, A_PICKUP, A_VAN, A_TAXI, A_COLECTIVO, A_CAMION, A_MOTO, A_BICI, A_PATRULLA, A_AMBULANCIA, A_COUNT };
 struct AutoD { const char* id; float largo, ancho, alto, eje /* entre ejes */, adel /* del eje de adelante a la trompa */, radio, masa, acel; }; const AutoD& autoD(int tipo);
-enum AutoL : u8 { AL_FRENO = 1, AL_IZQ = 2, AL_DER = 4, AL_FAROS = 8, AL_BALIZA = 16 };
-struct AutoV { dvec3 pos; vec3 ade, arr; float v = 0, giro = 0 /* vuelta de las ruedas (rad) */, dir = 0 /* de las de adelante */; u32 id = 0, sem = 0, color = 0; u8 tipo = 0, luces = 0; };   // un auto para dibujar. pos: en el suelo, en el medio de los ejes; ade, arr: hacia adelante y hacia arriba
+enum AutoL : u8 { AL_FRENO = 1, AL_IZQ = 2, AL_DER = 4, AL_FAROS = 8, AL_BALIZA = 16, AL_BOCINA = 32 };
+struct AutoV { dvec3 pos; vec3 ade, arr; float v = 0, giro = 0 /* vuelta de las ruedas (rad) */, dir = 0 /* de las de adelante */, acel = 0 /* m/s2 */; u32 id = 0, sem = 0, color = 0; u8 tipo = 0, luces = 0; };   // un auto para dibujar. pos: en el suelo, en el medio de los ejes; ade, arr: hacia adelante y hacia arriba
 
 struct ChocadoV { AutoV a; u64 id = 0; dvec3 v; double wz = 0, vz = 0; float fuerte = 0, t = 0, quieto = 0; u8 nb = 0; bool estaba = false, enAire = false; vec4 ab[12]; };   // un auto golpeado. ab: de a dos, como Renderer::abolla (en los ejes del auto: x derecha, y adelante, z arriba); estaba: era uno estacionado; t: desde el ultimo golpe
 
@@ -20,7 +20,7 @@ class Entorno; struct Golpe;
 class Vida : NoCopy {
 public:
     Vida(); ~Vida();
-    struct Cfg { bool on = true; int autos = 260, gente = 2600; float rAutos = 620, rGente = 300, rEstac = 330; } cfg;                    // topes y radios (m)
+    struct Cfg { bool on = true; int autos = 260, gente = 2600; float rAutos = 620, rGente = 300, rEstac = 330, oscuro = 0; /* lluvia o cielo de tormenta (0 a 1): cada conductor prende los faros cuando le parece */ } cfg;                    // topes y radios (m)
     struct Jugador { dvec3 pos, vel, ade; float largo = 4.5f, ancho = 1.8f; bool enAuto = true, hayAuto = false; dvec3 autoPos, autoAde; };   // el auto de quien juega, o el caminando (y donde dejo el auto: largo y ancho son los del auto)
     // Cada cuadro. mira: hacia donde ve la camara; hora: solar del lugar (0 a 24); frio: 0 remera, 1 abrigo
     void paso(double dt, const dvec3& cam, const dvec3& mira, double hora, float frio = 0, const Jugador* j = nullptr);

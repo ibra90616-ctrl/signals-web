@@ -7,7 +7,7 @@
 #include "ciudad.glsl"
 layout(binding = 12) uniform sampler2D gz; layout(binding = 18) uniform samplerCube tIrr;
 in vec2 vUv; layout(location = 0) out vec4 o; layout(location = 1) out float oD; layout(location = 2) out vec3 oA; uniform int uPasos;
-vec3 cielo(vec3 u, float h) { return mix(texture(tIrr, -u).rgb * vec3(.84, .90, .98), texture(tIrr, u).rgb, .38 + .62 * h) * .66 * uAmb.x; }
+vec3 cielo(vec3 u, float h) { return plomo(mix(texture(tIrr, -u).rgb * vec3(.84, .90, .98), texture(tIrr, u).rgb, .38 + .62 * h) * .66 * uAmb.x); }
 // Cada capa lleva el aire de su propia distancia: con una sola distancia promedio, las nubes cercanas quedaban envueltas en la bruma de las que se ven atras, y sobre el horizonte se notaba un corte.
 vec4 aire(vec4 m, vec3 d, float D, int n) { float t0 = 0., t1 = D; vec3 T = vec3(1), L = vec3(0); if (m.a > .002 && tramo(uCam.xyz, d, t0, t1)) L = marchar(uCam.xyz, d, t0, t1, n, uSol.xyz, .5, T); L *= velo(T) * uSolE.rgb; T = limpio(T); vec3 c = m.rgb * T + L * m.a; c.g *= verdeAire(T, L, 1.); return vec4(c, m.a); }
 // La llama de un cohete, de noche: alumbra el vapor que tiene cerca y, ya difundida, el de mas alla. K: extincion (1/km).

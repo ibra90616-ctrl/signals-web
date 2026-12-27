@@ -34,7 +34,7 @@ void main() {
     vec4 m0 = texelFetch(tMapa, ivec2((xy / (2. * uNv.x) + .5) * vec2(textureSize(tMapa, 0))), 0); float g = textureLod(tPisoN, xy / (2. * uNv.x) + .5, 0.).r; vec3 p = vec3(xy, g + h);
     if (p.z < m0.r && p.z > m0.g) { for (int k = 0; k < 4; k++) imageStore(oC, v + ivec3(0, 0, 16 * k), vec4(-1)); return; } // adentro de algo
     vec3 s = vec3(dot(uSol.xyz, uEE), dot(uSol.xyz, uEN), dot(uSol.xyz, uEU)), ck = uCam.xyz + (uCC + uEE * p.x + uEN * p.y + uEU * p.z) * .001, E = uSolE.rgb / uT.w * solEn(ck, uSol.xyz); if (luma(E) > 0. && uAtm.w >= 0.) E *= sombraNube(ck, uSol.xyz, max(c * .004, .05)); bool sol = luma(E) > 1e-7 && s.z > -.05;
-    vec3 ci = texture(tIrr, uEU).rgb * uAmbE, L0 = vec3(0), Lx = vec3(0), Ly = vec3(0), Lz = vec3(0); vec4 V = vec4(0);
+    vec3 ci = plomo(texture(tIrr, uEU).rgb) * uAmbE, L0 = vec3(0), Lx = vec3(0), Ly = vec3(0), Lz = vec3(0); vec4 V = vec4(0);
     for (int i = 0; i < uNR; i++) {
         vec3 d = uDir[i].xyz, L = vec3(0); float w = uDir[i].w, T = 1., t = c * .35, za = p.z; bool toco = false;
         for (int k = 0; k < 16; k++) {

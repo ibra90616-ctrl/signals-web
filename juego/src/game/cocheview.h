@@ -14,7 +14,7 @@ public:
     dvec3 ojo(const Coche& c) const { return c.en(ojo_); } const dvec3& ojoL() const { return ojo_; } dvec3 puerta(const Coche& c, int lado) const;   // donde se para quien sube: lado 0 derecha, 1 izquierda
     double abierta(int k) const { return pa_[k].ang; } bool rota(int k) const { return pa_[k].est == 2; }
     enum Pi { P_DD, P_DI, P_TD, P_TI, P_CAPO, P_BAUL, P_PARA_D, P_PARA_T, P_ESP_D, P_ESP_I, P_PARAB, P_LUNETA, P_N };
-    struct Suceso { u8 que; /* 0 vidrio roto, 1 parte que se cae, 2 puerta que se abre, 3 puerta que se cierra */ dvec3 p; int k; }; std::vector<Suceso> sucesos;   // lo que paso en este cuadro, para el sonido y los pedacitos
+    struct Suceso { u8 que; /* 0 vidrio roto, 1 parte que se cae, 2 puerta que se abre, 3 puerta que se cierra */ dvec3 p; int k; }; std::vector<Suceso> sucesos; bool giroPrendido(const Coche& c) const { return (c.baliza || c.guino) && std::fmod(tG_, .74) < .40; }   // lo que paso en este cuadro, para el sonido y los pedacitos
 private:
     struct Parte { const Mesh* m = nullptr; dvec3 p; dquat q; double ang = 0, va = 0; u8 est = 0 /* 0 sana, 1 colgando, 2 se cayo */; float raja = 0; vec3 raC; }; Parte pa_[P_N];
     const Mesh *cu_ = nullptr, *ru_[2]{} /* adelante, atras */, *pi_[2]{}, *al_[2]{} /* aletas moviles */, *vo_ = nullptr, *ag_ = nullptr, *agC_ = nullptr, *pt_ = nullptr /* pantalla con numeros */, *ci_[14]{} /* 0 a 9, R, N, D, guion */, *lu_[6]{}; dvec3 rue_[4], faro_[2], tras_[2], esc_, ojo_, voP_, agP_[2], alP_[2]; dquat voQ_, agQ_[2], alQ_[2], ptQ_; dvec3 ptP_; double velV_ = 0, tVel_ = 0; double voR_ = .178; bool hayV_ = false, hayA_[2]{false, false}, rota_[4]{false, false, false, false}; double giraV_ = 0, tG_ = 0, luz_[6]{}; const CocheD* d_ = nullptr; dvec3 vAnt_;

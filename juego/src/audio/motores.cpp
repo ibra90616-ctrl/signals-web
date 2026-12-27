@@ -79,7 +79,7 @@ int EngTracker::step(double now, float dt, const Audio::Listener& l, EngParam* o
 // ---------- Hilo de audio: sintesis ----------
 void EngVoice::start(const EngParam& p, u32 seed, const Bank* bk) {
     *this = EngVoice(); id = p.id; on = true; t_ = cur_ = p; cur_.g = cur_.gs = 0; r_ = Rnd(seed); n_ = Rnd4(seed + 1); m_ = Rnd4(seed + 2); ga_ = gb_ = gab_ = gbb_ = _mm_setzero_ps(); combD_ = p.comb;
-    int b = 0; for (int i = 1; i < TAB_COUNT; i++) if (std::fabs(std::log(p.fs / TAB_HZ[i])) < std::fabs(std::log(p.fs / TAB_HZ[b]))) b = i; tab_ = bk->table(b); tabHz_ = TAB_HZ[b]; if (tab_) { p1_ = (u64)(r_.uni() * (float)tab_->n) << 32; p2_ = (u64)(r_.uni() * (float)tab_->n) << 32; } bands(); ga_ = gab_; gb_ = gbb_;
+    int b = 0; for (int i = 1; i < TAB_JETS; i++) if (std::fabs(std::log(p.fs / TAB_HZ[i])) < std::fabs(std::log(p.fs / TAB_HZ[b]))) b = i; tab_ = bk->table(b); tabHz_ = TAB_HZ[b]; if (tab_) { p1_ = (u64)(r_.uni() * (float)tab_->n) << 32; p2_ = (u64)(r_.uni() * (float)tab_->n) << 32; } bands(); ga_ = gab_; gb_ = gbb_;
 }
 void EngVoice::bands() {
     float f[4], q[4], g[4], P = 0, r = std::pow(maxv(cur_.f4 / cur_.f1, 1.05f), 1.f / 3); for (int i = 0; i < 4; i++) { f[i] = minv(cur_.f1 * std::pow(r, (float)i), 11000.f); q[i] = i == 0 ? .6f : .5f; g[i] = dbg(cur_.tilt * std::log2(f[i] / cur_.f1) + 4.f * std::exp(-sqr(std::log2(f[i] / cur_.bump) / 1.2f))); P += g[i] * g[i]; }

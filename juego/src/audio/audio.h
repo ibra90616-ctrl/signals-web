@@ -14,8 +14,12 @@ enum class Snd : int {
     // vuelo
     StageClick, Pyro, Pneumatic, Latch, ValveOpen, Igniter, Umbilical, ClampRelease, WaterSplash, WaterBurst, ExplosionSmall, Explosion, ExplosionBig, MetalBreak, MetalCrush, WoodCrack, PlasticPop, Clank,
     ChuteDeploy, ChuteOpen, ChuteTear, GroundHit, LegDeploy, Servo, DockContact, DockLatch, Beep, BeepHigh, Alarm, RadioIn, RadioOut, SonicBoom, DoorOpen, DoorClose, PumpBike,
-    FootGrass, FootConcrete, FootMetal, FootRegolith, Jump, Breath, COUNT
+    FootGrass, FootConcrete, FootMetal, FootRegolith, Jump, Breath,
+    // autos
+    CarDoorOpen, CarDoorClose, BlinkOn, BlinkOff, HandBrake, GearClunk, CrashLight, CrashHeavy, GlassBreak, TyreThump, SuspHit, WingFlap, ThunderNear, ThunderFar, COUNT
 };
+// Tipos de motor para Audio::Auto::kind.
+enum MotorKind : int { MK_NAFTA = 0, MK_V12, MK_DIESEL, MK_MOTO, MK_AVION, MK_COUNT };
 // Tipos de motor para Audio::Engine::kind.
 enum EngineKind : int { EK_LIQUID = 0, EK_SOLID, EK_WATER, EK_COLDGAS, EK_HYDROGEN, EK_ION, EK_MODEL, EK_COUNT };
 // Sonidos continuos para Audio::Loop::kind. level 0..1 = intensidad (cambia tambien el timbre), pitch 1 = normal (en ruedas y bombas: giro).
@@ -35,6 +39,13 @@ enum LoopKind : int {
     L_DELUGE,     // diluvio de la plataforma
     L_SUIT,       // respiracion y ventilador dentro del traje
     L_CRANE,      // grua, brazo o motor electrico grande: pitch = velocidad
+    // ciudad y manejo
+    L_CITY,       // la ciudad de fondo: transito lejano, alguna bocina, una sirena; pitch < 1: de madrugada
+    L_CROWD,      // murmullo de mucha gente
+    L_SCRAPE,     // chapa que raspa contra una pared o el piso
+    L_ROOF,       // lluvia contra el techo, desde adentro
+    L_STALL,      // chicharra de perdida de un avion
+    L_JET_WATER,  // chorro de agua a presion (un hidrante roto)
     LOOP_COUNT
 };
 
@@ -55,6 +66,7 @@ public:
         // opcionales
         float room = 0;                                                                  // 0 a cielo abierto .. 1 hangar o taller: reverberacion
         float h = 1.7f; dvec3 zen{0, 0, 0};                                              // altura del oido sobre el suelo (reflexion del suelo) y vertical del lugar (cero = se deduce sola)
+        float pared[2] = {0, 0};                                                         // calle: metros hasta los edificios de la izquierda y de la derecha (0 = no hay): los autos rebotan ahi
         float craft = 40;                                                                // radio de la nave propia: en el vacio, lo que suena mas cerca que esto se oye por la estructura
     };
     void listener(const Listener& l);
@@ -63,6 +75,12 @@ public:
     // dir: sentido en que sale el chorro (unitario). attached: es de la nave donde va el oyente (suena sin retardo y tambien por la estructura).
     struct Engine { u64 key = 0; dvec3 pos, vel, dir{0, 0, -1}; float thrust = 0 /*N*/, throttle = 1, de = 1 /*diametro de salida m*/, ve = 2800 /*m/s*/; int kind = EK_LIQUID; bool attached = false; };
     void engine(const Engine& e);
+
+    // Autos, motos, camiones y aviones a helice: llamar cada cuadro por cada uno que se oiga (se oyen los 14 mas fuertes).
+    struct Auto {
+        u64 key = 0; int kind = MK_NAFTA; dvec3 pos, vel, ade{0, 1, 0}; float rpm = 0, carga = 0 /* -1..1: fuerza del motor respecto de la maxima a esas vueltas */, gas = 0; bool propio = false /* el que maneja el jugador */; float apoya = 1 /* cuanto pisan sus gomas */, chirrido = 0, chF = 1 /* tono del chirrido */, mojado = 0, boc = 0 /* bocina */, arranca = 0 /* burro de arranque */; int piso = 0 /* 0 asfalto, 1 grava, 2 tierra o pasto, 3 adoquin */;
+    };
+    void coche(const Auto& a);
 
     // Sonido continuo: llamar cada cuadro. ui = true: envolvente, sin posicion (ambientes); si no, suena desde pos.
     struct Loop { u64 key = 0; int kind = L_WIND; dvec3 pos; float level = 1, pitch = 1; bool ui = false; };

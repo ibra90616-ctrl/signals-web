@@ -17,7 +17,7 @@ public:
     void vidrio(const dvec3& p, const vec3& v, int n);                                        // granitos de vidrio templado
     void pedacitos(const dvec3& p, const vec3& v, int n, const vec3& c, float r = .012f);      // plastico, pintura, astillas
     void hojas(const dvec3& p, const vec3& v, int n, const vec3& c);
-    void chorro(const dvec3& p, double seg) { if (ch_.size() < 6) ch_.push_back({p, seg, 0}); } // hidrante roto
+    template <class F> void chorros(F&& f) const { for (auto& c : ch_) f(c.p, c.t); } void chorro(const dvec3& p, double seg) { if (ch_.size() < 6) ch_.push_back({p, seg, 0}); } // hidrante roto
     void paso(double dt, const Entorno& E); void salpica(const dvec3& cam, const vec3& fw, const Entorno& E, double dt, double llu); void draw(Renderer& R, const dvec3& cam) const;
 private:
     struct G { dvec3 p; vec3 v, c, e; float t = 0, life = 1, r0 = .1f, r1 = .5f, a = 1, k = 1 /* freno del aire (1/s) */, g = 0, sem = 0, rot = 0, sub = 0, z = -1e9f; u8 tipo = 0; bool piso = false; }; struct Ch { dvec3 p; double t; double ac; };

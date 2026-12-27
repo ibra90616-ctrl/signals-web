@@ -49,6 +49,8 @@ private:
     struct { dvec3 p, v; double yaw = 0, cara = 0, pit = -.08, fase = 0, vz = 0, dist = 3.2, paso = 0, mez = 0; bool piso = true, primera = false; PersonPose pose; } pie; double tSube_ = 0, tBaja_ = 0; void pasoPie(double dt); bool cercaPuerta() const; void sube(); void baja();
     // camaras
     View vw_; int cam = C_ATRAS; double yawS_ = 0, orb_ = 0, alza_ = 0, tMira_ = 9, largoS_ = 5.4, zoomC_ = 1, sac_ = 0, fovS_ = 60, cabX_ = 0, cabY_ = 0; dvec3 tS_, vB_; bool camYa_ = false; void camara(double dt); double libre(const dvec3& de, const dvec3& hacia, double l) const;
+    // sonido (abierto_sonido.cpp)
+    struct TraS { float rpm = 0, ac = 0; int m = 0; double visto = -9; }; std::unordered_map<u32, TraS> tra_; /* caja y vueltas de cada auto del transito */ int marA_ = 1; bool manoA_ = false, giroA_ = false; double tGolR_[4] = {0, 0, 0, 0}, paredT_ = 0, flapA_ = 0; float pared_[2] = {0, 0}, genteS_ = 0; struct { dvec3 p; double t = 9, d = 0, sig = 4; int n = 0, golpes = 1; bool sono = true, fijo = false; std::vector<vec4> c; /* los tramos, de a dos puntos desde p; w: grosor */ } rayo_; void cae(double dist, double rumbo); void dibujaRayo(FrameDesc& f); int radio_ = 0; void radio(); void suenaAuto(double dt); void suenaAvion(double dt); void suenaCalle(double dt); void tormenta(double dt); float fogonazo() const;
     // llegar
     double zoom_ = 0, tCarga_ = 0, negro_ = 1, pr_ = 0; bool listo_ = false, sinRed_ = false; void carga(double dt); void arranca();
     // pausa, mapa y avisos
