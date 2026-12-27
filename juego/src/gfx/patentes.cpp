@@ -27,7 +27,7 @@ void Patentes::pone(Estilo& e, const Json& j) const { // cambia solo lo que trae
     e.letra = j["l"].i(e.letra); e.jp = j["jp"].b(e.jp); e.ar = j["ar"].b(e.ar); e.estre = j["estre"].b(e.estre); if (const Json& q = j["f"]; q.isArr()) { e.nf = 0; e.franjas = j["franjas"].b(false); for (auto& x : q.arr()) if (e.nf < 3) e.fondo[e.nf++] = hexa(x); }
 }
 dvec3 Patentes::casa(const dvec3& dir, u32 sem) const { // la mayoria es de ahi; algunos vienen de la zona y unos pocos, de lejos
-    const float r = az(sem, 1); if (r < .82f) return dir; const double km = r < .96f ? lerp(8., 110., (double)az(sem, 2)) : lerp(110., 520., sqr(az(sem, 2))), a = az(sem, 3) * TAU; const dmat3 E = enuBasis(dir); const dvec3 l = normalize(dir + (E.c[0] * std::cos(a) + E.c[1] * std::sin(a)) * (km * 1e3 / body(EARTH).radius));
+    const float r = az(sem, 1); if (r < .82f || sem & LOCAL) return dir; const double km = r < .96f ? lerp(8., 110., (double)az(sem, 2)) : lerp(110., 520., sqr(az(sem, 2))), a = az(sem, 3) * TAU; const dmat3 E = enuBasis(dir); const dvec3 l = normalize(dir + (E.c[0] * std::cos(a) + E.c[1] * std::sin(a)) * (km * 1e3 / body(EARTH).radius));
     const Region A = regionDe(dir), B = regionDe(l); if (!memcmp(A.pais, B.pais, 2)) return l; const Json& P = j_["paises"]; if (P[A.pais]["isla"].b(false) || P[B.pais]["isla"].b(false)) return dir; return l;   // a una isla no se llega manejando
 }
 Patentes::Estilo Patentes::estilo(const dvec3& l, int clase, bool atras) {

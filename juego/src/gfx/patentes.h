@@ -12,6 +12,7 @@ public:
     static Patentes& get();
     void cuadro() { cua_++; nuevas_ = 0; }                                                    // al empezar cada cuadro
     Placa de(const dvec3& dir, u32 sem, int clase, bool atras);                               // dir: donde anda el auto; sem: siempre el mismo para el mismo auto. capa -1: todavia no esta pintada
+    static constexpr u32 LOCAL = 1u << 31;                                                    // sumado a sem: el auto es de ahi, seguro (el del jugador)
     std::string texto(const dvec3& dir, u32 sem, int clase);                                  // solo las letras (para pruebas)
     void usa(int unidad) { if (!tex_.id) crea(); tex_.bind(unidad); } void destroy(); bool hay() const { return tex_.id != 0; } void hoja(const std::string& archivo, int clase, bool atras);   // todas juntas en una imagen, para revisarlas
     int porCuadro = 6; /* cuantas se pintan como mucho en cada cuadro */

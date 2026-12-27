@@ -37,7 +37,7 @@ private:
     enum Modo : int { CARGA, AUTO, PIE, AVION } modo = CARGA; enum Cam : int { C_ATRAS, C_LEJOS, C_CAPOT, C_CABINA, C_N };
     App& A = App::get(); Renderer& R = Renderer::get(); Mundo& M = Mundo::get(); SalidaMundo st; dvec3 dir_; double RT = 6371000;
     // tiempo y clima
-    double t_ = 0, hLleva_ = 0 /* horas que faltan pasar rapido */, tr_ = 0 /* segundos de juego */; Weather wx_; int clima_ = 1; double nub_ = .3, llu_ = 0, moj_ = 0; void clima(int k, bool ya); bool noche() const;
+    double t_ = 0, hLleva_ = 0 /* horas que faltan pasar rapido */, tr_ = 0 /* segundos de juego */; Weather wx_; int clima_ = 1; double nub_ = .3, llu_ = 0, moj_ = 0; void clima(int k, bool ya); bool noche() const; float claridad() const; /* luz de dia, de 0 a 1 */
     // el mundo de los choques, la calle y lo que hay encima
     EntornoMundo E{EARTH}; Vida vi; std::vector<Golpe> go_; Restos re; Polvo po; double gracia_ = 0; int mTabla_ = -1, mCano_ = -1, mPlast_ = -1;
     // el auto

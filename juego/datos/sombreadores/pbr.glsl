@@ -2,7 +2,7 @@
 layout(binding = 16) uniform sampler2DArrayShadow tSombra; layout(binding = 54) uniform sampler2DArray tSomZ; // la misma textura leida sin comparar: a que altura esta lo que tapa
 layout(binding = 17) uniform samplerCube tAmb;    // prefiltrado GGX por nivel
 layout(binding = 18) uniform samplerCube tIrr;    // irradiancia / pi
-struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo (0 punto, 1 foco, 2 + largo: llama; + .25: solo el reflejo), direccion+cos (en una llama, tangente del cono que tapa la nave)
+struct LuzG { vec4 p, c, d; };                    // posicion+radio, color+tipo (0 punto, 1 foco, 2 + largo: llama; + .25: solo el reflejo; + .5: claridad que rebota, sin reflejo), direccion+cos (en una llama, tangente del cono que tapa la nave)
 layout(std430, binding = 3) readonly buffer Luces { LuzG luces[]; };
 float D_ggx(float nh, float a) { float a2 = a * a, f = (nh * a2 - nh) * nh + 1.; return a2 / (PI * f * f); }
 float V_smith(float nv, float nl, float a) { float a2 = a * a; return .5 / max(nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2), 1e-5); }
@@ -64,7 +64,7 @@ vec3 tramoLlama(LuzG L, vec3 p, vec3 Rf, inout float e, out float k) {
 }
 vec3 lucesLocales(vec3 p, vec3 n, vec3 v, vec3 dif, vec3 f0, float r) {
     vec3 s = vec3(0), l; int N = int(uLuces.x);
-    for (int i = 0; i < N; i++) { LuzG L = luces[i]; float at = llega(L, p, l); if (at <= 0.) continue; if (L.c.w < 1.5) { s += brdf(n, v, l, fract(L.c.w) > .1 ? vec3(0) : dif, f0, max(r, .11)) * L.c.rgb * at; continue; }
+    for (int i = 0; i < N; i++) { LuzG L = luces[i]; float at = llega(L, p, l); if (at <= 0.) continue; if (L.c.w == .5) { s += dif * ((.40 + .60 * max(dot(n, l), 0.)) / PI) * L.c.rgb * at; continue; } if (L.c.w < 1.5) { s += brdf(n, v, l, fract(L.c.w) > .1 ? vec3(0) : dif, f0, max(r, .11)) * L.c.rgb * at; continue; }
         float e = max(r * r, .006), k, nl = max(dot(n, l), 0.); vec3 q = tramoLlama(L, p, reflect(-v, n), e, k); s += (dif * nl * difRug(max(nl, 1e-3), max(abs(dot(n, v)), 1e-4), dot(l, v)) / PI + brdf(n, v, q, vec3(0), f0, sqrt(e)) * k) * L.c.rgb * at; }
     return s * uT.w;
 }
