@@ -25,7 +25,7 @@ void Abierto::arrancaAvion() {
     else { Pista p; if (!M.pistaCerca(dir_, 6000, p) && !aeros_.empty() && !sinRed_ && aeroI_ < aeros_.size() && buscaAero()) { modo = CARGA; zoom_ = .25; listo_ = false; negro_ = 1; return; } enPista(false); }
     LOGI("mundo abierto, avion: (%.5f, %.5f) %s", std::asin(normalize(av.p).z) / DEG, std::atan2(av.p.y, av.p.x) / DEG, sinPista_ ? "sin pista: en el aire" : ""); ayuda_ = 18; vi.despeja(av.p, 25); if (st.pie && av.enSuelo) { modo = PIE; pie.p = avv.puerta(av, 1); pie.yaw = pie.cara = av.rumbo(); av.enciende(false); } camara(0); M.mira(vw_.pos, 2);
 }
-double Abierto::altura() const { const dvec3 u = normalize(av.p); double z = 0; for (auto& P : av.d.pata) z = minv(z, P.p.z - P.r); double q; double h = Terrain::get().height(EARTH, u, 1); if (M.agua(u, q) && q > 0) h = maxv(h, 0.); if (h < 0 && Terrain::get().water(u) > .25) h = 0; return length(av.p) - RT - h + z; }
+double Abierto::altura() const { const dvec3 u = normalize(av.p); double z = 0; for (auto& P : av.d.pata) z = minv(z, P.p.z - P.r); double h = Terrain::get().height(EARTH, u, 1); if (h < 0 && Terrain::get().water(u) > .25) { CostaM q; if (!M.costa(u, q) || q.mar) h = maxv(h, nivelMar(u)); } return length(av.p) - RT - h + z; }
 
 // ---------- Mandos ----------
 void Abierto::mandosAvion(double dt) {

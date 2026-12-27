@@ -57,9 +57,10 @@ struct Tesela {
     std::vector<Edificio> ed; std::vector<vec2> ep; std::vector<u32> celdaE, listaE; std::vector<vec2> an; std::vector<u32> trAr;      // an: medio ancho y vereda en cada punto de pts; trAr: de que arista es cada tramo
     static constexpr int GC = 48;                                                                                        // celdas de las cosas de la vereda y de los cables: los dos van ordenados por celda, y celdaC y celdaH dicen donde empieza cada una
     static constexpr int GV = 64; std::vector<u8> vida, luces;                                                            // GV x GV: gente por metro de vereda (255 = 1 persona) en un mediodia, y cuanto cartel luminoso (255 = Times Square)
-    std::vector<u8> cubA, cubB;                                                                                           // K x K: A (4 canales) cesped, pavimento, tierra, ciudad (0..191; de ahi a 255: vereda ancha del centro, hasta la pared); B (2) agua (128 en la orilla, 255 a 16 m adentro) y bosque
+    std::vector<u8> cubA, cubB;                                                                                           // K x K: A (4 canales) cesped, pavimento, tierra, ciudad (0..191; de ahi a 255: vereda ancha del centro, hasta la pared); B (2) agua (128 en la orilla; ver orillaM) y bosque
     mutable std::shared_ptr<Pintura> pin; std::vector<Arbol> arb; std::vector<Cosa> cosas; std::vector<Cable> cables; std::vector<Bandera> band; std::vector<LuzF> alum; std::vector<u32> celdaC, celdaH; std::vector<Pista> pistas; float densidad = 0; size_t bytes() const;
     std::vector<Cochera> cocheras; std::vector<CercoM> cercos; std::vector<u32> celdaV; /* cercos por celda, GC x GC */ u8 verde = 180, uCesped = 128, uCemento = 80; // de que son los patios: verde, que tan verde es el lugar; uCesped (/ 255) y uCemento (/ 127), desde donde hay pasto y cemento en las manchas de calles.glsl
+    static constexpr int GO = 32; std::vector<u8> oleaje; std::vector<i16> costa; float mueve(double u, double w) const; float mCosta(double u, double w) const;   // (GO + 1)^2, solo si hay mar: cuanto entra el mar de afuera (1 darsena cerrada, 254 costa abierta; 0 lejos del mar). mueve: lo mismo, 0..1. costa: (H + 1)^2, centimetros hasta la orilla del mar sin contar los islotes, de -80 a 80 m; las olas grandes no giran alrededor de una piedra. mCosta: lo mismo, en metros
     dvec2 aMapa(double u, double w) const { const double N = 16384; return {(x + u / S) / N, (y + 1 - w / S) / N}; } dvec3 dir(double u, double w) const { return merc::dir(aMapa(u, w)); } dvec2 local(const dvec2& m) const { return {(m.x * 16384 - x) * S, (y + 1 - m.y * 16384) * S}; }
     double altura(double u, double w) const; double suavidad(double u, double w) const;
 };
@@ -70,7 +71,13 @@ struct Vista { u32 ver = 0; Relieve r[2]; bool completo = false; int x0 = 0, y0 
 // Lo que pide Terrain::height
 struct AlturaM { double h = 0, k = 0, paso = 0; };                                                                        // k: cuanto manda (0 en el borde de lo cargado); paso: metros entre muestras
 struct SueloM { bool hay = false, camino = false, puente = false, vereda = false, agua = false; double d = 1e9; int piso = 0, via = -1; double agarre = 1; const Arista* ar = nullptr; const Tesela* t = nullptr; };   // d: distancia al borde del camino mas cercano, negativa adentro
-struct CubreM { float cesped = 0, pavimento = 0, tierra = 0, ciudad = 0, centro = 0, bosque = 0; double agua = -16; const Tesela* t = nullptr; dvec2 p; };   // 0..1; agua: metros hacia adentro de la orilla; p: metros dentro de la tesela
+struct CubreM { float cesped = 0, pavimento = 0, tierra = 0, ciudad = 0, centro = 0, bosque = 0, arena = 0; double agua = -16; const Tesela* t = nullptr; dvec2 p; };   // 0..1; agua: metros hacia adentro de la orilla; p: metros dentro de la tesela
+struct CostaM { double m = -16; float mueve = 0; bool mar = false; };                                                     // m: metros hacia adentro del agua, hasta 80 (negativo en tierra, hasta -16); mueve: cuanto entra el oleaje; mar: el agua de ahi esta a la altura del mar
+// Distancia a la orilla en un byte: pareja hasta 4 m a cada lado; tierra adentro sigue igual hasta 16 m y agua adentro se estira hasta 80, que es lo que mide una rompiente. Igual que orM() en calles.glsl
+inline double orillaM(double b) { b -= 127.5; return b < 31.75 ? b * (16 / 127.) : 4 + (b - 31.75) * (76 / 95.75); }
+inline u8 orillaB(double m) { return (u8)clampv((int)std::lround(127.5 + (m < 4 ? m * (127 / 16.) : 31.75 + (m - 4) * (95.75 / 76))), 0, 255); }
+double nivelMar(const dvec3& dir);                                                                                         // 0, salvo el Caspio y el Muerto, que estan mas abajo
+u16 mediaF(float f);                                                                                                       // a media precision, para la placa
 struct ChoqueM { dvec2 n; double hondo = 0, alto = 0; const Edificio* e = nullptr; };                                      // contra una pared: hacia donde empuja (este, norte), cuanto entro, hasta donde llega
 
 float verdorDe(const dvec3& dir);                                                                                          // que tan verde es la region: 0 desierto, 1 campo verde
@@ -90,7 +97,8 @@ public:
     bool relieve(const dvec3& dir, AlturaM& a) const;                                                                     // relieve de satelite, sin calles
     bool tesela(const dvec3& dir, double& h, double& k, double& suave) const;                                              // suelo de la tesela: ya con calles y nivelado; k: cuanto manda
     SueloM suelo(const dvec3& dir, double alt = 1e9) const; double puente(const dvec3& dir, double alt) const;   // puente: altitud del tablero mas alto que quede por debajo de alt, o -1e9
-    bool agua(const dvec3& dir, double& metros) const;                                                                    // agua del mapa de calles (mar, rios, lagos): metros hacia adentro de la orilla, negativo en tierra (hasta 16). Falso: ahi no hay tesela
+    bool agua(const dvec3& dir, double& metros) const;                                                                    // agua del mapa de calles (mar, rios, lagos): metros hacia adentro de la orilla, negativo en tierra (hasta 16; agua adentro, hasta 80). Falso: ahi no hay tesela
+    bool costa(const dvec3& dir, CostaM& o) const;                                                                          // lo mismo y ademas si es mar y cuanto se mueve
     bool cubre(const dvec3& dir, CubreM& o) const;                                                                          // para que se usa ese pedazo de suelo. Falso: ahi no hay tesela
     double aPared(const Tesela& t, const vec2& p, double max) const;                   // metros hasta la pared mas cercana, como mucho max; 0: adentro de una casa
     bool ocupado(const dvec3& dir, double margen) const;                              // ocupado: camino, edificio o agua a menos de margen

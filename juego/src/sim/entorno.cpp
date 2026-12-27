@@ -19,7 +19,7 @@ const CosaM& cosaM(int t) {
 }
 double EntornoMundo::suelo(double x, double y) const { return zDe(Terrain::get().height((BodyId)cuerpo, dir(x, y), .25), x, y); }
 double EntornoMundo::alto(double x, double y, double z) const {
-    double h = suelo(x, y); if (hay_) { const dvec3 d = puente_ || agua_ || (techos_ && z > h + 2.2) ? dir(x, y) : dvec3(0, 0, 1); if (agua_) { double q; if (Mundo::get().agua(d, q) && q > 0) h -= clampv(q * .28, 0., 3.5); }   /* el mapa dice donde hay agua pero no su hondura: se va hundiendo desde la orilla */
+    double h = suelo(x, y); if (hay_) { const dvec3 d = puente_ || agua_ || (techos_ && z > h + 2.2) ? dir(x, y) : dvec3(0, 0, 1); if (agua_) { CostaM q; if (Mundo::get().costa(d, q) && !q.mar && Mundo::get().agua(d, q.m) && q.m > 0) h -= clampv(q.m * .28, 0., 3.5); }   /* de rios y lagos el mapa dice donde hay agua pero no su hondura: se va hundiendo desde la orilla. El mar ya trae su fondo */
         if (puente_) { const double p = Mundo::get().puente(d, altDe(z) + .45); if (p > -1e8) h = maxv(h, zDe(p, x, y)); } if (techos_ && z > h + 2.2) { const double p = Mundo::get().techo(d); if (p > -1e8) { const double q = zDe(p, x, y); if (z > q - .8) h = maxv(h, q); } } }
     for (auto& l : losas_) { if (l.z > z + .40 || l.z < h) continue; const double dx = x - l.x, dy = y - l.y; if (std::fabs(dx * l.c + dy * l.s) < l.hx && std::fabs(-dx * l.s + dy * l.c) < l.hy) h = l.z; } return h;
 }
@@ -28,7 +28,7 @@ double EntornoMundo::altoC(double x, double y, double z) const { // grilla de 25
     auto en = [&](int a, int b) -> double { float& f = gr_[(size_t)b * N + a]; if (std::isnan(f)) f = (float)alto((a - N / 2) * PASO, (b - N / 2) * PASO, -1e6); return f; }; const double fx = u - i, fy = w - j; return mixd(mixd(en(i, j), en(i + 1, j), fx), mixd(en(i, j + 1), en(i + 1, j + 1), fx), fy);
 }
 double EntornoMundo::agua(double x, double y) const {
-    if (cuerpo != EARTH) return -1e9; const dvec3 d = dir(x, y); double q; const Mundo& W = Mundo::get(); if (agua_ && W.agua(d, q)) { if (q <= 0) return -1e9; return suelo(x, y); } const Terrain& T = Terrain::get(); const double h = T.height(EARTH, d, 1); return h < 0 && T.water(d) > .25 ? zDe(0, x, y) : -1e9;
+    if (cuerpo != EARTH) return -1e9; const dvec3 d = dir(x, y); double q; const Mundo& W = Mundo::get(); if (agua_ && W.agua(d, q)) { if (q <= 0) return -1e9; CostaM c; return W.costa(d, c) && c.mar ? zDe(nivelMar(d), x, y) : suelo(x, y); } const Terrain& T = Terrain::get(); const double h = T.height(EARTH, d, 1); return h < 0 && T.water(d) > .25 ? zDe(0, x, y) : -1e9;
 }
 PisoV EntornoMundo::piso(double x, double y, double z) const {
     PisoV p; if (cuerpo != EARTH) { p.tipo = SV_ARENA; p.mu = .62; p.rr = .05; p.blando = .7; p.bache = .015; return p; } const dvec3 d = dir(x, y); auto pon = [&](u8 t, double mu, double rr, double bl, double ba) { p.tipo = t; p.mu = mu; p.rr = rr; p.blando = bl; p.bache = ba; };

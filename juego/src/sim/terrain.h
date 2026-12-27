@@ -39,6 +39,7 @@ public:
     double sinCalles(const dvec3& dir, double paso) const;   // Tierra: el relieve sin las calles ni los sitios del juego, con lo que hay de `paso` metros para arriba
     const Suelo& soil() const { return suelo_; } int demSize(BodyId b) const { return d_[b].n; } void demFace(BodyId b, int f, int y0, int y1, float* out) const;   // filas [y0, y1) del relieve grueso, con un punto de mas en cada borde: (n + 2) por fila
     double water(const dvec3& dir) const;      // Tierra: fraccion de agua 0..1
+    double aguaMapa(const dvec3& dir) const { return waterBase(dir); }   // lo mismo, solo con el mapa del planeta (2,4 km por punto)
     Ground ground(BodyId b, const dvec3& dir) const;
     double surfaceAlt(BodyId b, const dvec3& dir) const; // max(suelo, agua)
     void addFlat(BodyId b, double lat, double lon, double r1, double r2, double h = NAN);
@@ -46,7 +47,7 @@ public:
     bool addInset(BodyId b, const std::string& file, double lat, double lon);
     const std::vector<Inset>& insets(BodyId b) const { return d_[b].ins; }
     // Color del suelo en CPU (albedo lineal). Verdadero si sale de un recorte fino; si todavia no hay mapa, deja c como estaba.
-    int color(BodyId b, const dvec3& dir, vec3& c) const;   // 0: el mapa grueso; 1: hay foto de la zona; 2: hay foto del satelite, con los verdes bien separados
+    int color(BodyId b, const dvec3& dir, vec3& c, bool soloMapa = false) const;   // 0: el mapa grueso; 1: hay foto de la zona; 2: hay foto del satelite, con los verdes bien separados
     void setColor(BodyId b, int n, const std::vector<u8>& rgb); bool hasColor(BodyId b) const { return d_[b].cn > 0; }   // seis caras de n x n, sRGB
     int version() const { return ver_; }       // cambia cuando se agregan zonas planas, recortes o color
     float lo(BodyId b) const { return d_[b].lo; }

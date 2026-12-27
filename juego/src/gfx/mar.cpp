@@ -1,4 +1,6 @@
 #include "gfx/mar.h"
+#include "sim/terrain.h"
+#include "sim/body.h"
 #include <complex>
 namespace ig {
 using cf = std::complex<float>;
@@ -32,7 +34,12 @@ void SeaView::update(double dt, const vec3& wind, const vec3& ex, const vec3& ey
     for (int j = 0; j < NB; j++) { const double M = std::exp2(j + 2), l = 1024 / M / 11.3, K = TAU / l, c = std::sqrt(g / K + 7.4e-5 * K); b_[j] = vec4((float)l, (float)(por * peso(l)), 0, 0);
         for (int q = 0; q < 2; q++) { const double an = az_ + A[q][j], e = q ? .87 : 1.09; int a = (int)std::lround(M * e * std::cos(an)), b = (int)std::lround(M * e * std::sin(an)); if (!a && !b) a = 1; const double R = std::sqrt((double)(a * a + b * b)); m_[j * 2 + q] = vec4((float)a, (float)b, (float)-std::fmod(c * (q ? .93 : 1.06) * reloj_ * R / 1024, 1.0), (float)std::fmod(.37 * j + .61 * q, 1.0)); } }
     for (int i = 0; i < NL; i++) { const double l = 34 * std::pow(1.21, i), an = az_ + (i % 2 ? -1 : 1) * (.08 + .055 * i) + .05; int m = (int)std::lround(1024 / l * std::cos(an)), n = (int)std::lround(1024 / l * std::sin(an)); if (!m && !n) m = 6; const double K = TAU / 1024 * std::sqrt((double)(m * m + n * n)), s = por * peso(TAU / K) * .42 + .00006; /* siempre queda algo de mar de fondo */ l_[i] = vec4((float)(TAU / 1024 * m), (float)(TAU / 1024 * n), (float)std::fmod(-std::sqrt(g * K) * reloj_ + 2.4 * i, TAU), (float)std::sqrt(2 * s)); }
-    rest_ = (float)(mss * .14);
+    rest_ = (float)(mss * .14); double v = 0; for (int i = 0; i < NL; i++) v += sqr(.65 * l_[i].w / std::hypot(l_[i].x, l_[i].y)); for (int j = 0; j < 3; j++) v += b_[j].y * sqr(b_[j].x * 1.07 / TAU); alto_ = (float)clampv(4 * std::sqrt(v) * .62, .35, 2.6); // altura significativa mar adentro, y lo que de eso llega a la playa
 }
-void SeaView::bind(Shader& s) { if (!lista_) return; t_.bind(36); s.set("uOlaM", m_, NB * 2); s.set("uOlaB", b_, NB); s.set("uOlaL", l_, NL); s.set("uOlaR", vec4(rest_, U_, 0, 0)); }
+void SeaView::zona(const dvec3& d, bool cut) { // a 3 y a 8 km ya no se ve el fondo ni la espuma: ese es el color propio del agua. Lo rojizo es barro
+    const double R = body(EARTH).radius; if (length(d - donde_) * R > 700) { donde_ = d; const dmat3 E = enuBasis(d); vec3 s(0); float n = 0; for (int k = 0; k < 32; k++) { const double a = TAU * (k + .5 * (k & 1)) / 16, r = k < 16 ? 3000 : 8000; const dvec3 q = normalize(d * R + E.c[0] * (r * std::cos(a)) + E.c[1] * (r * std::sin(a))); if (Terrain::get().aguaMapa(q) < .7) continue; vec3 c; Terrain::get().color(EARTH, q, c, true); s += c; n++; }
+        if (n > 0) { s = s * (1 / n); meta_ = vec4(s, clampv((s.x / maxv(s.z, .004f) - .26f) / .80f, 0.f, 1.f)); } }
+    if (cut) col_ = meta_; else col_ = col_ + (meta_ - col_) * .02f;
+}
+void SeaView::bind(Shader& s) { if (!lista_) return; s.set("uMarC", col_); t_.bind(36); s.set("uOlaM", m_, NB * 2); s.set("uOlaB", b_, NB); s.set("uOlaL", l_, NL); s.set("uOlaR", vec4(rest_, U_, alto_, 0)); }
 } // namespace ig
