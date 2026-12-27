@@ -26,22 +26,26 @@ float veloL(vec4 w, vec3 g, float fp) {
     for (int j = 0; j < 3; j++) { if (p[j] < .004) continue; vec3 c = k.c[j], h = azarC(k.h[j]); vec2 b = textureLod(tClima, c, 4.).ba * 2. - 1.; D += p[j] * textureLod(tNubD, vec3(uvCelda(g, c, .5 * atan(b.y, b.x + 1e-4) + (h.x - .5) * .35, h.yz, RB / 960.), 5.), l).r; }
     D = clamp(.5 + (D - .5) / length(p), 0., 1.); return m * pow(clamp((D - .92 + .72 * m) / .95, 0., 1.), 1.5) * 5.5;
 }
-vec4 clima(vec3 d, float fp) { vec4 w = climaL(d, fp); w.r = nubeFina(w, giraN(d), fp); return w; }
+// Lo que hay en un lugar. b queda con lo nublado que esta el dia en toda la zona: con poco son cumulos sueltos, con mucho un manto
+vec4 clima(vec3 d, float fp) { vec4 w = climaL(d, fp); w.b = w.r; w.r = nubeFina(w, giraN(d), fp); return w; }
 float cubre(float M) { return 1. - exp(-min(M, 1.) * 2.7); }
-float techo(vec4 w) { float M = min(w.r, 1.); return NUB_B + .90 + 1.5 * M + 5.6 * smoothstep(.50, .95, M * .6 + w.g * .5); }
+float cumulo(vec4 w) { return 1. - smoothstep(.42, .80, w.b); }
+float techo(vec4 w) { float M = min(w.r, 1.); return NUB_B + mix(.90 + 1.5 * M, .50 + 3.6 * M * M, cumulo(w)) + 5.6 * smoothstep(.50, .95, M * .6 + w.g * .5); }
 // q: punto ya girado; H: altura; fp: lado del pixel a esa distancia; fino: con los bordes en coliflor
 float densidad(vec3 q, float H, vec4 w, float fp, bool fino) {
     float c = cubre(w.r); if (c < .02) return 0.; float T = techo(w), h = (H - NUB_B) / (T - NUB_B); if (h < -.12 || h > 1.2) return 0.; q.x += uNube.z;
-    vec3 qa = q * (1. - .18 * max(H - NUB_B, 0.) / (RB + H));
+    float lej = smoothstep(.5, 3., fp), cum = cumulo(w) * (1. - lej); // cum: cumulos sueltos, que son columnas de aire que sube: la forma cambia poco con la altura y se va angostando, asi terminan en cupula. Un manto cerrado, en cambio, es parejo
+    vec3 a = vec3(0);
     if (fp < .03) { // de cerca el contorno se arruga en dos escalas, bultos de cien metros y de treinta: sin esto las nubes de arriba parecen globos
-        vec4 W = textureLod(tRuido, qa / 1.31 + .21, lodR(fp, 1.31)); vec3 a = (W.gba - .47) * .42 * (1. - smoothstep(.006, .03, fp)); if (fino && fp < .012) { W = textureLod(tRuido, (qa + a) / .33 + .53, lodR(fp, .33)); a += (W.bga - .47) * .13 * (1. - smoothstep(.004, .012, fp)); }
-        qa += a; h += dot(a, q) / ((RB + H) * (T - NUB_B)) * smoothstep(.04, .35, h);
+        vec4 W = textureLod(tRuido, q / 1.31 + .21, lodR(fp, 1.31)); a = (W.gba - .47) * .42 * (1. - smoothstep(.006, .03, fp)); if (fino && fp < .012) { W = textureLod(tRuido, (q + a) / .33 + .53, lodR(fp, .33)); a += (W.bga - .47) * .13 * (1. - smoothstep(.004, .012, fp)); }
+        h += dot(a, q) / ((RB + H) * (T - NUB_B)) * smoothstep(.04, .35, h);
     }
-    vec4 A = textureLod(tRuido, qa / 17.9 + .37, lodR(fp, 17.9)), B = textureLod(tRuido, qa / 4.7, lodR(fp, 4.7)); /* en vertical cambia un poco mas despacio */ float s = (A.r * .19 + A.g * .19 + B.r * .384 + B.g * .149 + B.b * .087 - .43) / .327; // 0..1 con media .54
-    h += ((A.b - .48) * .55 + (B.g - .48) * .45) / (T - NUB_B) * (1. - h); if (h < 0.) return 0.; float cima = max(h - .70, 0.) * 3.33; // la base sube y baja un poco; las cimas terminan en cupula y no contra un techo
-    float T0 = .90 - .70 * c - 1.1 * clamp(w.r - 1., 0., .8), x = clamp((s - T0 + .10 * (1. - h) * (1. - h) - (1. - T0) * (.62 * h * h + 2.2 * cima * cima)) / .30, 0., 1.), lej = smoothstep(.5, 3., fp); x = mix(x, c * .55 * (1. - h * h), lej) * smoothstep(0., .07, h);
+    vec3 qa = q * (1. - mix(.18, .66, cum) * max(H - NUB_B, 0.) / (RB + H)) + a;
+    vec4 A = textureLod(tRuido, qa / 17.9 + .37, lodR(fp, 17.9)), B = textureLod(tRuido, qa / 4.7, lodR(fp, 4.7)); /* en vertical cambia mas despacio */ float s = (A.r * .19 + A.g * .19 + B.r * .384 + B.g * .149 + B.b * .087 - .43) / .327; // 0..1 con media .54
+    h += ((A.b - .48) * .55 + (B.g - .48) * .45) / (T - NUB_B) * (1. - h); if (h < 0.) return 0.; float cima = max(h - .72, 0.) * 3.6; // la base sube y baja un poco
+    float T0 = .90 - .70 * c - 1.1 * clamp(w.r - 1., 0., .8), x = clamp((s - T0 + .10 * (1. - h) * (1. - h) - mix((1. - T0) * .62 * h * h, .92 * h * sqrt(h), cum) - (1. - T0) * 2.2 * cima * cima) / .30, 0., 1.); x = mix(x, c * .55 * (1. - h * h), lej) * smoothstep(0., .07, h);
     if (!fino || x <= 0. || fp > .35) return x; vec4 C = textureLod(tRuido, q / 2.13 + .6, lodR(fp, 2.13)); float er = C.g * .50 + C.b * .32 + C.a * .18, cer = 1. - smoothstep(.004, .026, fp); if (fp < .03) { vec4 D = textureLod(tRuido, q / .47, lodR(fp, .47)); er = mix(er, D.g * .5 + D.b * .3 + D.a * .2, mix(.30, .46, cer) * smoothstep(.03, .012, fp)); }
-    er = clamp((mix(er, 1. - er, smoothstep(.02, .20, h) * .9) - .30) / .36, 0., 1.); return clamp((x - er * .95 * (1. - x * .70) - .03 * cer) * mix(1.7, 6., cer), 0., 1.); // de cerca el borde es nitido: en una nube real pasa de nada a blanco en pocos metros
+    er = clamp((mix(er, 1. - er, smoothstep(.02, .20, h) * .9) - .30) / .36, 0., 1.); return clamp((x - er * .95 * (1. - x * .70) - .06 * cer) * mix(1.7, 6., cer), 0., 1.); // de cerca el borde es nitido: en una nube real pasa de nada a blanco en pocos metros
 }
 // Cuanto Sol deja pasar la columna de nube que hay hacia el (pk en km): para las sombras en el suelo.
 float sombraNube(vec3 pk, vec3 s, float fp) {
