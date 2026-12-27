@@ -12,7 +12,7 @@ vec2 esfera(vec3 o, vec3 d, float r) { float b = dot(o, d), c = dot(o, o) - r * 
 // Bajo las nubes uSol apunta al cenit (sirve para la oclusion del cielo): aca se usa siempre uSolReal.
 #define VENUS (aAbs.w > .5)
 #ifndef OZONO_VISTA
-#define OZONO_VISTA vec3(1., 1. - uCapa.w, 1.) // con tres colores, el ozono visto de costado desde muy arriba tira a lila: ahi se afloja
+#define OZONO_VISTA vec3(1. - .776 * uCapa.w, 1. - .988 * uCapa.w, 1.) // con tres colores, el ozono visto de costado desde muy arriba tira a lila: ahi se afloja
 #endif
 float filaV(float h) { return pow(clamp((h - aOz.x) / (100. - aOz.x), 0., 1.), .62) * 127. + .5; }
 float colV(float mu) { return sqrt(clamp((mu + .12) / 1.12, 0., 1.)); }

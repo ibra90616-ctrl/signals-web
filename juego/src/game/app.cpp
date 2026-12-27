@@ -56,7 +56,7 @@ void App::findNearby() {
 }
 void App::go(std::unique_ptr<Scene> s, bool f) { next_ = std::move(s); fading_ = true; if (!f || test) fade_ = 1; }
 void App::simRules() { static const double R[] = {1, 2, 0}; world.failures = set.failures; world.limita = set.limitIgn; world.cuida = set.guard; world.resist = R[clampv(set.joints, 0, 2)]; }   // lo que las opciones le cambian a la fisica
-void App::applySettings() { gLang = set.lang > 0; Renderer::get().setCfg(set.gfx); auto& a = Audio::get(); a.volMaster = set.vMaster; a.volSfx = set.vSfx; a.volMusic = set.vMusic; a.volUi = set.vUi; a.volAmb = set.vAmb; Fx::get().quality = set.fx; world.failures = set.failures; plat.setVsync(set.vsync ? 1 : 0); }
+void App::applySettings() { gLang = set.lang > 0; idiomaMapa = gLang; Renderer::get().setCfg(set.gfx); auto& a = Audio::get(); a.volMaster = set.vMaster; a.volSfx = set.vSfx; a.volMusic = set.vMusic; a.volUi = set.vUi; a.volAmb = set.vAmb; Fx::get().quality = set.fx; world.failures = set.failures; plat.setVsync(set.vsync ? 1 : 0); }
 
 void App::loading(float k, const std::string& what) {
     Input none = in; none.clearEdges(); plat.pump(in); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, plat.w, plat.h); glClearColor(.02f, .025f, .03f, 1); glClear(GL_COLOR_BUFFER_BIT); Ui& u = Ui::get(); u.begin(in, plat.w, plat.h, .016f, 1);
@@ -96,7 +96,7 @@ void App::loop() {
     }
 }
 void App::overlay() {
-    Ui& u = Ui::get(); u.layer(30); float y = 84; const float ap = toasts_.size() > 2 ? 1.7f : 1.f; for (size_t i = 0; i < toasts_.size() && i < 2;) { auto& t = toasts_[i]; t.t += u.dt * ap; if (t.t > t.dur) { toasts_.erase(toasts_.begin() + (long)i); continue; } float a = (float)minv(1., minv(t.t * 6, (t.dur - t.t) * 3)), w = minv(720.f, u.width(t.s, 17, Fnt::M) + 62); float h = u.wrap({0, 0, w - 62, 0}, t.s, 17, th::txt, Fnt::M, 1.25f, false) + 22; Rect r{(u.W - w) / 2, y - (1 - a) * 10, w, h}; u.rect(r, fade(rgb(0x14181d, .95f), a), 6); u.rect({r.x, r.y, 3, r.h}, fade(t.c, a), 1.5f); u.icon({r.x + 14, r.c().y - 11, 22, 22}, t.icon, fade(t.c, a)); u.wrap({r.x + 46, r.y + 10, w - 60, h}, t.s, 17, fade(th::txt, a), Fnt::M, 1.25f); y += h + 8; i++; }
+    Ui& u = Ui::get(); u.layer(30); float y = toastY; toastY = 84; const float ap = toasts_.size() > 2 ? 1.7f : 1.f; for (size_t i = 0; i < toasts_.size() && i < 2;) { auto& t = toasts_[i]; t.t += u.dt * ap; if (t.t > t.dur) { toasts_.erase(toasts_.begin() + (long)i); continue; } float a = (float)minv(1., minv(t.t * 6, (t.dur - t.t) * 3)), w = minv(720.f, u.width(t.s, 17, Fnt::M) + 62); float h = u.wrap({0, 0, w - 62, 0}, t.s, 17, th::txt, Fnt::M, 1.25f, false) + 22; Rect r{(u.W - w) / 2, y - (1 - a) * 10, w, h}; u.rect(r, fade(rgb(0x14181d, .95f), a), 6); u.rect({r.x, r.y, 3, r.h}, fade(t.c, a), 1.5f); u.icon({r.x + 14, r.c().y - 11, 22, 22}, t.icon, fade(t.c, a)); u.wrap({r.x + 46, r.y + 10, w - 60, h}, t.s, 17, fade(th::txt, a), Fnt::M, 1.25f); y += h + 8; i++; }
     if (fade_ > 0) u.rect({0, 0, u.W, u.H}, rgb(0x050709, fade_)); if (hold_ > .35f) { const float a = minv(1.f, (hold_ - .35f) * 3), k = std::fmod(hold_ * .55f, 1.f), w = 260, x0 = (u.W - w) / 2, y0 = u.H / 2 + 26, s = maxv(0.f, k * 1.3f - .3f), e = minv(1.f, k * 1.3f); u.text(u.W / 2, u.H / 2 - 14, T("Preparando el lugar", "Preparing the site"), 22, fade(th::txt, a), Fnt::M, Al::C); u.rect({x0, y0, w, 3}, fade(th::line, a), 1.5f); u.rect({x0 + w * s, y0, w * (e - s), 3}, fade(th::acc, a), 1.5f); } u.layer(0);
 }
 

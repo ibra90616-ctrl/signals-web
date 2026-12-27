@@ -28,6 +28,9 @@ float bruma(float h, float t) { return exp(-max(h, 0.) * uAire.y) * (uAire.x * e
 vec3 halos(vec3 d, float D, float j, float a0, float mu) {
     vec3 s = vec3(0), l; int N = int(uLuces.x); for (int i = 0; i < N; i++) {
         LuzG L = luces[i]; float ty = L.c.w, R = L.p.w; if (ty < 1.5 && fract(ty) > .2) continue; float b = dot(L.p.xyz, d), h2 = dot(L.p.xyz, L.p.xyz) - b * b; if (h2 > R * R) continue; float q = sqrt(R * R - h2), t0 = max(b - q, 0.), t1 = min(b + q, D); if (t1 <= t0) continue;
+        if (ty > .5 && ty < 1.5) { /* un foco: solo el tramo del rayo que pasa por adentro del haz; repartidas en todo el rayo, las muestras casi nunca caian ahi y el haz salia a puntitos */
+            float C2 = L.d.w * L.d.w, m = dot(d, L.d.xyz), n = -dot(L.p.xyz, L.d.xyz), A2 = m * m - C2, B2 = m * n + C2 * b, K; if (abs(A2) < 1e-6) A2 = 1e-6; K = B2 * B2 - A2 * (n * n - C2 * dot(L.p.xyz, L.p.xyz));
+            if (K <= 0.) { if (A2 < 0.) continue; } else { float r = sqrt(K), r0 = (-B2 - r) / A2, r1 = (-B2 + r) / A2; if (A2 < 0.) { if (m * .5 * (r0 + r1) + n < 0.) continue; t0 = max(t0, r1); t1 = min(t1, r0); } else if (m > 0.) t0 = max(t0, r1); else t1 = min(t1, r0); } if (t1 <= t0) continue; }
         float h = sqrt(max(h2, .01)), A = atan((t0 - b) / h), B = atan((t1 - b) / h); for (int k = 0; k < 3; k++) { float x = (float(k) + fract(j + float(i) * .618034)) / 3., w = h * tan(mix(A, B, x)), t = b + w; float at = llega(L, d * t, l); if (at <= 0.) continue; float c = dot(l, d); s += L.c.rgb * (at * (.6 * hg1(c, .70) + .4 * .0796) * bruma(a0 + mu * t, t) * (B - A) * (h * h + w * w) / h / 3.); } }
     return s;
 }
