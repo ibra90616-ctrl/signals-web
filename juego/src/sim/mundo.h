@@ -25,11 +25,11 @@ struct Nudo { vec2 p; float z = 0; u8 grado = 0, semaforo = 0; std::vector<u32> 
 struct Arista { u32 ini = 0, n = 0; int a = -1, b = -1; float L = 0, hw = 3, vereda = 0, corteA = 0, corteB = 0; u8 via = 0, piso = 0, sentido = 0 /* 0 doble, 1 de a hacia b */, der = 1, izq = 1, flags = 0, vel = 50; i8 nivel = 0; int cadena = 0, nombre = -1; u32 est = 0; bool propia = true; /* el centro cae en esta tesela */ };
 
 struct Edificio { u32 ini = 0; u16 n = 0, dato = 0 /* en Pintura::de */; u8 uso = 0, techo = 0; vec2 c; float r = 0, base = 0 /* altura del piso */, alto = 0 /* tope de las paredes sobre el nivel del mar */, cumbre = 0; vec4 caja; u32 color = 0; };   // caja: x0, y0, x1, y1
-enum CaraT : u16 { K_PARED, K_TECHO /* plano */, K_FALDON /* inclinado */, K_PRETIL, K_ALERO, K_CAJA /* cuarto de escalera, equipos */, K_TANQUE, K_CALZADA, K_COSTADO /* del puente */, K_BARANDA, K_PILA, K_MURO, K_CERCA, K_CIMIENTO, K_TOLDO, K_CUPULA, K_LETRERO /* cartel que sale de la pared */, K_PANTALLA /* anuncio o pantalla de luces */, K_MARQUESINA, K_MARCO /* lo que los sostiene */, K_BANDEROLA };
+enum CaraT : u16 { K_PARED, K_TECHO /* plano */, K_FALDON /* inclinado */, K_PRETIL, K_ALERO, K_CAJA /* cuarto de escalera, equipos */, K_TANQUE, K_CALZADA, K_COSTADO /* del puente */, K_BARANDA, K_PILA, K_MURO, K_CERCA, K_CIMIENTO, K_TOLDO, K_CUPULA, K_LETRERO /* cartel que sale de la pared */, K_PANTALLA /* anuncio o pantalla de luces */, K_MARQUESINA, K_MARCO /* lo que los sostiene */, K_BANDEROLA, K_PIEZA /* losas, cornisas, postes, chimeneas */, K_REJA /* barandas y todo lo calado */, K_AIRE, K_ROPA }; inline bool calada(int k) { return k == K_CERCA || k == K_REJA || k == K_ROPA; }
 struct Cara { u16 p[12]; u32 a, b; };                                                                                      // una cara de cuatro puntas (o tres, con la ultima repetida), 32 bytes. p: x, y, z de cada punta dentro del bloque (0..65535); a: numero en datos | metros recorridos en la primera punta * 20 << 16; b: tipo (CaraT) | largo de la fachada * 10 << 5 | cuanto se dobla la normal en cada punta (7 bits con signo cada una, 63 = 30 grados) << 18 y << 25; en los carteles (de K_LETRERO en adelante) esos 14 bits dicen cual es: ver letreros()
 static_assert(sizeof(Cara) == 32);
 struct DatoEd { u32 color, color2, uso, semilla; float pisos, alto, piso, luz; };                                            // por edificio, para el sombreador (32 bytes). color: pared y MatP << 24; color2: techo y MatT << 24; semilla: 16 bits al azar | rumbo << 16; uso: ClaseEd | Lengua << 12 | estilo << 8...; pisos: cuantos, y en los decimales el alto de la planta baja / 16 si es distinta; alto: de cada piso; piso: altitud. En un puente: est, , 200 | via << 8, , medio ancho, largo, corteA, corteB
-struct Bloque { u32 ini = 0, n = 0, ini2 = 0, n2 = 0; vec3 o, s, c; float r = 0; u32 hasta[4]{}; };                         // un pedazo de la tesela, de los edificios mas grandes a los mas chicos. o, s: donde empieza y cuanto mide (metros desde el centro de la tesela; z: altitud); c, r: esfera que lo envuelve, en los mismos metros; ini2, n2: lo chiquito (pretiles, aleros, tanques), solo de cerca; hasta[k]: cuantas caras alcanzan si no se ve nada de menos de CHICO[k] metros
+struct Bloque { u32 ini = 0, n = 0, ini2 = 0, n2 = 0, n3 = 0 /* cuantas de las ultimas son caladas */; vec3 o, s, c; float r = 0; u32 hasta[4]{}; };                         // un pedazo de la tesela, de los edificios mas grandes a los mas chicos. o, s: donde empieza y cuanto mide (metros desde el centro de la tesela; z: altitud); c, r: esfera que lo envuelve, en los mismos metros; ini2, n2: lo chiquito (pretiles, aleros, tanques), solo de cerca; hasta[k]: cuantas caras alcanzan si no se ve nada de menos de CHICO[k] metros
 inline constexpr float CHICO[4] = {0, 9, 18, 36};
 struct Arbol { vec2 p; float h; u8 tipo; };
 struct Cosa { vec2 p; float yaw = 0; u8 tipo = 0, var = 0; float z = 0; u32 dat = 0; };                                      // faroles, semaforos, bancos... var: al azar; z: altitud del suelo; dat: en un semaforo o cartel, nudo << 4 | brazo
@@ -41,6 +41,8 @@ enum CosaT : u8 { C_FAROL, C_SEMAFORO, C_PARE, C_BANCO, C_PARADA, C_POSTE, C_TOR
 struct Pista { std::string ref; dvec2 a, b; float ancho = 30; u8 piso = 0; };                                              // a, b en el mapa (0..1)
 
 // Lo que solo necesita la placa de video: se suelta cuando ya esta subido.
+struct Cochera { vec2 p; float yaw; };                                                                                    // donde queda el auto de una casa, y hacia donde mira
+struct CercoM { vec2 a, b; float z, alto; u8 tipo; };                                                                     // paredones, rejas y tablas alrededor de las casas: z abajo, alto en metros; tipo: 1 pared, 2 pared baja con reja, 3 tablas, 4 alambre, 5 reja
 struct Pintura { std::vector<Cara> ca; std::vector<DatoEd> de; std::vector<Bloque> bl; std::vector<u8> mA, mB; };         // mA, mB: cubA y cubB achicadas a la mitad una y otra vez, de K / 2 a 1
 void achicaCub(const std::vector<u8>& a, int canales, std::vector<u8>& o);
 struct Tesela {
@@ -53,6 +55,7 @@ struct Tesela {
     static constexpr int GV = 64; std::vector<u8> vida, luces;                                                            // GV x GV: gente por metro de vereda (255 = 1 persona) en un mediodia, y cuanto cartel luminoso (255 = Times Square)
     std::vector<u8> cubA, cubB;                                                                                           // K x K: A (4 canales) cesped, pavimento, tierra, ciudad (0..191; de ahi a 255: vereda ancha del centro, hasta la pared); B (2) agua (128 en la orilla, 255 a 16 m adentro) y bosque
     mutable std::shared_ptr<Pintura> pin; std::vector<Arbol> arb; std::vector<Cosa> cosas; std::vector<Cable> cables; std::vector<Bandera> band; std::vector<LuzF> alum; std::vector<u32> celdaC, celdaH; std::vector<Pista> pistas; float densidad = 0; size_t bytes() const;
+    std::vector<Cochera> cocheras; std::vector<CercoM> cercos; std::vector<u32> celdaV; /* cercos por celda, GC x GC */ u8 verde = 180, uCesped = 128, uCemento = 80; // de que son los patios: verde, que tan verde es el lugar; uCesped (/ 255) y uCemento (/ 127), desde donde hay pasto y cemento en las manchas de calles.glsl
     dvec2 aMapa(double u, double w) const { const double N = 16384; return {(x + u / S) / N, (y + 1 - w / S) / N}; } dvec3 dir(double u, double w) const { return merc::dir(aMapa(u, w)); } dvec2 local(const dvec2& m) const { return {(m.x * 16384 - x) * S, (y + 1 - m.y * 16384) * S}; }
     double altura(double u, double w) const; double suavidad(double u, double w) const;
 };
@@ -65,6 +68,8 @@ struct AlturaM { double h = 0, k = 0, paso = 0; };                              
 struct SueloM { bool hay = false, camino = false, puente = false, vereda = false, agua = false; double d = 1e9; int piso = 0, via = -1; double agarre = 1; const Arista* ar = nullptr; const Tesela* t = nullptr; };   // d: distancia al borde del camino mas cercano, negativa adentro
 struct CubreM { float cesped = 0, pavimento = 0, tierra = 0, ciudad = 0, centro = 0, bosque = 0; double agua = -16; const Tesela* t = nullptr; dvec2 p; };   // 0..1; agua: metros hacia adentro de la orilla; p: metros dentro de la tesela
 struct ChoqueM { dvec2 n; double hondo = 0, alto = 0; const Edificio* e = nullptr; };                                      // contra una pared: hacia donde empuja (este, norte), cuanto entro, hasta donde llega
+
+float verdorDe(const dvec3& dir);                                                                                          // que tan verde es la region: 0 desierto, 1 campo verde
 
 class Mundo : NoCopy {
 public:

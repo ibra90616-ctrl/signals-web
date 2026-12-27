@@ -71,7 +71,7 @@ void Armador::vereda() {
 }
 
 void Armador::ordena() { // por celda, para que el dibujo y los choques miren solo lo que esta cerca
-    const int G = Tesela::GC; const float S = (float)T.S; for (auto& c : T.cosas) c.z = (float)T.altura(c.p.x, c.p.y); auto cel = [&](const vec2& p) { return (size_t)clampv((int)(p.y / S * G), 0, G - 1) * G + clampv((int)(p.x / S * G), 0, G - 1); }; auto por = [&](auto& v, std::vector<u32>& ini, auto&& en) { ini.assign((size_t)G * G + 1, 0); for (auto& c : v) ini[cel(en(c)) + 1]++; for (size_t i = 1; i < ini.size(); i++) ini[i] += ini[i - 1]; auto o = v; std::vector<u32> q(ini.begin(), ini.end() - 1); for (auto& c : v) o[q[cel(en(c))]++] = c; v.swap(o); }; por(T.cosas, T.celdaC, [](const Cosa& c) { return c.p; }); por(T.cables, T.celdaH, [](const Cable& c) { return (c.a.xy() + c.b.xy()) * .5f; });
+    const int G = Tesela::GC; const float S = (float)T.S; for (auto& c : T.cosas) c.z = (float)T.altura(c.p.x, c.p.y); auto cel = [&](const vec2& p) { return (size_t)clampv((int)(p.y / S * G), 0, G - 1) * G + clampv((int)(p.x / S * G), 0, G - 1); }; auto por = [&](auto& v, std::vector<u32>& ini, auto&& en) { ini.assign((size_t)G * G + 1, 0); for (auto& c : v) ini[cel(en(c)) + 1]++; for (size_t i = 1; i < ini.size(); i++) ini[i] += ini[i - 1]; auto o = v; std::vector<u32> q(ini.begin(), ini.end() - 1); for (auto& c : v) o[q[cel(en(c))]++] = c; v.swap(o); }; por(T.cosas, T.celdaC, [](const Cosa& c) { return c.p; }); por(T.cables, T.celdaH, [](const Cable& c) { return (c.a.xy() + c.b.xy()) * .5f; }); por(T.cercos, T.celdaV, [](const CercoM& c) { return (c.a + c.b) * .5f; });
 }
 
 } // namespace ig

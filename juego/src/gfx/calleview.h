@@ -16,7 +16,7 @@ public:
     void gente(const FrameDesc& f, const std::vector<PersonaV>& ge, const dvec3& centro, float radio);                                 // la multitud sola (arma ya la llama)
     void draw(const vec4* pl, int np, double pxK) const; void shadow(const mat4& luz, const vec4* pl, int np, float tx) const;
     bool pajaros(bool suelo, dvec3& p) const { double m = 1e18; for (auto& b : ba_) if (!b.second.a.empty() && b.second.suelo == suelo) { const dvec3 q = b.second.c * (body(EARTH).radius + b.second.alt); const double d = length2(q - cam_); if (d < m) { m = d; p = q; } } return m < 1e17; } // la bandada mas cercana (para las fotos)
-    float detalle = 1; int faros = 10, faroles = 26;                                          // detalle: hasta donde se ven las cosas chicas (1 = 170 m); cuantas luces de autos y de la calle alumbran de verdad
+    float detalle = 1, limpio = 0; int faros = 10, faroles = 26;                                          // detalle: hasta donde se ven las cosas chicas (1 = 170 m); cuantas luces de autos y de la calle alumbran de verdad; limpio: a menos de estos metros de la camara no se dibujan autos ni gente (para las fotos)
     int nAutos = 0, nCosas = 0, nCables = 0, nLuces = 0, nTelas = 0, nAves = 0; mutable int nGente = 0; mutable size_t tri = 0;   // dibujado en el ultimo cuadro
 private:
     static constexpr int NF = 32;                                                             // cuadros por vuelta de cada animacion

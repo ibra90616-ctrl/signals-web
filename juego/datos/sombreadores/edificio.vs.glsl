@@ -1,4 +1,4 @@
-// variantes: | SOMBRA 1 | SOMBRA 1;BAJOS 1
+// variantes: | SOMBRA 1 | SOMBRA 1;BAJOS 1 | SOMBRA 1;CALADO 1
 #include "comun.glsl"
 #include "edificio.glsl"
 struct Blo { vec4 o, s; }; layout(std430, binding = 1) readonly buffer Blos { Blo blo[]; }; // donde empieza y cuanto mide el bloque; o.w: tesela; s.w: donde empiezan los datos
@@ -6,6 +6,9 @@ struct Tes { vec4 e, n, u, c; }; layout(std430, binding = 2) readonly buffer Tes
 layout(location = 6) in uint aInst;
 #ifdef SOMBRA
 uniform mat4 uLuz;
+#ifdef CALADO
+out vec4 vW; flat out uvec4 vI;
+#endif
 #else
 out vec3 vPos, vN; flat out vec3 vT; out vec4 vW, vCl, vPr; flat out uvec4 vI; // vT: a lo largo de la cara; vW: metros por la cara, altura sobre el piso, tope, largo de la fachada (en los carteles: 0..1, 0..1, alto y ancho); vI: datos, tipo, cual cartel, cara
 #endif
@@ -16,6 +19,9 @@ void main() {
     float E = q.x * (1. - T.e.w * q.y), N = q.y + .5 * T.e.w * (q.x * q.x - q.y * q.y), f = 1. + q.z * T.c.w; vec3 P = T.c.xyz + (T.e.xyz * E + T.n.xyz * N) * f + T.u.xyz * (q.z - (E * E + N * N) * .5 * T.c.w);
 #ifdef SOMBRA
     gl_Position = uLuz * vec4(P, 1);
+#ifdef CALADO
+    { vec3 p0 = punta(a, b, 0u) * B.s.xyz, p1 = punta(a, b, 1u) * B.s.xyz, p3 = punta(a, b, 3u) * B.s.xyz; uint ti = b.w & 31u; bool fin = i == 1u || i == 2u; vI = uvec4(0u, ti, b.w >> 18u, k); vW = ti == 12u ? vec4(float(b.z >> 16u) * .05 + (fin ? length(p1.xy - p0.xy) : 0.), q0.z, 0, 0) : vec4(fin ? 1. : 0., i >= 2u ? 1. : 0., length(p3 - p0), length(p1 - p0)); }
+#endif
 #ifdef BAJOS
     { uint t = b.w & 31u; if (t != 1u && t != 4u && t != 7u && t != 8u && t != 14u && t != 18u) gl_Position = vec4(0, 0, -1, 1); } // solo lo que puede tener aire abajo
 #endif
