@@ -1,0 +1,103 @@
+// Ignis — el mundo real alrededor de la camara: relieve, calles, edificios, agua y usos del suelo de cualquier lugar de la Tierra.
+// Los datos vienen por la red en teselas (sim/teselas.h) y quedan guardados en disco. Cada tesela de nivel 14 mide 2,4 km por el coseno de la latitud. Todo lo que lee el juego sale de una Vista que no cambia nunca:
+// cuando llega algo nuevo se arma otra y se cambia el puntero, asi la fisica, los hilos que arman el suelo y el dibujo leen sin esperar a nadie.
+#pragma once
+#include "sim/teselas.h"
+#include "sim/body.h"
+#include <thread>
+#include <condition_variable>
+
+namespace ig {
+
+enum Via : u8 { V_AUTOPISTA, V_TRONCAL, V_PRIMARIA, V_SECUNDARIA, V_TERCIARIA, V_BARRIO, V_CONVIVE, V_SERVICIO, V_HUELLA, V_PEATONAL, V_VEREDA, V_CRUCE, V_SENDERO, V_BICI, V_ESCALERA, V_PISTA, V_RODAJE, V_TREN, V_TRANVIA, V_COUNT };
+inline bool deAuto(int v) { return v <= V_HUELLA; } inline bool deAvion(int v) { return v == V_PISTA || v == V_RODAJE; }
+enum Piso : u8 { P_ASFALTO, P_HORMIGON, P_ADOQUIN, P_GRAVA, P_TIERRA, P_METAL, P_PASTO, P_COUNT };                       // de que esta hecho el camino
+enum ViaFlag : u8 { VF_PUENTE = 1, VF_TUNEL = 2, VF_ENLACE = 4, VF_CUBIERTO = 8, VF_PRIVADO = 16, VF_ESTACIONA = 32 /* carril de playa de estacionamiento */, VF_OBRA = 64 };
+
+// Un tramo recto de camino, tal como lo lee la placa de video (calles.glsl): 48 bytes. Metros dentro de la tesela: x al este, y al norte.
+struct Tramo { float ax, ay, bx, by; float s0, L; u32 corte, medio; u32 est, cadena; float z0, z1; };   // s0: distancia recorrida en a; L: largo de la arista; corte: donde empiezan y terminan las lineas pintadas (2 medias precisiones); medio: medio ancho y vereda (idem); est: ver Est; z0, z1: altitud de la calzada en cada punta
+static_assert(sizeof(Tramo) == 48);
+// Bits de est
+enum Est : u32 { E_PISO = 7 /* Piso */, E_EJE = 3u << 3 /* linea del medio: 0 nada, 1 cortada, 2 doble continua, 3 simple continua */, E_AMAR = 1u << 5 /* amarilla */, E_CDER = 7u << 6 /* carriles de ida */, E_CIZQ = 7u << 9 /* de vuelta */, E_BORDE = 1u << 12 /* lineas de los bordes */, E_VEREDA = 1u << 13 /* cordon y vereda */, E_LUZ = 1u << 14 /* alumbrado */, E_CRUZA = 1u << 15, E_CRUZB = 1u << 16 /* senda peatonal en cada punta */, E_PAREA = 1u << 17, E_PAREB = 1u << 18 /* linea de detencion */, E_PUENTE = 1u << 19, E_TUNEL = 1u << 20, E_CLASE = 31u << 21 /* Via */, E_USO = 63u << 26 /* gastado, al azar */ };
+
+struct Nudo { vec2 p; float z = 0; u8 grado = 0, semaforo = 0; std::vector<u32> ar; };                                      // ar: aristas que llegan (numero * 2 + 1 si es la punta b)
+struct Arista { u32 ini = 0, n = 0; int a = -1, b = -1; float L = 0, hw = 3, vereda = 0, corteA = 0, corteB = 0; u8 via = 0, piso = 0, sentido = 0 /* 0 doble, 1 de a hacia b */, der = 1, izq = 1, flags = 0, vel = 50; i8 nivel = 0; int cadena = 0, nombre = -1; u32 est = 0; bool propia = true; /* el centro cae en esta tesela */ };
+
+struct Edificio { u32 ini = 0; u16 n = 0; u8 uso = 0, techo = 0; vec2 c; float r = 0, base = 0 /* altura del piso */, alto = 0 /* tope de las paredes sobre el nivel del mar */, cumbre = 0; vec4 caja; u32 color = 0; };   // caja: x0, y0, x1, y1
+enum CaraT : u16 { K_PARED, K_TECHO /* plano */, K_FALDON /* inclinado */, K_PRETIL, K_ALERO, K_CAJA /* cuarto de escalera, equipos */, K_TANQUE, K_CALZADA, K_COSTADO /* del puente */, K_BARANDA, K_PILA, K_MURO, K_CERCA, K_CIMIENTO, K_TOLDO };
+struct VertEd { vec3 p; u32 n; float u, v; u16 largo, tipo; u32 e; };                                                      // 32 bytes. p: respecto del centro de la tesela (ejes fijos al planeta); u, v: metros por la pared y desde el piso; largo: de la pared, cm*2; e: numero en datos
+struct DatoEd { u32 color, semilla; float pisos, alto; u32 uso; float base, luz; u32 color2; };                             // por edificio, para el sombreador (32 bytes)
+struct Bloque { u32 ini = 0, n = 0, ini2 = 0, n2 = 0; vec3 c; float r = 0; u32 hasta[4]{}; };                               // rango de indices de un pedazo de la tesela, de los edificios mas grandes a los mas chicos; ini2, n2: lo chiquito (pretiles, aleros, tanques), solo de cerca; hasta[k]: cuantos indices alcanzan si no se ve nada de menos de CHICO[k] metros
+inline constexpr float CHICO[4] = {0, 9, 18, 36};
+struct Arbol { vec2 p; float h; u8 tipo; };
+struct Cosa { vec2 p; float yaw; u8 tipo; };                                                                              // faroles, semaforos, bancos...
+enum CosaT : u8 { C_FAROL, C_SEMAFORO, C_PARE, C_BANCO, C_PARADA, C_POSTE, C_TORRE, C_HIDRANTE, C_CESTO, C_BOLARDO, C_ANTENA, C_TANQUE, C_COUNT };
+
+struct Pista { std::string ref; dvec2 a, b; float ancho = 30; u8 piso = 0; };                                              // a, b en el mapa (0..1)
+
+// Lo que solo necesita la placa de video: se suelta cuando ya esta subido.
+struct Pintura { std::vector<VertEd> v; std::vector<u32> ix; std::vector<DatoEd> de; std::vector<Bloque> bl; };
+struct Tesela {
+    static constexpr int H = 512, G = 192, K = 1024, GE = 96;                                                             // muestras de relieve por lado; celdas de caminos; puntos de la cubierta; celdas de edificios
+    int x = 0, y = 0; double S = 1; u32 num = 0; bool firme = false, conVias = false, conRelieve = false; dvec3 o; float hmin = 0, hmax = 0;                 // S: metros de lado; firme: se armo sabiendo lo que hay en las vecinas; o: centro (marco fijo de la Tierra)
+    std::vector<float> h; std::vector<u8> suave;                                                                          // (H+3)^2, desde -1; suave: 255 donde el suelo es artificial y no lleva lomitas
+    std::vector<Tramo> tramos; std::vector<u32> celda, lista; std::vector<vec3> pts; std::vector<Arista> ar; std::vector<Nudo> nu; std::vector<std::string> nombres;
+    std::vector<Edificio> ed; std::vector<vec2> ep; std::vector<u32> celdaE, listaE;
+    std::vector<u8> cubA, cubB;                                                                                           // K x K: A (4 canales) cesped, pavimento, tierra, ciudad; B (2) agua (128 en la orilla, 255 a 16 m adentro) y bosque
+    mutable std::shared_ptr<Pintura> pin; std::vector<Arbol> arb; std::vector<Cosa> cosas; std::vector<Pista> pistas; float densidad = 0; size_t bytes() const;
+    dvec2 aMapa(double u, double w) const { const double N = 16384; return {(x + u / S) / N, (y + 1 - w / S) / N}; } dvec3 dir(double u, double w) const { return merc::dir(aMapa(u, w)); } dvec2 local(const dvec2& m) const { return {(m.x * 16384 - x) * S, (y + 1 - m.y * 16384) * S}; }
+    double altura(double u, double w) const; double suavidad(double u, double w) const;
+};
+
+struct Relieve { int z = 0, x0 = 0, y0 = 0, n = 0; std::shared_ptr<const std::vector<float>> px; };                          // ventana cuadrada de n x n teselas de 256 puntos, ya pegadas
+struct Vista { u32 ver = 0; Relieve r[2]; bool completo = false; int x0 = 0, y0 = 0, n = 0; std::vector<std::shared_ptr<const Tesela>> t; const Tesela* en(int x, int y) const { x -= x0; y -= y0; return x < 0 || y < 0 || x >= n || y >= n ? nullptr : t[(size_t)y * n + x].get(); } };
+
+// Lo que pide Terrain::height
+struct AlturaM { double h = 0, k = 0, paso = 0; };                                                                        // k: cuanto manda (0 en el borde de lo cargado); paso: metros entre muestras
+struct SueloM { bool hay = false, camino = false, puente = false, vereda = false, agua = false; double d = 1e9; int piso = 0, via = -1; double agarre = 1; const Arista* ar = nullptr; const Tesela* t = nullptr; };   // d: distancia al borde del camino mas cercano, negativa adentro
+struct ChoqueM { dvec2 n; double hondo = 0, alto = 0; const Edificio* e = nullptr; };                                      // contra una pared: hacia donde empuja (este, norte), cuanto entro, hasta donde llega
+
+class Mundo : NoCopy {
+public:
+    static Mundo& get();
+    struct Cfg { bool on = true; int cerca = 2, lejos = 4, hilos = 6; double topeGB = 4; }; Cfg cfg;                                    // cerca: anillos de teselas con todo; lejos: hasta donde se ven los edificios grandes
+    void arranca(); void para();                                                                                         // hilos de carga
+    void mira(const dvec3& cam, double altura);                                                                          // cada cuadro, desde el hilo principal. altura: sobre el suelo (m)
+    void apaga();                                                                                                        // no hace falta mundo (espacio, otro astro)
+    double listo(int anillo = 1) const;                                                                                  // 0..1: cuanto falta de lo que rodea a la camara
+    bool sinRed() const; bool activo() const { return activo_; } std::string estado() const; void espera(double seg, int anillo = 1);                // espera (pruebas y fotos) hasta que este todo o pase el tiempo
+    std::string calle(const dvec3& dir) const;                                                                             // nombre de la calle de ese lugar, o ""
+    // Desde cualquier hilo:
+    const Vista* vista() const { return v_.load(std::memory_order_acquire); } u32 version() const { const Vista* v = vista(); return v ? v->ver : 0; }
+    bool relieve(const dvec3& dir, AlturaM& a) const;                                                                     // relieve de satelite, sin calles
+    bool tesela(const dvec3& dir, double& h, double& k, double& suave) const;                                              // suelo de la tesela: ya con calles y nivelado; k: cuanto manda
+    SueloM suelo(const dvec3& dir, double alt = 1e9) const; double puente(const dvec3& dir, double alt) const;   // puente: altitud del tablero mas alto que quede por debajo de alt, o -1e9
+    bool ocupado(const dvec3& dir, double margen) const;                              // ocupado: camino, edificio o agua a menos de margen
+    int choques(const dvec3& dir, double radio, double alt, ChoqueM* out, int max) const;                                   // paredes a menos de radio de un punto que esta a esa altitud
+    double techo(const dvec3& dir) const;                                                                                 // altitud del techo del edificio que hay ahi, o -1e9
+    // Que partes del suelo cambiaron desde una version: centro, radio y hueco interior sin cambios (m)
+    struct Cambio { u32 ver; dvec3 dir; double r0, r1; }; void cambios(u32 desde, std::vector<Cambio>& o) const;
+    // Camino para autos mas cercano a un lugar: donde aparecer. rumbo: angulo desde el este hacia el norte.
+    bool calleCerca(const dvec3& dir, double radio, dvec3& en, double& rumbo, std::string* nombre = nullptr, int hasta = V_SERVICIO) const; bool pistaCerca(const dvec3& dir, double radio, Pista& p) const;
+private:
+    struct Impl; std::unique_ptr<Impl> i_; std::atomic<const Vista*> v_{nullptr}; bool activo_ = false; Mundo(); ~Mundo();
+};
+
+// ---------- Piezas internas, tambien para las pruebas ----------
+struct PtC { int x, y; int con = -1; };                                                                                  // puntos en 1/4096 de tesela
+struct ViaCruda { u64 id = 0; u8 via = 0, piso = 0, flags = 0, sentido = 0, vel = 0; i8 nivel = 0; float ancho = 0; int nombre = -1; std::vector<PtC> p; };
+struct EdifCrudo { u64 id = 0, padre = 0; u8 clase = 0, sub = 0, techo = 0, matF = 0, matT = 0, pisos = 0; bool partes = false, parte = false; float alto = 0, minimo = 0, techoAlto = 0; u32 colF = 0, colT = 0; std::vector<std::vector<std::pair<int, int>>> an; };
+struct Crudo { int x = 0, y = 0; bool ok = false, conVias = false; std::vector<ViaCruda> vias; std::vector<EdifCrudo> ed; std::vector<u64> con; std::vector<std::string> nombres; };
+struct FormaB { u8 t = 0; std::vector<std::vector<std::pair<int, int>>> an; float ancho = 0; std::string ref; u8 piso = 0; };   // t: ver BaseT
+enum BaseT : u8 { B_NADA, B_CESPED, B_PAVIMENTO, B_TIERRA, B_ARENA, B_BOSQUE, B_CULTIVO, B_CIUDAD, B_NATURAL, B_AGUA, B_MAR, B_RIO /* linea */, B_PISTA, B_RODAJE, B_ARBOL, B_HILERA, B_FAROL, B_SEMAFORO, B_PARE, B_BANCO, B_PARADA, B_POSTE, B_TORRE, B_HIDRANTE, B_CESTO, B_CERCA, B_MURO, B_CANCHA, B_PISCINA, B_COUNT };
+struct Base { int x = 0, y = 0; bool ok = false; std::vector<FormaB> f; };                                                  // tesela de nivel 13, en unidades de nivel 14 (0..8192)
+bool leeVias(const std::vector<u8>& b, Crudo& c); bool leeEdificios(const std::vector<u8>& b, Crudo& c); bool leeBase(const std::vector<u8>& b, Base& c);
+struct Pedido { int x = 0, y = 0; bool todo = true, conRelieve = true; std::shared_ptr<const Crudo> c[9]; std::shared_ptr<const Base> b; int region = 0; };   // c[4]: la tesela; las demas, sus vecinas (o nada)
+std::shared_ptr<Tesela> armaTesela(const Pedido& p);
+bool triangula(const std::vector<vec2>& p, const std::vector<int>& fin, std::vector<u32>& ix);                               // poligono con agujeros: fin[k] es donde termina cada anillo
+struct Region { char pais[3] = "--"; bool izquierda = false, amarilla = false; u8 estilo = 0; }; const Region& regionDe(const dvec3& dir); int regionId(const dvec3& dir); const Region& region(int id);   // costumbres del pais de la ciudad mas cercana (datos/mundo/ciudades.bin)
+
+struct Lugar { std::string nombre, iata, icao, ciudad; float lat = 0, lon = 0; u8 pais = 0, pob = 0; };                         // pob: 20 veces el logaritmo de la poblacion
+struct Pais { std::string es, en; Region r; }; const std::vector<Pais>& paisesDelMundo(); std::vector<Lugar> lugaresDelMundo(bool aeropuertos);
+
+} // namespace ig

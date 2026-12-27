@@ -1,0 +1,32 @@
+// El mundo real: cuentas del mapa, lectura de teselas y armado de una ciudad de juguete, sin red.
+#include "prueba.h"
+#include "sim/mundo.h"
+#include "sim/teselas.h"
+#include "sim/terrain.h"
+using namespace ig;
+
+PRUEBA(mundo_mercator) {
+    fs::init("./"); for (double la : {-70., -13.7, 0., 40.75, 66.}) for (double lo : {-179., -89.2, 0., 2.35, 151.2}) { const dvec3 d = geoDir(la * DEG, lo * DEG); const dvec2 m = merc::of(d); SI(length(merc::dir(m) - d) < 1e-12); CERCA(m.x, (lo + 180) / 360, 1e-12); }
+    const double R = body(EARTH).radius; const dvec2 m = merc::of(geoDir(40 * DEG, 10 * DEG)); const double e = 1e-6; CERCA(length(merc::dir(m.x + e, m.y) - merc::dir(m)) * R / e, merc::metros(m.y, R), 1); CERCA(length(merc::dir(m.x, m.y + e) - merc::dir(m)) * R / e, merc::metros(m.y, R), 120);
+}
+PRUEBA(mundo_hilbert) { fs::init("./"); SI(Mapa::id(0, 0, 0) == 0); SI(Mapa::id(1, 0, 0) == 1); SI(Mapa::id(1, 0, 1) == 2); SI(Mapa::id(1, 1, 1) == 3); SI(Mapa::id(1, 1, 0) == 4); SI(Mapa::id(2, 0, 0) == 5); std::vector<char> v(1024, 0); for (u32 x = 0; x < 32; x++) for (u32 y = 0; y < 32; y++) { const u64 k = Mapa::id(5, x, y) - 341; SI(k < 1024 && !v[(size_t)k]); if (k < 1024) v[(size_t)k] = 1; } }
+PRUEBA(mundo_triangula) {
+    fs::init("./"); auto area = [](const std::vector<vec2>& p, const std::vector<u32>& t) { double a = 0; bool bien = true; for (size_t i = 0; i < t.size(); i += 3) { const vec2 &A = p[t[i]], &B = p[t[i + 1]], &C = p[t[i + 2]]; const double k = .5 * ((double)(B.x - A.x) * (C.y - A.y) - (double)(B.y - A.y) * (C.x - A.x)); bien &= k > -1e-6; a += k; } return bien ? a : -1.; };
+    std::vector<u32> t; std::vector<vec2> p{{0, 0}, {10, 0}, {10, 10}, {5, 4}, {0, 10}}; SI(triangula(p, {5}, t)); CERCA(area(p, t), 100 - 30, 1e-3);
+    t.clear(); p = {{0, 0}, {0, 20}, {20, 20}, {20, 0}, {5, 5}, {8, 5}, {8, 8}, {5, 8}, {12, 5}, {15, 5}, {15, 15}, {12, 15}}; SI(triangula(p, {4, 8, 12}, t)); CERCA(area(p, t), 400 - 9 - 30, 1e-2);
+    u32 h = 7; for (int k = 0; k < 200; k++) { p.clear(); const int n = 5 + k % 40; double A = 0; for (int i = 0; i < n; i++) { h = h * 1664525u + 1013904223u; const double r = 4 + 20 * ((h >> 8 & 0xffff) / 65535.), a = TAU * i / n; p.push_back(vec2((float)(r * std::cos(a)), (float)(r * std::sin(a)))); } for (int i = 0; i < n; i++) A += .5 * ((double)p[(size_t)i].x * p[(size_t)((i + 1) % n)].y - (double)p[(size_t)((i + 1) % n)].x * p[(size_t)i].y); t.clear(); SI(triangula(p, {n}, t)); CERCA(area(p, t), A, A * 1e-3 + .01); SI(t.size() == (size_t)(n - 2) * 3); }
+}
+// Una ciudad de juguete: dos calles que se cruzan, casas alrededor, un puente que pasa por arriba de otra calle y un lago.
+static std::shared_ptr<Crudo> juguete(int x, int y) {
+    auto c = std::make_shared<Crudo>(); c->x = x; c->y = y; c->ok = c->conVias = true; auto via = [&](u64 id, u8 v, std::vector<PtC> p, u8 fl = 0, i8 niv = 0) { ViaCruda q; q.id = id; q.via = v; q.piso = P_ASFALTO; q.flags = fl; q.nivel = niv; q.p = std::move(p); c->vias.push_back(q); };
+    c->con = {1, 2, 3, 4}; via(10, V_SECUNDARIA, {{100, 2000, -1}, {2000, 2000, 0}, {4000, 2000, -1}}); via(11, V_BARRIO, {{2000, 200, -1}, {2000, 2000, 0}, {2000, 3900, -1}}); via(12, V_PRIMARIA, {{3000, 100, -1}, {3000, 1800, 1}}); via(13, V_PRIMARIA, {{3000, 1800, 1}, {3000, 2200, 2}}, VF_PUENTE, 1); via(14, V_PRIMARIA, {{3000, 2200, 2}, {3000, 3900, -1}});
+    u64 id = 100; for (int i = 0; i < 30; i++) for (int s = 0; s < 2; s++) { EdifCrudo e; e.id = id++ * 7919; const int X = 300 + i * 52, Y = s ? 2024 : 1942; e.an = {{{X, Y}, {X + 30, Y}, {X + 30, Y + 34}, {X, Y + 34}}}; if (i % 5 == 0) { e.alto = 24; e.pisos = 8; } c->ed.push_back(e); } return c;
+}
+PRUEBA(mundo_armado) {
+    fs::init("./"); if (!Terrain::get().ready(EARTH)) Terrain::get().load(EARTH); const dvec2 m = merc::of(geoDir(52.35 * DEG, 5.62 * DEG)); Pedido p; p.x = (int)(m.x * 16384); p.y = (int)(m.y * 16384); p.c[4] = juguete(p.x, p.y); auto B = std::make_shared<Base>(); B->x = p.x >> 1; B->y = p.y >> 1; B->ok = true; FormaB L; L.t = B_AGUA; const int dx = (p.x & 1) * 4096, dy = (p.y & 1) * 4096; L.an = {{{600 + dx, 3000 + dy}, {1200 + dx, 3000 + dy}, {1200 + dx, 3600 + dy}, {600 + dx, 3600 + dy}}}; B->f.push_back(L); p.b = B; auto T = armaTesela(p); SI(T != nullptr); if (!T) return;
+    SI(T->ed.size() == 60); SI(T->pin->ix.size() > 60 * 30); SI(T->tramos.size() > 40); int cruces = 0; for (auto& n : T->nu) cruces += n.ar.size() == 4; SI(cruces == 1); for (u32 i : T->pin->ix) SI(i < T->pin->v.size()); for (auto& v : T->pin->v) SI(std::isfinite(v.p.x + v.p.y + v.p.z) && length(v.p) < 4000);
+    const double U = T->S / 4096; double z = -1e9, bajo = 0; for (auto& a : T->ar) if (a.flags & VF_PUENTE) for (u32 k = 0; k < a.n; k++) { const vec3 q = T->pts[a.ini + k]; if (std::fabs(q.y - (4096 - 2000) * U) < 6) { z = maxv(z, (double)q.z); bajo = T->altura(q.x, q.y); } } SI(z > bajo + 5.6); SI(z < bajo + 9);   // el puente pasa por arriba con lugar para un camion
+    double mx = 0; for (auto& a : T->ar) for (u32 k = 1; k < a.n; k++) { const vec3 d = T->pts[a.ini + k] - T->pts[a.ini + k - 1]; if (deAuto(a.via) && length(d.xy()) > 2) mx = maxv(mx, (double)std::fabs(d.z) / length(d.xy())); } if (mx > .2) for (auto& a : T->ar) if (a.via == V_PRIMARIA) { std::string l; float s0 = 0; for (u32 k = 0; k < a.n; k++) { const vec3 q = T->pts[a.ini + k]; if (k) s0 += length(q.xy() - T->pts[a.ini + k - 1].xy()); l += strf(" %.0f:%.2f(%.2f)", s0, q.z, T->altura(q.x, q.y)); } INFO("%s%s", a.flags & VF_PUENTE ? "puente" : "calle", l.c_str()); } SI(mx < .20);   // ninguna rampa imposible
+    for (double t : {.1, .3, .42}) { const double u = 3000 * U, w = (4096 - 4096 * t) * U; CERCA(T->altura(u + 2, w), T->altura(u - 2, w), .12); } SI(T->suavidad(2000 * U, (4096 - 2000) * U) > .95); const int K = Tesela::K; SI(T->cubB[((size_t)((4096 - 3300) * K / 4096) * K + 900 * K / 4096) * 2] == 255); SI(T->cubB[((size_t)((4096 - 1000) * K / 4096) * K + 900 * K / 4096) * 2] == 0);
+}
+PRUEBA(mundo_regiones) { fs::init("./"); auto R = [](double la, double lo) { return std::string(regionDe(geoDir(la * DEG, lo * DEG)).pais); }; SI(R(13.7, -89.2) == "SV"); SI(R(51.5, -.12) == "GB"); SI(R(40.75, -73.98) == "US"); SI(R(35.68, 139.7) == "JP"); SI(R(-33.87, 151.2) == "AU"); SI(regionDe(geoDir(51.5 * DEG, -.12 * DEG)).izquierda); SI(!regionDe(geoDir(13.7 * DEG, -89.2 * DEG)).izquierda); SI(regionDe(geoDir(13.7 * DEG, -89.2 * DEG)).amarilla); }

@@ -36,6 +36,7 @@ public:
     bool ready(BodyId b) const { return d_[b].n > 0; }
     // Altitud (m sobre el radio medio) del suelo solido. lambda: longitud de onda minima del detalle.
     double height(BodyId b, const dvec3& dir, double lambda = 1.0, double* rough = nullptr) const;   // rough: aspereza del relieve grueso (m en unos 10 km), ya sin el agua
+    double sinCalles(const dvec3& dir, double paso) const;   // Tierra: el relieve sin las calles ni los sitios del juego, con lo que hay de `paso` metros para arriba
     const Suelo& soil() const { return suelo_; } int demSize(BodyId b) const { return d_[b].n; } void demFace(BodyId b, int f, int y0, int y1, float* out) const;   // filas [y0, y1) del relieve grueso, con un punto de mas en cada borde: (n + 2) por fila
     double water(const dvec3& dir) const;      // Tierra: fraccion de agua 0..1
     Ground ground(BodyId b, const dvec3& dir) const;
@@ -56,7 +57,7 @@ private:
     struct Data { std::atomic<int> n{0}; int border = 0, m = 0; float lo = 0, step = 1; std::vector<u16> f[6]; FlatList flat; std::vector<Inset> ins; std::vector<u8> col; std::atomic<int> cn{0}; } d_[BODY_COUNT]; std::atomic<int> ver_{0};
     std::vector<Recorte> rec_; std::vector<std::pair<dvec3, double>> zon_; std::atomic<u32> rgbOk_{0}; void loadCrops(); bool cropColor(const dvec3& dir, vec3& c) const;   // zon_: centro y coseno del borde de cada zona
     Suelo suelo_; void loadSoil(); double soilH(const dvec3& dir, double rel, double lambda) const; int wn_ = 0; std::vector<u32> wi_; std::vector<u8> w_; void loadWater(); int waterAt(int f, int x, int y) const { const u32 k = wi_[((size_t)f * (wn_ / 32) + (size_t)(y >> 5)) * (wn_ / 32) + (size_t)(x >> 5)]; return k < 256 ? (int)k : w_[(size_t)(k - 256) * 1024 + (size_t)((y & 31) * 32 + (x & 31))]; } double waterBase(const dvec3& dir, double rel = 60) const; void loadInsets(BodyId b); static bool loadWave(Data& D, const std::vector<u8>& buf, int& n);
-    double base(const Data& D, int f, double s, double t, double* rel) const;
+    double natural(BodyId b, const dvec3& dir, double lambda, double* rough) const; double base(const Data& D, int f, double s, double t, double* rel) const;
     double detail(BodyId b, const dvec3& dir, double rel, double h, double lambda, double kh = 0, double paso = 2400) const;
 };
 

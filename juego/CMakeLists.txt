@@ -27,7 +27,10 @@ file(GLOB NUCLEO CONFIGURE_DEPENDS src/core/*.cpp src/sim/*.cpp)
 add_library(ignis_nucleo STATIC ${NUCLEO})
 target_include_directories(ignis_nucleo PUBLIC src)
 target_include_directories(ignis_nucleo PRIVATE terceros terceros/stb)
-target_link_libraries(ignis_nucleo PUBLIC Threads::Threads)
+target_link_libraries(ignis_nucleo PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+  target_link_libraries(ignis_nucleo PUBLIC winhttp)
+endif()
 
 file(GLOB MOTOR CONFIGURE_DEPENDS src/gfx/*.cpp src/plat/*.cpp src/audio/*.cpp src/game/*.cpp)
 add_library(ignis_motor STATIC ${MOTOR})
@@ -46,6 +49,9 @@ target_link_libraries(sonidos PRIVATE ignis_motor)
 # La historia entera sin dibujar: piezas, plata y capitulos
 add_executable(prueba_historia EXCLUDE_FROM_ALL src/tools/prueba_historia.cpp)
 target_link_libraries(prueba_historia PRIVATE ignis_motor)
+# Un lugar del mundo visto desde arriba, sin placa de video
+add_executable(mapa_mundo EXCLUDE_FROM_ALL src/tools/mapa_mundo.cpp)
+target_link_libraries(mapa_mundo PRIVATE ignis_nucleo)
 set_source_files_properties(src/gfx/device.cpp PROPERTIES COMPILE_OPTIONS "-Wno-unused-function;-Wno-missing-field-initializers")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   target_link_options(delpatioamarte PRIVATE -static -static-libgcc -static-libstdc++ -mwindows -Wl,--stack,16777216)   # 16 MB de pila: Windows da 2 y los controladores de video usan bastante

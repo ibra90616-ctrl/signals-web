@@ -1,0 +1,8 @@
+{
+  "nota": "De donde salen los mapas del mundo. Para publicar en grande conviene poner aca una copia propia de los archivos (mismo formato).",
+  "teselas": "https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/",
+  "lista": "https://overturemaps-extras-us-west-2.s3.amazonaws.com/?list-type=2&delimiter=/&prefix=tiles/",
+  "version": "2026-12-16.0",
+  "relieve": "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/",
+  "fotos": "https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/rgbnir/2021/"
+}

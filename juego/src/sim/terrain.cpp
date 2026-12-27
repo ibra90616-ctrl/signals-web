@@ -1,4 +1,5 @@
 #include "sim/terrain.h"
+#include "sim/mundo.h"
 #include "stb/stb_image.h"
 
 namespace ig {
@@ -194,16 +195,22 @@ bool Terrain::color(BodyId b, const dvec3& dir, vec3& c) const {
     if (b == EARTH && cropColor(dir, c)) return true;
     for (auto& I : D.ins) { double e, n, m; if (!I.cn || !inside(I, dir, R, e, n, m)) continue; float w = (float)(1 - smoothstep(I.half - I.fade, I.half, m)); c = c + (bil(I.rgb.data(), I.cn, (e / I.half * .5 + .5) * I.cn - .5, (n / I.half * .5 + .5) * I.cn - .5) - c) * w; return w > .5f; } return false;
 }
-double Terrain::height(BodyId b, const dvec3& dir, double lambda, double* rough) const {
-    const Data& D = d_[b]; if (!D.n) return 0; double s, t, rel, R = body(b).radius; int f = face(dir, s, t); double h = base(D, f, s, t, &rel);
+double Terrain::natural(BodyId b, const dvec3& dir, double lambda, double* rough) const { // el relieve del astro, sin las cosas del juego
+    const Data& D = d_[b]; double s, t, rel; int f = face(dir, s, t); double h = base(D, f, s, t, &rel);
     double dl = 5.0 / D.n; if (maxv(std::fabs(s), std::fabs(t)) > 1 - dl) { // cose las caras del cubo
         double sw = 0, sh = 0, sr = 0; for (int g = 0; g < 6; g++) { double a, c, r; if (!onFace(g, dir, a, c)) continue; double w = saturate((1 + dl - maxv(std::fabs(a), std::fabs(c))) / (2 * dl)); if (w <= 0) continue; sh += w * (g == f ? h : base(D, g, a, c, &r)); sr += w * (g == f ? rel : r); sw += w; } h = sh / sw; rel = sr / sw; }
     if (b == EARTH && wn_) { // costa y lagos coherentes con la mascara de agua
-        double w = waterBase(dir, rel); Orilla o; const bool zona = shore(dir, w, o); if (o.kh > 0) { h = mixd(h, o.h, o.kh); rel *= 1 - .92 * o.kh * o.liso; } const double h0 = h; if (h < 250) { if (w > 0.5) h = minv(h, -0.6 - (w - 0.5) * 14); else if (h < 1.2) h = mixd(1.2 + (0.5 - w) * 3.0, h < 0.2 ? 0.8 : h, w < 0.02 && h < -1 ? 1.0 : 0.35); }
+        double w = waterBase(dir, rel); Orilla o; const bool zona = shore(dir, w, o); AlturaM am; if (Mundo::get().relieve(dir, am)) am.k *= 1 - (zona ? o.k : 0); const double hz = h, rz = rel; if (o.kh > 0) { h = mixd(h, o.h, o.kh); rel *= 1 - .92 * o.kh * o.liso; } const double h0 = h; if (h < 250) { if (w > 0.5) h = minv(h, -0.6 - (w - 0.5) * 14); else if (h < 1.2) h = mixd(1.2 + (0.5 - w) * 3.0, h < 0.2 ? 0.8 : h, w < 0.02 && h < -1 ? 1.0 : 0.35); }
         if (zona && h0 < 250) { const double L = std::fabs(o.d), y = o.d > 0 ? -.085 * std::cbrt(L * L) - .03 * minv(1., L) : .04 * minv(1., L) + 1.9 * (1 - std::exp(-L / 26)) + o.alto * smoothstep(20., 200., L); h = mixd(h, o.d > 0 ? mixd(y, minv(h0, y), o.mar * o.mar * smoothstep(300., 2400., L)) : mixd(y, maxv(h0, y), o.tierra), o.k); w = mixd(w, o.agua, o.k); }   // cerca de las bases la orilla sale de fotos de satelite; el fondo baja como en una playa de arena (perfil de Dean: la distancia a la 2/3)
         double lnd = 1 - smoothstep(0.35, 0.6, w); rel *= lnd; h += detail(b, dir, rel, h, lambda, o.kh, o.paso) * ((lnd * 0.96 + 0.04) * mixd(1, .25 + .75 * o.tierra, o.k)); if (zona && o.d < 0 && h < 3) { const double fl = minv(.9, .05 - .03 * o.d); h = mixd(h, .5 * (h + fl + std::sqrt(sqr(h - fl) + .12)), o.k); } /* donde la foto muestra tierra no puede quedar un pozo bajo el nivel del mar */
+        if (am.k > 0) { /* relieve de satelite de esta parte del mundo: manda sobre el del planeta, y de ahi para abajo sigue el mismo detalle */ double g = am.h, r = rz * .5; const bool mar = g < .6 && (w > .02 || g < -.5); if (mar) g = minv(g, -.5); else g = maxv(g, .8); r *= mar ? .02 : smoothstep(.8, 9., g); g += detail(b, dir, r, g, lambda, 1, am.paso) * (mar ? .05 : smoothstep(.8, 4., g)); h = mixd(h, g, am.k); rel = mixd(rel, r, am.k); } (void)hz;
     } else h += detail(b, dir, rel, h, lambda);
     if (rough) *rough = rel;
+    return h;
+}
+double Terrain::sinCalles(const dvec3& dir, double paso) const { return d_[EARTH].n ? natural(EARTH, dir, paso, nullptr) : 0; }
+double Terrain::height(BodyId b, const dvec3& dir, double lambda, double* rough) const {
+    const Data& D = d_[b]; if (!D.n) return 0; double h, R = body(b).radius, ht, kt, su; if (b == EARTH && Mundo::get().tesela(dir, ht, kt, su)) { double g = 0; if (kt < .9999) g = natural(b, dir, lambda, rough); else if (rough) *rough = 0; if (lambda < 9 && su < 1) { const dvec3 p = dir * R; ht += (1 - su) * (.06 * noise3(p / 9.0, 52) + (lambda < 2 ? .016 * noise3(p / 1.7, 53) : 0)); } h = mixd(g, ht, kt); } else h = natural(b, dir, lambda, rough);
     for (auto& I : D.ins) { double e, n, m; if (!inside(I, dir, R, e, n, m)) continue; double v = insetH(I, e, n);
         dvec3 pp = dir * R; if (lambda < 40) v += 0.35 * noise3(pp / 48.0, 61); if (lambda < 6) v += 0.05 * noise3(pp / 7.0, 62); h = mixd(h, v, 1 - smoothstep(I.half - I.fade, I.half, m)); }
     for (auto& z : D.flat) { double d = length(dir - z.dir) * R; if (d < z.r2) h = mixd(h, z.h, 1 - smoothstep(z.r1, z.r2, d)); }
