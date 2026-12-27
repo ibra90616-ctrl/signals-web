@@ -5,7 +5,7 @@ namespace ig {
 
 const AutoD& autoD(int t) {
     static const AutoD T[A_COUNT] = {{"sedan", 4.65f, 1.82f, 1.45f, 2.75f, .90f, .32f, 1450, 1.9f}, {"hatch", 4.05f, 1.76f, 1.50f, 2.52f, .80f, .31f, 1150, 1.8f}, {"suv", 4.65f, 1.90f, 1.72f, 2.72f, .92f, .36f, 1750, 1.8f}, {"pickup", 5.35f, 1.92f, 1.82f, 3.22f, .95f, .38f, 2100, 1.7f}, {"van", 5.40f, 2.00f, 2.35f, 3.30f, 1.00f, .34f, 2300, 1.4f}, {"taxi", 4.65f, 1.82f, 1.62f, 2.75f, .90f, .32f, 1500, 2.f},
-        {"colectivo", 11.0f, 2.50f, 3.10f, 5.90f, 2.60f, .48f, 12500, 1.f}, {"camion", 8.0f, 2.40f, 3.30f, 4.60f, 1.35f, .48f, 9500, .9f}, {"moto", 2.10f, .75f, 1.65f, 1.40f, .35f, .31f, 230, 2.8f}, {"bici", 1.75f, .60f, 1.75f, 1.05f, .35f, .34f, 90, .9f}, {"patrulla", 4.65f, 1.82f, 1.62f, 2.75f, .90f, .32f, 1650, 2.3f}, {"ambulancia", 5.60f, 2.00f, 2.60f, 3.30f, 1.00f, .34f, 3200, 1.6f}}; return T[clampv(t, 0, A_COUNT - 1)];
+        {"colectivo", 12.0f, 2.50f, 3.10f, 5.90f, 2.72f, .48f, 12500, 1.f}, {"camion", 9.16f, 2.40f, 3.30f, 4.60f, 1.36f, .48f, 9500, .9f}, {"moto", 2.10f, .75f, 1.65f, 1.40f, .35f, .31f, 230, 2.8f}, {"bici", 1.75f, .60f, 1.75f, 1.05f, .35f, .34f, 90, .9f}, {"patrulla", 4.65f, 1.82f, 1.62f, 2.75f, .90f, .32f, 1650, 2.3f}, {"ambulancia", 5.60f, 2.00f, 2.60f, 3.30f, 1.00f, .34f, 3200, 1.6f}}; return T[clampv(t, 0, A_COUNT - 1)];
 }
 static inline float h01(u32 h, int k) { return (float)(hash3((int)h, k, 91, 5) & 0xffff) / 65535.f; }
 u32 colorAuto(int tipo, int es, u32 h) { // los colores que mas se venden: blanco, negro, gris, plata; despues azul y rojo

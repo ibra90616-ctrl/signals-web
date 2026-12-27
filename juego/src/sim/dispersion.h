@@ -20,7 +20,7 @@ double rockDensity(BodyId b, double D, double w);                        // pied
 
 // Lo construido en una base (game/site.cpp): donde no crece nada y donde hay cesped cuidado, en metros de la base. Adentro de lo nivelado solo crece pasto corto, y nunca encima de caminos, casas u hormigon.
 struct Obra { struct Suelo { int type; double x, y, r1, r2; }; BodyId b = EARTH; dvec3 o; dmat3 B; double half = 0, cell = .5; int n = 0; std::vector<u8> tapa; std::vector<Suelo> suelo; };
-void setObras(std::vector<Obra> v); int obrasVersion();
+void setObras(std::vector<Obra> v); int obrasVersion(); std::shared_ptr<const std::vector<Obra>> obras();
 
 // Piedras de mas de 35 cm y troncos de arboles cerca de un punto, para chocar.
 struct Obstacle { dvec3 c, half; dquat q; bool trunk = false; };         // elipsoide (piedra) o caja parada (tronco), en ejes fijos al planeta

@@ -12,7 +12,7 @@ void main() {
 #else
     uint fl = floatBitsToUint(mats[vMat.x].e.z); if ((fl & 130u) != 0u) discard; // vidrio y agua van en la pasada transparente
     if (inst[vI].ext2.w > 3.5 && ignT(gl_FragCoord.xy) > .55) discard; // fantasma
-    Sup S = superficie(gl_FrontFacing); if (S.alfa < .5) discard;
+    Sup S = superficie(gl_FrontFacing == (inst[vI].ext2.z > 0.)); /* las espejadas tienen las caras al reves */ if (S.alfa < .5) discard;
     vec3 dx = dFdx(S.n), dy = dFdy(S.n); float vr = min(.18, .5 * (dot(dx, dx) + dot(dy, dy))); float r = sqrt(sqrt(clamp(S.rug * S.rug * S.rug * S.rug + vr * vr, 0., 1.))); // antialias especular
     o0 = vec4(sqrt(clamp(S.alb, 0., 1.)), S.ao); o1 = octE(S.n); o2 = vec4(r, S.met, S.marca / 8., S.laca); o3 = S.emi * uT.w; o4 = (vCl.xy / vCl.w - vPr.xy / vPr.w) * .5;
 #endif
