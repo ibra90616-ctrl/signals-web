@@ -278,7 +278,7 @@ def cascara(G, c, nivel):
     if sim: V, F = _espejar(V, F); M = M * 2
     if nivel and "infla" in c: V = V + C.normal(V, .003) * c["infla"](V)[:, None]
     if not nivel and c.get("hunde0"): f = np.max([g(V) for g in c["hunde0"]], axis=0); V = V - C.normal(V, .003) * (.0032 * np.clip((f + .001) / .004, 0, 1))[:, None]   # el cuero cabelludo, un poco mas adentro que el pelo
-    if nivel and c.get("tapa"): f = np.max([g(V) for g in c.get("hunde") or c["tapa"]], axis=0); V = V - C.normal(V, .003) * (.009 * np.clip((f + .003) / .008, 0, 1))[:, None]   # lo que queda abajo de otra prenda se hunde: una malla gruesa no lo deja asomar
+    if nivel and c.get("tapa"): f = np.max([g(V) for g in c.get("hunde") or c["tapa"]], axis=0); V = V - C.normal(V, .003) * (c.get("hondo", .009) * np.clip((f + .003) / .008, 0, 1))[:, None]   # lo que queda abajo de otra prenda se hunde: una malla gruesa no lo deja asomar
     e = c.get("en") or .30 * float(np.median(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1))); N = normales(C, V, F, e, c.get("filo", 52), c.get("liso", .12)); U = (c.get("uv") or uv_cuerpo(G, c.get("clase") == "falda"))(V, F, None); return V, F, N, U, M
 def apoyar(q, V, F, m, n=9):
     """Corre hacia adelante una pieza chata de la cara (ojo, ceja) hasta que ningun punto quede atras de la piel V, F."""
@@ -357,6 +357,13 @@ def ao_esquinas(a, W, V, F):
     m, q = a.shape; k = len(V); ar = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); p = np.repeat(ar / max(ar.mean(), 1e-12), q) * np.clip((a.reshape(-1) - .02) / .10, 1e-3, 1); fi = np.repeat(np.arange(m * q), 3); co = np.repeat(F, q, 0).reshape(-1); w = np.tile(W, (m, 1)).reshape(-1); A = csr_matrix((w, (fi, co)), (m * q, k)); D = csr_matrix((np.repeat(p, 3) * w, (fi, co)), (m * q, k)); me = np.zeros(k); c = np.zeros(k) + 1e-9; np.add.at(me, co, a.reshape(-1).repeat(3) * w * p.repeat(3)); np.add.at(c, co, w * p.repeat(3)); me /= c
     L = .05 * q / 3; return np.clip(splu((A.T @ D + L * identity(k)).tocsc()).solve(D.T @ a.reshape(-1) + L * me), 0, 1)[F]
 
+def coser(q, V, F, zona, m=.004):
+    """Apoya el borde libre de una prenda ya simplificada (donde zona > 0) a m de la de abajo V, F: de lejos la sisa de un chaleco no queda despegada de la manga."""
+    from mathutils.bvhtree import BVHTree
+    T = BVHTree.FromPolygons(V.tolist(), F.tolist()); X = q[0].copy(); G_ = q[1]; E = np.concatenate([G_[:, (0, 1)], G_[:, (1, 2)], G_[:, (2, 0)]]); s = set(map(tuple, E.tolist())); b = np.unique(np.array([e for e in s if (e[1], e[0]) not in s]).reshape(-1, 2)); z = np.max([g(X[b]) for g in zona], axis=0)
+    for v in b[z > 0]: p, n, _, _ = T.find_nearest(tuple(X[v])); X[v] = np.array(p) + np.array(n) * m
+    t = np.flatnonzero(np.isin(G_, b[z > 0]).any(1)); D = G_[t][:, ::-1]; w = np.cross(X[D[:, 1]] - X[D[:, 0]], X[D[:, 2]] - X[D[:, 0]]); e = np.zeros_like(X); [np.add.at(e, D[:, i], w) for i in range(3)]   # y el reves de la tela al lado del borde: el motor no dibuja las caras de espaldas
+    return np.concatenate([X, X + _u(e) * .0015]), np.concatenate([G_, D + len(X)]), np.concatenate([q[2], -np.asarray(q[2])[t][:, ::-1]]), np.concatenate([q[3], np.asarray(q[3])[t][:, ::-1]]), list(q[4]) + [q[4][i] for i in t]
 def construir(G):
     """Arma los cuatro niveles: 0 y 1 cascara por cascara, 2 y 3 desde la union de todos los campos."""
     G.niv = []; t0 = time.time()
@@ -365,6 +372,8 @@ def construir(G):
         for c in G.capas:
             L = [cascara(G, c, nivel)] if "tris" in c else c["fijo"][min(nivel, len(c["fijo"]) - 1)]
             if c["n"] == "cara": piel = L[0]
+            if nivel and "cose" in c: L = [coser(L[0], *ropa, c["cose"])]
+            if c["n"] == "arriba": ropa = L[0][:2]
             if c["n"] == "cejas" or nivel and c["n"] == "ojos": L = [apoyar(q, piel[0], piel[1], _Mm(G.R).r(1.5 if q[4][0][0].startswith("iris") else .7 if nivel else .45), 9 if c["n"] == "cejas" else 2) for q in L]   # sobre la piel ya simplificada: las facetas no muerden la ceja
             for q in L:
                 if q is not None: c.setdefault("nt", [0, 0])[nivel] += len(q[1])
@@ -586,7 +595,7 @@ def torso(G, filas, busto=0.0, barriga=0.0, eng=0.0, plg=1.0, sem=2, base=None, 
     for _, s in LADOS: T.arruga((.15 * k * s, .03, .26 * k), (.07, .11, .10), (12, 9, 20), .008 * plg, 1, sem + 31 + s)
     if extra: extra(T)
     if hueco: z = R[0]; hu = ((0, 0, z[0] * k), ((z[1] + eng - .010) * k, (min(z[2], z[3]) + eng - .010) * k, hueco * k)); T.elip(*hu, "-", .004)
-    T = mover(T, None, G.J[TOR_]); T.hueco = bola(np.array(hu[0]) + G.J[TOR_], hu[1]) if hueco else None; return T   # el hueco del ruedo queda anotado para poder cortarlo de lejos
+    T = mover(T, None, G.J[TOR_]); T.hueco = bola(np.array(hu[0]) + G.J[TOR_], hu[1]) if hueco else None; T.ruedo = z[0] * k + G.J[TOR_][2] if hueco else None; return T   # el hueco del ruedo queda anotado para poder cortarlo de lejos
 def mangas(G, tipo="elastico", an=1.0, plg=1.0, sem=0, largo=.165, hombro=1.0, puno=.041):
     """Un campo por manga, en el mundo. tipo: corta, codo (arremangada), camisa, elastico o recta (saco)."""
     k = G.k; R = []; g = lambda *v: [x * an * k for x in v]
@@ -615,6 +624,9 @@ def bola(c, r, m=.003, Q=np.eye(3), o=(0, 0, 0)):
     def f(V): q = ((V - o) @ Q - c) / r; a, b = np.linalg.norm(q, axis=1), np.linalg.norm(q / r, axis=1); return m - a * (a - 1) / np.maximum(b, 1e-9)
     return f
 def sisas(G, sisa=(.052, .080, .088), corre=.012): return [bola(G.Jm[3 + i] + np.array((corre * s, -.002, -.022)) * G.k, np.array(sisa) * G.k) for i, (_, s) in enumerate(LADOS)]   # las mismas de chaleco
+def bajo_sisa(G, tp, corre=.012, m=.052):
+    """Recorte tp de la camisa que deja una franja de m por adentro de la sisa: de lejos no se tiene que ver el fondo entre el chaleco y la manga."""
+    L = sisas(G, (.052 + m, .080 + m, .088 + m), corre); return lambda P_: np.where(np.max([g(P_) for g in L], axis=0) > 0, -1.0, tp(P_))
 def cortar_piernas(G, A, z, an=1.0, hueco=.030):
     """Corta un pantalon a la altura z (unidades del cuerpo) y ahueca las bocas."""
     k = G.k; A.plano((0, 0, z * k), (0, 0, -1), "-", .003)
@@ -664,13 +676,13 @@ def pollera(G, filas, ondas=(9, .010), sem=0, hueco=.05, plg=1.0, quiebre=.30):
     k = G.k; C = Campo(); C.loft(P.esc(k, filas)); z = min(filas)
     if ondas: C.onda(ondas[0], ondas[1] * k, (z[0] - .1) * k, (z[0] + .02) * k, quiebre * k, 1.0, .6 + sem)
     C.arruga((0, 0, (z[0] + .16) * k), (.3, .3, .25), (5, 5, 5), .010 * plg, 0, sem + 3); C.elip((0, 0, z[0] * k), ((z[1] - .014) * k, (min(z[2], z[3]) - .014) * k, hueco * k), "-", .004); return C
-def cuello(T, G, m, a=.058, b=.058, c=(0, -.024), alto=.032, ala=.030, punta=.030, abre=10, n=(12, 7)):
+def cuello(T, G, m, a=.058, b=.058, c=(0, -.024), alto=.032, ala=.030, punta=.030, abre=10, n=(12, 7), sube=0.0):
     """Cuello de camisa apoyado en la tela: sube alrededor del cuello y se dobla hacia afuera, con puntas adelante."""
     k = G.k; O = G.J[TOR_]; L = []
     for nn, pocos in zip(n, (False, True)):
         A = np.radians(abre + (360 - 2 * abre) * np.arange(nn + 1) / nn); d = np.stack([np.sin(A), np.cos(A), np.zeros(nn + 1)], 1); w = np.minimum(np.arange(nn + 1), nn - np.arange(nn + 1)) / nn; p = np.maximum(0, 1 - w / .12); f = np.cos(A); Z = lambda P_: T.rayo(np.column_stack([P_[:, :2], np.full(len(P_), O[2] + .75)]), (0, 0, -1))[:, 2]
         P0 = np.column_stack([c[0] * k + a * k * d[:, 0], c[1] * k + b * k * d[:, 1], np.zeros(nn + 1)]); z0 = Z(P0); z0 = np.convolve(np.pad(z0, 1, mode="edge"), (.25, .5, .25), "valid"); h = alto * k * (1.05 - .22 * f); P1 = P0 + d * ((ala + punta * p)[:, None] * k) * (1, .9, 0) + np.column_stack([np.zeros(nn + 1), .010 * k * p, np.zeros(nn + 1)]); z1 = np.maximum(Z(P1), z0 + h - (.036 + .040 * p) * k); q = lambda P_, z: np.column_stack([P_[:, :2], z])
-        S = [q(P0 - d * .002, z0 - .006), q(P0, z0 + h), q(P0 + d * .008, z0 + h - .001), q(P1, z1 + .006), q(P1 - d * .003, z1 - .004)]; S = np.stack(S[1:] if pocos else S, 1); L.append([barrido(S, m, False, 50, (c[0] * k, c[1] * k, O[2] + .36 * k))])
+        S = [q(P0 - d * .002, z0 - .006), q(P0, z0 + h), q(P0 + d * .008, z0 + h - .001), q(P1 + d * (sube * pocos * .4), z1 + .006 + sube * pocos), q(P1 - d * .003, z1 - .004)]; S = np.stack([*(S[:2] + S[3:] if pocos else S), *([q(P0 + d * .005, z0 + h * .55)] if abre > 5 else [])], 1); L.append([barrido(S, m, False, 50, (c[0] * k, c[1] * k, O[2] + .36 * k))])
     G.fijo("cuello", *L); G.nuca = float((z0 + h)[nn // 2]) - .010   # hasta donde el cuello de la prenda tapa la nuca
 def clase_de(G, V): return next((c.get("clase", "cuerpo") for c in G.capas if c.get("C") is V), "cuerpo")   # lo que va cosido a una prenda se mueve igual que ella
 def cinto(G, z, ancho, mr=("cuero_blanco", ACC)): k = G.k; return (P.banda(G.J[TOR_][2] + z * k, ancho) + [lambda P_: .25 * k - P_[:, 0], lambda P_: .25 * k + P_[:, 0]], mr)   # cinturon pintado sobre la tela (sin tocar las mangas)
@@ -713,8 +725,8 @@ def _en_ojo(G, C, s, a, r, hondo):
 def cara(G, tapas=(), tris=(900, 236), labio="labios", iris="iris_marron", pestana=1.6, ceja=1.0, mira=(0, 0), oreja=(64, 20), mc=(PELAJE, PELO)):
     """Cabeza y cuello de piel con orejas, ojos, pestañas, cejas y boca. tapas: campos (pelo, ropa, gorros) que esconden partes."""
     R = G.R; m = _Mm(R); p = m.p; C0, _ = P.cabeza_campo(R, False); C = C0.copia(); fino = lambda x, f: x[1] == 1 and f[18] < {P.ESF: 2.5, P.ELI: 6, P.CAD: 0, P.CON: 0}.get(x[0], 0) * m.e or x[1] == 1 and x[0] == P.CON and f[21] < m.r(3) or x[1] == 1 and x[0] == P.CAD and np.concatenate(C.T)[x[2] + 3] < m.r(2); q = [i for i, (x, f) in enumerate(zip(C.I, C.F)) if x[0] != P.ALM and not fino(x, f)]; C.I = [C.I[i] for i in q]; C.F = [C.F[i] for i in q]; C._c = None; ce = p(0, 80, -25); do = lambda V: np.abs(V) * (1, 0, 0) + V * (0, 1, 1)   # C: con los parpados cerrados (el ojo se abre despues con un corte limpio) y sin los surcos finos que una malla liviana no puede mostrar
-    f = lambda V: np.exp(-(np.linalg.norm((V - ce) / (m.e * np.array((50, 48, 60))), axis=1) ** 2) * .9); ojo = lambda V: np.exp(-((np.linalg.norm(do(V) - p(31, 80, 0), axis=1) / m.r(19)) ** 2)); ta, hu = [[(lambda V, t=t, d=d: np.minimum(-t(V), -t(V * (-1, 1, 1))) - d) for t, d in L] for L in (tapas, [(t, d if d <= .006 else .002) for t, d in tapas])]; hu += [lambda V: np.where(V[:, 1] < G.J[CAB_][1] - .01 * G.k, G.nuca - V[:, 2], -1)] if hasattr(G, "nuca") else []; lab = P.labios_2d(R)
-    G.poner("cara", C, .0021, tris, ("piel", PIEL), [(lab, (labio, PROPIO)), (_parpado(R), None)], pinta1=[(lab, (labio, PROPIO))], hunde0=[dentro(t, 0) for t, m_ in tapas if m_ <= .006], sim=True, poda=3.6, tapa=ta, hunde=hu, peso=lambda V: np.clip(.10 + .90 * np.maximum(f(V), ojo(V)), 0, 1), en=.0020, filo=80, liso=1.2, pega=True, uv=P.uv_cil(m.r(80), p(0, -10, 0)), lo=(-1, -1, G.J[CAB_][2] - .06 * G.k), pinta2=())
+    f = lambda V: np.exp(-(np.linalg.norm((V - ce) / (m.e * np.array((50, 48, 60))), axis=1) ** 2) * .9); ojo = lambda V: np.exp(-((np.linalg.norm(do(V) - p(31, 80, 0), axis=1) / m.r(19)) ** 2)); ta, hu = [[(lambda V, t=t, d=d: np.minimum(-t(V), -t(V * (-1, 1, 1))) - d) for t, d in L] for L in (tapas, [(t, d if d <= .006 else .002) for t, d in tapas])]; nu = [lambda V: np.where(V[:, 1] < G.J[CAB_][1] - .01 * G.k, G.nuca - .010 - V[:, 2], -1)] if hasattr(G, "nuca") else []; lab = P.labios_2d(R)
+    G.poner("cara", C, .0021, tris, ("piel", PIEL), [(lab, (labio, PROPIO)), (_parpado(R), None)], pinta1=[(lab, (labio, PROPIO))], hunde0=[dentro(t, 0) for t, m_ in tapas if m_ <= .006], sim=True, poda=3.6, tapa=ta, tapa1=[*ta, *nu], hunde=hu, peso=lambda V: np.clip(.10 + .90 * np.maximum(f(V), ojo(V)), 0, 1), en=.0020, filo=80, liso=1.2, pega=True, uv=P.uv_cil(m.r(80), p(0, -10, 0)), lo=(-1, -1, G.J[CAB_][2] - .06 * G.k), pinta2=())
     if oreja: O = Campo(); P.oreja(O, R, 1); O.plano(p(57, 0, 0), (-1, 0, 0), "-"); G.poner("orejas", O.mas(O.espejo()), .0015, oreja, ("piel", PIEL), sim=True, tapa=[*ta, dentro(C, .001)], uv=P.uv_cil(m.r(80), p(0, -10, 0)), en=.0015, bulto=False)
     L = [[], []]; k = R["ojo"]; A = np.radians([0, 18, 50, 90, 130, 162, 180, 198, 230, 270, 310, 342])
     for s in (-1, 1):   # lo que se ve del globo: pupila, iris y blanco, justo detras del borde de los parpados
@@ -864,12 +876,12 @@ def poner_arriba(G, C, tris=(840, 250), mr=("algodon_blanco", ARRIBA), tapas=(),
 def camisa_abajo(G, T, V, ab, tris=(190, 40), mr=("algodon_blanco", ARRIBA), nombre="camisa", pinta=(), **a):
     """Prenda T que se ve solo por la abertura ab de la de afuera V: se guarda nada mas que ese pedazo y el cuello."""
     k = G.k; return G.poner(nombre, T, .0046, tris, mr, pinta, hunde=[tapado(V, ab, .004)], tapa1=[tapado(V, ab, .004), lambda P_: .02 * k - P_[:, 1]], tapa=[tapado(V, [*ab[:2], lambda P_: np.where(P_[:, 2] > G.J[CAB_][2] - .12 * k, 0, ab[2](P_))], .004, .040), lambda P_: np.where(P_[:, 2] > G.J[CAB_][2] - .05 * k, -1, np.interp(P_[:, 2], [G.J[CAB_][2] - .17 * k, G.J[CAB_][2] - .10 * k], [.02 * k, -.05 * k]) - P_[:, 1])], bulto=False, **a)
-def poner_abajo(G, C, tris=(620, 190), mr=("gabardina", ABAJO), tapas=(), pinta=(), h=.0046, **a): return G.poner("abajo", C, h, tris, mr, pinta, tapa=tapas_(tapas, .007), hunde=tapas_(tapas, .001) or None, **a)
+def poner_abajo(G, C, tris=(620, 190), mr=("gabardina", ABAJO), tapas=(), pinta=(), h=.0046, **a): return G.poner("abajo", C, h, tris, mr, pinta, tapa=tapas_(tapas, .007), hunde=tapas_(tapas, .001) + [lambda V, z=t.ruedo: V[:, 2] - z + .022 for t in tapas if getattr(t, "ruedo", None)] or None, **a)   # de lejos, desde un poco antes del ruedo de la prenda de arriba va todo hundido
 
 @persona
 def m_remera():
     G = Gente("m_remera", 1.66, .156, .083, .985, tinte={1: "c65a4c", 2: "3b5277", 3: "4a2c1a", 4: "d9a282", 5: "e9e6df"}, **MUJ); A = pantalon(G, .97, .90, .55, 400)
-    T = vestir(torso(G, MUJER_E, .95, plg=.8, hueco=.03, sobre=A), mangas(G, "corta", .95, .7, largo=.150)); es = [(escote(G, .358, .078, .059), ("piel", PIEL))]; poner_abajo(G, A, tapas=[T], mr=("jean", ABAJO)); poner_arriba(G, T, tapas=[A], pinta=es, poda=2.6, tapa1=[lambda V: np.full(len(V), -1.0)]); poner_brazos(G, [T], an=.86, e=.93, g=1.14); poner_calzado(G, "zapatilla", [A], e=.97)
+    T = vestir(torso(G, MUJER_E, .95, plg=.8, hueco=.03, sobre=A), mangas(G, "corta", .95, .7, largo=.150)); es = [(escote(G, .358, .078, .059), ("piel", PIEL))]; poner_abajo(G, A, tapas=[T], mr=("jean", ABAJO)); poner_arriba(G, T, tapas=[A], pinta=es, poda=2.6, tapa1=[lambda V: np.full(len(V), -1.0)], infla=lambda V: .006 * (1 - paso(T.ruedo + .03, T.ruedo + .10, V[:, 2]))); poner_brazos(G, [T], an=.86, e=.93, g=1.14); poner_calzado(G, "zapatilla", [A], e=.97)
     H = melena(G.R, 165); C = cara(G, [(H, .006), (T, .012)]); pelo(G, H, C, tapas=[T]); return G
 @persona
 def m_oficina():
@@ -889,7 +901,7 @@ def m_vestido():
 def m_abrigo():
     G = Gente("m_abrigo", 1.72, .160, .083, .985, tinte={1: "b5443a", 2: "2b2d33", 3: "b98a4e", 4: "ecc3a6", 5: "3a2a22", 6: "b59a78"}, **(MUJ | dict(mand=.88, menton=.88, nariz=.95, mejilla=.98))); k = G.k; A = pantalon(G, .95, .84, .35, 600)
     V = torso(G, MUJER, .85, eng=.018, plg=.4, sem=9, largo=-.05).mas(pollera(G, [(.40, .205, .172, .192), (.55, .199, .162, .184), (.75, .193, .150, .170), (.90, .187, .138, .156), (.99, .175, .131, .140), (1.07, .166, .129, .128)], (5, .008), 5), "+", .03); V = vestir(V, mangas(G, "recta", 1.12, .7, 3, hombro=1.08, puno=.043)); w = ([-.8, .13, .20, .30, .375], [-.004, -.004, .008, .030, .040])
-    poner_abajo(G, A, (240, 80), tapas=[lambda V_: V_[:, 2] - .52 * k]); poner_arriba(G, V, (1080, 330), ("traje_blanco", EXT), pinta=[cinto(G, -.005, .044)], clase="falda"); solapas(G, V, .14, an=.050, w=([.13, .20, .30, .375], [.002, .008, .026, .040]))
+    poner_abajo(G, A, (240, 108), tapas=[lambda V_: V_[:, 2] - .52 * k], poda=2.2); poner_arriba(G, V, (1080, 330), ("traje_blanco", EXT), pinta=[cinto(G, -.005, .044)], clase="falda"); solapas(G, V, .14, an=.050, w=([.13, .20, .30, .375], [.002, .008, .026, .040]))
     G.fijo("cruce", [sobre(V, frente(V, G, [(-.024, z) for z in np.linspace(-.032, -.34, 6)]), .012, .0045, ("traje_blanco", EXT), 5, hunde=.006)], [], clase="falda"); B_ = bufanda(G, V); botones(G, V, (.10, -.09, -.19, -.29), ("plastico_negro", PROPIO), .010, .045, .004); poner_brazos(G, [V], (440, 110), desnudo=False, an=.88, e=.94, g=1.14); poner_calzado(G, "bota", [A], suela="goma", e=.95)
     H = melena(G.R, 150, 6, 13, 4, 11, pega=8); C = cara(G, [(H, .006), (B_, .010)], iris="iris_claro"); pelo(G, H, C, tapas=[V, B_]); return G
 @persona
@@ -901,7 +913,7 @@ def m_deporte():
 def m_mayor():
     CA = (PELAJE, PROPIO); G = Gente("m_mayor", 1.57, .154, .086, .985, .012, tinte={1: "e4d7c5", 2: "5b4d5e", 4: "dcae90", 5: "4a3a35", 6: "8f6f86"}, **(MUJ | dict(mand=.95, menton=.95, mejilla=1.04, labio=.70, nariz=1.02, nariz_a=1.05, cuello=.90, ojo=1.02, abierto=.86, sonrisa=2.6))); k = G.k; w = ([-.2, -.02, .10, .22, .30, .375], [.060, .036, .026, .028, .038, .056]); ab = abertura(G, *w)
     F = pollera(G, [(.25, .212, .172, .186), (.45, .204, .165, .180), (.70, .196, .152, .172), (.88, .188, .140, .158), (.97, .176, .134, .144), (1.05, .164, .130, .132)], (8, .007), 7); T = torso(G, MUJER_E, 1.0, .022, plg=.5, largo=-.05); V = vestir(torso(G, MUJER, 1.0, .022, eng=.013, plg=.8, sem=5, largo=-.150, hueco=.04, sobre=F, aire=.012), mangas(G, "elastico", 1.06, 1.0, 9))
-    G.poner("abajo", F, .0050, (460, 150), ("gabardina", ABAJO), clase="falda", tapa=[tapado(V, ab, .008)], hunde=[tapado(V, ab, .002)]); camisa_abajo(G, T, V, ab, (170, 40), pinta=[(escote(G, .350, .074), ("piel", PIEL))]); pe = [(ab, ("algodon_blanco", ARRIBA))]; poner_arriba(G, V, (880, 270), ("algodon_blanco", EXT), [F], [(ab, None)], clase="saco", pinta1=pe, pinta2=pe); vista(G, V, w, ("algodon_blanco", EXT), -.147)
+    G.poner("abajo", F, .0050, (460, 150), ("gabardina", ABAJO), clase="falda", tapa=[tapado(V, ab, .008)], hunde=[tapado(V, ab, .002), lambda P_: P_[:, 2] - V.ruedo + .016], hondo=.018); camisa_abajo(G, T, V, ab, (170, 40), pinta=[(escote(G, .350, .074), ("piel", PIEL))]); pe = [(ab, ("algodon_blanco", ARRIBA))]; poner_arriba(G, V, (880, 270), ("algodon_blanco", EXT), [F], [(ab, None)], clase="saco", pinta1=pe, pinta2=pe); vista(G, V, w, ("algodon_blanco", EXT), -.147)
     L = piernas_piel(G, .95); G.poner("piernas", L, .0040, (150, 44), ("piel", PIEL), tapa=[lambda V_: V_[:, 2] - .33 * k], sim=True); poner_brazos(G, [V], (430, 110), desnudo=False, an=.88, e=.93, g=1.14, cierra=(1.8, 1.15)); poner_calzado(G, "chata", mr=("cuero_blanco", ACC), suela="goma", e=.97); bolso(G, 0, (.055, .150, .130), .12, ("algodon_blanco", ACC))
     H = tirante(G.R, (180, 52), base=5, vol=11, gr=11); rodete(H, G.R, 180, 52, (34, 27, 31), 20); C = cara(G, [(H, .005), (T, .012)], pestana=.8, mc=CA); pelo(G, H, C, (560, 150), [V], mr=CA); lentes(G, ("laton", PROPIO)); return G
 @persona
@@ -918,7 +930,7 @@ def h_remera():
 @persona
 def h_traje():
     G = Gente("h_traje", 1.84, .183, .083, 1.03, .012, tinte={1: "eef0f2", 2: "2c3140", 3: "33241a", 4: "d6a184", 5: "3b2519", 6: "2c3140"}, **(HOM | dict(mand=1.06, menton=1.06, ceja=1.05, nariz=1.06, ojo=1.0, cuello=1.0))); w = ([-.24, .03, .095, .16, .375], [.040, -.004, -.004, .020, .062]); ab = abertura(G, *w); A = pantalon(G, 1.02, .98, .5, 700)
-    T = torso(G, HOMBRE, plg=.5, largo=-.10); V = vestir(torso(G, HOMBRE, eng=.013, plg=.55, sem=5, largo=-.205, hueco=.05, sobre=A, aire=.014), mangas(G, "recta", 1.05, .75, 7, hombro=1.06)); poner_abajo(G, A, (520, 170), ("tela_gris", ABAJO), [tapado(V, ab, .007)]); camisa_abajo(G, T, V, ab, (190, 54))
+    T = torso(G, HOMBRE, plg=.5, largo=-.10); V = vestir(torso(G, HOMBRE, eng=.013, plg=.55, sem=5, largo=-.205, hueco=.05, sobre=A, aire=.014), mangas(G, "recta", 1.05, .75, 7, hombro=1.06)); poner_abajo(G, A, (520, 170), ("tela_gris", ABAJO), [tapado(V, ab, .007, .045)]); camisa_abajo(G, T, V, ab, (190, 54))
     va = abertura(G, [.095, .16, .375], [-.004, .020, .062]); pe = [(va, ("algodon_blanco", ARRIBA)), (abertura(G, [.09, .36], [.032, .022])[:2] + va, ("algodon_bordo", PROPIO))]; poner_arriba(G, V, (900, 280), ("traje_blanco", EXT), [A], [(ab, None)], clase="saco", pinta1=pe, pinta2=pe); vista(G, V, w, ("traje_blanco", EXT), .10, .428, .020, 6); solapas(G, V, .10, w=w); cuello(T, G, ("algodon_blanco", ARRIBA), .062, .060, (0, -.022), .030, .026, .022, .8); corbata(G, T)
     poner_brazos(G, [V], (440, 110), desnudo=False, cierra=(1.15, 1.75)); poner_calzado(G, "zapato", [A], suela="goma"); maletin(G)
     H = P.pelo_corto(G.R, .80, .6, 23, .9, -1); C = cara(G, [(H, .006), (T, .014)], pestana=.9, ceja=1.1); pelo(G, H, C, (520, 130)); return G
@@ -944,7 +956,7 @@ def h_buzo():
 @persona
 def h_mayor():
     CA = (PELAJE, PROPIO); G = Gente("h_mayor", 1.70, .174, .086, 1.02, .016, tinte={1: "dfe3e6", 2: "5a5348", 4: "d8a68a", 5: "4c4640", 6: "6b5a45"}, **(HOM | dict(mand=1.02, menton=1.0, mejilla=1.06, nariz=1.12, nariz_a=1.14, labio=.60, ojo=1.0, abierto=.88, cuello=.98, cejas_g=1.25))); w = ([.05, .10, .16, .28, .375], [-.03, -.004, .016, .040, .054]); ab = abertura(G, *w); A = pantalon(G, 1.04, 1.0, .5, 1100)
-    T = vestir(torso(G, HOMBRE, barriga=.026, plg=.7, sem=16, largo=-.10), mangas(G, "camisa", 1.04, 1.0, 14)); V = chaleco(G, A, .012, -.125, .026); poner_abajo(G, A, mr=("tela_gris", ABAJO), tapas=[V]); poner_arriba(G, T, (640, 190), tapas=[tapado(V, ab, .004), A]); pe = [(ab, ("algodon_blanco", ARRIBA))]; G.poner("chaleco", V, .0050, (420, 130), ("gabardina", EXT), [(ab, None)], tapa=[dentro(T, .008), dentro(A, .008)], pinta1=pe, pinta2=pe, suave=0, corta=sisas(G), corta1=[V.hueco], infla=lambda V: np.full(len(V), .003)); vista(G, V, w, ("gabardina", EXT), .10, .428, .018, 6); botones(G, V, (.08, .015, -.05), ("plastico_negro", PROPIO), .007)
+    T = vestir(torso(G, HOMBRE, barriga=.026, plg=.7, sem=16, largo=-.10), mangas(G, "camisa", 1.04, 1.0, 14)); V = chaleco(G, A, .012, -.125, .026); poner_abajo(G, A, mr=("tela_gris", ABAJO), tapas=[V]); poner_arriba(G, T, (640, 222), tapas=[tapado(V, ab, .004), A], tapa1=[bajo_sisa(G, tapado(V, ab, .004)), dentro(A, .005)], hunde=[tapado(V, ab, -.002), dentro(A, .001)], hondo=.019); pe = [(ab, ("algodon_blanco", ARRIBA))]; G.poner("chaleco", V, .0050, (420, 130), ("gabardina", EXT), [(ab, None)], tapa=[dentro(T, .008), dentro(A, .008)], pinta1=pe, pinta2=pe, suave=0, corta=sisas(G), cose=sisas(G, (.075, .105, .112)), corta1=[V.hueco], infla=lambda V: np.full(len(V), .003)); vista(G, V, w, ("gabardina", EXT), .10, .428, .018, 6); botones(G, V, (.08, .015, -.05), ("plastico_negro", PROPIO), .007)
     cuello(T, G, ("algodon_blanco", ARRIBA), .063, .060, (0, -.022), .028, .030, .026, .8); poner_brazos(G, [T], (440, 110), desnudo=False); poner_calzado(G, "zapato", [A], suela="goma"); K = boina(G);
     H = P.bajo_gorra(P.pelo_corto(G.R, .75, .1, 17), K, G.R); C = cara(G, [(H, .006), (K, .006), (T, .014)], pestana=.6, mc=CA); pelo(G, H, C, (300, 80), [K], mr=CA); barba(G, C, 6, True, False, mr=CA); lentes(G, ("plastico_negro", PROPIO), 47, 37); return G
 @persona
@@ -957,8 +969,8 @@ def h_turista():
 @persona
 def h_obrero():
     G = Gente("h_obrero", 1.76, .186, .087, 1.02, .012, tinte={1: "3f5674", 2: "4a4f57", 3: "2a1b13", 4: "a8704e", 5: "6b4a2e"}, **(HOM | dict(ancho=1.03, mand=1.06, menton=1.04, nariz=1.05, nariz_a=1.10))); k = G.k; o = G.J[TOR_][2]; A = pantalon(G, 1.06, 1.0, .8, 1500); w = ([-.3, .10, .142, .15, .24, .375], [-.03, -.03, -.004, .001, .026, .056]); ab = abertura(G, *w)
-    T = vestir(torso(G, HOMBRE_E, barriga=.012, plg=.8, sem=20, largo=-.12, sobre=A, hueco=.02), mangas(G, "camisa", 1.06, 1.1, 18)); V = chaleco(G, A, .016, -.150, .012, sem=22, plg=.7, corre=.006); cu = abertura(G, [.27, .31, .40, .44], [-.004, .010, .038, .046]); poner_abajo(G, A, (560, 180), tapas=[V]); poner_arriba(G, T, (540, 170), tapas=[tapado(V, ab, .004), A], pinta=[(cu, ("piel", PIEL))]); RE = ("reflectante", PROPIO); pe = [(ab, ("algodon_blanco", ARRIBA))]
-    ho = [(P.banda(o + z * k, .050), RE) for z in (-.060, .115)]; ve = [([lambda P_, q=q: q * P_[:, 0] - .076 * k, lambda P_, q=q: .126 * k - q * P_[:, 0], lambda P_: P_[:, 2] - o - .115 * k], RE) for q in (-1, 1)]; G.poner("chaleco", V, .0050, (470, 190), ("chaleco_fluo", PROPIO), [*ho, *ve, (ab, None)], tapa=[dentro(T, .008), dentro(A, .008)], pinta1=[*ho, *pe], pinta2=pe, suave=0, poda=2, corta=sisas(G, corre=.006), corta1=[V.hueco], infla=lambda V: np.full(len(V), .003)); cierre(G, V, -.145, .152, ("plastico_negro", PROPIO), .010, 4); vista(G, V, w, ("chaleco_fluo", PROPIO), .16, .428, .020, 6); cuello(T, G, ("algodon_blanco", ARRIBA), .065, .061, (0, -.022), .028, .030, .026, 20)
+    T = vestir(torso(G, HOMBRE_E, barriga=.012, plg=.8, sem=20, largo=-.12, sobre=A, hueco=.02), mangas(G, "camisa", 1.06, 1.1, 18)); V = chaleco(G, A, .016, -.150, .012, sem=22, plg=.7, corre=.006); cu = abertura(G, [.27, .31, .40, .44], [-.004, .010, .038, .046]); poner_abajo(G, A, (560, 180), tapas=[V]); poner_arriba(G, T, (540, 206), tapas=[tapado(V, ab, .004), A], tapa1=[bajo_sisa(G, tapado(V, ab, .004), .006, .085), dentro(A, .005)], hondo=.019, pinta=[(cu, ("piel", PIEL))]); RE = ("reflectante", PROPIO); pe = [(ab, ("algodon_blanco", ARRIBA))]
+    ho = [(P.banda(o + z * k, .050), RE) for z in (-.060, .115)]; ve = [([lambda P_, q=q: q * P_[:, 0] - .076 * k, lambda P_, q=q: .126 * k - q * P_[:, 0], lambda P_: P_[:, 2] - o - .115 * k], RE) for q in (-1, 1)]; G.poner("chaleco", V, .0050, (470, 190), ("chaleco_fluo", PROPIO), [*ho, *ve, (ab, None)], tapa=[dentro(T, .008), dentro(A, .008)], pinta1=[*ho, *pe], pinta2=pe, suave=0, poda=2, corta=sisas(G, corre=.006), cose=sisas(G, (.075, .105, .112), .006), corta1=[V.hueco], infla=lambda V: np.full(len(V), .003)); cierre(G, V, -.145, .152, ("plastico_negro", PROPIO), .010, 4); vista(G, V, w, ("chaleco_fluo", PROPIO), .16, .428, .020, 6); cuello(T, G, ("algodon_blanco", ARRIBA), .065, .061, (0, -.022), .028, .030, .026, 20, sube=.019)
     poner_brazos(G, [T], (440, 110), desnudo=False, g=1.24); poner_calzado(G, "bota", [A], suela="goma", e=1.02); K = casco(G); H = P.bajo_gorra(P.pelo_corto(G.R, .75, .1, 25), K, G.R); C = cara(G, [(H, .006), (K, .006), (T, .014)], pestana=.8); pelo(G, H, C, (240, 70), [K]); barba(G, C, 4.0); return G
 @persona
 def h_reparto():
@@ -970,7 +982,7 @@ NIN = P.NICO | dict(ancho=1.03, mand=.84, menton=.72, ceja=.45, nariz=.74, nariz
 def n_nena():
     G = Gente("n_nena", 1.80, .144, .070, 1.27, .038, esc=.725, tinte={1: "f0f1f2", 2: "2f4468", 3: "5a3620", 4: "e0ae8e", 5: "c84f73"}, **(NIN | dict(labio=.86, cejas_g=.62, mand=.82))); k = G.k
     F = pollera(G, [(.50, .215, .180, .196), (.62, .200, .165, .180), (.78, .182, .146, .158), (.92, .166, .128, .134), (1.0, .152, .121, .118), (1.06, .146, .118, .112)], (13, .011), 9, plg=.3, quiebre=.45); T = vestir(torso(G, NINO, plg=.8, sem=26, largo=-.055, hueco=.02, sobre=F, aire=.006, base=.146), mangas(G, "corta", .96, .8, 22, largo=.165, hombro=.98))
-    G.poner("abajo", F, .0050, (560, 170), ("tela_gris", ABAJO), clase="falda", tapa=[dentro(T, .007)], hunde=[dentro(T, .001)]); poner_arriba(G, T, (680, 200), tapas=[F]); cuello(T, G, ("algodon_blanco", ARRIBA), .060, .057, (0, -.018), .024, .030, .022, .8); L = piernas_piel(G, .86); G.poner("piernas", L, .0040, (300, 90), ("piel", PIEL), [(lambda V: .405 * k - V[:, 2], ("algodon_blanco", PROPIO))], tapa=[lambda V: V[:, 2] - .62 * k], sim=True)
+    G.poner("abajo", F, .0050, (560, 170), ("tela_gris", ABAJO), clase="falda", tapa=[dentro(T, .007)], hunde=[dentro(T, .001), lambda V: V[:, 2] - T.ruedo + .016], hondo=.018); poner_arriba(G, T, (680, 200), tapas=[F]); cuello(T, G, ("algodon_blanco", ARRIBA), .060, .057, (0, -.018), .024, .030, .022, .8); L = piernas_piel(G, .86); G.poner("piernas", L, .0040, (300, 90), ("piel", PIEL), [(lambda V: .405 * k - V[:, 2], ("algodon_blanco", PROPIO))], tapa=[lambda V: V[:, 2] - .62 * k], sim=True)
     mochila(G, T); poner_brazos(G, [T], an=.82, e=.94, g=1.14); poner_calzado(G, "zapato", tapas=[L], mr=("cuero_negro", PROPIO), suela="goma", e=.98); R = G.R; H = P.craneo(R, 0); H = tirante(R, (180, 20), 24, 5, vol=8, gr=10)
     for s in (-1, 1): P.cola(H, R, 118 * s, 78, 120, 13, 3 + s)
     C = cara(G, [(H, .003), (T, .012)], pestana=1.5); pelo(G, H, C, (680, 180), [T]); return G
