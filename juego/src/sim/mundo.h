@@ -34,6 +34,7 @@ inline constexpr float CHICO[4] = {0, 9, 18, 36};
 struct Arbol { vec2 p; float h; u8 tipo; };
 struct Cosa { vec2 p; float yaw = 0; u8 tipo = 0, var = 0; float z = 0; u32 dat = 0; };                                      // faroles, semaforos, bancos... var: al azar; z: altitud del suelo; dat: en un semaforo o cartel, nudo << 4 | brazo
 struct Cable { vec3 a, b; float cae = 0; u32 dat = 0; };                                                                   // de poste a poste o a una casa: x, y y altitud; cae: cuanto cuelga en el medio (m); dat: grosor en mm
+struct Bandera { vec3 a, b; float h = 1; u32 dat = 0; };                                                                 // asta de a hasta b (x, y y altitud); h: alto de la tela, y 0 = guirnalda de banderines entre a y b; dat: 0 la del pais, 1 una cualquiera; al azar << 8
 enum CosaT : u8 { C_FAROL, C_SEMAFORO, C_PARE, C_BANCO, C_PARADA, C_POSTE, C_TORRE, C_HIDRANTE, C_CESTO, C_BOLARDO, C_ANTENA, C_TANQUE, C_FAROLB /* en un poste de luz */, C_FAROLP /* de plaza */, C_CEDA, C_BUZON, C_GABINETE, C_CONTENEDOR, C_PUESTO, C_KIOSCO, C_MESA, C_MESAS /* con sombrilla */, C_MASTIL, C_ANDAMIO, C_BOLSAS, C_BICI, C_PARQUIMETRO, C_MACETA, C_INFO, C_LETRERO /* nombre de la calle */, C_CONO, C_VALLA, C_PAPI, C_LUZPISTA, C_MANGA, C_CARTELPISTA, C_COUNT };
 
 struct Pista { std::string ref; dvec2 a, b; float ancho = 30; u8 piso = 0; };                                              // a, b en el mapa (0..1)
@@ -50,7 +51,7 @@ struct Tesela {
     static constexpr int GC = 48;                                                                                        // celdas de las cosas de la vereda y de los cables: los dos van ordenados por celda, y celdaC y celdaH dicen donde empieza cada una
     static constexpr int GV = 64; std::vector<u8> vida, luces;                                                            // GV x GV: gente por metro de vereda (255 = 1 persona) en un mediodia, y cuanto cartel luminoso (255 = Times Square)
     std::vector<u8> cubA, cubB;                                                                                           // K x K: A (4 canales) cesped, pavimento, tierra, ciudad (0..191; de ahi a 255: vereda ancha del centro, hasta la pared); B (2) agua (128 en la orilla, 255 a 16 m adentro) y bosque
-    mutable std::shared_ptr<Pintura> pin; std::vector<Arbol> arb; std::vector<Cosa> cosas; std::vector<Cable> cables; std::vector<u32> celdaC, celdaH; std::vector<Pista> pistas; float densidad = 0; size_t bytes() const;
+    mutable std::shared_ptr<Pintura> pin; std::vector<Arbol> arb; std::vector<Cosa> cosas; std::vector<Cable> cables; std::vector<Bandera> band; std::vector<u32> celdaC, celdaH; std::vector<Pista> pistas; float densidad = 0; size_t bytes() const;
     dvec2 aMapa(double u, double w) const { const double N = 16384; return {(x + u / S) / N, (y + 1 - w / S) / N}; } dvec3 dir(double u, double w) const { return merc::dir(aMapa(u, w)); } dvec2 local(const dvec2& m) const { return {(m.x * 16384 - x) * S, (y + 1 - m.y * 16384) * S}; }
     double altura(double u, double w) const; double suavidad(double u, double w) const;
 };

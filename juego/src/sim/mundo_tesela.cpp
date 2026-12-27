@@ -173,7 +173,7 @@ void achicaCub(const std::vector<u8>& a, int c, std::vector<u8>& o) {
 }
 std::shared_ptr<Tesela> armaTesela(const Pedido& p) {
     auto T = std::make_shared<Tesela>(); T->pin = std::make_shared<Pintura>(); T->conRelieve = p.conRelieve; T->x = p.x; T->y = p.y; T->S = merc::metros((p.y + .5) / 16384, body(EARTH).radius) / 16384; T->o = T->dir(T->S * .5, T->S * .5) * body(EARTH).radius; T->conVias = p.todo && p.c[4] && p.c[4]->conVias; T->firme = true; for (int k = 0; k < 9; k++) if (!p.c[k] || (p.todo && !p.c[k]->conVias)) T->firme = false;
-    Armador A(p, *T); A.densidad(); if (p.todo) { A.mar.assign((size_t)Tesela::K * Tesela::K, 0); A.caminos(); A.cadenas(); A.anchos(); A.pinta(); A.usos(); A.relieve(); A.perfiles(); A.nivela(); A.orilla(); A.tramos(); } A.edificios(); if (p.todo) { A.puentes(); A.vida(); A.centro(); A.letreros(); A.objetos(); A.vereda(); A.ordena(); achicaCub(T->cubA, 4, T->pin->mA); achicaCub(T->cubB, 2, T->pin->mB); } return T;
+    Armador A(p, *T); A.densidad(); if (p.todo) { A.mar.assign((size_t)Tesela::K * Tesela::K, 0); A.caminos(); A.cadenas(); A.anchos(); A.pinta(); A.usos(); A.relieve(); A.perfiles(); A.nivela(); A.orilla(); A.tramos(); } A.edificios(); if (p.todo) { A.puentes(); A.vida(); A.centro(); A.letreros(); A.objetos(); A.vereda(); A.banderas(); A.ordena(); achicaCub(T->cubA, 4, T->pin->mA); achicaCub(T->cubB, 2, T->pin->mB); } return T;
 }
 
 } // namespace ig
