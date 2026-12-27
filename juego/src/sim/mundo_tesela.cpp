@@ -131,7 +131,7 @@ template <class F> static void rellena(const std::vector<std::vector<vec2>>& an,
 void Armador::usos() {
     constexpr int K = Tesela::K; T.cubA.assign((size_t)K * K * 4, 0); T.cubB.assign((size_t)K * K * 2, 0); std::vector<u8> agua((size_t)K * K, 0); const float e = K / 4096.f; auto quita = [](u8& v, float c) { v = (u8)std::lround(v * (1 - c)); };
     // ciudad: donde hay casas cerca. Se calcula mirando tambien las vecinas para que no haya escalones en el borde
-    for (int j = 0; j < K; j++) for (int i = 0; i < K; i++) T.cubA[((size_t)j * K + i) * 4 + 3] = (u8)std::lround(255 * smoothstep(.05, .17, dens(vec2((float)((i + .5) * T.S / K), (float)((j + .5) * T.S / K)))));
+    for (int j = 0; j < K; j++) for (int i = 0; i < K; i++) T.cubA[((size_t)j * K + i) * 4 + 3] = (u8)std::lround(191 * smoothstep(.05, .17, dens(vec2((float)((i + .5) * T.S / K), (float)((j + .5) * T.S / K)))));
     if (P.b) { const int dx = (P.x & 1) * 4096, dy = (P.y & 1) * 4096; static const u8 OR[] = {B_CULTIVO, B_TIERRA, B_CESPED, B_BOSQUE, B_ARENA, B_CANCHA, B_PAVIMENTO, B_PISCINA, B_AGUA, B_MAR};
         for (u8 t : OR) for (auto& f : P.b->f) { if (f.t != t) continue; std::vector<std::vector<vec2>> an; bool toca = false; for (auto& a : f.an) { std::vector<vec2> r; float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f; for (auto& p : a) { vec2 q((float)(p.first - dx) * e, (float)(4096 - p.second + dy) * e); r.push_back(q); x0 = minv(x0, q.x); x1 = maxv(x1, q.x); y0 = minv(y0, q.y); y1 = maxv(y1, q.y); } toca |= x1 > 0 && y1 > 0 && x0 < K && y0 < K; an.push_back(std::move(r)); } if (!toca) continue;
             rellena(an, K, [&](size_t z, float c) { u8 *a = &T.cubA[z * 4], *b = &T.cubB[z * 2]; if (t == B_AGUA || t == B_MAR) { agua[z] = (u8)maxv<int>(agua[z], (int)std::lround(c * 255)); if (t == B_MAR) mar[z] = 1; return; } if (t == B_PISCINA) { a[1] = (u8)maxv<int>(a[1], (int)std::lround(c * 255)); b[1] = (u8)maxv<int>(b[1], (int)std::lround(c * 255)); /* pavimento y bosque a la vez: pileta */ return; }
@@ -173,7 +173,7 @@ void achicaCub(const std::vector<u8>& a, int c, std::vector<u8>& o) {
 }
 std::shared_ptr<Tesela> armaTesela(const Pedido& p) {
     auto T = std::make_shared<Tesela>(); T->pin = std::make_shared<Pintura>(); T->conRelieve = p.conRelieve; T->x = p.x; T->y = p.y; T->S = merc::metros((p.y + .5) / 16384, body(EARTH).radius) / 16384; T->o = T->dir(T->S * .5, T->S * .5) * body(EARTH).radius; T->conVias = p.todo && p.c[4] && p.c[4]->conVias; T->firme = true; for (int k = 0; k < 9; k++) if (!p.c[k] || (p.todo && !p.c[k]->conVias)) T->firme = false;
-    Armador A(p, *T); A.densidad(); if (p.todo) { A.mar.assign((size_t)Tesela::K * Tesela::K, 0); A.caminos(); A.cadenas(); A.anchos(); A.pinta(); A.usos(); A.relieve(); A.perfiles(); A.nivela(); A.orilla(); A.tramos(); } A.edificios(); if (p.todo) { A.puentes(); A.vida(); A.letreros(); A.objetos(); A.vereda(); A.ordena(); achicaCub(T->cubA, 4, T->pin->mA); achicaCub(T->cubB, 2, T->pin->mB); } return T;
+    Armador A(p, *T); A.densidad(); if (p.todo) { A.mar.assign((size_t)Tesela::K * Tesela::K, 0); A.caminos(); A.cadenas(); A.anchos(); A.pinta(); A.usos(); A.relieve(); A.perfiles(); A.nivela(); A.orilla(); A.tramos(); } A.edificios(); if (p.todo) { A.puentes(); A.vida(); A.centro(); A.letreros(); A.objetos(); A.vereda(); A.ordena(); achicaCub(T->cubA, 4, T->pin->mA); achicaCub(T->cubB, 2, T->pin->mB); } return T;
 }
 
 } // namespace ig
