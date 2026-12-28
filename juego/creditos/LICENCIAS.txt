@@ -18,10 +18,15 @@ PROGRAMAS / SOFTWARE
 LETRAS E ÍCONOS / FONTS AND ICONS
 - Barlow y Barlow Condensed ........................... SIL Open Font License 1.1 ........ fuente-barlow.txt
 - B612 Mono ........................................... SIL Open Font License 1.1 ........ fuente-b612.txt
+- Noto Sans CJK, Arabic, Thai y Devanagari (patentes) . SIL Open Font License 1.1 ........ fuente-noto.txt
 - Lucide (íconos de los botones y de los logros) ...... ISC (y MIT para los de Feather) .. lucide.txt
 - En los letreros y diseños de los cohetes (dibujados en una textura, sin repartir los archivos de letra): Alfa Slab
   One, Allerta Stencil, Black Ops One, Bungee Shade, Caveat Brush, Orbitron, Press Start 2P, Racing Sans One, Russo
   One, Saira Stencil One (SIL Open Font License 1.1) y Permanent Marker (Apache 2.0).
+- En los carteles de los negocios y los anuncios de las ciudades (también dibujados en una textura): Abril Fatface,
+  Anton, Bebas Neue, Fjalla One, Lilita One, Monoton, Montserrat, Montserrat Alternates, Oswald, Pacifico, Passion One,
+  Playfair Display, Poppins, Righteous, Satisfy, Sedgwick Ave, Shrikhand y Noto Sans / Serif (SIL Open Font License
+  1.1). Los negocios, las marcas y los anuncios son inventados / Shops, brands and ads are fictional.
 
 TEXTURAS / TEXTURES
 - Metales, maderas, telas, hormigón y suelos terrestres: materiales con licencia CC0 (dominio público) de ambientCG,
@@ -54,6 +59,14 @@ PLANETAS Y ESTRELLAS / PLANETS AND STARS
   * United Kingdom terrain data (c) Environment Agency copyright and/or database right 2015. All rights reserved;
   * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 - Estrellas: catálogo Hipparcos a través de d3-celestial, (c) 2015 Olaf Frohn, BSD de tres cláusulas ... d3-celestial.txt
+
+MUNDO ABIERTO / OPEN WORLD (textos completos en datos-mundo.txt)
+- Calles, edificios, parques, agua y pistas: (c) OpenStreetMap contributors, Overture Maps Foundation. Open Database
+  License (https://www.openstreetmap.org/copyright). Se bajan mientras se juega / Downloaded while playing.
+- Fotos de satélite: ESA WorldCover / Copernicus Sentinel-2 (2021), CC BY 4.0, igual que arriba.
+- Ciudades y pueblos: GeoNames (https://www.geonames.org), CC BY 4.0, con geonamescache (MIT).
+- Aeropuertos: airportsdata, (c) Mike Borsetti y mwgg, MIT.
+- Banderas: flag-icons, (c) 2013 Panayiotis Lipiridis, MIT. Nombres de los países: Unicode CLDR (Unicode License v3).
 
 Que un organismo figure acá quiere decir que se usaron sus datos públicos, no que apoye o apruebe este juego.
 Listing an agency here means its public data was used, not that it endorses this game.

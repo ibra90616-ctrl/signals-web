@@ -6,7 +6,7 @@
 #   --steam AppID  dist/steam/{windows,linux}: carpetas listas para steamcmd (tienda/steam). Pide la biblioteca de Steam en
 #                  STEAM_SDK (la carpeta del SDK de Steamworks; si no esta puesta se busca en juego/steam/redistributable_bin)
 # Variables: TRABAJOS (nucleos, 2) | SDL_RAIZ (SDL3 ya compilado) | IGNIS_COMPAT (compilador de Linux viejo) | SALIDA (carpeta dist)
-#            DATOS (carpeta de datos, para probar) | WINEPREFIX (carpeta de Wine de la prueba)
+#            NIVELES ("1 2 3"; con "2 3" no pierde tiempo en el que ya se sabe que no entra) | DATOS (carpeta de datos, para probar) | WINEPREFIX (carpeta de Wine de la prueba)
 set -euo pipefail
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"; B="${CONSTRUCCION:-$R/build}"; D="${SALIDA:-$R/dist}"; DATOS="${DATOS:-$R/datos}"; J="${TRABAJOS:-2}"
 TODOS=("$@"); OBJ=todo; COMPACTO=0; TOPE=95; APP=0; PROBAR=1; VER="$(sed -n 's/^set(IG_VERSION "\([0-9.]*\)".*/\1/p' herramientas/plataforma.cmake)"; NOM="Del Patio a Marte"
@@ -116,7 +116,7 @@ for o in "${L[@]}"; do
   fi
   if [ "$COMPACTO" = 1 ]; then
     S="$D/DelPatioAMarte-$o-compacto.$ext"
-    for n in 1 2 3; do di "Datos livianos, nivel $n"; compactar $n; armar "$o" "$B/datos-compactos-$n" "$B/paquete/$o-compacto/$NOM" $n; comprimir "$o" "$B/paquete/$o-compacto" "$S"; m=$(( $(stat -c %s "$S") / 10000 )); printf 'pesa %d,%02d MB (tope %s)\n' $((m / 100)) $((m % 100)) "$TOPE"; [ "$m" -lt $((TOPE * 100)) ] && break; [ $n = 3 ] && { echo "NI ASI ENTRA en $TOPE MB"; exit 1; }; done
+    for n in ${NIVELES:-1 2 3}; do di "Datos livianos, nivel $n"; compactar $n; armar "$o" "$B/datos-compactos-$n" "$B/paquete/$o-compacto/$NOM" $n; comprimir "$o" "$B/paquete/$o-compacto" "$S"; m=$(( $(stat -c %s "$S") / 10000 )); printf 'pesa %d,%02d MB (tope %s)\n' $((m / 100)) $((m % 100)) "$TOPE"; [ "$m" -lt $((TOPE * 100)) ] && break; [ $n = 3 ] && { echo "NI ASI ENTRA en $TOPE MB"; exit 1; }; done
   else S="$D/DelPatioAMarte-$o.$ext"; di "Juntando y comprimiendo $o"; armar "$o" "$DATOS" "$B/paquete/$o-completo/$NOM" 0; comprimir "$o" "$B/paquete/$o-completo" "$S"; fi
   [ "$PROBAR" = 1 ] && probar "$o" "$S"; rm -rf "$B/paquete/$o-completo" "$B/paquete/$o-compacto"
 done

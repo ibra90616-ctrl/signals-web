@@ -82,6 +82,7 @@ struct GpuTimer {  // mide el coste de una pasada en GPU
 };
 
 struct Image { int w = 0, h = 0, n = 0; std::vector<u8> px; };
+bool readImage(const std::string& path, std::vector<u8>& b);   // el archivo tal cual, o el mismo nombre en .igf (paquete liviano)
 bool loadImage(const std::string& path, Image& im, int comps = 0);
 bool decodeImage(const u8* d, size_t n, Image& im, int comps = 0);
 bool savePNG(const std::string& path, int w, int h, int comps, const u8* px, bool flip);

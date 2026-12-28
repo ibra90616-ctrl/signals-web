@@ -52,6 +52,10 @@ target_link_libraries(prueba_historia PRIVATE ignis_motor)
 # Un lugar del mundo visto desde arriba, sin placa de video
 add_executable(mapa_mundo EXCLUDE_FROM_ALL src/tools/mapa_mundo.cpp)
 target_link_libraries(mapa_mundo PRIVATE ignis_nucleo)
+# Pantallas y menus: mucho codigo que corre poco. Con -Os el ejecutable baja mas de un mega
+foreach(f app menu lugares map_ui editor_ui editor_facil editor_cortes editor partinfo flight_ui guide story storyui cine abierto_ui)
+  set_source_files_properties(src/game/${f}.cpp PROPERTIES COMPILE_OPTIONS -Os)
+endforeach()
 set_source_files_properties(src/gfx/device.cpp PROPERTIES COMPILE_OPTIONS "-Wno-unused-function;-Wno-missing-field-initializers")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   target_link_options(delpatioamarte PRIVATE -static -static-libgcc -static-libstdc++ -mwindows -Wl,--stack,16777216)   # 16 MB de pila: Windows da 2 y los controladores de video usan bastante

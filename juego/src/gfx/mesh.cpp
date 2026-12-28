@@ -45,7 +45,7 @@ bool MeshLib::parse(const std::string& file, Pack& P) const {   // sin tocar nad
     std::vector<int> mm; for (auto& m : root["materiales"].arr()) { int id = matId(m.str()); if (id < 0) { LOGW("%s: material desconocido '%s'", file.c_str(), m.str().c_str()); id = 0; } mm.push_back(id); }
     const u8* p = &b[16 + jc]; const u8* end = b.data() + b.size(); auto& v_ = P.v; auto& i_ = P.i;
     Flujo F2[7]; std::vector<i32> X[7]; std::vector<u8> calco; if (ver != 1 && ver != 3) { LOGE("%s: es de otra version del juego", file.c_str()); return false; }
-    if (ver == 3) { for (auto& c : root["calco"].arr()) calco.push_back((u8)(c.num() > 0)); for (auto& f : F2) if (!f.abre(p, end)) { LOGE("%s: datos danados", file.c_str()); return false; } }
+    const float pasoUv = std::ldexp(1.f, -(int)root["uv"].num(11)); const double pasoCol = root["col"].num(8.5); if (ver == 3) { for (auto& c : root["calco"].arr()) calco.push_back((u8)(c.num() > 0)); for (auto& f : F2) if (!f.abre(p, end)) { LOGE("%s: datos danados", file.c_str()); return false; } }
     for (auto& jm : root["mallas"].arr()) {
         auto m = std::make_unique<Mesh>(); m->name = jm["n"].str(); m->baseLen = (float)jm["largo"].num(); m->extra = jm["x"];
         for (auto& l : jm["lod"].arr()) {
@@ -55,7 +55,7 @@ bool MeshLib::parse(const std::string& file, Pack& P) const {   // sin tocar nad
                 const float pp = std::ldexp(1.f, (int)k[(size_t)0].num()); const int en = (int)k[1].num(); vb8.resize(nv * sizeof(Vertex)); ib8.resize((size_t)ni * 4); Vertex* o = (Vertex*)vb8.data(); u32* oi = (u32*)ib8.data(); auto par = [](const i32* a, int e) { return (u32)(u16)(i16)clampv(a[0] * e, -32767, 32767) | (u32)(u16)(i16)clampv(a[1] * e, -32767, 32767) << 16; };
                 for (size_t i = 0; i < nv; i++) {
                     Vertex& q = o[i]; const i32 *a = &X[0][i * 3], *c = &X[4][i * 4], *t = &X[5][i * 3]; q.pos = vec3((float)a[0] * pp, (float)a[1] * pp, (float)a[2] * pp); q.nrm = par(&X[1][i * 2], en); q.tan = 0; q.mat = (u8)t[0]; q.zone = (u8)t[1]; q.flags = (u8)t[2]; q.mat2 = 0;
-                    const float uu = q.mat < calco.size() && calco[q.mat] ? 1 / 65536.f : 1 / 2048.f; q.uv = vec2((float)X[3][i * 2] * uu, (float)X[3][i * 2 + 1] * uu); auto oct = [](i32 x) { return (u32)clampv((i32)std::nearbyint(x * 8.5), 0, 255); }; q.color = oct(c[0]) | oct(c[1]) << 8 | (u32)(u8)c[2] << 16 | (u32)(u8)c[3] << 24;
+                    const float uu = q.mat < calco.size() && calco[q.mat] ? 1 / 65536.f : pasoUv; q.uv = vec2((float)X[3][i * 2] * uu, (float)X[3][i * 2 + 1] * uu); auto oct = [pasoCol](i32 x) { return (u32)clampv((i32)std::nearbyint(x * pasoCol), 0, 255); }; q.color = oct(c[0]) | oct(c[1]) << 8 | (u32)(u8)c[2] << 16 | (u32)(u8)c[3] << 24;
                 }
                 i64 alto = 0; for (size_t i = 0; i < ni; i++) { i64 v = alto - X[6][i]; if (v < 0 || v >= (i64)nv) { LOGE("%s: indice danado %s", file.c_str(), m->name.c_str()); return false; } oi[i] = (u32)v; alto = maxv(alto, v + 1); } tangentes(o, nv, oi, ni, X[2]);
             } else if (!unpackStream(p, end, vb8, nv, sizeof(Vertex)) || !unpackStream(p, end, ib8, ni, 4)) { LOGE("%s: malla danada %s", file.c_str(), m->name.c_str()); return false; }

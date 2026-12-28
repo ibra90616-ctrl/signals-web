@@ -7,16 +7,24 @@ Que hace con cada cosa:
   texturas/mat, desgaste  pasan de JPEG a ondas (.igf): la mitad del peso con el mismo error
   planetas/*           van igual: relieve, color, agua y luces ya salen comprimidos con ondas (herramientas/planetas/onda.py)
   texturas/calcos.png  letreros a 2048 px y 256 colores
+  texturas/carteles, disenos  anuncios, letras de los negocios y dibujos de la pintura: de JPEG y PNG a ondas
+  planetas/*.igf, nubes  solo lo que se mira (color, luces, nubes) va con un paso un poco mas grande
 Los modelos se comprimen con LZMA, que el juego sabe leer (src/core/lzma.cpp): un cuarto menos que con zlib. Los modelos quedan en la version 3 del formato: numeros
 enteros en vez de decimales, sin tangentes (el juego las recalcula) y un solo flujo por clase de dato para todo el paquete (ver 'modelo' aca y MeshLib::parse en el juego). Todo lo demas va igual."""
-import contextlib, hashlib, io, json, lzma, os, shutil, struct, sys, zlib
+import contextlib, hashlib, inspect, io, json, lzma, os, shutil, struct, sys, types, zlib
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 # paso de las ondas: materiales (color, normales, mascara), desgaste | k: calcos en px | cerca: hasta cuantos vertices se deja un solo nivel | lejos: desde cuantos se saca el nivel fino
 # pesa: entre cuanto y cuanto (kB) tiene que pesar cada textura (color, normales, mascara). A las muy movidas (hojas, grava), donde el error no se nota, se les agranda el paso hasta que entran; a las lisas (acero, pintura), donde un rayon se ve de lejos, se les achica hasta el minimo de FINO
-NIVEL = {1: dict(mat=(13, 40, 44), pesa=((20, 50), (24, 72), (8, 20)), des=30, k=2048, cerca=4000, lejos=1 << 30), 2: dict(mat=(17, 52, 60), pesa=((15, 38), (18, 54), (6, 15)), des=42, k=2048, cerca=9000, lejos=1 << 30), 3: dict(mat=(26, 76, 90), pesa=((9, 24), (10, 34), (4, 10)), des=64, k=1024, cerca=12000, lejos=30000)}
+# pos: en cuantas partes se divide el largo de la pieza (nivel fino, nivel lejano) | piso: 2^piso metros es lo mas fino que se guarda, por chica que sea la pieza | nor: paso de las normales, de 32767 | uv: 2^-uv es el paso de la textura | col: paso de la oclusion y del desgaste | cuatro: que niveles quedan de los modelos que traen cuatro
+FINA = dict(pos=(32768, 8192), piso=(-18, -18), nor=(32, 256), uv=11, col=8.5, cuatro=(0, 1, 2, 3))
+NIVEL = {1: dict(FINA, mat=(13, 40, 44), pesa=((20, 50), (24, 72), (8, 20)), des=30, k=2048, cerca=4000, lejos=1 << 30, onda=1., planetas=1.),
+         2: dict(FINA, pos=(16384, 4096), piso=(-14, -12), nor=(64, 256), uv=10, col=17, cuatro=(0, 2), mat=(15, 46, 52), pesa=((17, 43), (21, 62), (7, 17)), des=36, k=2048, cerca=9000, lejos=1 << 30, onda=1.25, planetas=1.4),
+         3: dict(FINA, pos=(8192, 4096), piso=(-13, -11), nor=(64, 256), uv=10, col=17, cuatro=(0, 2), mat=(26, 76, 90), pesa=((9, 24), (10, 34), (4, 10)), des=64, k=1024, cerca=12000, lejos=30000, onda=1.6, planetas=2.)}
+GRUESAS = tuple('planetas/%s.igf' % q for q in ('suelo_lejos', 'suelo_cerca', 'luna_c', 'marte_c', 'mercurio_c', 'venus_c', 'tierra_c', 'tierra_luces', 'sitios_c', 'sitios_fc'))   # solo lo que se mira: el relieve y el agua no se tocan, o las naves guardadas quedarian flotando
+MUCHOS = ('vegetacion.imp', 'arboles.imp', 'cesped.imp', 'gente.imp')   # se dibujan de a miles: conservan sus cuatro niveles
 FINO = (5, 4, 10)
 VERT = np.dtype([('p', '<f4', 3), ('n', '<i2', 2), ('t', '<i2', 2), ('uv', '<f4', 2), ('c', 'u1', 4), ('m', 'u1'), ('z', 'u1'), ('f', 'u1'), ('q', 'u1')])
 
@@ -54,23 +62,23 @@ def modelo(a):
             for _ in range(2): c, = struct.unpack_from('<I', b, p); r.append(b[p + 4:p + 4 + c]); p += 4 + c
             F.append((l, r))
         n = len(F); v0 = F[0][0]['v']; f = n - 2 if n > 2 and F[-1][0]['v'] < .05 * F[-2][0]['v'] else n - 1; m['lod'] = []   # si el nivel lejano es demasiado tosco (las torres de luz pierden los reflectores) queda el del medio
-        q = list(range(n)) if n > 3 else [0] if v0 < N['cerca'] or n == 1 else [f] if v0 > N['lejos'] else [0, f]   # cuatro niveles: plantas y rocas, que se dibujan de a miles y necesitan los livianos
+        q = (list(range(n)) if os.path.basename(src) in MUCHOS else [i for i in N['cuatro'] if i < n]) if n > 3 else [0] if v0 < N['cerca'] or n == 1 else [f] if v0 > N['lejos'] else [0, f]   # cuatro niveles: plantas y rocas, que se dibujan de a miles y necesitan los livianos
         for k in q:
             l, (vb, ib) = F[k]; V = abrir(vb, l['v'], 36).reshape(-1).view(VERT).copy(); I = abrir(ib, l['i'], 4).reshape(-1).view('<u4').copy(); ex = [V]; ix = [I]
             if k and dec.any():   # los letreros que el nivel lejano perdio se traen del nivel fino: si no, desaparecen al alejarse
                 W = abrir(F[0][1][0], v0, 36).reshape(-1).view(VERT); T = abrir(F[0][1][1], F[0][0]['i'], 4).reshape(-1).view('<u4').reshape(-1, 3); s = dec[W['m'][T[:, 0]]]
                 if s.any() and not dec[V['m']].any(): u, inv = np.unique(T[s], return_inverse=True); ex.append(W[u]); ix.append((inv + len(V)).astype('<u4').reshape(-1))
-            V = np.concatenate(ex); I = np.concatenate(ix); tam = max(float(np.ptp(V['p'], axis=0).max()) if len(V) else 1, 1e-3); paso = 2.0 ** np.clip(np.round(np.log2(tam / (8192 if k else 32768))), -18, -8 if k else -10); V['p'] = np.round(V['p'].astype('f8') / paso) * paso
-            uu = np.where(dec[V['m']], 2.0 ** -16, 2.0 ** -11)[:, None]; V['uv'] = np.round(V['uv'].astype('f8') / uu) * uu
-            for c, e in (('n', 256. if k else 32.), ('t', 512. if k else 256.)): V[c] = np.clip(np.round(V[c] / e) * e, -32767, 32767)
-            for c in (0, 1): V['c'][:, c] = np.minimum(255, np.round(V['c'][:, c] / 8.5) * 8.5)
+            V = np.concatenate(ex); I = np.concatenate(ix); tam = max(float(np.ptp(V['p'], axis=0).max()) if len(V) else 1, 1e-3); paso = 2.0 ** np.clip(np.round(np.log2(tam / N['pos'][k > 0])), N['piso'][k > 0], -8 if k else -10); V['p'] = np.round(V['p'].astype('f8') / paso) * paso
+            uu = np.where(dec[V['m']], 2.0 ** -16, 2.0 ** -N['uv'])[:, None]; V['uv'] = np.round(V['uv'].astype('f8') / uu) * uu
+            for c, e in (('n', float(N['nor'][k > 0])), ('t', 512. if k else 256.)): V[c] = np.clip(np.round(V[c] / e) * e, -32767, 32767)
+            for c in (0, 1): V['c'][:, c] = np.minimum(255, np.round(V['c'][:, c] / N['col']) * N['col'])
             V['p'][V['p'] == 0] = 0; V['uv'][V['uv'] == 0] = 0   # sin ceros negativos
             if k: V2, I2 = reordenar(V, I); V, I = (V2, I2) if sum(peso(x.view('u1').reshape(-1, s)) for x, s in ((V2, 36), (I2, 4))) < sum(peso(x.view('u1').reshape(-1, s)) for x, s in ((V, 36), (I, 4))) else (V, I)
-            uu = np.where(dec[V['m']], 2.0 ** -16, 2.0 ** -11)[:, None]; pn, pt = (256, 512) if k else (32, 256); h = np.maximum.accumulate(np.concatenate([[-1], I.astype('i8')]))[:-1] + 1; col = V['c'].astype('i8'); col[:, :2] = np.round(col[:, :2] / 8.5); assert not V['q'].any()
+            uu = np.where(dec[V['m']], 2.0 ** -16, 2.0 ** -N['uv'])[:, None]; pn, pt = N['nor'][k > 0], 512 if k else 256; h = np.maximum.accumulate(np.concatenate([[-1], I.astype('i8')]))[:-1] + 1; col = V['c'].astype('i8'); col[:, :2] = np.round(col[:, :2] / N['col']); assert not V['q'].any()
             K = [planos(x) for x in (np.round(V['p'].astype('f8') / paso), np.round(V['n'] / pn), np.round(V['uv'].astype('f8') / uu), col, np.stack([V['m'], V['z'], V['f']], 1))]; K.insert(2, giros(V, I)); hi = h - I.astype('i8'); hi = (hi << 1) ^ (hi >> 63); ni = max(1, (int(hi.max()).bit_length() + 7) // 8) if len(I) else 1
             for q_, (_, b_) in zip(sal, K): q_.append(b_)
             sal[6].append(b''.join((hi >> 8 * j & 255).astype('u1').tobytes() for j in range(ni))); m['lod'].append(dict(l, v=len(V), i=len(I), k=[int(np.log2(paso)), pn, pt] + [n_ for n_, _ in K] + [ni]))   # indice = el mas alto usado hasta ahora + 1 - lo guardado
-    J['calco'] = [int(m in calcos) for m in J['materiales']]; js = json.dumps(J, separators=(',', ':')).encode(); c = z(js); b = b'IGMP' + struct.pack('<III', 3, len(js), len(c)) + c
+    J['calco'] = [int(m in calcos) for m in J['materiales']]; J['uv'] = N['uv']; J['col'] = N['col']; js = json.dumps(J, separators=(',', ':')).encode(); c = z(js); b = b'IGMP' + struct.pack('<III', 3, len(js), len(c)) + c
     for q_ in sal: d = b''.join(q_); c = z(d); b += struct.pack('<II', len(d), len(c)) + c
     open(dst, 'wb').write(b); return dst
 
@@ -84,6 +92,25 @@ def foto(a):   # t: 0 color, 1 normales (dos canales: el tercero se recalcula), 
         if not pesa or pesa[0] * .85 <= b <= pesa[1] * 1.04 or b < pesa[0] and paso <= FINO[t]: break
         paso = paso * (b / pesa[1]) ** .80 if b > pesa[1] else max(FINO[t], paso * max(b / pesa[0], .15) ** .70)
     return dst
+def cuadros(a):   # una imagen cualquiera -> cuadrados con ondas y el tamano al final (ver enOndas en src/gfx/device.cpp)
+    src, dst, paso, L, C = a; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'planetas')); import onda
+    im = np.asarray(Image.open(src).convert('RGB' if C == 3 else 'L'), 'f4'); H, W = im.shape[:2]; im = im.reshape(H, W, -1); ny, nx = -(-H // L), -(-W // L); q = np.pad(im, ((0, ny * L - H), (0, nx * L - W), (0, 0)), mode='edge'); P = np.stack([q[y * L:y * L + L, x * L:x * L + L] for y in range(ny) for x in range(nx)])
+    with open(os.devnull, 'w') as n, contextlib.redirect_stdout(n): onda.guardar_fotos(dst, P, [paso, paso * 1.6, paso * 1.6] if C == 3 else [paso])
+    with open(dst, 'ab') as o: o.write(b'IGFR' + struct.pack('<II', W, H))
+    return dst
+def grueso(a):   # imagenes de los planetas que ya vienen con ondas: el mismo contenido con un paso mas grande
+    src, dst, k = a; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'planetas')); import onda
+    b = open(src, 'rb').read(); N, L, C = struct.unpack_from('<III', b, 4); p = 16; o = [b[:16]]
+    for _ in range(L * C):
+        n, = struct.unpack_from('<I', b, p); q = b[p + 4:p + 4 + n]; p += 4 + n; paso, _, nf = struct.unpack_from('<ffI', q); d = onda.codifica(onda.decodifica(q, N), paso * k, pasos=list(struct.unpack_from(f'<{nf}f', q, 12))); d = d if len(d) < len(q) else q; o.append(struct.pack('<I', len(d)) + d)
+    open(dst, 'wb').write(b''.join(o)); return dst
+def fuente(f, vis):   # el texto de una funcion y de todo lo que usa: si algo de eso cambia, lo guardado con la version anterior no sirve
+    if f in vis or f not in globals(): return ''
+    vis.add(f); g = globals()[f]
+    if not isinstance(g, types.FunctionType): return '' if isinstance(g, (type, types.ModuleType)) else repr(g)
+    r, C = inspect.getsource(g), [g.__code__]
+    while C: c = C.pop(); r += ''.join(fuente(n, vis) for n in c.co_names); C += [q for q in c.co_consts if isinstance(q, types.CodeType)]
+    return r
 def guardado(a):   # lo que ya se comprimio con el mismo original y los mismos parametros no se vuelve a hacer
     f, a, cache, firma = a; h = hashlib.sha256((firma + f + repr([sorted(q) if isinstance(q, set) else q for q in a[2:]])).encode()); h.update(open(a[0], 'rb').read()); c = os.path.join(cache, h.hexdigest()[:40])
     if not os.path.exists(c): globals()[f](a); shutil.copyfile(a[1], c + f'.{os.getpid()}'); os.replace(c + f'.{os.getpid()}', c)
@@ -100,14 +127,21 @@ def main():
     for raiz, _, fs in os.walk(src, followlinks=True):
         for f in fs:
             s = os.path.join(raiz, f); r = os.path.relpath(s, src); d = os.path.join(dst, r); os.makedirs(os.path.dirname(d), exist_ok=True); total += os.path.getsize(s)
-            if r.startswith('modelos/') and f.endswith('.imp'): T.append((modelo, (s, d, N, cal)))
+            if r.startswith('modelos/') and f.endswith('.imp'): T.append((modelo, (s, d, {k: N[k] for k in ('pos', 'piso', 'nor', 'uv', 'col', 'cuatro', 'cerca', 'lejos')}, cal)))
             elif r.startswith('texturas/mat/') and f.endswith('.jpg'): t = 'cnm'.index(f[-5]); T.append((foto, (s, d[:-3] + 'igf', N['mat'][t], t, N['pesa'][t])))
             elif r.startswith('texturas/desgaste') and f.endswith('.jpg'): T.append((foto, (s, d[:-3] + 'igf', N['des'], 2, 0)))
-            elif r == 'texturas/calcos.png': T.append((calcos, (s, d, N)))
+            elif r == 'texturas/calcos.png': T.append((calcos, (s, d, {'k': N['k']})))
+            elif N['onda'] > 1 and r.startswith('texturas/carteles/anun_'): T.append((cuadros, (s, d[:-3] + 'igf', 14 * N['onda'], 1024, 3)))
+            elif N['onda'] > 1 and r.startswith('texturas/carteles/letras_'): T.append((cuadros, (s, d[:-3] + 'igf', 5 * N['onda'], 512, 1)))
+            elif N['onda'] > 1 and r == 'planetas/tierra_nubes.jpg': T.append((cuadros, (s, d[:-3] + 'igf', 10 * N['onda'], 2048, 1)))
+            elif N['onda'] > 1 and r == 'planetas/nubes_detalle.jpg': T.append((cuadros, (s, d[:-3] + 'igf', 14 * N['onda'], 1024, 1)))
+            elif r.startswith('texturas/disenos/') and os.path.getsize(s) > 15000: T.append((cuadros, (s, d[:-3] + 'igf', 8., 512, 3)))
+            elif N['onda'] > 1 and r in GRUESAS: T.append((grueso, (s, d, N['planetas'])))
             else: shutil.copyfile(s, d)
-    T.sort(key=lambda t: -os.path.getsize(t[1][0])); aca = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(os.path.dirname(dst), 'cache-datos'); os.makedirs(cache, exist_ok=True); firma = ''.join(hashlib.sha256(open(os.path.join(aca, q), 'rb').read()).hexdigest() for q in ('compactar.py', 'planetas/onda.py'))
+    T.sort(key=lambda t: -os.path.getsize(t[1][0])); aca = os.path.dirname(os.path.abspath(__file__)); cache = os.path.join(os.path.dirname(dst), 'cache-datos'); os.makedirs(cache, exist_ok=True); onda = open(os.path.join(aca, 'planetas/onda.py'), encoding='utf8').read(); firma = {}
+    for f in {f for f, _ in T}: t = fuente(f.__name__, set()); firma[f.__name__] = hashlib.sha256((t + (onda if 'onda' in t else '')).encode()).hexdigest()
     with Pool(int(os.environ.get('HILOS', 2))) as P:
-        for r in [P.apply_async(guardado, ((f.__name__, a, cache, firma),)) for f, a in T]: r.get()
+        for r in [P.apply_async(guardado, ((f.__name__, a, cache, firma[f.__name__]),)) for f, a in T]: r.get()
     g = {}
     for raiz, _, fs in os.walk(dst):
         for f in fs: r = os.path.relpath(os.path.join(raiz, f), dst).split('/'); k = r[0] if len(r) > 1 else 'sueltos'; g[k] = g.get(k, 0) + os.path.getsize(os.path.join(raiz, f))

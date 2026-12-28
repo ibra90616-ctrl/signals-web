@@ -92,11 +92,18 @@ void GpuTimer::begin() { if (!init) { glCreateQueries(GL_TIMESTAMP, 4, q[0]); gl
 void GpuTimer::end() { glQueryCounter(q[1][f & 3], GL_TIMESTAMP); f++; if (f >= 4) { GLint av = 0; glGetQueryObjectiv(q[1][f & 3], GL_QUERY_RESULT_AVAILABLE, &av); if (av) { GLuint64 a, b; glGetQueryObjectui64v(q[0][f & 3], GL_QUERY_RESULT, &a); glGetQueryObjectui64v(q[1][f & 3], GL_QUERY_RESULT, &b); ms = ms * 0.9 + (double)(b - a) * 1e-6 * 0.1; } } }
 
 // ---------- Imagenes ----------
+// Las imagenes del paquete liviano van con ondas: cuadrados de N x N por filas (IGFO) y al final "IGFR", el ancho y el alto
+static bool enOndas(const u8* d, size_t n, Image& im, int comps) {
+    u32 wh[2]; if (n < 40 || memcmp(d + n - 12, "IGFR", 4)) return false; memcpy(wh, d + n - 8, 8); Fotos F; if (!leeFotos(std::vector<u8>(d, d + n), F)) return false; const int W = (int)wh[0], H = (int)wh[1], N = F.n, C = F.canales, nx = (W + N - 1) / N, ny = (H + N - 1) / N; if (W < 1 || H < 1 || W > 16384 || H > 16384 || F.capas != nx * ny) return false;
+    im.w = W; im.h = H; im.n = comps ? comps : C; im.px.resize((size_t)W * H * im.n); Jobs::get().parallelFor(H, 64, [&](int a, int b) { for (int y = a; y < b; y++) for (int x = 0; x < W; x++) { const u8* s = F.capa(y / N * nx + x / N) + ((size_t)(y % N) * N + (size_t)(x % N)) * C; u8* o = &im.px[((size_t)y * W + x) * im.n]; const int g = C < 3 ? s[0] : (s[0] * 77 + s[1] * 150 + s[2] * 29) >> 8; if (im.n < 3) { o[0] = (u8)g; if (im.n == 2) o[1] = 255; } else { for (int c = 0; c < 3; c++) o[c] = C < 3 ? s[0] : s[c]; if (im.n == 4) o[3] = C == 4 ? s[3] : 255; } } }); return true;
+}
+bool readImage(const std::string& path, std::vector<u8>& b) { if (fs::read(path, b)) return true; const size_t p = path.rfind('.'); return p != std::string::npos && fs::read(path.substr(0, p) + ".igf", b); }
 bool decodeImage(const u8* d, size_t n, Image& im, int comps) {
+    if (n > 4 && !memcmp(d, "IGFO", 4)) return enOndas(d, n, im, comps);
     int w, h, c; u8* p = stbi_load_from_memory(d, (int)n, &w, &h, &c, comps); if (!p) return false;
     im.w = w; im.h = h; im.n = comps ? comps : c; im.px.assign(p, p + (size_t)w * h * im.n); stbi_image_free(p); return true;
 }
-bool loadImage(const std::string& path, Image& im, int comps) { std::vector<u8> b; if (!fs::read(path, b)) return false; return decodeImage(b.data(), b.size(), im, comps); }
+bool loadImage(const std::string& path, Image& im, int comps) { std::vector<u8> b; if (!readImage(path, b)) return false; return decodeImage(b.data(), b.size(), im, comps); }
 static void wr(void* c, void* d, int n) { auto* v = (std::vector<u8>*)c; v->insert(v->end(), (u8*)d, (u8*)d + n); }
 bool savePNG(const std::string& path, int w, int h, int c, const u8* px, bool flip) {
     std::vector<u8> f, out; if (flip) { f.resize((size_t)w * h * c); for (int y = 0; y < h; y++) memcpy(&f[(size_t)y * w * c], px + (size_t)(h - 1 - y) * w * c, (size_t)w * c); px = f.data(); }
