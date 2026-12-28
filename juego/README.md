@@ -6,6 +6,13 @@ Juego de cohetes: del primer cohete de agua en el patio a los cohetes profesiona
 
 **[Descargar la V 1.5 para Windows (103,7 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.5.0.zip)**
 
+Arreglado en la 1.5.1:
+
+- **Ciudades más reales:** en Latinoamérica, África, Medio Oriente, la India y el sudeste asiático las cuadras ya no son un solo edificio larguísimo: hay casas con patio, negocios y techos distintos, con alturas parecidas a las de verdad.
+- **Paredes pegadas al vecino:** ya no tienen ventanas.
+- **La gente** camina sin amontonarse, rodea los autos estacionados y no se mete en las cosas de la vereda.
+- **La vereda:** cada poste, árbol, banco y puesto tiene su lugar, y los postes de luz con farol ahora chocan.
+
 Nuevo en la 1.5, el mundo entero:
 
 - **La Tierra completa en 3D:** en «Mundo abierto» elegís cualquier ciudad, aeropuerto o punto del planeta y bajás ahí. Las calles, los edificios, el relieve y las fotos del suelo son los reales. Se bajan mientras jugás y quedan guardados en el disco.
