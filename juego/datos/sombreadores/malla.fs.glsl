@@ -1,7 +1,7 @@
 #include "comun.glsl"
 #include "malla.glsl"
 #ifdef SOMBRA
-in vec2 vUv; flat in uint vMat; void main() { Mat M = mats[vMat]; uint f = floatBitsToUint(M.e.z); if ((f & 128u) != 0u || (f & 512u) != 0u) discard; if ((f & 2u) != 0u && ign(gl_FragCoord.xy) > .3) discard; if ((f & 8u) != 0u && recorte(texture(tOrm, vec3(vUv * M.p.z, M.t.w)).b, textureQueryLod(tOrm, vUv * M.p.z).y, (f & 4u) != 0u, ign(gl_FragCoord.xy)) < .5) discard; }
+in vec2 vUv; flat in uint vMat; void main() { Mat M = mats[vMat]; uint f = floatBitsToUint(M.e.z); if ((f & 128u) != 0u || (f & 512u) != 0u) discard; if ((f & 2u) != 0u && ign(gl_FragCoord.xy) > .3) discard; if ((f & 16384u) != 0u && ign(gl_FragCoord.xy) > .38) discard; if ((f & 8u) != 0u && recorte(texture(tOrm, vec3(vUv * M.p.z, M.t.w)).b, textureQueryLod(tOrm, vUv * M.p.z).y, (f & 4u) != 0u, ign(gl_FragCoord.xy)) < .5) discard; }
 #else
 #include "superficie.glsl"
 layout(location = 0) out vec4 o0; layout(location = 1) out vec2 o1; layout(location = 2) out vec4 o2; layout(location = 3) out vec3 o3; layout(location = 4) out vec2 o4;

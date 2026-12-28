@@ -23,7 +23,7 @@ public:
     int nAutos = 0, nCosas = 0, nCables = 0, nLuces = 0, nTelas = 0, nAves = 0; mutable int nGente = 0; mutable size_t tri = 0;   // dibujado en el ultimo cuadro
 private:
     static constexpr int NF = 32;                                                             // cuadros por vuelta de cada animacion
-    struct Ob { dvec3 p; quat q; u8 tipo, var; u32 dat; }; struct Tl { std::shared_ptr<const Tesela> t; std::vector<Ob> ob; Buffer lu; int nl = -1; }; std::unordered_map<const Tesela*, Tl> tl_;
+    struct Ob { dvec3 p; quat q; u8 tipo, var; u32 dat; float esc = 1; }; float foco_ = 0; /* cuanto alumbran de noche los reflectores de los monumentos */ struct Tl { std::shared_ptr<const Tesela> t; std::vector<Ob> ob; Buffer lu; int nl = -1; }; std::unordered_map<const Tesela*, Tl> tl_;
     struct Pers { vec4 p, q, a, b; u32 c[4], d[4]; }; struct Cab { vec4 a, b; }; struct Cmd { u32 c, i, f; i32 bv; u32 bi; }; std::vector<vec4> pie_; /* donde esta cada pie en cada momento de cada pose: centro y hacia donde apunta */ std::vector<Pers> pe_; std::vector<u8> pm_; std::vector<Cab> ca_; vec4 ej_[3]; bool on_ = false, listo_ = false; double lejos_ = 300;
     vec3 gui_[A_COUNT][2]; /* los guinos: adelante y atras, del lado derecho */ int mAu_[A_COUNT][4]{}, mRu_[2]{}, mPl_[3]{} /* chapas de patente */, mCo_[C_COUNT][4]{}, mSe_[3]{}, mPa_[3]{}, mGe_[G_COUNT]{}; float rCo_[C_COUNT]{}; Buffer hu_, lb_, tb_, gb_, vb_; Texture tBan_; mutable Buffer pb_, ib_, cb_, kb_; mutable std::vector<u32> ids_; mutable std::vector<Cmd> cmd_;
     // Lo menudo (calleluz.cpp)
