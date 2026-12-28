@@ -26,13 +26,13 @@ const std::vector<Famosa>& famosas() {
     return L;
 }
 // Los sitios grandes, con lo que miden: adentro, lo que el mapa llama templo, casa, edificio o grupo es una ruina, y lo que no tiene nombre ni calle al lado tambien
-struct Sitio { double la, lo; float r; };
+struct Sitio { double la, lo; float r; bool selva = false; };
 const std::vector<Sitio>& sitios() {
     static const std::vector<Sitio> L = {
-        {17.2220, -89.6236, 1500} /* Tikal */, {17.0775, -89.4030, 900} /* Yaxha */, {17.7550, -89.9205, 1200} /* El Mirador */, {13.9890, -89.6760, 450} /* Casa Blanca */, {13.9795, -89.6742, 150} /* Tazumal */, {16.7640, -89.1175, 700} /* Caracol */, {17.7640, -88.3470, 350} /* Altun Ha */,
-        {20.6830, -88.5690, 900} /* Chichen Itza */, {20.3596, -89.7714, 600} /* Uxmal */, {20.2148, -87.4291, 300} /* Tulum */, {20.4910, -87.7360, 1500} /* Coba */, {20.8915, -88.1364, 400} /* Ek Balam */, {20.6296, -89.4606, 450} /* Mayapan */, {21.0910, -89.5980, 900} /* Dzibilchaltun */, {20.2485, -89.6470, 500} /* Kabah */,
-        {19.5966, -90.2292, 600} /* Edzna */, {18.1050, -89.8110, 900} /* Calakmul */, {18.5170, -89.4660, 500} /* Becan */, {17.4840, -92.0463, 700} /* Palenque */, {16.8996, -90.9660, 600} /* Yaxchilan */,
-        {19.6935, -98.8450, 1300} /* Teotihuacan */, {20.0645, -99.3410, 600} /* Tula */, {18.8040, -99.2962, 500} /* Xochicalco */, {19.0566, -98.3022, 330} /* Cholula */, {20.4481, -97.3782, 700} /* El Tajin */, {19.4470, -96.4040, 400} /* Cempoala */, {17.0439, -96.7677, 500} /* Monte Alban */,
+        {17.2220, -89.6236, 1500, true} /* Tikal */, {17.0775, -89.4030, 900, true} /* Yaxha */, {17.7550, -89.9205, 1200, true} /* El Mirador */, {13.9890, -89.6760, 450} /* Casa Blanca */, {13.9795, -89.6742, 150} /* Tazumal */, {16.7640, -89.1175, 700, true} /* Caracol */, {17.7640, -88.3470, 350, true} /* Altun Ha */,
+        {20.6830, -88.5690, 900, true} /* Chichen Itza */, {20.3596, -89.7714, 600, true} /* Uxmal */, {20.2148, -87.4291, 300} /* Tulum */, {20.4910, -87.7360, 1500, true} /* Coba */, {20.8915, -88.1364, 400, true} /* Ek Balam */, {20.6296, -89.4606, 450, true} /* Mayapan */, {21.0910, -89.5980, 900, true} /* Dzibilchaltun */, {20.2485, -89.6470, 500, true} /* Kabah */,
+        {19.5966, -90.2292, 600, true} /* Edzna */, {18.1050, -89.8110, 900, true} /* Calakmul */, {18.5170, -89.4660, 500, true} /* Becan */, {17.4840, -92.0463, 700} /* Palenque */, {16.8996, -90.9660, 600} /* Yaxchilan */,
+        {19.6935, -98.8450, 1300} /* Teotihuacan */, {20.0645, -99.3410, 600} /* Tula */, {18.8040, -99.2962, 500} /* Xochicalco */, {19.0566, -98.3022, 330} /* Cholula */, {20.4481, -97.3782, 700, true} /* El Tajin */, {19.4470, -96.4040, 400} /* Cempoala */, {17.0439, -96.7677, 500} /* Monte Alban */,
     }; return L;
 }
 // minusculas y sin tildes, para comparar nombres
@@ -59,6 +59,7 @@ const RuinaM* ruinaFamosa(const dvec2& m) { for (auto& f : famosas()) { static c
 
 bool enZonaAntigua(const dvec2& m) { static const double R = body(EARTH).radius; for (auto& q : sitios()) { const dvec2 c = merc::of(geoDir(q.la * DEG, q.lo * DEG)); if (std::hypot(m.x - c.x, m.y - c.y) * merc::metros(c.y, R) < q.r) return true; } return false; }
 bool zonaAntigua(int x, int y) { static const double R = body(EARTH).radius; for (auto& q : sitios()) { const dvec2 c = merc::of(geoDir(q.la * DEG, q.lo * DEG)); const double k = q.r / merc::metros(c.y, R) * 16384 + .5; if (std::fabs(c.x * 16384 - x - .5) < k && std::fabs(c.y * 16384 - y - .5) < k) return true; } return false; }
+float selvaAntigua(const dvec2& m) { static const double R = body(EARTH).radius; float s = 0; for (auto& q : sitios()) { if (!q.selva) continue; const dvec2 c = merc::of(geoDir(q.la * DEG, q.lo * DEG)); const float d = (float)(std::hypot(m.x - c.x, m.y - c.y) * merc::metros(c.y, R)); s = maxv(s, 1 - smoothstep(.75f * q.r, q.r, d)); } return s; }
 // En medio de un sitio arqueologico: a menos de 700 m de una ruina segura y sin calles de autos al lado (en un pueblo toda casa tiene una cerca)
 bool Armador::enSitio(const vec2& w, float r, bool nombre) const {
     if ((ruis_.empty() && !zona_) || !P.todo) return false; int cerca = zona_ && enZonaAntigua(T.aMapa(w.x, w.y)) ? 2 : 0; for (auto& q : ruis_) cerca += length(vec2(q.x, q.y) - w) < q.w + q.z; if (cerca < 2) return false; /* una sola, y que no se conoce, no hace un sitio: puede ser un monticulo al lado de una fabrica */ const float U = (float)T.S / 4096, mx = 42 + r;

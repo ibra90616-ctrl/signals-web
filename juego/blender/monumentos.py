@@ -20,6 +20,7 @@ from monu_figuras import *
 from monu_edificios import *
 from monu_edificios import _ew, _ei
 from monu_puente import puente_torre, puente_cuerpos
+from monu_angel import angel, angel_cuerpos
 
 # ================================================================= donde va cada uno
 def _patas():
@@ -52,6 +53,7 @@ def LUGARES():
         dict(malla="mon_opera", es="Ópera de Sídney", en="Sydney Opera House", la=-33.856780, lo=151.215300, rumbo=0, alt=4, quita=[[-10, -20, 74]], cuerpos=_opera_cuerpos()),
         dict(malla="mon_basilio", es="Catedral de San Basilio", en="Saint Basil's Cathedral", la=55.752486, lo=37.623063, rumbo=0, plana=24, quita=[[0, 0, 36]], cuerpos=[[-1, 12, -18.4, -7.6, -7.6, -18.4, 7.6, -18.4, 18.4, -7.6, 18.4, 7.6, 7.6, 18.4, -7.6, 18.4, -18.4, 7.6], [12, 34, -8, -8, 8, 8], [34, 62, -3.2, -3.2, 3.2, 3.2], [-1, 33, 22.8, -7.6, 31.4, 1.0]] + [[12, 38, round(14.3 * _sin(a * .0174533), 1) - 4, round(14.3 * _cos(a * .0174533), 1) - 4, round(14.3 * _sin(a * .0174533), 1) + 4, round(14.3 * _cos(a * .0174533), 1) + 4] for a in (64, 152, 241, 335)]),
         dict(malla="mon_puente", es="Puente de la Torre", en="Tower Bridge", la=51.505515, lo=-0.0753655, rumbo=22.8, alt=0, rep=2, quita=[[0, 41.4, 30], [0, -41.4, 30], [0, 138, 18], [0, -138, 18]], cuerpos=puente_cuerpos()),
+        dict(malla="mon_angel", es="Ángel de la Independencia", en="Angel of Independence", la=19.427001, lo=-99.167669, rumbo=66.4, plana=20, quita=[[0, 0, 20]], cuerpos=angel_cuerpos()),
     ]
 def lugares():
     import json
@@ -75,7 +77,7 @@ MODELOS = [Modelo("mon_cristo", cristo, 5.0, (.35, .7, 1.4), None, 40, lod=3), M
            Modelo("mon_coliseo", coliseo, 6.0, (0, .3, 1.0), None, 32, lod=3),
            Modelo("mon_taj", taj, 6.0, (0, .3, 1.0), None, 32, {"rep": 4}, lod=3), Modelo("mon_pisa", pisa, 3.0, (0, .2, .6), None, 32, {"rep": 3}, lod=3), Modelo("mon_partenon", partenon, 5.0, (0, .2, .6), None, 32, lod=3),
            Modelo("mon_opera", opera, 6.0, (0, .3, 1.0), None, 32, lod=3), Modelo("mon_basilio", basilio, 4.0, (0, .3, .9), None, 32, lod=3),
-           Modelo("mon_puente", puente_torre, 5.0, (0, .3, .9), None, 32, {"rep": 2}, lod=3)]
+           Modelo("mon_puente", puente_torre, 5.0, (0, .3, .9), None, 32, {"rep": 2}, lod=3), Modelo("mon_angel", angel, 4.0, (.03, .15, .5), None, 40, lod=3)]
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "vistas": os.makedirs(TMP, exist_ok=True); limpiar(); a = [float(x) for x in sys.argv[3:]]; ver(sys.argv[2], int(a[0]) if a else 0, zoom=a[1] if len(a) > 1 else None, centro=a[2:5] if len(a) > 4 else None)
     elif sys.argv[1:] == ["lugares"]: lugares()

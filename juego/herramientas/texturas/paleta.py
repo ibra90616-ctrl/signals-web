@@ -348,6 +348,7 @@ blanco_fino pintura e8e6df 1.6 .9 0 .3 banado,doble {"vejez":1,"emision":0.003}
 pizarra tejas 5c626b 2.4 .9 0 .7 banado {"vejez":7,"emision":0.00126}
 ladrillo_dorado ladrillo a3baa0 2.2 1.05 0 1 banado {"vejez":7,"emision":0.00168}
 arena_circo arena b4ab9f 4 1.05 0 .6 . {"vejez":0}
+bronce_viejo hormigon_pared 5b5142 2.4 .58 0 .3 banado {"vejez":7,"emision":0.0017}
 marmol_viejo hormigon_pared d8c8af 2.6 .95 0 .8 banado {"vejez":7,"emision":0.00176}
 marmol_piso hormigon_losas dbd6ca 3 .8 0 .5 . {"vejez":7}
 """
