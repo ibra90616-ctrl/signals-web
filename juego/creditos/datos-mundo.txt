@@ -52,7 +52,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 The MIT License (MIT)
 
-Copyright (c) 2020- Mike Borsetti
+Copyright (c) 2020- Mike Borsetti <mike@borsetti.com>
 
 This project includes data from https://github.com/mwgg/Airports Copyright
 (c) 2014 mwgg

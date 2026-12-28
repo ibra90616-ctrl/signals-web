@@ -1,7 +1,8 @@
 # Del Patio a Marte
 
 Juego de cohetes para Windows y Linux, con motor propio (**Ignis**, C++20 y OpenGL 4.5). Empieza con una botella de agua en el patio y
-termina con naves reutilizables, estaciones y bases en otros mundos. El diseño completo está en [`DISENO.md`](DISENO.md).
+termina con naves reutilizables, estaciones y bases en otros mundos. Desde la 1.5 también se recorre la Tierra entera
+en auto y en avión. El diseño completo está en [`DISENO.md`](DISENO.md).
 
 ## Compilar y abrir (Linux)
 

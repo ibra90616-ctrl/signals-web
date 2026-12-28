@@ -71,7 +71,7 @@ void TerrainView::select(int n, const dvec3& cam, std::vector<std::pair<double, 
     if (nd.state != 2) { if (nd.state == 0) want.push_back({nd.level * 1.0 + (nd.level ? d / nd.size : 0) * 0.01, n}); return; }
     double kk = k_; if (d > 0 && cone_ < PI) { dvec3 q = nd.center - cam; double l = length(q); if (std::acos(clampv(dot(q, fwd_) / l, -1.0, 1.0)) - std::asin(minv(1.0, nd.radius / l)) > cone_) kk *= .42; }
     bool sp = nd.level < maxLevel_ && d < nd.size * kk; if (sp) { split(n); int c = nodes_[(size_t)n].child; bool ok = true; for (int i = 0; i < 4; i++) { Node& q = nodes_[(size_t)(c + i)]; q.used = frame_; if (q.state != 2) { ok = false; if (q.state == 0) want.push_back({maxv(0.0, length(cam - q.center) - q.radius) / q.size + q.level * 0.02, c + i}); } } if (ok) { for (int i = 0; i < 4; i++) select(c + i, cam, want); return; } }
-    vis_.push_back(n); if (nd.mal && !nd.rehace) malos_.push_back(n);
+    vis_.push_back(n); const Node& ya = nodes_[(size_t)n]; if (ya.mal && !ya.rehace) malos_.push_back(n);   // no con nd: split agranda la lista y puede mudarla
 }
 void TerrainView::cambios() { // que trozos hay que rehacer porque llego (o se fue) un pedazo del mundo real
     auto& M = Mundo::get(); const u32 v = M.version(); if (v == verM_) return; std::vector<Mundo::Cambio> c; M.cambios(verM_, c); verM_ = v; if (c.empty()) return; const double R = ig::body(EARTH).radius; for (auto& n : nodes_) { if (!n.state || n.size > 60000) continue; const dvec3 d = normalize(n.center); for (auto& q : c) { if (q.color) continue; const double x = length(d - q.dir) * R, r = n.size * .75; if (x - r < q.r1 && x + r > q.r0) { n.mal = true; break; } } }

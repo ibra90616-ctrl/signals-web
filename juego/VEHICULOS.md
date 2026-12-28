@@ -59,3 +59,45 @@ Enganches sueltos del avión: `ojo`, `ojo_acomp`, `faro`, `escape`, `punta_i`, `
 - Presupuesto: auto 40–90 mil triángulos, avión 50–110 mil, en el nivel 0. El resto de los niveles se hacen solos.
 - Pintura en `librea` (la elige el jugador; la máscara va en la segunda franja de color).
 - Sin marcas ni logos reales. Patentes inventadas.
+
+## Traer un modelo ajeno
+Sirve cualquier modelo del que se tengan los derechos (propio, o con licencia que permita venderlo dentro de un juego). Lo mejor es un `.glb`; de `.blend`, `.fbx` y `.obj` se exporta uno desde Blender.
+
+1. Guardar el `.glb` fuera del repositorio y mirar cómo se llaman sus nodos y materiales: `python3 herramientas/importar_vehiculo.py modelo.glb receta.json salida.imp -v` corta y los lista si la receta no los nombra.
+2. Escribir la receta en `herramientas/recetas/<id>.json` (la de ejemplo es `torogoz.json`).
+3. Convertir: `python3 herramientas/importar_vehiculo.py modelo.glb herramientas/recetas/<id>.json datos/modelos/<id>.imp`. Al final dice cuánto se apartó de la forma original.
+4. Revisar: `python3 herramientas/revisar_modelos.py <id>` tiene que dar 0 avisos.
+5. Escribir la ficha `datos/vehiculos/<id>.json`. El juego lo muestra solo en «Mundo abierto».
+
+Lo que dice la receta:
+| campo | qué es |
+|---|---|
+| `malla` | `auto_<id>` o `avion_<id>` |
+| `ejes`, `escala`, `corre` | filas de la matriz que lleva los ejes del modelo a los del juego; factor; metros que se suman después |
+| `materiales` | `{material del modelo: material del juego}`. Si falta uno, corta y lo dice |
+| `partes` | `{parte: {nodos, quita, centro o bisagra, eje, mueve}}`. La parte `""` es el cuerpo. `mueve` corre la parte entera (sirve para subir un volante que quedó bajo) |
+| `sueltas` | cáscaras del cuerpo que se apartan en una pieza propia, por material y por caja. Con parte `"-"` se descartan |
+| `luces` | copias de una óptica, un pelo por delante, que se dibujan cuando esa luz está prendida |
+| `enganches` | `{nombre: {p, d, s}}`: posición, dirección y tamaño de los enganches sueltos |
+| `triangulos`, `chapa`, `niveles` | cuántos triángulos por parte, lado máximo de un cuadro de chapa (m) y cuánto baja cada nivel |
+| `textura` | qué materiales usan sus propias coordenadas; el resto se proyecta |
+| `oclusion`, `cabina` | canal del modelo que trae la luz ambiente; materiales de adentro, a los que les entra luz por los vidrios |
+
+Los espejos se curvan y se orientan solos con `herramientas/espejos.py`, para que reflejen lo que corresponde. Si el modelo trae un interior pobre, `blender/cabina.py` arma uno: tablero, asientos, consola, volante y manos en su lugar.
+
+Enganches que se agregaron después: `patente_d` y `patente_t` (dónde va la chapa, adelante y atrás; el juego pone la del país) y, en los aviones, `brujula`.
+
+## La ficha
+`datos/vehiculos/<id>.json`. Los números que salen de un catálogo van tal cual; los demás se ajustan hasta que las pruebas `auto_` y `avion_` den lo que da el vehículo de verdad (0 a 100, velocidad máxima, frenada, pérdida, trepada).
+
+Campos que no se explican solos:
+- `sonido`: `nafta`, `v12`, `diesel`, `moto` o `avion`. Todo se sintetiza; no hay grabaciones.
+- `tablero`: a cuánto llegan las esferas (`rpm`, `vel`). `capot`: por dónde sale el humo y desde dónde mira la cámara del capó.
+- `asiento`: cómo se sienta el conductor (ángulos de espalda, cadera, rodilla y tobillo, y cuánto abre las piernas).
+- `despeje`: altura del punto más bajo; decide si toca en un cordón o en una rampa.
+- `aire.mueve`: cuánto cambian la resistencia y el apoyo cuando salen las aletas móviles. `sube_adelante` y `sube_atras` negativos aprietan contra el piso.
+- `goma`: agarre a lo largo y de costado, a qué deslizamiento llega el máximo y cuánto pierde con la carga.
+- `colores`: pares de pintura y detalle. El jugador elige entre esos.
+
+## Sin marcas
+El juego se vende, así que nada lleva nombres, escudos ni letras de fabricantes reales, tampoco en los nombres de archivos. Una forma muy parecida a la de un auto real también puede traer reclamos: conviene retocarla antes de publicarlo.

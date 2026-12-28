@@ -164,6 +164,24 @@ en el taller, subirla de a módulos y unirlos en órbita. El acople (`src/sim/ac
 hace captura y cierre, y a partir de ahí las dos naves son un solo cuerpo que se puede volver a separar. El propelente y la electricidad
 pasan entre tanques del mismo tipo. La Estación Espacial Internacional está en su órbita real (51,6°, unos 420 km).
 
+## Mundo abierto (desde la 1.5)
+
+Se elige cualquier punto de la Tierra en un globo y se lo recorre en auto, a pie o en avión. Nada del mundo viene en el paquete: se baja mientras se juega y queda copiado en `<carpeta del usuario>/mundo/` (tope de disco en `Mundo::Cfg::topeGB`).
+
+**De dónde sale** (direcciones en `datos/mundo/fuentes.json`, sin claves): calles, edificios, agua y usos del suelo de Overture Maps y OpenStreetMap (teselas de nivel 14 y 13); relieve de los mosaicos Terrarium; fotos del suelo de Sentinel-2. Ciudades, aeropuertos, banderas, patentes y nombres en castellano sí viajan con el juego (`datos/mundo/`, lo escriben `herramientas/mundo_*.py`). El cliente de red es propio (`src/core/red.cpp`: WinHTTP en Windows, libcurl en Linux) y se presenta con un nombre genérico. Los créditos obligatorios están en la pantalla de carga, en el mapa y en Créditos.
+
+**Cómo se arma una tesela** (`src/sim/mundo*.cpp`, unos 2,4 km de lado, en hilos aparte). `Mundo::Impl::siguiente` decide qué bajar o armar según la distancia. `armaTesela` sigue siempre el mismo orden: densidad de lo construido, calles y sus cadenas, usos del suelo, relieve (se limpian los errores de medición, se cavan ríos y se aplanan aeropuertos), perfiles de puentes y pistas, nivelado del suelo contra las calles, orilla, edificios, y al final los objetos, el cableado, los árboles y los carteles. Todo sale de semillas fijas: el mismo lugar es siempre igual. Cada `Region` trae sus costumbres: lado de manejo, techos, colores, faroles, patentes, idioma de los carteles.
+
+**Suelo único.** `Terrain::height` responde igual para el dibujo, las ruedas y los zapatos. Las calles no son mallas: el sombreador del terreno las pinta con su geometría exacta (`calles.glsl`), así no flotan ni se hunden. El mar usa la misma fase de ola en CPU y GPU.
+
+**Vida** (`src/sim/vida*.cpp`): autos que siguen carriles, ceden el paso y respetan semáforos; gente que camina, cruza, espera el colectivo y conversa. Alcanza con simular 600 m alrededor. Lo chocado pasa a la física de verdad.
+
+**Vehículos** (`coche.cpp`, `avion.cpp`, `vehiculo.cpp`): ver [`VEHICULOS.md`](VEHICULOS.md). El auto calcula motor, embrague, caja, diferencial, suspensión y goma 480 veces por segundo. El avión reparte la fuerza del aire en tiras de ala, cola y hélice, así que la pérdida y el efecto suelo salen solos. Hay modo fácil y modo realista en los dos.
+
+**Luz de la ciudad.** Un campo de luz en tres cajas alrededor de la cámara (`campo.*`) junta faroles, vidrieras y carteles; los más cercanos además alumbran como rectángulos. Los reflejos se buscan en este orden: plano exacto (agua quieta, calle mojada, espejos), lo que se ve en pantalla, un cubo trazado alrededor del vehículo y por último el cielo.
+
+**Sin conexión.** Con tres pedidos sin respuesta se da por caída la red: se usa la copia en disco, el tablero lo avisa y se vuelve a intentar cada pocos segundos. Cuando el suelo real llega con alguien ya encima, `Abierto::acomoda` lo sube o lo baja sin golpe. Para probarlo: `IGNIS_SINRED=1` o la orden `red 0` en un guion.
+
 ## Extras pedidos (para más adelante)
 
 - **Partes estilo Starship.** Un conjunto para armar una nave gigante de acero de 9 m: cuerpo de anillos soldados, punta, cuatro flaps, losetas hexagonales en la panza, propulsor de 33 motores de metano (13 giran, 20 fijos), separación en caliente, rejillas, puerta de carga, mesa y torre que atrapa con brazos. Buena parte ya está en el catálogo suelta (flaps, rejillas, losetas, motor de metano, pasador de captura); el extra es completar lo que falte y dejar una nave de ejemplo armada. Con nombre y pintura propios del juego.

@@ -14,7 +14,8 @@
 
 namespace ig::red {
 
-static std::atomic<bool> corta{false}, simula{false}; static std::atomic<u64> total{0}; static std::atomic<int> fallos{0}; static const char* QUIEN = "Ignis/1.0";
+static std::atomic<bool> corta{false}, simula{std::getenv("IGNIS_SINRED") != nullptr};   // IGNIS_SINRED=1: como si no hubiera internet
+static std::atomic<u64> total{0}; static std::atomic<int> fallos{0}; static const char* QUIEN = "Ignis/1.0";
 void cut(bool on) { corta = on; } u64 bytes() { return total; } bool offline() { return fallos >= 3 || simula; } void simulateOffline(bool on) { simula = on; if (!on) fallos = 0; }
 static Resp cuenta(Resp r) { if (r.code) { fallos = 0; total += r.body.size(); } else if (!corta) fallos++; return r; }
 
