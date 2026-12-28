@@ -1,6 +1,7 @@
 // Lo que hay en las veredas de cada lugar: postes con cables, puestos de comida, mesas de cafe, hidrantes, buzones, tachos, bicis, macetas, andamios. Y cuanta gente camina por cada cuadra.
 #include "sim/mundo.h"
 #include "sim/mundo_dentro.h"
+#include "sim/vehiculo.h"
 #include "core/core.h"
 
 namespace ig {
@@ -70,7 +71,15 @@ void Armador::vereda() {
     const int K = Tesela::K; auto verde = [&](const vec2& p) { return T.cubA[((size_t)clampv((int)(p.y / S * K), 0, K - 1) * K + clampv((int)(p.x / S * K), 0, K - 1)) * 4] / 255.f; }; for (auto& a : T.ar) { if ((a.via != V_PEATONAL && a.via != V_VEREDA && a.via != V_SENDERO) || a.piso > P_GRAVA || (a.flags & (VF_PUENTE | VF_TUNEL)) || a.L < 26) continue; vec2 p, t; float h = 1, v = 0; enArista(a, a.L * .5f, p, t, h, v); const bool parque = verde(p) > .5f, plaza = a.via == V_PEATONAL && far(p) > .4f; if (!parque && !plaza) continue; for (int k = 0; (float)k * 16 + 8 < a.L; k++) { enArista(a, (float)k * 16 + 8, p, t, h, v); const float sg = (k >> 1) & 1 ? 1.f : -1.f; const vec2 n(-t.y * sg, t.x * sg); if (k & 1) { if (al(p.x, p.y, 31) < .7f) { pon(p + n * (h + (plaza ? -.8f : .75f)), ang(n * -1.f), C_BANCO, 0, 0, .3f); if (al(p.x, p.y, 32) < .4f) pon(p + n * (h + (plaza ? -.8f : .75f)) + t * 1.5f, ang(n), C_CESTO, 0, 0, .3f); } } else pon(p + n * (h + (plaza ? -.4f : .55f)), ang(n * -1.f), C_FAROLP, 0, 0, .3f); if (plaza && al(p.x, p.y, 33) < .22f) pon(p - n * maxv(0.f, h - 1.4f), ang(n), es == 0 || es == 6 || es == 9 || es == 7 ? C_PUESTO : es == 3 || es == 2 ? C_MESAS : C_MACETA, 0, 0, .8f); } }
 }
 
+void Armador::bajoPuente() { // debajo de un tablero no se planta lo que no entra: ni faroles, ni postes con sus cables, ni arboles
+    bool hay = false; for (auto& w : T.tramos) hay |= (w.est & E_PUENTE) != 0; if (!hay || T.celda.empty()) return; const float S = (float)T.S; const int G = Tesela::G;
+    auto tapa = [&](const vec2& q, float mas, float z0, float z1) { if (q.x < 0 || q.y < 0 || q.x >= S || q.y >= S) return false; const size_t k = (size_t)clampv((int)(q.y / S * G), 0, G - 1) * G + clampv((int)(q.x / S * G), 0, G - 1); for (u32 i = T.celda[k]; i < T.celda[k + 1]; i++) { const Tramo& w = T.tramos[T.lista[i]]; if (!(w.est & E_PUENTE)) continue; const vec2 a(w.ax, w.ay), d(w.bx - w.ax, w.by - w.ay); const float f = clampv(dot(q - a, d) / maxv(dot(d, d), 1e-6f), 0.f, 1.f), h = lerp(demedia((u16)(w.medio & 0xffff)), demedia((u16)(w.medio >> 16)), f), y = lerp(w.z0, w.z1, f); if (y > z0 && y - .9f < z1 && length(q - a - d * f) < h + mas) return true; } return false; };
+    std::vector<vec2> sin; T.cosas.erase(std::remove_if(T.cosas.begin(), T.cosas.end(), [&](const Cosa& c) { const float z = (float)T.altura(c.p.x, c.p.y), al = c.tipo == C_FAROLB ? 8.5f : (float)cosaM(c.tipo).alto; if (!tapa(c.p, c.tipo == C_TORRE ? 3.f : 1.7f, z + .4f, z + al)) return false; if (c.tipo == C_POSTE) sin.push_back(c.p); return true; }), T.cosas.end());
+    T.arb.erase(std::remove_if(T.arb.begin(), T.arb.end(), [&](const Arbol& a) { const float z = (float)T.altura(a.p.x, a.p.y), al = maxv(a.h, 7.f); return tapa(a.p, 1.6f + .16f * al, z + .4f, z + al + 1.5f); }), T.arb.end());
+    T.cables.erase(std::remove_if(T.cables.begin(), T.cables.end(), [&](const Cable& c) { for (auto& p : sin) if (length2(p - c.a.xy()) < 1.7f || length2(p - c.b.xy()) < 1.7f) return true; for (int i = 1; i < 8; i++) { const vec3 p = c.a + (c.b - c.a) * ((float)i / 8.f); if (tapa(p.xy(), .5f, p.z - 5.6f, p.z + .2f)) return true; } return false; }), T.cables.end());
+}
 void Armador::ordena() { // por celda, para que el dibujo y los choques miren solo lo que esta cerca
+    bajoPuente();
     const int G = Tesela::GC; const float S = (float)T.S; for (auto& c : T.cosas) c.z = (float)T.altura(c.p.x, c.p.y); auto cel = [&](const vec2& p) { return (size_t)clampv((int)(p.y / S * G), 0, G - 1) * G + clampv((int)(p.x / S * G), 0, G - 1); }; auto por = [&](auto& v, std::vector<u32>& ini, auto&& en) { ini.assign((size_t)G * G + 1, 0); for (auto& c : v) ini[cel(en(c)) + 1]++; for (size_t i = 1; i < ini.size(); i++) ini[i] += ini[i - 1]; auto o = v; std::vector<u32> q(ini.begin(), ini.end() - 1); for (auto& c : v) o[q[cel(en(c))]++] = c; v.swap(o); }; por(T.cosas, T.celdaC, [](const Cosa& c) { return c.p; }); por(T.cables, T.celdaH, [](const Cable& c) { return (c.a.xy() + c.b.xy()) * .5f; }); por(T.cercos, T.celdaV, [](const CercoM& c) { return (c.a + c.b) * .5f; });
 }
 
