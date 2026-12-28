@@ -351,6 +351,14 @@ arena_circo arena b4ab9f 4 1.05 0 .6 . {"vejez":0}
 bronce_viejo hormigon_pared 5b5142 2.4 .58 0 .3 banado {"vejez":7,"emision":0.0017}
 marmol_viejo hormigon_pared d8c8af 2.6 .95 0 .8 banado {"vejez":7,"emision":0.00176}
 marmol_piso hormigon_losas dbd6ca 3 .8 0 .5 . {"vejez":7}
+revoque_crema estuco e4dcc9 2.5 1.05 0 .5 banado {"vejez":7,"emision":0.00176}
+revoque_blanco estuco f1ede4 2.5 1.05 0 .4 banado {"vejez":7,"emision":0.00176}
+vitral liso 2b3642 1 .2 .1 0 laca,banado {"vejez":0,"emision":0.010}
+mosaico_crema azulejo efe6cb 1.6 .75 0 .4 banado {"vejez":7,"emision":0.00176}
+mosaico_amarillo azulejo efd676 1.6 .7 0 .4 banado {"vejez":7,"emision":0.00176}
+mosaico_azul azulejo 3d6db4 1.6 .7 0 .4 banado {"vejez":7,"emision":0.0024}
+lamina_blanca chapa_corrugada dedcd4 2 .9 0 .5 banado {"vejez":7,"emision":0.0009}
+lamina_gris chapa_corrugada 94999a 2 .9 0 .6 banado {"vejez":7,"emision":0.0009}
 """
 # Como envejece cada material (lo usa el sombreador): 1 pintura sobre metal, 2 metal que no se oxida, 3 hierro/acero, 4 plastico y goma,
 # 5 papel/carton/madera, 6 tela, 7 mineral, 8 compuesto, 9 proteccion termica, 0 no envejece
@@ -380,7 +388,7 @@ leer(P)
 for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon hojarasca".split(): c in capas or capas.append(c)
 leer(P_ARBOLES)
 # En los monumentos el color de la tabla es el que se ve: se descuenta lo oscura que es la foto de cada textura (el promedio de su brillo, medido)
-CLARO = {"hormigon_pared": .24, "hormigon_losas": .26, "ladrillo": .10, "roca": .35, "pintura": .79, "liso": .79, "azulejo": .78, "tejas": .077, "arena": .345}
+CLARO = {"hormigon_pared": .24, "hormigon_losas": .26, "ladrillo": .10, "roca": .35, "pintura": .79, "liso": .79, "azulejo": .78, "tejas": .077, "arena": .345, "estuco": .775, "chapa_corrugada": .774}
 antes = set(D); leer(P_MONU)
 for k in D:
     if k not in antes: D[k]["brillo"] = round(1 / CLARO[D[k]["capa"]], 2)

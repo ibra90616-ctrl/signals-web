@@ -340,5 +340,13 @@
 "arena_circo":{"capa": "arena", "color": "b4ab9f", "tam": 4.0, "rug": 1.05, "metal": 0.0, "relieve": 0.6, "vejez": 0, "brillo": 2.9},
 "bronce_viejo":{"capa": "hormigon_pared", "color": "5b5142", "tam": 2.4, "rug": 0.58, "metal": 0.0, "relieve": 0.3, "marcas": ["banado"], "vejez": 7, "emision": 0.0017, "brillo": 4.17},
 "marmol_viejo":{"capa": "hormigon_pared", "color": "d8c8af", "tam": 2.6, "rug": 0.95, "metal": 0.0, "relieve": 0.8, "marcas": ["banado"], "vejez": 7, "emision": 0.00176, "brillo": 4.17},
-"marmol_piso":{"capa": "hormigon_losas", "color": "dbd6ca", "tam": 3.0, "rug": 0.8, "metal": 0.0, "relieve": 0.5, "vejez": 7, "brillo": 3.85}
+"marmol_piso":{"capa": "hormigon_losas", "color": "dbd6ca", "tam": 3.0, "rug": 0.8, "metal": 0.0, "relieve": 0.5, "vejez": 7, "brillo": 3.85},
+"revoque_crema":{"capa": "estuco", "color": "e4dcc9", "tam": 2.5, "rug": 1.05, "metal": 0.0, "relieve": 0.5, "marcas": ["banado"], "vejez": 7, "emision": 0.00176, "brillo": 1.29},
+"revoque_blanco":{"capa": "estuco", "color": "f1ede4", "tam": 2.5, "rug": 1.05, "metal": 0.0, "relieve": 0.4, "marcas": ["banado"], "vejez": 7, "emision": 0.00176, "brillo": 1.29},
+"vitral":{"capa": "liso", "color": "2b3642", "tam": 1.0, "rug": 0.2, "metal": 0.1, "relieve": 0.0, "marcas": ["laca", "banado"], "vejez": 0, "emision": 0.01, "brillo": 1.27},
+"mosaico_crema":{"capa": "azulejo", "color": "efe6cb", "tam": 1.6, "rug": 0.75, "metal": 0.0, "relieve": 0.4, "marcas": ["banado"], "vejez": 7, "emision": 0.00176, "brillo": 1.28},
+"mosaico_amarillo":{"capa": "azulejo", "color": "efd676", "tam": 1.6, "rug": 0.7, "metal": 0.0, "relieve": 0.4, "marcas": ["banado"], "vejez": 7, "emision": 0.00176, "brillo": 1.28},
+"mosaico_azul":{"capa": "azulejo", "color": "3d6db4", "tam": 1.6, "rug": 0.7, "metal": 0.0, "relieve": 0.4, "marcas": ["banado"], "vejez": 7, "emision": 0.0024, "brillo": 1.28},
+"lamina_blanca":{"capa": "chapa_corrugada", "color": "dedcd4", "tam": 2.0, "rug": 0.9, "metal": 0.0, "relieve": 0.5, "marcas": ["banado"], "vejez": 7, "emision": 0.0009, "brillo": 1.29},
+"lamina_gris":{"capa": "chapa_corrugada", "color": "94999a", "tam": 2.0, "rug": 0.9, "metal": 0.0, "relieve": 0.6, "marcas": ["banado"], "vejez": 7, "emision": 0.0009, "brillo": 1.29}
 }}

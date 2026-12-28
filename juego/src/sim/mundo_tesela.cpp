@@ -111,6 +111,10 @@ void Armador::pinta() { // carriles, lineas, veredas y sendas peatonales
         }
         a.est = e;
     }
+    // Una senda va derecha de vereda a vereda: los puntos del medio del mapa, si se apartan poco, le torcian las franjas
+    for (auto& a : T.ar) { if (a.via != V_CRUCE || a.n < 3) continue; const vec2 A = T.pts[a.ini].xy(), B = T.pts[a.ini + a.n - 1].xy(), d = B - A; const float L = length(d); if (L < 3) continue; float mal = 0; for (u32 k = 1; k + 1 < a.n; k++) { const vec2 q = T.pts[a.ini + k].xy() - A; mal = maxv(mal, std::fabs(d.x * q.y - d.y * q.x) / L); } if (mal > 2.6f) continue; float s = 0; for (u32 k = 1; k + 1 < a.n; k++) { s = clampv(dot(T.pts[a.ini + k].xy() - A, d) / (L * L), s, 1.f); T.pts[a.ini + k].x = A.x + d.x * s; T.pts[a.ini + k].y = A.y + d.y * s; } a.L = L; }
+    // Dos sendas que salen de la misma esquina no se pintan una encima de la otra: cada una empieza donde termina el ancho de la otra
+    for (size_t ia = 0; ia < T.ar.size(); ia++) { Arista& a = T.ar[ia]; if (a.via != V_CRUCE) continue; for (int f = 0; f < 2; f++) { const u32 yo = (u32)ia * 2 + (u32)f; const vec2 d = sale(yo, 4); float co = 0; for (u32 b : T.nu[(size_t)(f ? a.b : a.a)].ar) { if (b == yo || T.ar[b / 2].via != V_CRUCE) continue; const float cs = dot(d, sale(b, 4)); if (cs < -.85f) continue; /* sigue derecho */ co = maxv(co, 1.5f / maxv(std::sqrt((1 - cs) / maxv(1 + cs, .02f)), .35f) + .3f); } (f ? a.corteB : a.corteA) = minv(co, a.L * .45f); } }
 }
 void Armador::pistas() { // pistas de aterrizaje y calles de rodaje: vienen en la tesela de usos del suelo
     if (!P.b) return; const double U = T.S / 4096; const int dx = (P.x & 1) * 4096, dy = (P.y & 1) * 4096; auto nudos = [&](Arista& a) { Nudo n; n.semaforo = 255; n.p = T.pts[a.ini].xy(); a.a = (int)T.nu.size(); T.nu.push_back(n); n.p = T.pts[a.ini + a.n - 1].xy(); a.b = (int)T.nu.size(); T.nu.push_back(n); };
