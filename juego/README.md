@@ -4,7 +4,7 @@ Juego de cohetes: del primer cohete de agua en el patio a los cohetes profesiona
 
 ## Bajar el juego (Windows)
 
-**[Descargar la V 1.5 para Windows (103,7 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.5.0.zip)**
+**[Descargar la V 1.5.1 para Windows (103,8 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.5.1.zip)**
 
 Arreglado en la 1.5.1:
 
