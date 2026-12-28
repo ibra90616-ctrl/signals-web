@@ -343,6 +343,8 @@ granito_claro hormigon_pared b8ab9b 2.6 .95 0 .7 banado {"vejez":7,"emision":0.0
 azul_prusia pintura 24345f 1.2 .8 0 .3 banado {"vejez":1,"emision":0.004}
 naranja_puente pintura c4502f 2.2 .95 0 .5 banado {"vejez":1,"emision":0.005}
 azul_puente pintura 6f9cc6 1.6 .9 0 .5 banado {"vejez":1,"emision":0.005}
+azul_fino pintura 6f9cc6 1.6 .9 0 .3 banado,doble {"vejez":1,"emision":0.005}
+blanco_fino pintura e8e6df 1.6 .9 0 .3 banado,doble {"vejez":1,"emision":0.003}
 pizarra tejas 5c626b 2.4 .9 0 .7 banado {"vejez":7,"emision":0.00126}
 ladrillo_dorado ladrillo a3baa0 2.2 1.05 0 1 banado {"vejez":7,"emision":0.00168}
 arena_circo arena b4ab9f 4 1.05 0 .6 . {"vejez":0}

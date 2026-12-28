@@ -333,6 +333,8 @@
 "azul_prusia":{"capa": "pintura", "color": "24345f", "tam": 1.2, "rug": 0.8, "metal": 0.0, "relieve": 0.3, "marcas": ["banado"], "vejez": 1, "emision": 0.004, "brillo": 1.27},
 "naranja_puente":{"capa": "pintura", "color": "c4502f", "tam": 2.2, "rug": 0.95, "metal": 0.0, "relieve": 0.5, "marcas": ["banado"], "vejez": 1, "emision": 0.005, "brillo": 1.27},
 "azul_puente":{"capa": "pintura", "color": "6f9cc6", "tam": 1.6, "rug": 0.9, "metal": 0.0, "relieve": 0.5, "marcas": ["banado"], "vejez": 1, "emision": 0.005, "brillo": 1.27},
+"azul_fino":{"capa": "pintura", "color": "6f9cc6", "tam": 1.6, "rug": 0.9, "metal": 0.0, "relieve": 0.3, "marcas": ["banado", "doble"], "vejez": 1, "emision": 0.005, "brillo": 1.27},
+"blanco_fino":{"capa": "pintura", "color": "e8e6df", "tam": 1.6, "rug": 0.9, "metal": 0.0, "relieve": 0.3, "marcas": ["banado", "doble"], "vejez": 1, "emision": 0.003, "brillo": 1.27},
 "pizarra":{"capa": "tejas", "color": "5c626b", "tam": 2.4, "rug": 0.9, "metal": 0.0, "relieve": 0.7, "marcas": ["banado"], "vejez": 7, "emision": 0.00126, "brillo": 12.99},
 "ladrillo_dorado":{"capa": "ladrillo", "color": "a3baa0", "tam": 2.2, "rug": 1.05, "metal": 0.0, "relieve": 1.0, "marcas": ["banado"], "vejez": 7, "emision": 0.00168, "brillo": 10.0},
 "arena_circo":{"capa": "arena", "color": "b4ab9f", "tam": 4.0, "rug": 1.05, "metal": 0.0, "relieve": 0.6, "vejez": 0, "brillo": 2.9},

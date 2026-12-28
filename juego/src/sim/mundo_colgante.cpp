@@ -11,7 +11,7 @@ const std::vector<PuenteM>& puentesM() {
         std::vector<PuenteM> o; std::string tx, err; Json j; if (!fs::readText(fs::data("mundo/puentes.json"), tx) || !Json::parse(tx, j, &err)) { LOGI("puentes: no se pudo leer la lista (%s)", err.c_str()); return o; }
         auto nudos = [](const Json& l, std::vector<PuenteM::Nudo>& v) { for (auto& q : l.arr()) { PuenteM::Nudo n; n.m = merc::of(geoDir(q[(size_t)0].num() * DEG, q[1].num() * DEG)); n.z = (float)q[2].num(); n.f = q.size() > 3 ? (float)q[3].num() : 0.f; v.push_back(n); } };
         for (auto& e : j.arr()) {
-            PuenteM p; p.es = e["es"].str(); p.en = e["en"].str(p.es); nudos(e["eje"], p.eje); nudos(e["cable"], p.cable); p.ancho = (float)e["ancho"].num(15); p.lado = (float)e["lado"].num(0); p.d = (float)e["grueso"].num(.6); p.paso = (float)e["paso"].num(15); p.viga = (float)e["viga"].num(0); p.color = (u32)std::strtoul(e["color"].str("8a8f94").c_str(), nullptr, 16); p.sinPilas = e["pilas"].b(false) == false;
+            PuenteM p; p.es = e["es"].str(); p.en = e["en"].str(p.es); nudos(e["eje"], p.eje); nudos(e["cable"], p.cable); p.ancho = (float)e["ancho"].num(15); p.lado = (float)e["lado"].num(0); p.d = (float)e["grueso"].num(.6); p.paso = (float)e["paso"].num(15); p.viga = (float)e["viga"].num(0); p.color = (u32)std::strtoul(e["color"].str("8a8f94").c_str(), nullptr, 16); p.sinPilas = !e["pilas"].b(false); p.medio = (float)e["medio"].num(0); p.sinAltos = e["sinaltos"].b(false); p.pintado = e["pintado"].b(p.viga > 0 || p.lado > 0);
             if (p.eje.size() < 2) continue; p.a = dvec2(9.); p.b = dvec2(-9.); for (auto* v : {&p.eje, &p.cable}) for (auto& n : *v) { p.a.x = minv(p.a.x, n.m.x); p.a.y = minv(p.a.y, n.m.y); p.b.x = maxv(p.b.x, n.m.x); p.b.y = maxv(p.b.y, n.m.y); } o.push_back(std::move(p)); }
         return o; }();
     return L;
@@ -28,9 +28,9 @@ double Armador::Colg::alto(double x) const { // curva suave entre los puntos dad
     const double t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * eje[i - 1].z + (t3 - 2 * t2 + t) * h * m(i - 1) + (3 * t2 - 2 * t3) * eje[i].z + (t3 - t2) * h * m(i);
 }
 // A que altura va el tablero en p; devuelve cuanto manda (0: aca no hay ninguno; en las puntas se va soltando)
-float Armador::tableroDe(const vec2& p, float& z, bool* pilas) const {
+float Armador::tableroDe(const vec2& p, float& z, const PuenteM** cual) const {
     for (auto& c : colg_) { double md = 1e9, ms = 0; for (size_t i = 1; i < c.eje.size(); i++) { const dvec2 a(c.eje[i - 1].x, c.eje[i - 1].y), d(c.eje[i].x - a.x, c.eje[i].y - a.y), w(p.x - a.x, p.y - a.y); const double l2 = d.x * d.x + d.y * d.y, t = (w.x * d.x + w.y * d.y) / l2; if ((t < 0 && i == 1) || (t > 1 && i + 1 == c.eje.size())) continue; const double u = clampv(t, 0., 1.), e = std::hypot(w.x - d.x * u, w.y - d.y * u); if (e < md) { md = e; ms = c.s[i - 1] + u * (c.s[i] - c.s[i - 1]); } }
-        if (md > c.p->ancho) continue; z = (float)c.alto(ms); if (pilas) *pilas = !c.p->sinPilas; return (float)smoothstep(0., 45., minv(ms, c.s.back() - ms)); }
+        if (md > c.p->ancho) continue; z = (float)c.alto(ms); if (cual) *cual = c.p; return (float)smoothstep(0., 45., minv(ms, c.s.back() - ms)); }
     return 0;
 }
 // Un edificio del mapa que en realidad es la torre o la pila de un puente: esta en el agua, debajo de un tablero, o en el camino de uno de los famosos
