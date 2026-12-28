@@ -1,0 +1,36 @@
+// El relieve libre de muchas ciudades salio de un radar que vio los techos: entre las torres trae lomas y pozos de decenas de metros que no existen, y las calles suben y bajan por ellos. Aca se encuentra el
+// suelo de verdad debajo de los edificios. Donde el relieve ya viene limpio (medido con laser, como en Nueva York o Paris) no se toca nada.
+#include "sim/mundo_dentro.h"
+#include "sim/terrain.h"
+#include <algorithm>
+#include <cmath>
+
+namespace ig {
+namespace {
+typedef std::vector<float> VF; constexpr int N = 129, MG = 32; /* celdas de a dos de las del relieve de la tesela, con media tesela de margen */ constexpr size_t NN = (size_t)N * N;
+VF gau(const VF& a, double sg) { const int r = (int)std::ceil(sg * 2.6); std::vector<float> k((size_t)r + 1); VF t(NN, 0.f), o(NN, 0.f); double s = 0; for (int i = 0; i <= r; i++) { k[(size_t)i] = (float)std::exp(-.5 * sqr(i / sg)); s += k[(size_t)i] * (i ? 2 : 1); } for (auto& x : k) x = (float)(x / s);
+    std::vector<float> f((size_t)N + 2 * (size_t)r); for (int j = 0; j < N; j++) { const float* p = &a[(size_t)j * N]; for (int i = 0; i < N + 2 * r; i++) f[(size_t)i] = p[clampv(i - r, 0, N - 1)]; float* q = &t[(size_t)j * N]; for (int c = -r; c <= r; c++) { const float w = k[(size_t)std::abs(c)]; const float* e = &f[(size_t)(r + c)]; for (int i = 0; i < N; i++) q[i] += w * e[i]; } }
+    for (int j = 0; j < N; j++) { float* q = &o[(size_t)j * N]; for (int c = -r; c <= r; c++) { const float w = k[(size_t)std::abs(c)]; const float* e = &t[(size_t)clampv(j + c, 0, N - 1) * N]; for (int i = 0; i < N; i++) q[i] += w * e[i]; } } return o; }
+void caja(VF& a, int r, bool maximo) { VF t(NN); for (int v = 0; v < 2; v++) { for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { float m = a[(size_t)j * N + i]; for (int q = maxv(0, i - r); q <= minv(N - 1, i + r); q++) { const float x = a[(size_t)j * N + q]; m = maximo ? maxv(m, x) : minv(m, x); } t[(size_t)i * N + j] = m; } a.swap(t); } }
+VF plano(const VF& D, const VF& w, double sg, VF& peso) { // en cada celda, la altura del plano que mejor pasa por las vecinas, cada una con su peso: una ladera sigue siendo ladera
+    VF p[6], e[3]; for (auto& v : p) v.resize(NN); for (auto& v : e) v.resize(NN); for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { const size_t z = (size_t)j * N + i; const float x = (float)(i - N / 2), y = (float)(j - N / 2), q = w[z], h = q * D[z]; p[0][z] = q; p[1][z] = q * x; p[2][z] = q * y; p[3][z] = q * x * x; p[4][z] = q * x * y; p[5][z] = q * y * y; e[0][z] = h; e[1][z] = h * x; e[2][z] = h * y; }
+    for (auto& v : p) v = gau(v, sg); for (auto& v : e) v = gau(v, sg); VF o(NN); const double l = .12 * sg * sg; for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { const size_t z = (size_t)j * N + i; const double x = i - N / 2, y = j - N / 2, s = 1 / maxv((double)p[0][z], 1e-9), mx = p[1][z] * s - x, my = p[2][z] * s - y, mz = e[0][z] * s, xx = p[3][z] * s - 2 * x * p[1][z] * s + x * x - mx * mx + l, yy = p[5][z] * s - 2 * y * p[2][z] * s + y * y - my * my + l,
+        xy = p[4][z] * s - x * p[2][z] * s - y * p[1][z] * s + x * y - mx * my, xz = e[1][z] * s - x * mz - mx * mz, yz = e[2][z] * s - y * mz - my * mz, de = xx * yy - xy * xy; o[z] = (float)(mz - (xz * yy - yz * xy) / de * mx - (yz * xx - xz * xy) / de * my); } peso.swap(p[0]); return o; }
+}
+
+void Armador::sinTorres(std::vector<float>& g, int W, int m) const {
+    constexpr int C = 128; const double U = T.S / 4096, pc = 2 * T.S / C; VF B(NN, 0.f); bool alto = false;
+    for (int k = 0; k < 9; k++) { const Crudo* c = P.c[k].get(); if (!c) continue; const double dx = (k % 3 - 1) * 4096., dy = (k / 3 - 1) * 4096.; for (auto& e : c->ed) { if (e.parte) continue; double A = 0, X = 0, Y = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; auto& a = e.an[0]; for (size_t i = 0, q = a.size() - 1; i < a.size(); q = i++) A += (double)a[q].first * a[i].second - (double)a[i].first * a[q].second; for (auto& p : a) { X += p.first; Y += p.second; x0 = minv(x0, (double)p.first); x1 = maxv(x1, (double)p.first); y0 = minv(y0, (double)p.second); y1 = maxv(y1, (double)p.second); }
+            X /= (double)a.size(); Y /= (double)a.size(); if (X < 0 || Y < 0 || X >= 4096 || Y >= 4096) continue; auto ce = [&](double v) { return (int)std::floor(v * U / pc + MG + .5); }; const int i0 = ce(x0 + dx), i1 = ce(x1 + dx), j0 = ce(4096 - y1 - dy), j1 = ce(4096 - y0 - dy); if (i1 < 0 || j1 < 0 || i0 >= N || j0 >= N) continue; const double h = e.alto > 1.5f ? e.alto : e.pisos > 0 ? e.pisos * 3.3 : 4.2, w = std::fabs(A) * .5 * U * U * h / ((double)(i1 - i0 + 1) * (j1 - j0 + 1) * pc * pc);
+            for (int j = maxv(j0, 0); j <= minv(j1, N - 1); j++) for (int i = maxv(i0, 0); i <= minv(i1, N - 1); i++) B[(size_t)j * N + i] += (float)w; alto = true; } }
+    if (!alto) return; const VF Bw = gau(B, 5); if (*std::max_element(Bw.begin(), Bw.end()) < 1.2f) return;
+    VF D(NN); const Terrain& R = Terrain::get(); for (int j = 0; j < N; j++) for (int i = 0; i < N; i++) { const int a = (i - MG) * 2 + m, b = (j - MG) * 2 + m; D[(size_t)j * N + i] = a >= 0 && b >= 0 && a < W && b < W ? g[(size_t)b * W + a] : (float)R.sinCalles(T.dir((i - MG) * pc, (j - MG) * pc), T.S / C); }
+    // Cuanto ruido de una celda a la otra hay, comparado con las lomas mas anchas. Los cerros de verdad son parejos a esta escala; el radar entre edificios, no. Vale lo mas limpio que haya cerca
+    VF m0(NN); { const VF a = gau(D, 1), c = gau(D, 3); VF h(NN), q(NN); for (size_t z = 0; z < NN; z++) h[z] = D[z] - a[z], q[z] = sqr(a[z] - c[z]); const VF b = gau(h, 1); for (size_t z = 0; z < NN; z++) h[z] = sqr(h[z] - b[z]); h = gau(h, 3.5); q = gau(q, 3.5); for (size_t z = 0; z < NN; z++) { const float r = std::sqrt(h[z]), l = std::sqrt(q[z]); m0[z] = Bw[z] > 1.5f ? r * smoothstep(.05f, .13f, r / maxv(l, .05f)) : 99.f; } } caja(m0, 10, false); for (auto& v : m0) v = minv(v, 3.f); caja(m0, 4, true); m0 = gau(m0, 3);
+    const VF B1 = gau(B, 1); VF A(NN), w0(NN), w, base(NN), Bd = B1; bool hay = false; for (size_t z = 0; z < NN; z++) { A[z] = smoothstep(.27f, .48f, m0[z]) * smoothstep(1.f, 3.5f, Bw[z]); w0[z] = 1 / (1 + sqr(B1[z] / maxv(5.f, .8f * Bw[z]))); /* vale mas lo que se vio en la calle o en la plaza que entre las torres */ hay |= A[z] > .01f; } if (!hay) return; caja(Bd, 2, true); Bd = gau(Bd, 1.5); w = w0;
+    for (int v = 0; v < 4; v++) { VF s4, s12; const VF a = plano(D, w, 2.2, s4), b = plano(D, w, 5.5, s12); for (size_t z = 0; z < NN; z++) { base[z] = lerp(b[z], a[z], s4[z] / (s4[z] + .10f)); const float r = D[z] - base[z]; w[z] = w0[z] / (1 + (r > 0 ? sqr(r / 2.5f) : sqr(r / 5.f))); } } /* lo que se aparta del plano pesa menos en la vuelta que sigue, y mas todavia si sobresale */
+    for (size_t z = 0; z < NN; z++) { const float t = 3 + .9f * Bd[z]; A[z] = clampv((base[z] - D[z]) * A[z] * (1 - .6f * w[z]), -t, t); }
+    for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) { const float x = clampv((float)(i - m) * .5f + MG, 0.f, N - 1.001f), y = clampv((float)(j - m) * .5f + MG, 0.f, N - 1.001f); const int a = (int)x, b = (int)y; const float u = x - (float)a, v = y - (float)b; const float* q = &A[(size_t)b * N + a]; g[(size_t)j * W + i] += (q[0] * (1 - u) + q[1] * u) * (1 - v) + (q[N] * (1 - u) + q[N + 1] * u) * v; }
+}
+
+} // namespace ig

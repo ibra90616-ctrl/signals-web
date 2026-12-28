@@ -123,7 +123,7 @@ private:
 // ---------- Piezas internas, tambien para las pruebas ----------
 struct PtC { int x, y; int con = -1; };                                                                                  // puntos en 1/4096 de tesela
 struct ViaCruda { u64 id = 0; u8 via = 0, piso = 0, flags = 0, sentido = 0, vel = 0; i8 nivel = 0; float ancho = 0; int nombre = -1; std::vector<PtC> p; u8 sup = 0; /* el mapa dice de que es el piso: 1 si, 2 asfalto */ };
-struct EdifCrudo { u64 id = 0, padre = 0; u8 clase = 0, sub = 0, techo = 0, matF = 0, matT = 0, pisos = 0; bool partes = false, parte = false; float alto = 0, minimo = 0, techoAlto = 0; u32 colF = 0, colT = 0; std::vector<std::vector<std::pair<int, int>>> an; };
+struct EdifCrudo { u64 id = 0, padre = 0; u8 clase = 0, sub = 0, techo = 0, matF = 0, matT = 0, pisos = 0; bool partes = false, parte = false; float alto = 0, minimo = 0, techoAlto = 0, libre = -1e9f; /* libre: altitud hasta donde pasa una calle por abajo */ u32 colF = 0, colT = 0; std::vector<std::vector<std::pair<int, int>>> an; };
 struct Crudo { int x = 0, y = 0; bool ok = false, conVias = false; std::vector<ViaCruda> vias; std::vector<EdifCrudo> ed; std::vector<u64> con; std::vector<std::string> nombres; };
 struct FormaB { u8 t = 0; std::vector<std::vector<std::pair<int, int>>> an; float ancho = 0; std::string ref; u8 piso = 0; };   // t: ver BaseT
 enum BaseT : u8 { B_NADA, B_CESPED, B_PAVIMENTO, B_TIERRA, B_ARENA, B_BOSQUE, B_CULTIVO, B_CIUDAD, B_NATURAL, B_AGUA, B_MAR, B_RIO /* linea */, B_PISTA, B_RODAJE, B_ARBOL, B_HILERA, B_FAROL, B_SEMAFORO, B_PARE, B_BANCO, B_PARADA, B_POSTE, B_TORRE, B_HIDRANTE, B_CESTO, B_CERCA, B_MURO, B_CANCHA, B_PISCINA, B_MUELLE, B_ESCOLLERA, B_COUNT };
