@@ -6,6 +6,16 @@ Juego de cohetes: del primer cohete de agua en el patio a los cohetes profesiona
 
 **[Descargar la V 1.5.1 para Windows (103,8 MB)](https://github.com/ibra90616-ctrl/signals-web/raw/claude/eager-mccarthy-75g3pt/juego/descarga/DelPatioAMarte-windows-1.5.1.zip)**
 
+Nuevo en la 1.5.2:
+
+- **Monumentos modelados uno por uno, en su lugar real:** el Salvador del Mundo, las catedrales de San Salvador y de Santa Ana, el Ángel de la Independencia, la torre Eiffel, el Arco de Triunfo, el Coliseo, el Cristo Redentor, la Estatua de la Libertad, el Taj Mahal, la torre de Pisa, el Partenón, la Ópera de Sídney, San Basilio y el reloj de Westminster, que da la hora.
+- **Pirámides con escalones:** Tazumal, Tikal, Chichén Itzá, Teotihuacán, Palenque, Monte Albán y más ruinas.
+- **Plazas con vida en todo el mundo:** fuentes con agua que corre, se oye y se ilumina de noche; estatuas, faroles, bancos y gente sentada. El mapa dice dónde está cada una.
+- **Puentes:** el Golden Gate y el puente de la Torre completos, faroles arriba, entradas más parejas y barandas que aguantan.
+- **Arranques lindos:** los lugares del menú empiezan mirando lo mejor de cada uno, y hay una solapa «Paseos» con rutas famosas.
+- **Chocar de verdad:** estatuas, fuentes, muros, rejas y monumentos frenan al auto.
+- **Más prolijo:** cruces peatonales derechos, muelles y costas empinadas bien armados, y sin torres ni picos de montaña falsos.
+
 Arreglado en la 1.5.1:
 
 - **Ciudades más reales:** en Latinoamérica, África, Medio Oriente, la India y el sudeste asiático las cuadras ya no son un solo edificio larguísimo: hay casas con patio, negocios y techos distintos, con alturas parecidas a las de verdad.

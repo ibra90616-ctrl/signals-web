@@ -24,7 +24,7 @@ NIVEL = {1: dict(FINA, mat=(13, 40, 44), pesa=((20, 50), (24, 72), (8, 20)), des
          2: dict(FINA, pos=(16384, 4096), piso=(-14, -12), nor=(64, 256), uv=10, col=17, cuatro=(0, 2), mat=(15, 46, 52), pesa=((17, 43), (21, 62), (7, 17)), des=36, k=2048, cerca=9000, lejos=1 << 30, onda=1.25, planetas=1.4),
          3: dict(FINA, pos=(8192, 4096), piso=(-13, -11), nor=(64, 256), uv=10, col=17, cuatro=(0, 2), mat=(26, 76, 90), pesa=((9, 24), (10, 34), (4, 10)), des=64, k=1024, cerca=12000, lejos=30000, onda=1.6, planetas=2.)}
 GRUESAS = tuple('planetas/%s.igf' % q for q in ('suelo_lejos', 'suelo_cerca', 'luna_c', 'marte_c', 'mercurio_c', 'venus_c', 'tierra_c', 'tierra_luces', 'sitios_c', 'sitios_fc'))   # solo lo que se mira: el relieve y el agua no se tocan, o las naves guardadas quedarian flotando
-MUCHOS = ('vegetacion.imp', 'arboles.imp', 'cesped.imp', 'gente.imp')   # se dibujan de a miles: conservan sus cuatro niveles
+MUCHOS = ('vegetacion.imp', 'arboles.imp', 'cesped.imp', 'gente.imp', 'monumentos.imp', 'plazas.imp')   # se dibujan de a miles, o se miran desde lejos y desde cerca: conservan sus cuatro niveles
 FINO = (5, 4, 10)
 VERT = np.dtype([('p', '<f4', 3), ('n', '<i2', 2), ('t', '<i2', 2), ('uv', '<f4', 2), ('c', 'u1', 4), ('m', 'u1'), ('z', 'u1'), ('f', 'u1'), ('q', 'u1')])
 

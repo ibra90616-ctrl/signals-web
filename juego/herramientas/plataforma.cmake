@@ -1,6 +1,6 @@
 # Lo propio de cada sistema: version, recursos de Windows, Steam y pruebas de Steam. Se incluye al final de CMakeLists.txt:
 #   include(herramientas/plataforma.cmake)
-set(IG_VERSION "1.5.1" CACHE STRING "Version que ve el jugador (tres numeros)")
+set(IG_VERSION "1.5.2" CACHE STRING "Version que ve el jugador (tres numeros)")
 set(IG_STEAM_APPID "0" CACHE STRING "AppID de Steam; 0 = sin Steam, salvo que haya un steam_appid.txt al lado (desarrollo)")
 option(IG_FINAL "Version para entregar: ignora steam_appid.txt" OFF)
 string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _ "${IG_VERSION}")
