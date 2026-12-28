@@ -14,7 +14,12 @@ HOW TO START ON LINUX
 WHAT YOUR COMPUTER NEEDS
  - 64-bit Windows 10 or 11, or 64-bit Linux with glibc 2.28 or newer (2018 onwards).
  - A graphics card with OpenGL 4.5 and up-to-date drivers. If yours is not enough, the game tells you so.
- - The FIRST start takes longer: textures are prepared once and stored (about 300 MB in your user folder).
+ - The FIRST start takes longer: textures are prepared once and stored (about 500 MB in your user folder).
+ - Internet for the "Open world": the streets, buildings and terrain of each place download while you play and are kept
+   on your disk (up to 4 GB; the oldest is deleted by itself). Rockets and the workshop work offline.
+
+DRIVING AND FLYING AROUND THE WORLD: main menu > "Open world". Pick a place on the globe, the car or the plane, and go
+ down. The keys are shown on screen, and the guide is in "How to play" (pages 7, 8 and 9).
 
 CONTROLS are listed and can be changed in Settings > Controls. Keyboard and mouse, or a gamepad.
 
@@ -26,5 +31,8 @@ WHERE YOUR ROCKETS AND SAVES ARE
 IF SOMETHING GOES WRONG
  That same folder has "registro.txt" and the "fallos" folder. Send those files: they tell what happened. They stay on
  your computer, the game does not send them anywhere.
+ If no streets show up in the open world, check your connection: the game tells you when it cannot download the maps.
+ Maps are requested from public servers (Overture Maps, Copernicus and others), which see your internet address and the
+ area you ask for, like any web page.
 
 WHO MADE WHAT: "creditos" folder, LICENCIAS.txt.

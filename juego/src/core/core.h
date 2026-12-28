@@ -40,6 +40,7 @@ bool makeDirs(const std::string& p);
 std::vector<std::string> list(const std::string& dir, const std::string& ext);
 bool remove(const std::string& p);
 void setUserDir(const std::string& p); const std::string& userDir(); // partidas y opciones
+u64 limpiaCache(double dias);                      // borra de cache/ lo que esta sesion no uso y nadie toca hace tantos dias (lo que dejan las versiones viejas); devuelve los bytes
 }
 bool inflateLzma(const u8* src, size_t n, u8* dst, size_t dstN);
 bool leeOnda(const u8* src, size_t len, int N, std::vector<float>& a, int chico = 0);   // relieve comprimido (onda.cpp): N x N numeros, N potencia de dos

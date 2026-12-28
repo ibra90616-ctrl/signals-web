@@ -3,6 +3,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <unordered_set>
 #define STBI_NO_HDR
 #define STBI_NO_LINEAR
 #include "stb/stb_image.h"
@@ -94,14 +95,23 @@ void init(const std::string& exeDir) {
 }
 const std::string& dataDir() { return gData; }
 std::string data(const std::string& r) { return gData + r; }
+// Que archivos de cache/ se usaron: cada version prepara los suyos, y los de la anterior quedarian ocupando disco para siempre
+static std::mutex mUsa; static std::unordered_set<std::string> gUsa;
+static void usa(const std::string& p) { static const std::string C = "cache/"; if (gUser.empty() || p.compare(0, gUser.size(), gUser) != 0 || p.compare(gUser.size(), C.size(), C) != 0) return; std::lock_guard<std::mutex> g(mUsa); gUsa.insert(p.substr(gUser.size() + C.size())); }
+u64 limpiaCache(double dias) {
+    if (gUser.empty()) return 0; std::lock_guard<std::mutex> g(mUsa); if (gUsa.empty()) return 0; const auto ya = sf::file_time_type::clock::now(); u64 total = 0; int n = 0; std::vector<sf::path> fuera; std::error_code e;
+    for (auto& i : sf::directory_iterator(P(gUser + "cache/"), e)) { std::error_code q; if (!i.is_regular_file(q)) continue; auto u = i.path().filename().u8string(), x = i.path().extension().u8string(); const std::string s(u.begin(), u.end()), ext(x.begin(), x.end()); if (ext != ".bc" && ext != ".bct" && ext != ".bca" && ext != ".rel" && ext != ".bin" && ext != ".tmp") continue;
+        const auto t = sf::last_write_time(i.path(), q); if (q) continue; const double d = std::chrono::duration<double>(ya - t).count() / 86400; if (gUsa.count(s)) { if (d > 1) sf::last_write_time(i.path(), ya, q); /* sigue en uso: la cuenta empieza de nuevo */ } else if (d >= dias) fuera.push_back(i.path()); }
+    for (auto& p : fuera) { std::error_code q; const u64 b = (u64)sf::file_size(p, q); if (!q && sf::remove(p, q)) { total += b; n++; } } if (n) LOGI("cache: %d archivos viejos borrados, %.0f MB", n, (double)total / 1e6); return total;
+}
 bool read(const std::string& p, std::vector<u8>& out) {
-    std::ifstream f(P(p), std::ios::binary | std::ios::ate); if (!f) return false;
+    usa(p); std::ifstream f(P(p), std::ios::binary | std::ios::ate); if (!f) return false;
     std::streamsize n = f.tellg(); f.seekg(0); out.resize((size_t)n); if (n) f.read((char*)out.data(), n); return (bool)f;
 }
 bool readText(const std::string& p, std::string& out) { std::vector<u8> b; if (!read(p, b)) return false; out.assign((char*)b.data(), b.size()); return true; }
 bool makeDirs(const std::string& p) { std::error_code e; sf::create_directories(P(p), e); return !e; }
 bool writeAtomic(const std::string& p, const void* d, size_t n) {
-    std::string t = p + ".tmp";
+    usa(p); std::string t = p + ".tmp";
     { std::ofstream f(P(t), std::ios::binary); if (!f) return false; f.write((const char*)d, (std::streamsize)n); if (!f) return false; }
     std::error_code e; sf::rename(P(t), P(p), e); if (e) { sf::remove(P(p), e); sf::rename(P(t), P(p), e); } return !e;
 }
