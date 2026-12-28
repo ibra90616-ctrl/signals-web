@@ -98,7 +98,7 @@ def sRR(w, h, r, k=3):
     for cx, cy, a in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)): P += [(cx + r * math.cos((a + 90 * i / k) * RAD), cy + r * math.sin((a + 90 * i / k) * RAD)) for i in range(k + 1)]
     return P
 
-SIN_AO = ("vidrio", "vidrio_edificio", "rejilla", "calco", "bolsa_plastica", "pet", "pet_verde", "pet_azul", "agua_tanque")
+SIN_AO = ("vidrio", "vidrio_edificio", "rejilla", "calco", "bolsa_plastica", "pet", "pet_verde", "pet_azul", "agua_tanque", "agua_chorro", "agua_espuma", "agua_fuente")
 
 class Masa:
     """Cada cara guarda sus propias esquinas (posicion, normal, UV en metros, desgaste de arista): el sombreado es exacto y no hay que unir

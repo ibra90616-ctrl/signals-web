@@ -102,13 +102,13 @@ def suelta(V, Q, chico=.004):
 class Escultura:
     """Una figura y sus niveles de detalle ya calculados. campo(P) -> distancias; mat: nombre, o funcion(centros, normales) -> lista de (mascara, material)."""
     _hechas = {}
-    def __init__(s, nombre, campo, lo, hi, h, tri=(22000, 6000, 1500, 320), mat="hormigon_claro"): s.n, s.f, s.lo, s.hi, s.h, s.tri, s.mat = nombre, campo, lo, hi, h, tri, mat
+    def __init__(s, nombre, campo, lo, hi, h, tri=(22000, 6000, 1500, 320), mat="hormigon_claro", lejos=None): s.n, s.f, s.lo, s.hi, s.h, s.tri, s.mat, s.g = nombre, campo, lo, hi, h, tri, mat, lejos or campo   # lejos: otra version sin telas finas, para las grillas gruesas
     def nivel(s, q):
         if s.n not in Escultura._hechas:
             V, Q = piel(s.f, s.lo, s.hi, s.h, 3.6); Q = suelta(V, Q); L = []; A, T = V, Q
             for i, n in enumerate(s.tri):   # los de lejos salen de una grilla mas gruesa: el colapso de aristas no baja mucho cuando hay grietas finas
-                if i > 1: k = s.h * (3.2 if i == 2 else 7); A, T = piel(s.f, s.lo, s.hi, k, 3.6); T = suelta(A, T, .02)
-                A, T = reduce_a(A, T, n); L.append((A, T, normales(s.f, A, s.h * (.9 if i < 2 else 2.5)), normales(s.f, A, np.abs(np.subtract(s.hi, s.lo)).max() * .035)))   # la segunda normal, de lejos: sin pliegues
+                if i > 1: k = s.h * (3.2 if i == 2 else 7); A, T = piel(s.g, s.lo, s.hi, k, 3.6); T = suelta(A, T, .02)
+                A, T = reduce_a(A, T, n); L.append((A, T, normales(s.f if i < 2 else s.g, A, s.h * (.9 if i < 2 else 2.5)), normales(s.f, A, np.abs(np.subtract(s.hi, s.lo)).max() * .035)))   # la segunda normal, de lejos: sin pliegues
             Escultura._hechas[s.n] = L; print(f"    escultura {s.n}: {len(Q)*2} -> {[len(l[1]) for l in L]} triangulos", flush=True)
         return Escultura._hechas[s.n][min(q, len(s.tri) - 1)]
     def en(s, M, bd=0.0):

@@ -105,6 +105,10 @@ pet_verde liso 5cc27a 1 .1 0 0 vidrio {"aux":0.35}
 pet_azul liso 6fb4e6 1 .1 0 0 vidrio {"aux":0.3}
 agua_tanque liso 7fc3dc 1 .06 0 0 vidrio {"aux":0.45}
 agua_pileta liso 7fd0d6 1 .05 0 0 vidrio,agua
+agua_fuente liso a4cdc8 1 .05 0 0 vidrio,agua,emisivo {"aux":0.95,"emision":0.0016}
+agua_chorro liso eef4f6 1 .28 0 0 chorro,doble,emisivo {"aux":0.4,"emision":0.004}
+agua_espuma liso f2f6f7 1 .55 0 0 chorro,doble,emisivo {"aux":0.9,"emision":0.003}
+acero_espejo acero_liso e6e9ea 2 .20 1 .25 . {"vejez":0}
 etiqueta plastico e23b30 .6 .6 0 .3 pintura
 cinta_plata acero_liso b9bcc0 .3 1.5 .6 1
 cinta_aislante plastico 28282b .3 .7 0 1
@@ -350,6 +354,8 @@ ladrillo_dorado ladrillo a3baa0 2.2 1.05 0 1 banado {"vejez":7,"emision":0.00168
 arena_circo arena b4ab9f 4 1.05 0 .6 . {"vejez":0}
 bronce_viejo hormigon_pared 5b5142 2.4 .58 0 .3 banado {"vejez":7,"emision":0.0017}
 marmol_viejo hormigon_pared d8c8af 2.6 .95 0 .8 banado {"vejez":7,"emision":0.00176}
+bronce_verde hormigon_pared 566353 2.4 .60 0 .3 banado {"vejez":7,"emision":0.0017}
+fondo_fuente azulejo 86a5a4 1.2 .60 0 .5 banado {"vejez":7,"emision":0.0022}
 marmol_piso hormigon_losas dbd6ca 3 .8 0 .5 . {"vejez":7}
 revoque_crema estuco e4dcc9 2.5 1.05 0 .5 banado {"vejez":7,"emision":0.00176}
 revoque_blanco estuco f1ede4 2.5 1.05 0 .4 banado {"vejez":7,"emision":0.00176}
