@@ -18,19 +18,30 @@ const std::vector<Famosa>& famosas() {
         {20.682990, -88.568642, 25, {24.0f, 9, 24.0f, true, 2, 6.0f, 0, .355f, .165f, 0xccc5b4, 6, 0xb9b2a1, 1}},                      // El Castillo de Chichen Itza: nueve cuerpos y cuatro escaleras
         {17.222050, -89.623060, 20, {30.0f, 9, 285.0f, false, 3, 6.4f, 10.6f, .30f, .26f, 0x99917f, 6, 0x857f6e, 0}},                  // Tikal I, el Gran Jaguar
         {17.222210, -89.624150, 20, {22.0f, 3, 105.0f, false, 3, 6.0f, 10.0f, .36f, .28f, 0x9d9584, 6, 0x857f6e, 0}},                  // Tikal II, las Mascaras
-        {17.219810, -89.623700, 24, {40.0f, 7, 10.0f, false, 3, 5.5f, 11.5f, .28f, .30f, 0xa89f8c, 6, 0x918a78, 0}},                   // Tikal V
-        {19.692620, -98.844350, 70, {62.0f, 4, 285.5f, false, 0, 0, 0, .170f, .075f, 0x978b77, 6, 0x8a806d, 0, false, 1.20f}},         // Teotihuacan, la Piramide del Sol: cuatro cuerpos muy echados
-        {19.699250, -98.844040, 60, {43.0f, 4, 195.5f, false, 0, 0, 0, .200f, .130f, 0x9b907d, 6, 0x8d8471, 0, false, 0.95f}},         // y la de la Luna, que mira al sur por la calzada
+        {17.219723, -89.623723, 20, {40.0f, 7, 10.0f, false, 3, 5.5f, 11.5f, .28f, .30f, 0xa89f8c, 6, 0x918a78, 0}},                   // Tikal V
+        {19.692415, -98.843570, 60, {62.0f, 4, 285.5f, false, 0, 0, 0, .170f, .075f, 0x978b77, 6, 0x8a806d, 0, false, 1.20f}},         // Teotihuacan, la Piramide del Sol: cuatro cuerpos muy echados
+        {19.434931, -99.131493, 40, {5.4f, 3, 276.0f, false, 1, 1.4f, 0, .66f, .62f, 0x83766b, 6, 0x7a7167, 0, false, .17f, 90}},      // Mexico, el Templo Mayor: lo que quedo de la doble escalinata, entre palacios de verdad
+        {19.699516, -98.843964, 50, {43.0f, 4, 195.5f, false, 0, 0, 0, .200f, .130f, 0x9b907d, 6, 0x8d8471, 0, false, 0.95f}},         // y la de la Luna, que mira al sur por la calzada
     };
     return L;
+}
+// Los sitios grandes, con lo que miden: adentro, lo que el mapa llama templo, casa, edificio o grupo es una ruina, y lo que no tiene nombre ni calle al lado tambien
+struct Sitio { double la, lo; float r; };
+const std::vector<Sitio>& sitios() {
+    static const std::vector<Sitio> L = {
+        {17.2220, -89.6236, 1500} /* Tikal */, {17.0775, -89.4030, 900} /* Yaxha */, {17.7550, -89.9205, 1200} /* El Mirador */, {13.9890, -89.6760, 450} /* Casa Blanca */, {13.9795, -89.6742, 150} /* Tazumal */, {16.7640, -89.1175, 700} /* Caracol */, {17.7640, -88.3470, 350} /* Altun Ha */,
+        {20.6830, -88.5690, 900} /* Chichen Itza */, {20.3596, -89.7714, 600} /* Uxmal */, {20.2148, -87.4291, 300} /* Tulum */, {20.4910, -87.7360, 1500} /* Coba */, {20.8915, -88.1364, 400} /* Ek Balam */, {20.6296, -89.4606, 450} /* Mayapan */, {21.0910, -89.5980, 900} /* Dzibilchaltun */, {20.2485, -89.6470, 500} /* Kabah */,
+        {19.5966, -90.2292, 600} /* Edzna */, {18.1050, -89.8110, 900} /* Calakmul */, {18.5170, -89.4660, 500} /* Becan */, {17.4840, -92.0463, 700} /* Palenque */, {16.8996, -90.9660, 600} /* Yaxchilan */,
+        {19.6935, -98.8450, 1300} /* Teotihuacan */, {20.0645, -99.3410, 600} /* Tula */, {18.8040, -99.2962, 500} /* Xochicalco */, {19.0566, -98.3022, 330} /* Cholula */, {20.4481, -97.3782, 700} /* El Tajin */, {19.4470, -96.4040, 400} /* Cempoala */, {17.0439, -96.7677, 500} /* Monte Alban */,
+    }; return L;
 }
 // minusculas y sin tildes, para comparar nombres
 std::string llano(std::string_view s) { std::string o; for (size_t i = 0; i < s.size(); i++) { const u8 c = (u8)s[i]; if (c == 0xC3 && i + 1 < s.size()) { const u8 d = (u8)s[++i] | 0x20; o += d == 0xa1 ? 'a' : d == 0xa9 ? 'e' : d == 0xad ? 'i' : d == 0xb3 ? 'o' : d == 0xba ? 'u' : d == 0xb1 ? 'n' : '?'; } else o += (char)std::tolower(c); } return o; }
 bool empieza(const std::string& s, const char* p) { return s.compare(0, std::strlen(p), p) == 0; }
 }
 
-u8 ruinaDe(std::string_view nombre) { // 0 nada; 1 puede ser un templo, si tiene otra ruina cerca; 2 seguro que si; 3 plataforma baja (si tiene otra cerca); 4 juego de pelota; 5 palacio o casas (idem)
-    if (nombre.size() < 5) return 0; const std::string s = llano(nombre); auto cifra = [&](size_t i) { for (; i < s.size(); i++) if (s[i] >= '0' && s[i] <= '9') return true; return false; };
+u8 ruinaDe(std::string_view nombre, bool zona) { // 0 nada; 1 puede ser un templo, si tiene otra ruina cerca; 2 seguro que si; 3 plataforma baja (si tiene otra cerca); 4 juego de pelota; 5 palacio o casas (idem)
+    if (nombre.size() < 5 && !zona) return 0; const std::string s = llano(nombre); auto cifra = [&](size_t i) { for (; i < s.size(); i++) if (s[i] >= '0' && s[i] <= '9') return true; return false; };
     if (empieza(s, "juego de pelota") || empieza(s, "ball court") || empieza(s, "ballcourt") || empieza(s, "cancha de pelota")) return 4;
     if (empieza(s, "piramide ") || empieza(s, "gran piramide") || empieza(s, "pyramid of") || empieza(s, "gran basamento") || s.find("tzompantli") != std::string::npos) return 2;
     if ((empieza(s, "estructura ") && (cifra(11) || s.size() <= 13)) || (empieza(s, "structure ") && (cifra(10) || s.size() <= 12)) || empieza(s, "estructura maya")) return 2;
@@ -38,14 +49,20 @@ u8 ruinaDe(std::string_view nombre) { // 0 nada; 1 puede ser un templo, si tiene
     if (empieza(s, "templo") || empieza(s, "temple") || empieza(s, "palacio de")) for (const char* q : {"serpiente", "serpent", "quetzal", "kukul", "guerreros", "warriors", "jaguar", "mascaras", "inscripciones", "inscriptions", "siete munecas", "jeroglific", "templo mayor", "chac mool", "tlaloc", "atlantes", "tlahuizcalpan"}) if (s.find(q) != std::string::npos) return 2; // nombres que no lleva ninguna iglesia
     for (const char* p : {"templo", "temple", "el castillo", "el caracol", "observatorio", "el osario"}) if (empieza(s, p)) return 1;
     for (const char* p : {"edificio", "palacio", "conjunto", "acropolis", "gran acropolis", "casa de l", "grupo ", "el mercado", "las viviendas", "building ", "complejo", "palace", "cuadrangulo", "el palacio"}) if (empieza(s, p)) return 5;
-    return 0;
+    if (!zona) return 0; auto dice = [&](std::initializer_list<const char*> L) { for (const char* p : L) if (s.find(p) != std::string::npos) return true; return false; };
+    if (dice({"museo", "museum", "centro", "center", "recepc", "boleter", "taquilla", "ticket", "cafe", "restaur", "hotel", "servicio", "sanitario", "tienda", "artesan", "parroquia", "iglesia", "capilla", "church", "entrada", "entrance", "entry", "estacion", "campament", "oficina", "kiosk", "auditorio", "escuela", "instituto", "ejidal"})) return 0; // lo de los que visitan
+    if (s.size() >= 2 && s.size() <= 5) return s[0] >= 'a' && s[0] <= 'z' && cifra(1) ? 2 : 0; // "A 1", "B-4"
+    if (dice({"pyramid", "piramide", "estrectura"})) return 2; if (dice({"patio", "platform", "altar", "shrine"})) return 3; if (dice({"templ", "castillo", "observator"})) return 1;
+    return dice({"palac", "house of", "hall of", "casa ", "group", "acropol", "columnas", "palomar", "caana", "nohoch", "quadrang", "arco"}) ? 5 : 0;
 }
 const RuinaM* ruinaFamosa(const dvec2& m) { for (auto& f : famosas()) { static const double R = body(EARTH).radius; const dvec2 q = merc::of(geoDir(f.la * DEG, f.lo * DEG)); const double k = merc::metros(q.y, R); if (std::hypot(m.x - q.x, m.y - q.y) * k < f.radio) return &f.r; } return nullptr; }
 
+bool enZonaAntigua(const dvec2& m) { static const double R = body(EARTH).radius; for (auto& q : sitios()) { const dvec2 c = merc::of(geoDir(q.la * DEG, q.lo * DEG)); if (std::hypot(m.x - c.x, m.y - c.y) * merc::metros(c.y, R) < q.r) return true; } return false; }
+bool zonaAntigua(int x, int y) { static const double R = body(EARTH).radius; for (auto& q : sitios()) { const dvec2 c = merc::of(geoDir(q.la * DEG, q.lo * DEG)); const double k = q.r / merc::metros(c.y, R) * 16384 + .5; if (std::fabs(c.x * 16384 - x - .5) < k && std::fabs(c.y * 16384 - y - .5) < k) return true; } return false; }
 // En medio de un sitio arqueologico: a menos de 700 m de una ruina segura y sin calles de autos al lado (en un pueblo toda casa tiene una cerca)
-bool Armador::enSitio(const vec2& w, float r) const {
-    if (ruis_.empty() || !P.todo) return false; bool cerca = false; for (auto& q : ruis_) cerca |= length(q.xy() - w) < 700 + q.z; if (!cerca) return false; const float U = (float)T.S / 4096, mx = 42 + r;
-    for (int k = 0; k < 9; k++) if (P.c[k]) { const float X0 = (float)(k % 3 - 1) * 4096 * U, Y0 = (float)(1 - k / 3) * 4096 * U + 4096 * U; for (auto& v : P.c[k]->vias) { if (v.via > V_SERVICIO || v.flags & VF_TUNEL) continue; vec2 a; for (size_t i = 0; i < v.p.size(); i++) { const vec2 b(X0 + (float)v.p[i].x * U, Y0 - (float)v.p[i].y * U); if (i && minv(a.x, b.x) < w.x + mx && maxv(a.x, b.x) > w.x - mx && minv(a.y, b.y) < w.y + mx && maxv(a.y, b.y) > w.y - mx) { const vec2 u = b - a; const float z = clampv(dot(w - a, u) / maxv(dot(u, u), 1e-6f), 0.f, 1.f); if (length(w - a - u * z) < (v.via == V_SERVICIO ? 14 : 40) + r) return false; } a = b; } } } // con las calles tal como vienen: asi las dos teselas de un borde dicen lo mismo
+bool Armador::enSitio(const vec2& w, float r, bool nombre) const {
+    if ((ruis_.empty() && !zona_) || !P.todo) return false; int cerca = zona_ && enZonaAntigua(T.aMapa(w.x, w.y)) ? 2 : 0; for (auto& q : ruis_) cerca += length(vec2(q.x, q.y) - w) < q.w + q.z; if (cerca < 2) return false; /* una sola, y que no se conoce, no hace un sitio: puede ser un monticulo al lado de una fabrica */ const float U = (float)T.S / 4096, mx = 42 + r;
+    for (int k = 0; k < 9; k++) if (P.c[k]) { const float X0 = (float)(k % 3 - 1) * 4096 * U, Y0 = (float)(1 - k / 3) * 4096 * U + 4096 * U; for (auto& v : P.c[k]->vias) { if (v.via > (nombre ? V_BARRIO : V_SERVICIO) || v.flags & VF_TUNEL) continue; vec2 a; for (size_t i = 0; i < v.p.size(); i++) { const vec2 b(X0 + (float)v.p[i].x * U, Y0 - (float)v.p[i].y * U); if (i && minv(a.x, b.x) < w.x + mx && maxv(a.x, b.x) > w.x - mx && minv(a.y, b.y) < w.y + mx && maxv(a.y, b.y) > w.y - mx) { const vec2 u = b - a; const float z = clampv(dot(w - a, u) / maxv(dot(u, u), 1e-6f), 0.f, 1.f); if (length(w - a - u * z) < (nombre || v.via == V_SERVICIO ? 14 : 40) + r) return false; } a = b; } } } // con las calles tal como vienen: asi las dos teselas de un borde dicen lo mismo
     return true;
 }
 // Levanta una: rectangulo de medio lado a x b (ex a lo largo), con el cimiento en z0 y el piso en z1. Las caras quedan en O.gr (lo que se ve de lejos) y O.ch (peldanos y detalles)
@@ -84,7 +101,7 @@ RuinaM Armador::ruinaComun(u8 cual, float alto, float a, float b, u32 h) const {
     if (cual == 3) { r.alto = clampv(.11f * l, .7f, 2.4f); r.cuerpos = 1; r.arriba = clampv(1 - .8f * r.alto / maxv(m * .5f, .1f), .3f, .92f); r.ancho = .34f; r.cuatro = al(3) < .6f; }
     else if (cual == 4) { r.alto = clampv(.34f * m, 1.6f, 4.2f); r.cuerpos = 1; r.arriba = .45f; r.ancho = 0; }
     else if (cual == 5) { r.alto = clampv(.032f * l, .7f, 2.6f); r.cuerpos = 1; r.arriba = clampv(1 - (.3f + .3f * r.alto) / maxv(m * .5f, .1f), .5f, .97f); r.ancho = .16f; r.templo = 4; r.altoT = 1.2f + 1.5f * al(6); }
-    else { r.alto = cual == 2 && l > 60 ? clampv(.30f * l, 6.f, 60.f) : clampv(.25f * l * (.8f + .5f * al(4)), 1.f, 15.f); r.cuerpos = (u8)clampv((int)std::lround(r.alto / 2.5f), 1, 9); r.arriba = clampv(1 - .66f * r.alto / maxv(m * .5f, .1f), .30f, .90f); r.ancho = lerp(.26f, .40f, al(5)); if (r.alto > 3 && m * r.arriba > 5) r.templo = 1, r.altoT = 1.2f + 1.3f * al(6); }
+    else { const Region& Rg = region(P.region); const bool sur = (Rg.pais[0] == 'S' && Rg.pais[1] == 'V') || (Rg.pais[0] == 'H' && Rg.pais[1] == 'N') || (Rg.pais[0] == 'N' && Rg.pais[1] == 'I'); /* al sur de Guatemala los monticulos son anchos y bajos */ r.alto = cual == 2 && l > 60 ? clampv((sur ? .12f : .30f) * l, 6.f, 60.f) : clampv(.25f * l * (.8f + .5f * al(4)), 1.f, 15.f); r.cuerpos = (u8)clampv((int)std::lround(r.alto / 2.5f), 1, 9); r.arriba = clampv(1 - .66f * r.alto / maxv(m * .5f, .1f), .30f, .90f); r.ancho = lerp(.26f, .40f, al(5)); if (r.alto > 3 && m * r.arriba > 5) r.templo = 1, r.altoT = 1.2f + 1.3f * al(6); }
     if (alto > 1 && cual != 5) { if (alto > 28 && alto > .8f * l) { r.alto = alto * .64f; r.templo = 3; r.altoT = alto * .14f; r.cresta = alto * .22f; r.cuerpos = (u8)clampv((int)std::lround(r.alto / 3.6f), 3, 10); r.arriba = .30f; } else { r.alto = maxv(1.f, alto - (r.templo ? r.altoT : 0.f)); r.cuerpos = (u8)clampv((int)std::lround(r.alto / 2.6f), 1, 10); r.arriba = clampv(1 - .66f * r.alto / maxv(m * .5f, .1f), .28f, .9f); } }
     return r;
 }
