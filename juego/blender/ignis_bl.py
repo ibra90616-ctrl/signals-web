@@ -61,7 +61,7 @@ def mat(nombre):
     m = bpy.data.materials.new(nombre); m.use_nodes = True
     nt = m.node_tree; b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     h = d.get("color", "ffffff"); lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-    rgb = [lin(int(h[i:i + 2], 16) / 255) for i in (0, 2, 4)]
+    rgb = [lin(int(h[i:i + 2], 16) / 255) * d.get("brillo", 1) for i in (0, 2, 4)]
     capa = d.get("capa", "liso"); f = os.path.join(RAIZ, "datos", "texturas", "mat", capa)
     esc = 1.0 / d.get("tam", 1.0)
     if os.path.exists(f + "_c.jpg"):

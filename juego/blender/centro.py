@@ -184,7 +184,7 @@ class Masa:
             ch = min(ch, d.min() * .45); c, h = (lo + hi) / 2, d / 2; e, k, n, e3, k3, n3 = _CH; P = c + e * (h - ch * (1 - k)); V = (lambda P, n: _veta(_uvn(P, n), n, d)) if m in VETA else _uvn; s._add(P, n, V(P, n), m, np.where(np.arange(18)[:, None] < 6, w * .6, min(1, w * 3.2))); P = c + e3 * (h - ch * (1 - k3)); s._add(P, n3, V(P, n3), m, np.full((1, 1), min(1, w * 3.2))); return
         cs = [i for i in range(6) if _LET[i] not in sin]
         if paso is None: P = lo + _CP[cs] * d; U = np.stack([_uvcaja(P[j], i) for j, i in enumerate(cs)]); s._add(P, _CN[cs], _veta(U, _CN[cs], d) if m in VETA else U, m, w); return
-        pa = (paso,) * 3 if isinstance(paso, (int, float)) else paso; f = (1.0, 2.2, 5.0)[s.q]; X = [np.linspace(lo[j], hi[j], max(1, math.ceil(d[j] / (pa[j] * f) - 1e-6)) + 1) if pa[j] else np.array((lo[j], hi[j])) for j in range(3)]
+        pa = (paso,) * 3 if isinstance(paso, (int, float)) else paso; f = (1.0, 2.2, 5.0)[min(s.q, 2)]; X = [np.linspace(lo[j], hi[j], max(1, math.ceil(d[j] / (pa[j] * f) - 1e-6)) + 1) if pa[j] else np.array((lo[j], hi[j])) for j in range(3)]
         for i in cs: k, sg, u, su, v = _CUBO[i]; s._reja(k, sg, hi[k] if sg > 0 else lo[k], u, su, v, X[u], X[v], m, w)
     def _reja(s, k, sg, c, u, su, v, A, C, m, bd=None, hueco=None):
         A = A if su > 0 else A[::-1]; i, j = np.meshgrid(np.arange(len(A) - 1), np.arange(len(C) - 1), indexing="ij"); i, j = i.ravel(), j.ravel()
@@ -198,7 +198,7 @@ class Masa:
     def plano(s, k, sg, c, a0, b0, a1, b1, m, paso=None, huecos=(), bd=0.0):
         """Rectangulo perpendicular al eje k ('x','y','z') en la coordenada c, mirando hacia sg, con huecos (a0,b0,a1,b1) en los otros dos ejes
         (en orden x,y,z). La cuadricula respeta los bordes de los huecos."""
-        k = "xyz".index(k); _, _, u, su, v = next(q for q in _CUBO if q[0] == k and q[1] == sg); paso = (paso or 1e9) * (1.0, 2.2, 5.0)[s.q]
+        k = "xyz".index(k); _, _, u, su, v = next(q for q in _CUBO if q[0] == k and q[1] == sg); paso = (paso or 1e9) * (1.0, 2.2, 5.0)[min(s.q, 2)]
         def cortes(lo, hi, extra):
             q = sorted({lo, hi, *[min(max(e, lo), hi) for e in extra]}); o = [q[0]]
             for i in range(1, len(q)): n = max(1, math.ceil((q[i] - q[i - 1]) / paso - 1e-6)); o += [q[i - 1] + (q[i] - q[i - 1]) * j / n for j in range(1, n + 1)]
@@ -210,7 +210,7 @@ class Masa:
         sg = 1 if c < 0 else -1; h = esp / 2; canto = canto or m; P = (lambda a, w, z: (c + w, a, z)) if eje == "x" else (lambda a, w, z: (a, c + w, z)); V = (lambda a, z: (0, a, z)) if eje == "x" else (lambda a, z: (a, 0, z))
         s.plano(eje, sg, c + sg * h, a0, z0, a1, z1, m, paso, huecos); s.plano(eje, -sg, c - sg * h, a0, z0, a1, z1, mout or m, paso, huecos)
         def borde(u0, v0, u1, v1, n):
-            k = max(1, math.ceil(math.hypot(u1 - u0, v1 - v0) / (paso * (1, 2.2, 5)[s.q]))) if paso else 1
+            k = max(1, math.ceil(math.hypot(u1 - u0, v1 - v0) / (paso * (1, 2.2, 5)[min(s.q, 2)]))) if paso else 1
             for i in range(k): f, g = i / k, (i + 1) / k; a, b, d, e = u0 + (u1 - u0) * f, v0 + (v1 - v0) * f, u0 + (u1 - u0) * g, v0 + (v1 - v0) * g; s.cuad(P(a, -h, b), P(a, h, b), P(d, h, e), P(d, -h, e), canto, n=V(*n))
         for a, z, a2, zz in huecos:
             w = max(z, z0); borde(a, w, a, zz, (1, 0)); borde(a2, w, a2, zz, (-1, 0))
@@ -248,7 +248,7 @@ class Masa:
         if not s.on: return
         a, b, c, d = (np.asarray(q, float) for q in (a, b, c, d))
         if n is not None and np.cross(c - a, d - b) @ np.asarray(n, float) < 0: a, b, c, d = b, a, d, c
-        f = paso * (1, 2.2, 5)[s.q]; lu, lv = max(np.linalg.norm(b - a), np.linalg.norm(c - d)), max(np.linalg.norm(d - a), np.linalg.norm(c - b)); nu, nv = max(1, math.ceil(lu / f - 1e-6)), max(1, math.ceil(lv / f - 1e-6)); x, y = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)); G = (a * ((1 - x) * (1 - y))[..., None] + b * (x * (1 - y))[..., None] + c * (x * y)[..., None] + d * ((1 - x) * y)[..., None]); W = np.stack([x * lu + uv0[0], y * lv + uv0[1]], -1); W = W[..., ::-1] if giro else W
+        f = paso * (1, 2.2, 5)[min(s.q, 2)]; lu, lv = max(np.linalg.norm(b - a), np.linalg.norm(c - d)), max(np.linalg.norm(d - a), np.linalg.norm(c - b)); nu, nv = max(1, math.ceil(lu / f - 1e-6)), max(1, math.ceil(lv / f - 1e-6)); x, y = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)); G = (a * ((1 - x) * (1 - y))[..., None] + b * (x * (1 - y))[..., None] + c * (x * y)[..., None] + d * ((1 - x) * y)[..., None]); W = np.stack([x * lu + uv0[0], y * lv + uv0[1]], -1); W = W[..., ::-1] if giro else W
         Q = lambda A: np.stack([A[:-1, :-1], A[:-1, 1:], A[1:, 1:], A[1:, :-1]], 2).reshape(-1, 4, A.shape[-1]); P = Q(G); N = _uu(np.cross(P[:, 2] - P[:, 0], P[:, 3] - P[:, 1])); s._add(P, np.repeat(N[:, None], 4, 1), Q(W), m, bd)
     def _poli(s, pts, z, sg, m, agujeros=(), bd=0.0):
         """Poligono 2D (XY local) triangulado a la altura z mirando a +-Z."""
@@ -308,7 +308,7 @@ class Masa:
     def tubo(s, pts, r, m, n=8, codo=0.0, seg=4, tapas=True, bd=None, cerrado=False):
         """Cano a lo largo de una polilinea con codos redondeados (codo = radio de giro). r puede ser una lista por punto si codo = 0."""
         if not s.on: return
-        P = [np.asarray(p, float) for p in pts]; n = s.nl(n); seg = (seg, max(2, seg // 2), 1)[s.q]
+        P = [np.asarray(p, float) for p in pts]; n = s.nl(n); seg = (seg, max(2, seg // 2), 1, 1)[s.q]
         if codo > 0 and len(P) > 2:
             Q = [P[0]]
             for i in range(1, len(P) - 1):

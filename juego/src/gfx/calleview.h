@@ -13,6 +13,7 @@ class CalleView : NoCopy {
 public:
     ~CalleView();
     void begin() { on_ = false; }                                                             // cuadro nuevo: si nadie llama a arma, no hay calles vivas
+    void monumentos(Renderer& R, const FrameDesc& f);                                         // los modelados a mano (sim/monumentos.h) que se vean desde aca
     void arma(Renderer& R, const FrameDesc& f, const Vida& v);                                // despues de Renderer::begin: pide las mallas de este cuadro y deja listos la gente y los cables
     void gente(const FrameDesc& f, const std::vector<PersonaV>& ge, const dvec3& centro, float radio, Renderer* R = nullptr);                                 // la multitud sola (arma ya la llama)
     void draw(const vec4* pl, int np, double pxK) const; void cables(double pxK) const; void destellos(double pxK, bool suma) const; void shadow(const mat4& luz, const vec4* pl, int np, float tx) const;

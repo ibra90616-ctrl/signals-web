@@ -43,6 +43,11 @@ def reordenar(V, I):   # vertices vecinos seguidos: comprime mejor; el dibujo es
     def abre(x): x = (x | x << 16) & 0x030000FF; x = (x | x << 8) & 0x0300F00F; x = (x | x << 4) & 0x030C30C3; return (x | x << 2) & 0x09249249
     n = V['n'][T[:, 0]]; o = np.lexsort((abre(g[:, 0]) | abre(g[:, 1]) << np.uint64(1) | abre(g[:, 2]) << np.uint64(2), n[:, 1] >> 13, n[:, 0] >> 13, V['m'][T[:, 0]])); T = T[o].reshape(-1)
     u, pos = np.unique(T, return_index=True); orden = u[np.argsort(pos)]; inv = np.zeros(len(V), '<u4'); inv[orden] = np.arange(len(orden)); return V[orden], inv[T].astype('<u4')
+def soldar(V, I):   # Blender guarda la normal de cada esquina con un error minimo, y con eso el mismo punto salia repetido hasta seis veces: se juntan los que estan en el mismo lugar, con la misma textura, y miran para el mismo lado (1,3 grados)
+    q = V.copy(); q['n'] = 0; q['t'] = 0; q['c'][:, :2] = 0; g = np.unique(q.view(np.dtype((np.void, V.dtype.itemsize))), return_inverse=True)[1].reshape(-1); N, T, A = octa(V['n']), octa(V['t']), V['c'][:, :2].astype('i4'); rep = np.arange(len(V)); pend = rep.copy()
+    while len(pend):
+        gi = g[pend]; u, pri = np.unique(gi, return_index=True); r = pend[pri][np.searchsorted(u, gi)]; ok = ((N[pend] * N[r]).sum(1) > .99974) & ((T[pend] * T[r]).sum(1) > .97) & (abs(A[pend] - A[r]).max(1) <= 18); rep[pend[ok]] = r[ok]; pend = pend[~ok]
+    I = rep[I]; u, pos = np.unique(I, return_index=True); orden = u[np.argsort(pos)]; inv = np.zeros(len(V), '<u4'); inv[orden] = np.arange(len(orden)); return V[orden], inv[I].astype('<u4')
 def octa(a): x, y = np.clip(a.astype('f8') / 32767, -1, 1).T; z_ = 1 - abs(x) - abs(y); m = z_ < 0; q = np.stack([np.where(m, (1 - abs(y)) * np.where(x >= 0, 1, -1), x), np.where(m, (1 - abs(x)) * np.where(y >= 0, 1, -1), y), z_], 1); return q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-12)
 def largo1(x): l = np.linalg.norm(x, axis=1, keepdims=True); return np.where(l > 1e-12, x / np.maximum(l, 1e-12), 0)
 def giros(V, I):   # tangentes: el juego las recalcula (promedio de los triangulos vecinos pesado por el angulo de la esquina: 'tangentes' en src/gfx/mesh.cpp, mismas cuentas) y aca se guarda solo el giro que falta, en 256 partes de vuelta; por debajo de 3,5 grados no se nota y va cero
@@ -73,6 +78,7 @@ def modelo(a):
             for c, e in (('n', float(N['nor'][k > 0])), ('t', 512. if k else 256.)): V[c] = np.clip(np.round(V[c] / e) * e, -32767, 32767)
             for c in (0, 1): V['c'][:, c] = np.minimum(255, np.round(V['c'][:, c] / N['col']) * N['col'])
             V['p'][V['p'] == 0] = 0; V['uv'][V['uv'] == 0] = 0   # sin ceros negativos
+            V, I = soldar(V, I)
             if k: V2, I2 = reordenar(V, I); V, I = (V2, I2) if sum(peso(x.view('u1').reshape(-1, s)) for x, s in ((V2, 36), (I2, 4))) < sum(peso(x.view('u1').reshape(-1, s)) for x, s in ((V, 36), (I, 4))) else (V, I)
             uu = np.where(dec[V['m']], 2.0 ** -16, 2.0 ** -N['uv'])[:, None]; pn, pt = N['nor'][k > 0], 512 if k else 256; h = np.maximum.accumulate(np.concatenate([[-1], I.astype('i8')]))[:-1] + 1; col = V['c'].astype('i8'); col[:, :2] = np.round(col[:, :2] / N['col']); assert not V['q'].any()
             K = [planos(x) for x in (np.round(V['p'].astype('f8') / paso), np.round(V['n'] / pn), np.round(V['uv'].astype('f8') / uu), col, np.stack([V['m'], V['z'], V['f']], 1))]; K.insert(2, giros(V, I)); hi = h - I.astype('i8'); hi = (hi << 1) ^ (hi >> 63); ni = max(1, (int(hi.max()).bit_length() + 7) // 8) if len(I) else 1

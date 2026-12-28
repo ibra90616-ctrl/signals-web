@@ -312,6 +312,43 @@ corteza_abeto corteza 94857a 1 1 0 1
 capitel_palma liso 6a8a4c 1 .75 0 0 . {"vejez":0}
 coco_fruta liso 8b9440 1 .8 0 0 . {"vejez":0}
 """
+# Los monumentos (blender/monumentos.py). Marca "banado": de noche lo alumbran reflectores calidos (cuanto a cada parte va en el modelo)
+P_MONU = """
+piedra_jabon hormigon_pared cdcec2 3 1 0 .5 banado {"vejez":7,"emision":0.00176}
+piedra_clara hormigon_pared d2c8b2 3 1 0 .5 banado {"vejez":7,"emision":0.00168}
+piedra_piso hormigon_losas c4beb2 3 1 0 .8 . {"vejez":7}
+granito_oscuro hormigon_pared 55524f 2.4 .62 0 .3 banado {"vejez":7,"emision":0.00168}
+marmol_blanco hormigon_pared e6e3dc 3 .8 0 .25 banado {"vejez":7,"emision":0.00176}
+travertino hormigon_pared c6b496 3.4 1.05 0 .9 banado {"vejez":7,"emision":0.00168}
+ladrillo_romano ladrillo 8d8d74 2.6 1.1 0 1 banado {"vejez":7,"emision":0.00168}
+ruina roca b1aca0 3 1.05 0 .9 banado {"vejez":7,"emision":0.00126}
+hierro_pardo pintura 8a6b4c 1.2 1.05 0 .5 banado {"vejez":1,"emision":0.010}
+hierro_fino pintura 8a6b4c 1.2 1.05 0 .3 banado,doble {"vejez":1,"emision":0.010}
+hierro_negro pintura 2b2f34 1.2 .95 0 .5 . {"vejez":1}
+cobre_verde hormigon_pared 8ab5a2 4 .85 0 .35 banado {"vejez":7,"emision":0.00189}
+pan_de_oro liso f4c552 1 .8 1 0 banado {"vejez":2,"emision":0.004}
+globo_mar pintura 4f8fc0 1.2 .9 0 .4 banado {"vejez":1,"emision":0.00168}
+globo_tierra pintura 7aa05c 1.2 1 0 .5 banado {"vejez":1,"emision":0.00168}
+esfera_reloj liso fbf6e6 1 .5 0 0 banado {"vejez":0,"emision":0.014}
+azulejo_marfil azulejo fbf6ea 2.4 .8 0 .5 banado {"vejez":7,"emision":0.00189}
+granito_rosa hormigon_losas ad9789 3 1 0 .7 banado {"vejez":7,"emision":0.00126}
+vidrio_bronce liso 5a4836 1 .1 .25 0 laca {"emision":0.0015}
+ladrillo_rojo ladrillo 875e51 2.2 1.05 0 1 banado {"vejez":7,"emision":0.00168}
+cupula_roja pintura b83a2c 1.4 .8 0 .4 banado {"vejez":1,"emision":0.00168}
+cupula_verde pintura 3f8a5c 1.4 .8 0 .4 banado {"vejez":1,"emision":0.00168}
+cupula_azul pintura 2f64a8 1.4 .8 0 .4 banado {"vejez":1,"emision":0.00168}
+cupula_blanca pintura f0ede4 1.4 .8 0 .4 banado {"vejez":1,"emision":0.00168}
+cupula_ocre pintura d9a23c 1.4 .8 0 .4 banado {"vejez":1,"emision":0.00168}
+granito_claro hormigon_pared b8ab9b 2.6 .95 0 .7 banado {"vejez":7,"emision":0.00168}
+azul_prusia pintura 24345f 1.2 .8 0 .3 banado {"vejez":1,"emision":0.004}
+naranja_puente pintura c4502f 2.2 .95 0 .5 banado {"vejez":1,"emision":0.005}
+azul_puente pintura 6f9cc6 1.6 .9 0 .5 banado {"vejez":1,"emision":0.005}
+pizarra tejas 5c626b 2.4 .9 0 .7 banado {"vejez":7,"emision":0.00126}
+ladrillo_dorado ladrillo a3baa0 2.2 1.05 0 1 banado {"vejez":7,"emision":0.00168}
+arena_circo arena b4ab9f 4 1.05 0 .6 . {"vejez":0}
+marmol_viejo hormigon_pared d8c8af 2.6 .95 0 .8 banado {"vejez":7,"emision":0.00176}
+marmol_piso hormigon_losas dbd6ca 3 .8 0 .5 . {"vejez":7}
+"""
 # Como envejece cada material (lo usa el sombreador): 1 pintura sobre metal, 2 metal que no se oxida, 3 hierro/acero, 4 plastico y goma,
 # 5 papel/carton/madera, 6 tela, 7 mineral, 8 compuesto, 9 proteccion termica, 0 no envejece
 def vejez(n, capa, marcas):
@@ -339,6 +376,11 @@ def leer(T):
 leer(P)
 for c in "pasto pasto_seco pasto_tierra arena grava laterita roca acantilado playa nieve regolito marte_suelo marte_piedra poliestireno plastico_usado hormigon hojarasca".split(): c in capas or capas.append(c)
 leer(P_ARBOLES)
+# En los monumentos el color de la tabla es el que se ve: se descuenta lo oscura que es la foto de cada textura (el promedio de su brillo, medido)
+CLARO = {"hormigon_pared": .24, "hormigon_losas": .26, "ladrillo": .10, "roca": .35, "pintura": .79, "liso": .79, "azulejo": .78, "tejas": .077, "arena": .345}
+antes = set(D); leer(P_MONU)
+for k in D:
+    if k not in antes: D[k]["brillo"] = round(1 / CLARO[D[k]["capa"]], 2)
 assert len(D) <= 4000, f"{len(D)} materiales"
 with open(R + "/materiales.json.tmp", "w", encoding="utf8") as f:   # aparte y despues se renombra: otros programas lo leen todo el tiempo
     f.write('{"capas":' + json.dumps(capas) + ',\n"materiales":{\n' + ",\n".join(json.dumps(k) + ":" + json.dumps(v) for k, v in D.items()) + "\n}}\n")

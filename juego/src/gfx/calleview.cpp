@@ -3,6 +3,7 @@
 #include "gfx/patentes.h"
 #include "gfx/render.h"
 #include "game/person.h"
+#include "sim/monumentos.h"
 
 namespace ig {
 
@@ -92,6 +93,15 @@ static void base(Renderer& R, const quat& q, const dvec3& p, int tipo) { // lo q
 void CalleView::viste(MeshDraw& d, const Tesela& t, size_t i, const Ob& o, bool izq) const { const u32 se = hash3((int)i, t.x, t.y, 17); d.mesh = mCo_[o.tipo][0]; d.pos = o.p; d.rot = o.q; d.seed = h01(se, 1); d.skin.wear = .25f + .5f * h01(se, 2); d.diam = .4f; if (o.tipo == C_PUESTO || o.tipo == C_KIOSCO || o.tipo == C_MESA || o.tipo == C_MESAS || o.tipo == C_BICI) tenida(d.skin, o.tipo, se); if (o.tipo == C_SEMAFORO && izq != (o.var & 1)) d.mirror = -1; }
 bool CalleView::suelta(u64 id, MeshDraw& d, int& tipo) { if (id >> 60 != 1) return false; const int x = (int)(id >> 46 & 16383), y = (int)(id >> 32 & 16383); const size_t i = (size_t)(u32)id; for (auto& t : tl_) if (t.second.t->x == x && t.second.t->y == y && i < t.second.ob.size()) { const Ob& o = t.second.ob[i]; if (mCo_[o.tipo][0] < 0) return false; tipo = o.tipo; viste(d, *t.second.t, i, o, regionDe(normalize(o.p)).izquierda); return true; } return false; }
 static quat ejes(const vec3& ade, const vec3& arr) { dmat3 m; m.c[1] = normalize(dvec3(ade)); m.c[0] = normalize(cross(m.c[1], dvec3(arr))); m.c[2] = cross(m.c[0], m.c[1]); return quat(fromMat3(m)); }
+// Los monumentos, que se ven de lejos: hasta donde ocupen un par de pixeles
+void CalleView::monumentos(Renderer& R, const FrameDesc& f) {
+    static std::vector<int> id; const auto& L = monumentosM(); auto& M = MeshLib::get(); if (!Mundo::get().activo() || L.empty()) return; if (id.size() != L.size()) { id.clear(); for (auto& m : L) id.push_back(M.find(m.malla) ? (int)M.find(m.malla)->id : -1); }
+    const dvec3 cam = f.view.pos; for (size_t i = 0; i < L.size(); i++) {
+        const MonuM& m = L[i]; if (id[i] < 0) continue; const double Rt = body(EARTH).radius, di = length(m.dir * Rt - cam); if (di > 40e3 || di * .0022 > M.at(id[i]).radius * m.esc) continue; const float el = (float)std::asin(clampv(dot(normalize(f.sun), m.dir), -1., 1.)), luz = .45f * smoothstep(.02f, -.06f, el); const dmat3 B = enuBasis(m.dir);
+        MeshDraw d; d.mesh = id[i]; d.pos = m.dir * (Rt + pisoMonu(m)); d.scale = m.esc; d.diam = 8; d.skin.soot = -maxv(luz, 1e-4f); quat q = ejes(vec3(B.c[0] * std::sin((double)m.rumbo) + B.c[1] * std::cos((double)m.rumbo)), vec3(m.dir)); if (m.inclina != 0) q = quat::axisAngle(vec3(normalize(cross(m.dir, B.c[0] * std::sin((double)m.hacia) + B.c[1] * std::cos((double)m.hacia)))), m.inclina) * q;
+        for (int k = 0; k < m.rep; k++) { d.rot = q * quat::axisAngle(vec3(0, 0, 1), (float)(TAU * k / m.rep)); R.add(d); }
+        if (m.reloj.x > 0 && di < 2500) { /* las agujas, a la hora solar del lugar */ static const int ag[2] = {M.find("mon_reloj_hora") ? (int)M.find("mon_reloj_hora")->id : -1, M.find("mon_reloj_minuto") ? (int)M.find("mon_reloj_minuto")->id : -1}; const double h = std::fmod(12 + (m.lo * DEG - std::atan2(f.sun.y, f.sun.x)) * 12 / PI + 48, 24.); for (int k = 0; k < m.rep; k++) for (int j = 0; j < 2; j++) if (ag[j] >= 0) { MeshDraw w = d; const quat r = q * quat::axisAngle(vec3(0, 0, 1), (float)(TAU * k / m.rep)); w.mesh = ag[j]; w.pos = d.pos + dvec3(r * vec3(0, m.reloj.x, m.reloj.y)) * (double)m.esc; w.rot = r * quat::axisAngle(vec3(0, 1, 0), (float)(-TAU * std::fmod(j ? h : h / 12, 1.))); w.shadow = false; R.add(w); } } }
+}
 void CalleView::arma(Renderer& R, const FrameDesc& f, const Vida& v) {
     if (!listo_) prepara(); on_ = true; auto& M = MeshLib::get(); const dvec3 cam = f.view.pos; cam_ = cam; const dvec3 up = normalize(cam); const float el = (float)std::asin(clampv(dot(normalize(f.sun), up), -1., 1.)); const bool noche = el < 1.5f * (float)DEG; const Region G = regionDe(up); nAutos = nCosas = nCables = 0; pe_.clear(); pm_.clear(); ca_.clear();
     // Autos: los que andan cerca, con las ruedas sueltas; el resto, en una sola malla
